@@ -7,7 +7,16 @@ export const DISPLAY_NAME_CHANGED_EVENT = 'linked-workspace:display-name-changed
 export const DISPLAY_COLOR_CHANGED_EVENT = 'linked-workspace:display-color-changed';
 export const DISPLAY_NAME_EDIT_EVENT = 'linked-workspace:edit-display-name';
 
-export const USER_COLORS = ['#00d9ff', '#f472b6', '#fbbf24', '#34d399', '#a78bfa', '#f87171', '#94a3b8'] as const;
+/** Collaborator colours — mess.systems brand primitives only (light values). */
+export const USER_COLORS = [
+  '#0B5CAD',
+  '#E5482D',
+  '#E3A548',
+  '#2E7D5B',
+  '#818B98',
+  '#B5341A',
+  '#59636E',
+] as const;
 
 const MAX_LEN = 32;
 

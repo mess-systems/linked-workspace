@@ -13,6 +13,8 @@ import {
   setDisplayColor,
   setDisplayName,
 } from './display-name.js';
+import { syncCanvasThemeFromDocument } from '../../../../packages/arch-render/src/editor/theme.js';
+import { getCanvasTheme } from '../../../../packages/arch-render/src/editor/theme.js';
 
 /** Minimal elkjs surface we use (the CJS bundle's own d.ts clashes with NodeNext default-import interop). */
 type ElkGraphNode = {
@@ -305,13 +307,13 @@ const ARCHIMATE_NEW_TYPES: ArchElementType[] = (Object.keys(ARCH_ELEMENT_TYPES) 
 const ASPECT_ORDER: ArchAspect[] = ['business', 'application', 'technology', 'motivation'];
 
 const STYLE_SWATCHES = [
-  '#fbbf24',
-  '#00d9ff',
-  '#34d399',
-  '#a78bfa',
-  '#f472b6',
-  '#f87171',
-  '#94a3b8',
+  '#8A5A12',
+  '#0B5CAD',
+  '#2E7D5B',
+  '#424A53',
+  '#E5482D',
+  '#818B98',
+  '#59636E',
 ];
 
 function drawHandleDots(
@@ -320,8 +322,8 @@ function drawHandleDots(
   viewport: { offsetX: number; offsetY: number; scale: number },
 ): void {
   const ps = 4 * viewport.scale;
-  c2.fillStyle = '#00d9ff';
-  c2.strokeStyle = '#0f172a';
+  c2.fillStyle = getCanvasTheme().handle;
+  c2.strokeStyle = getCanvasTheme().bgSurface;
   c2.lineWidth = Math.max(1, 1 * viewport.scale);
   for (const def of handlesForNode(node)) {
     const p = handleWorldPoint(node, def.id);
@@ -511,6 +513,10 @@ export function mountCollabFromDocument(): void {
     if (lib) lib.style.top = `${h}px`;
   }
 
+  document.addEventListener('linked-workspace:theme-changed', () => {
+    syncCanvasThemeFromDocument();
+    ui.dirty = true;
+  });
   window.addEventListener('resize', () => {
     resizeCanvas();
     syncCanvasTopToToolbar();
@@ -773,15 +779,16 @@ export function mountCollabFromDocument(): void {
     const pts = fullRoutePoints(ends.src, ends.tgt, wps, edge.sourceHandle, edge.targetHandle);
     const mids = segmentMidpoints(pts);
     const wr = Math.max(5, 5 * vp.scale);
+    const theme = getCanvasTheme();
     ctx.save();
-    ctx.strokeStyle = '#38bdf8';
-    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = theme.handle;
+    ctx.fillStyle = theme.bgSurface;
     ctx.lineWidth = Math.max(1.25, 1.25 * vp.scale);
     for (const p of wps) {
       const s = worldToScreen(vp, p.x, p.y);
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = theme.handle;
       ctx.fillRect(s.x - wr, s.y - wr, wr * 2, wr * 2);
-      ctx.strokeStyle = '#e0f2fe';
+      ctx.strokeStyle = theme.bgSurface;
       ctx.strokeRect(s.x - wr, s.y - wr, wr * 2, wr * 2);
     }
     for (const m of mids) {
@@ -789,12 +796,12 @@ export function mountCollabFromDocument(): void {
       const r = Math.max(6, 6 * vp.scale);
       ctx.beginPath();
       ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = theme.handle;
       ctx.fill();
-      ctx.strokeStyle = '#e0f2fe';
+      ctx.strokeStyle = theme.bgSurface;
       ctx.lineWidth = Math.max(1.5, 1.5 * vp.scale);
       ctx.stroke();
-      ctx.strokeStyle = '#0f172a';
+      ctx.strokeStyle = theme.textPrimary;
       ctx.lineWidth = Math.max(1.75, 1.75 * vp.scale);
       ctx.lineCap = 'round';
       const arm = r * 0.45;
@@ -1239,7 +1246,7 @@ export function mountCollabFromDocument(): void {
         color: DEFAULT_ASPECT_PRESENTATION[def.aspect].stroke,
         aspect: def.aspect,
       };
-    return { label: type, color: '#888', aspect: null };
+    return { label: type, color: getCanvasTheme().borderStrong, aspect: null };
   }
 
   function renderLibrary(): void {
@@ -1630,8 +1637,8 @@ export function mountCollabFromDocument(): void {
     if (typeSel && semantic) typeSel.value = n.type;
     if (kindSel) kindSel.value = n.kind && (NODE_KINDS as readonly string[]).includes(n.kind) ? n.kind : '';
     if (fontSel) fontSel.value = n.fontSize ? String(n.fontSize) : '';
-    if (fillSw instanceof HTMLElement) fillSw.style.background = n.bodyFill ?? '#64748b';
-    if (strokeSw instanceof HTMLElement) strokeSw.style.background = n.strokeColor ?? '#94a3b8';
+    if (fillSw instanceof HTMLElement) fillSw.style.background = n.bodyFill ?? getCanvasTheme().borderStrong;
+    if (strokeSw instanceof HTMLElement) strokeSw.style.background = n.strokeColor ?? getCanvasTheme().borderStrong;
   }
 
   function openColorPalette(target: 'fill' | 'stroke', anchor: HTMLElement): void {
@@ -1911,7 +1918,7 @@ export function mountCollabFromDocument(): void {
       (document.getElementById('edit-stroke') as HTMLInputElement).value = cs?.stroke ?? '';
       (document.getElementById('edit-properties') as HTMLTextAreaElement).value = JSON.stringify(
         {
-          stroke: cs?.stroke ?? '#94a3b8',
+          stroke: cs?.stroke ?? getCanvasTheme().borderStrong,
           fill: cs?.fill ?? 'rgba(30,41,59,0.45)',
         },
         null,
@@ -2435,12 +2442,12 @@ export function mountCollabFromDocument(): void {
       if (clientId === ydoc.clientID) return;
       if (!aState.cursor || !aState.user) return;
       const sc = worldToScreen(vp, aState.cursor.x, aState.cursor.y);
-      c.fillStyle = aState.user.color ?? '#fff';
+      c.fillStyle = aState.user.color ?? getCanvasTheme().textPrimary;
       c.beginPath();
       c.arc(sc.x, sc.y, 5, 0, Math.PI * 2);
       c.fill();
-      c.font = `bold ${11 * vp.scale}px "JetBrains Mono", monospace`;
-      c.fillStyle = aState.user.color ?? '#fff';
+      c.font = `bold ${11 * vp.scale}px "IBM Plex Mono", monospace`;
+      c.fillStyle = aState.user.color ?? getCanvasTheme().textPrimary;
       c.fillText(aState.user.name, sc.x + 10, sc.y - 6);
     });
   }
@@ -2451,7 +2458,7 @@ export function mountCollabFromDocument(): void {
     if (!src) return;
     const vp = viewport();
     const source = worldToScreen(vp, getNodeCenter(src).x, getNodeCenter(src).y);
-    c.strokeStyle = '#00d9ff';
+    c.strokeStyle = getCanvasTheme().selection;
     c.lineWidth = 2 * vp.scale;
     c.setLineDash([6 * vp.scale, 4 * vp.scale]);
     c.beginPath();
@@ -2464,7 +2471,7 @@ export function mountCollabFromDocument(): void {
   function drawAlignmentGuides(vp: ReturnType<typeof viewport>): void {
     if (!ui.guides) return;
     c.save();
-    c.strokeStyle = '#f472b6';
+    c.strokeStyle = getCanvasTheme().brandSignal;
     c.lineWidth = 1;
     c.setLineDash([4, 4]);
     for (const gx of ui.guides.v) {
@@ -2531,7 +2538,7 @@ export function mountCollabFromDocument(): void {
         const a = worldToScreen(vp, mx0, my0);
         const b = worldToScreen(vp, mx1, my1);
         c.save();
-        c.strokeStyle = '#00d9ff99';
+        c.strokeStyle = getCanvasTheme().selection;
         c.setLineDash([4, 4]);
         c.lineWidth = 1;
         c.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
@@ -2576,12 +2583,12 @@ export function mountCollabFromDocument(): void {
     const h = nh * vp.scale;
     const handle = Math.max(5, 5 * vp.scale);
     ctx.save();
-    ctx.strokeStyle = '#60a5fa';
+    ctx.strokeStyle = getCanvasTheme().handle;
     ctx.lineWidth = Math.max(1.5, 1.5 * vp.scale);
     ctx.strokeRect(origin.x, origin.y, w, h);
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.strokeStyle = '#3b82f6';
+    ctx.fillStyle = getCanvasTheme().bgSurface;
+    ctx.strokeStyle = getCanvasTheme().handle;
     ctx.lineWidth = 1;
     for (const p of Object.values(resizeCornerCentersWorld(n))) {
       const s = worldToScreen(vp, p.x, p.y);
@@ -2598,9 +2605,9 @@ export function mountCollabFromDocument(): void {
       const r = Math.max(9, 11 * vp.scale);
       ctx.beginPath();
       ctx.arc(as.x, as.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = ui.quickAddHover ? '#2563eb' : '#3b82f6';
+      ctx.fillStyle = getCanvasTheme().handle;
       ctx.fill();
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = getCanvasTheme().bgSurface;
       ctx.lineWidth = Math.max(1.5, 1.6 * vp.scale);
       ctx.beginPath();
       ctx.moveTo(as.x - r * 0.28, as.y - r * 0.22);
@@ -2622,8 +2629,8 @@ export function mountCollabFromDocument(): void {
     const b = worldToScreen(vp, origin.x, origin.y + nh / 2);
     const g = worldToScreen(vp, origin.x, origin.y);
     ctx.save();
-    ctx.strokeStyle = '#60a5fa88';
-    ctx.fillStyle = '#60a5fa22';
+    ctx.strokeStyle = getCanvasTheme().handle;
+    ctx.fillStyle = getCanvasTheme().bgSubtle;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
@@ -2678,7 +2685,7 @@ export function mountCollabFromDocument(): void {
     const a = worldToScreen(minimapVp, tl.x, tl.y);
     const b = worldToScreen(minimapVp, br.x, br.y);
     mctx.save();
-    mctx.strokeStyle = '#00d9ff';
+    mctx.strokeStyle = getCanvasTheme().selection;
     mctx.lineWidth = 1.5;
     mctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     mctx.restore();

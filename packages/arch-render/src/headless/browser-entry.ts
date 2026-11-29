@@ -22,6 +22,6 @@ export function mountExportCanvas(json: string): void {
   canvas.style.display = 'block';
   const body = ensureBody();
   body.style.margin = '0';
-  body.style.background = '#080b14';
+  body.style.background = '#FAF9F6';
   body.replaceChildren(canvas);
 }

@@ -10,6 +10,7 @@ import { resolveRenderModel } from './render-view.js';
 import { resolveRenderModelWithTimeLayers } from './time-layer-resolve.js';
 import type { Viewport } from './viewport.js';
 import { duplicateOffsetMap } from './edge-geometry.js';
+import { getCanvasTheme } from './theme.js';
 
 /**
  * Convenience wrapper: resolve `project + viewId` to a `DiagramSpec` and
@@ -73,7 +74,7 @@ export function renderDiagram(
   const posGhosts = options?.positionGhosts;
   const lod = options?.lod ?? lodForScale(viewport.scale);
 
-  ctx.fillStyle = '#080b14';
+  ctx.fillStyle = getCanvasTheme().bgCanvas;
   ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
   if (showGrid && lod !== 'simple') {

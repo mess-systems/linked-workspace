@@ -2,7 +2,7 @@
 
 linked-workspace is a self-hosted architecture workspace: live collaborative diagrams, a file-based model, and a Markdown wiki in one process. This first version is a working prototype, not a release. There is no public hosted instance.
 
-Already in this tree: the canvas, the wiki, `.archjson` models, headless export, compose import, an optional diagram agent that only proposes changes, and an optional policy overlay.
+Already in this tree: the canvas, the wiki, `.archjson` models, headless export, compose import, an optional diagram agent that only proposes changes, an optional policy overlay, and the mess.systems brand (light / dark / system themes).
 
 Planned next, in this order:
 

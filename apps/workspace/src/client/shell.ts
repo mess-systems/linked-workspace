@@ -299,7 +299,7 @@ export function mountWorkspaceShell(): void {
       const preview = $('page-preview');
       if (!ta || !preview) return;
       // Local preview via server would be better; for typing, show escaped text until save.
-      preview.innerHTML = `<pre style="white-space:pre-wrap;color:var(--muted)">${escapeHtml(ta.value)}</pre>`;
+      preview.innerHTML = `<pre style="white-space:pre-wrap;color:var(--text-secondary)">${escapeHtml(ta.value)}</pre>`;
     }, 200);
   });
 

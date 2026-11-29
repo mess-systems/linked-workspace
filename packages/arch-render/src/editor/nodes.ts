@@ -10,6 +10,7 @@ import { DEFAULT_FONT, NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 import { drawIcon } from './icons.js';
 import { isOffscreen, type DrawLod } from './lod.js';
 import { drawShapeCtx } from './shapes/index.js';
+import { getCanvasTheme } from './theme.js';
 import type { Viewport } from './viewport.js';
 import { worldToScreen } from './viewport.js';
 
@@ -28,9 +29,11 @@ export function drawNode(
   isSelected: boolean,
   lod: DrawLod = 'full',
 ): void {
+  const theme = getCanvasTheme();
   const archType = elementTypeOrFallback(node);
   const aspect = aspectForElementType(archType);
   const aspectDefaults = DEFAULT_ASPECT_PRESENTATION[aspect];
+  const layer = theme.layer[aspect];
 
   const pos = worldToScreen(viewport, node.x, node.y);
   const w = (node.width ?? NODE_WIDTH) * viewport.scale;
@@ -40,9 +43,9 @@ export function drawNode(
   if (isOffscreen(pos.x, pos.y, w, h, cw, ch)) return;
 
   const kind = node.kind ?? aspectDefaults.kind;
-  const visualColor = node.strokeColor ?? aspectDefaults.stroke;
-  const bodyFill = node.bodyFill ?? aspectDefaults.fill;
-  const strokeColor = isSelected ? '#ffffff' : visualColor;
+  const visualColor = node.strokeColor ?? layer.stroke;
+  const bodyFill = node.bodyFill ?? layer.fill;
+  const strokeColor = isSelected ? theme.selection : visualColor;
   const lineWidth = (isSelected ? 2.5 : 1.5) * viewport.scale;
   const titlePx = (node.fontSize ?? 13) * viewport.scale;
   const subPx = Math.max(9, (node.fontSize ?? 13) - 2) * viewport.scale;
@@ -97,7 +100,7 @@ export function drawNode(
       ctx.lineTo(chevX + chevS * 0.65, chevY);
       ctx.lineTo(chevX - chevS * 0.35, chevY + chevS);
     }
-    ctx.strokeStyle = '#f1f5f9';
+    ctx.strokeStyle = theme.labelOnNode;
     ctx.lineWidth = Math.max(1.5, 1.5 * viewport.scale);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -105,12 +108,12 @@ export function drawNode(
     if (layerVis === 'ghost') {
       ctx.globalAlpha = 0.58;
       ctx.font = `600 ${12 * viewport.scale}px ${DEFAULT_FONT}`;
-      ctx.fillStyle = 'rgba(241,245,249,0.92)';
+      ctx.fillStyle = theme.labelOnNode;
       const t = (node.title ?? '').trim().length > 0 ? node.title : ' ';
       ctx.fillText(t, pos.x + 22 * viewport.scale, pos.y + 18 * viewport.scale);
     } else {
       ctx.font = `600 ${12 * viewport.scale}px ${DEFAULT_FONT}`;
-      ctx.fillStyle = '#f1f5f9';
+      ctx.fillStyle = theme.labelOnNode;
       ctx.fillText(node.title, pos.x + 22 * viewport.scale, pos.y + 18 * viewport.scale);
     }
     ctx.restore();
@@ -143,17 +146,6 @@ export function drawNode(
     fillStyle: bodyFill,
     strokeStyle: strokeColor,
     lineWidth,
-    shadow:
-      lod === 'full'
-        ? {
-            color: 'rgba(0,0,0,0.5)',
-            blur: 8 * viewport.scale,
-            offsetY: 4 * viewport.scale,
-          }
-        : undefined,
-    selectionGlow: isSelected
-      ? { color: '#ffffff33', blur: 12 * viewport.scale }
-      : undefined,
   });
 
   if (dashForDeprecated && typeof ctx.setLineDash === 'function') {
@@ -163,31 +155,31 @@ export function drawNode(
   if (layerVis === 'ghost') {
     ctx.globalAlpha = 0.55;
     ctx.font = `bold ${titlePx}px ${DEFAULT_FONT}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillStyle = theme.labelOnNode;
     ctx.fillText(node.title || ' ', pos.x + 12 * viewport.scale, pos.y + 24 * viewport.scale);
 
     ctx.font = `${subPx}px ${DEFAULT_FONT}`;
-    ctx.fillStyle = 'rgba(148,163,184,0.92)';
+    ctx.fillStyle = theme.labelMuted;
     ctx.fillText(node.subtitle ?? '', pos.x + 12 * viewport.scale, pos.y + 42 * viewport.scale);
   } else {
     ctx.font = `bold ${titlePx}px ${DEFAULT_FONT}`;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = theme.labelOnNode;
     ctx.fillText(node.title, pos.x + 12 * viewport.scale, pos.y + 24 * viewport.scale);
 
     ctx.font = `${subPx}px ${DEFAULT_FONT}`;
-    ctx.fillStyle = '#6b7280';
+    ctx.fillStyle = theme.labelMuted;
     ctx.fillText(node.subtitle, pos.x + 12 * viewport.scale, pos.y + 42 * viewport.scale);
 
     const propCount = node.properties ? Object.keys(node.properties).length : 0;
     if (lod === 'full' && propCount > 0) {
       ctx.font = `${9 * viewport.scale}px ${DEFAULT_FONT}`;
-      ctx.fillStyle = '#22c55e';
+      ctx.fillStyle = theme.ok;
       ctx.fillText(`props: ${propCount}`, pos.x + 12 * viewport.scale, pos.y + 56 * viewport.scale);
     }
   }
 
   if (layerVis === 'deprecated') {
-    ctx.strokeStyle = 'rgba(248,113,113,0.9)';
+    ctx.strokeStyle = theme.danger;
     ctx.lineWidth = 1.2 * viewport.scale;
     ctx.beginPath();
     ctx.moveTo(pos.x + 8 * viewport.scale, pos.y + h / 2);
