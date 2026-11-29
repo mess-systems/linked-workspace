@@ -23,8 +23,8 @@
     {
       "id": "workspace_app",
       "type": "APPLICATION_COMPONENT",
-      "name": "arch workspace",
-      "description": "Collaborative canvas, model and wiki in one application."
+      "name": "linked-workspace",
+      "description": "Collaborative canvas, model and wiki for architecture models."
     },
     {
       "id": "wiki",

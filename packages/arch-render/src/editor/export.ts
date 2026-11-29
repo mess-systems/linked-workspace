@@ -2,6 +2,7 @@
 import type { DiagramSpec } from '../schema/diagram-spec.js';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 import { renderDiagram } from './canvas.js';
+import { useLightCanvasTheme } from './theme.js';
 import type { Viewport } from './viewport.js';
 
 export type ExportResult = {
@@ -55,6 +56,8 @@ export function renderDiagramExport(
     throw new Error('Could not get 2d context');
   }
 
+  // PNG/SVG export defaults to the light brand theme unless the caller set another.
+  useLightCanvasTheme();
   renderDiagram(ctx, layout.width, layout.height, spec, layout.viewport, new Set(), {
     showGrid: false,
     showLegend: options?.showLegend ?? false,

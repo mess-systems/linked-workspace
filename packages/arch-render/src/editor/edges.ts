@@ -5,6 +5,7 @@ import { computeEdgePath, edgePathEnd, edgePathEndAngle } from './edge-geometry.
 import { isRouteStale } from './edge-route.js';
 import { FLOW_ARROW_STYLES, resolveFlow } from './flow.js';
 import { isOffscreen, type DrawLod } from './lod.js';
+import { getCanvasTheme } from './theme.js';
 import type { Viewport } from './viewport.js';
 import { pathRoundRect } from './round-rect.js';
 
@@ -65,10 +66,11 @@ export function drawEdge(
     ctx.globalAlpha = 0.68;
   }
 
+  const theme = getCanvasTheme();
   const flow = resolveFlow({ flow: edge.flow, relationType: edge.relationType });
   const style = FLOW_ARROW_STYLES[flow];
-  const lineColor = isSelected ? '#00d9ff' : style.color;
-  const labelColor = isSelected ? '#ffffff' : '#6b7280';
+  const lineColor = isSelected ? theme.selection : style.color;
+  const labelColor = isSelected ? theme.textPrimary : theme.labelMuted;
   const dash =
     layerVis === 'ghost'
       ? [5 * viewport.scale, 6 * viewport.scale]
@@ -102,7 +104,7 @@ export function drawEdge(
     isRouteStale(edge.routeAnchors, sourceNode, targetNode, edge.sourceHandle, edge.targetHandle);
   if (stale && typeof ctx.setLineDash === 'function') {
     ctx.setLineDash([4 * viewport.scale, 4 * viewport.scale]);
-    ctx.strokeStyle = '#fbbf24';
+    ctx.strokeStyle = theme.flow.async.color;
     ctx.lineWidth = 1.25 * viewport.scale;
     ctx.globalAlpha = 0.85;
     ctx.beginPath();
@@ -143,15 +145,36 @@ export function drawEdge(
 
   if (lod === 'full' && layerVis !== 'ghost' && edge.label) {
     const midX = path.labelX;
-    const midY = path.labelY;
+    let midY = path.labelY;
     ctx.font = `${10 * viewport.scale}px ${DEFAULT_FONT}`;
     const metrics = measureLabel(ctx, edge.label, viewport.scale);
     const labelW = metrics.width + 8 * viewport.scale;
     const labelH = 16 * viewport.scale;
+
+    // Nudge the label off node boxes so it does not cover node titles/descriptions.
+    // Nodes are drawn after edges; still keep labels out of text regions in gaps.
+    const pad = 4 * viewport.scale;
+    for (const n of nodeById.values()) {
+      const nx = n.x * viewport.scale + viewport.offsetX;
+      const ny = n.y * viewport.scale + viewport.offsetY;
+      const nw = (n.width ?? 180) * viewport.scale;
+      const nh = (n.height ?? 80) * viewport.scale;
+      const lx = midX - labelW / 2;
+      const ly = midY - labelH / 2;
+      const overlaps =
+        lx < nx + nw + pad &&
+        lx + labelW > nx - pad &&
+        ly < ny + nh + pad &&
+        ly + labelH > ny - pad;
+      if (!overlaps) continue;
+      const nodeCy = ny + nh / 2;
+      midY = midY <= nodeCy ? ny - labelH / 2 - 6 * viewport.scale : ny + nh + labelH / 2 + 6 * viewport.scale;
+    }
+
     const labelX = midX - labelW / 2;
     const labelY = midY - labelH / 2;
 
-    ctx.fillStyle = '#0d1117';
+    ctx.fillStyle = theme.bgSurface;
     ctx.beginPath();
     pathRoundRect(ctx, labelX, labelY, labelW, labelH, 4 * viewport.scale);
     ctx.fill();

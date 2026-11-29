@@ -174,29 +174,30 @@ export type AspectPresentationDefaults = {
   icon: ArchIcon | null;
 };
 
+/** Light-theme brand defaults (mess.systems tokens). Live canvas may override via CSS theme. */
 export const DEFAULT_ASPECT_PRESENTATION: Record<ArchAspect, AspectPresentationDefaults> = {
   technology: {
     kind: 'rect',
-    stroke: '#94a3b8',
-    fill: '#0d1117',
+    stroke: '#2E7D5B',
+    fill: '#FFFFFF',
     icon: null,
   },
   application: {
     kind: 'rect',
-    stroke: '#00d9ff',
-    fill: '#0d1117',
+    stroke: '#0B5CAD',
+    fill: '#FFFFFF',
     icon: null,
   },
   business: {
     kind: 'rect',
-    stroke: '#fbbf24',
-    fill: '#0d1117',
+    stroke: '#8A5A12',
+    fill: '#FFFFFF',
     icon: null,
   },
   motivation: {
     kind: 'rect',
-    stroke: '#c084fc',
-    fill: '#0d1117',
+    stroke: '#424A53',
+    fill: '#FFFFFF',
     icon: null,
   },
 };

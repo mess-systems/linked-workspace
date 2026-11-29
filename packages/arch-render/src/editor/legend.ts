@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ArchElementType, EdgeFlow } from '../schema/arch-types.js';
-import { ARCH_ELEMENT_TYPES, DEFAULT_ASPECT_PRESENTATION } from '../schema/arch-types.js';
+import type { ArchAspect, ArchElementType, EdgeFlow } from '../schema/arch-types.js';
+import { ARCH_ELEMENT_TYPES } from '../schema/arch-types.js';
 import type { DiagramSpec } from '../schema/diagram-spec.js';
 import { DEFAULT_FONT } from './constants.js';
 import { FLOW_ARROW_STYLES, resolveFlow } from './flow.js';
+import { getCanvasTheme } from './theme.js';
 
 export type LegendTypeEntry = { label: string; color: string };
 export type LegendFlowEntry = { flow: EdgeFlow; color: string; dash: number[] };
@@ -12,6 +13,10 @@ export type LegendModel = {
   types: LegendTypeEntry[];
   flows: LegendFlowEntry[];
 };
+
+function aspectStroke(aspect: ArchAspect): string {
+  return getCanvasTheme().layer[aspect].stroke;
+}
 
 /**
  * Derive the legend from what the diagram actually uses: one swatch per
@@ -24,7 +29,7 @@ export function computeLegendModel(spec: DiagramSpec): LegendModel {
     if (node.type === 'GROUPING') continue;
     if (typeColors.has(node.type)) continue;
     const def = ARCH_ELEMENT_TYPES[node.type as ArchElementType];
-    const fallback = def ? DEFAULT_ASPECT_PRESENTATION[def.aspect].stroke : '#94a3b8';
+    const fallback = def ? aspectStroke(def.aspect) : getCanvasTheme().borderStrong;
     typeColors.set(node.type, node.strokeColor ?? fallback);
   }
   const types: LegendTypeEntry[] = [...typeColors.entries()]
@@ -65,6 +70,7 @@ export function drawLegend(
   canvasHeight: number,
   spec: DiagramSpec,
 ): void {
+  const theme = getCanvasTheme();
   const model = computeLegendModel(spec);
   const rows = model.types.length + model.flows.length;
   if (rows === 0) return;
@@ -88,8 +94,8 @@ export function drawLegend(
   const y = canvasHeight - panelH - 12;
 
   ctx.globalAlpha = 0.94;
-  ctx.fillStyle = '#0d1117';
-  ctx.strokeStyle = '#1e2535';
+  ctx.fillStyle = theme.legendBg;
+  ctx.strokeStyle = theme.legendBorder;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.rect(x, y, panelW, panelH);
@@ -97,7 +103,7 @@ export function drawLegend(
   ctx.stroke();
   ctx.globalAlpha = 1;
 
-  ctx.fillStyle = '#6b7280';
+  ctx.fillStyle = theme.labelMuted;
   ctx.fillText('LEGEND', x + pad, y + pad + fontPx);
 
   let rowY = y + pad + headerH;
@@ -106,7 +112,7 @@ export function drawLegend(
     ctx.beginPath();
     ctx.rect(x + pad + (sampleLineW - swatch) / 2, rowY + (rowH - swatch) / 2 - 1, swatch, swatch);
     ctx.fill();
-    ctx.fillStyle = '#e2e8f0';
+    ctx.fillStyle = theme.labelOnNode;
     ctx.fillText(t.label, x + pad + sampleLineW + 8, rowY + rowH / 2 + fontPx / 2 - 1);
     rowY += rowH;
   }
@@ -127,7 +133,7 @@ export function drawLegend(
     ctx.lineTo(x + pad + sampleLineW - 5, cy + 3);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#e2e8f0';
+    ctx.fillStyle = theme.labelOnNode;
     ctx.fillText(f.flow, x + pad + sampleLineW + 8, cy + fontPx / 2 - 1);
     rowY += rowH;
   }

@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ArchRelationType, EdgeFlow } from '../schema/arch-types.js';
 import { resolveFlowFromRelationType as resolveFlowFromRelationTypeImpl } from '../schema/arch-types.js';
+import { getCanvasTheme, type CanvasTheme } from './theme.js';
 
 /** Visual flow style for an edge: line color, dash pattern, and stroke width multiplier. */
 export type FlowArrowStyle = {
   color: string;
-  /**
-   * Dash pattern in *world* units; pass through `viewport.scale` at draw time.
-   * Empty array = solid line. Matches today's `#334155` SERVING grey.
-   */
+  /** Dash pattern in world units; empty array = solid line. */
   dash: number[];
   /** Stroke width multiplier (multiplied by `viewport.scale`). */
   width: number;
@@ -16,20 +14,44 @@ export type FlowArrowStyle = {
 
 export const DEFAULT_FLOW: EdgeFlow = 'read';
 
+function stylesFromTheme(theme: CanvasTheme): Record<EdgeFlow, FlowArrowStyle> {
+  return {
+    read: theme.flow.read,
+    write: theme.flow.write,
+    control: theme.flow.control,
+    data: theme.flow.data,
+    async: theme.flow.async,
+    feedback: theme.flow.feedback,
+  };
+}
+
+/** Flow styles from the active canvas theme (CSS tokens in the UI; light brand fallback headless). */
+export function getFlowArrowStyles(): Record<EdgeFlow, FlowArrowStyle> {
+  return stylesFromTheme(getCanvasTheme());
+}
+
 /**
- * Map every {@link EdgeFlow} class to a renderable arrow style.
- *
- * `read` keeps the existing v1 grey (`#334155`) so v1 edges (which migrate to
- * relation type `SERVING` → flow `read`) render byte-identically.
+ * Live view of flow styles. Prefer {@link getFlowArrowStyles} in new code.
+ * Kept for call sites that index `FLOW_ARROW_STYLES[flow]`.
  */
-export const FLOW_ARROW_STYLES: Record<EdgeFlow, FlowArrowStyle> = {
-  read: { color: '#334155', dash: [], width: 1.5 },
-  write: { color: '#fb7185', dash: [], width: 1.6 },
-  control: { color: '#a78bfa', dash: [], width: 1.6 },
-  data: { color: '#34d399', dash: [], width: 1.6 },
-  async: { color: '#fbbf24', dash: [4, 4], width: 1.6 },
-  feedback: { color: '#94a3b8', dash: [2, 4], width: 1.4 },
-};
+export const FLOW_ARROW_STYLES: Record<EdgeFlow, FlowArrowStyle> = new Proxy(
+  {} as Record<EdgeFlow, FlowArrowStyle>,
+  {
+    get(_target, prop: string | symbol) {
+      if (typeof prop !== 'string') return undefined;
+      return getFlowArrowStyles()[prop as EdgeFlow];
+    },
+    ownKeys() {
+      return Object.keys(getFlowArrowStyles());
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      if (typeof prop !== 'string') return undefined;
+      const value = getFlowArrowStyles()[prop as EdgeFlow];
+      if (!value) return undefined;
+      return { configurable: true, enumerable: true, value };
+    },
+  },
+);
 
 /** Re-export the schema-side resolver so editor consumers don't import schema/. */
 export const resolveFlowFromRelationType = resolveFlowFromRelationTypeImpl;
@@ -40,6 +62,6 @@ export function resolveFlow(opts: {
   relationType?: ArchRelationType;
 }): EdgeFlow {
   if (opts.flow) return opts.flow;
-  if (opts.relationType) return resolveFlowFromRelationType(opts.relationType);
+  if (opts.relationType) return resolveFlowFromRelationTypeImpl(opts.relationType);
   return DEFAULT_FLOW;
 }

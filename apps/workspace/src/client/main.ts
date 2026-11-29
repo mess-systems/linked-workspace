@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { mountCollabFromDocument } from './collab-app.js';
 import { mountWorkspaceShell } from './shell.js';
+import { initThemeControls } from './theme.js';
 
 const g = globalThis as unknown as {
   ArchDiagramWorkspace?: { mount: () => void };
@@ -8,6 +9,11 @@ const g = globalThis as unknown as {
 };
 
 function mount(): void {
+  try {
+    initThemeControls();
+  } catch (err) {
+    console.error('[arch] theme controls failed to mount:', err);
+  }
   // Mount independently so a failure in one surface (e.g. canvas) does not
   // blank the other (nav/wiki), and vice versa.
   try {
