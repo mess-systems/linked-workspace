@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "name": "minimal-smoke",
+  "elements": [
+    {
+      "id": "smoke",
+      "type": "CLIENT",
+      "name": "UI smoke"
+    }
+  ],
+  "relations": [],
+  "views": [
+    {
+      "id": "default",
+      "name": "Default",
+      "viewNodes": [
+        {
+          "elementId": "smoke",
+          "x": 100,
+          "y": 100
+        }
+      ],
+      "viewEdges": []
+    }
+  ]
+}

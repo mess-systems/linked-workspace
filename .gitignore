@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+tools/out/
+apps/workspace/.yjs-data/
+apps/workspace/dist/
+test-results/
+ideas/
+.env

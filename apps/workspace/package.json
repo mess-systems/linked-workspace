@@ -1,0 +1,14 @@
+{
+  "name": "@linked-workspace/workspace-app",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@linked-workspace/arch-agent": "workspace:*",
+    "@linked-workspace/arch-collab": "workspace:*",
+    "@linked-workspace/arch-core": "workspace:*",
+    "@linked-workspace/arch-export": "workspace:*",
+    "@linked-workspace/arch-render": "workspace:*",
+    "elkjs": "^0.12.0",
+    "svgcanvas": "^2.6.0"
+  }
+}

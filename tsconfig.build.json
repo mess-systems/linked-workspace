@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "declaration": true,
+    "declarationMap": true
+  },
+  "include": ["packages/**/*.ts", "packages/**/*.d.ts", "apps/**/*.ts"],
+  "exclude": ["packages/**/*.test.ts", "apps/**/*.test.ts", "node_modules"]
+}

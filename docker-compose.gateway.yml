@@ -1,0 +1,91 @@
+# Optional production-shaped overlay: APISIX + OPAL/OPA.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.gateway.yml up --build
+# Entry: http://localhost:9081/
+
+services:
+  opal-data:
+    image: nginx:alpine
+    environment:
+      ALLOW_ANONYMOUS_JOIN: "${ALLOW_ANONYMOUS_JOIN:-true}"
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        raw="$${ALLOW_ANONYMOUS_JOIN:-true}"
+        norm="$$(printf '%s' "$$raw" | tr '[:upper:]' '[:lower:]')"
+        case "$$norm" in
+          true|false) val="$$norm" ;;
+          '') val=true ;;
+          *)
+            echo "opal-data: invalid ALLOW_ANONYMOUS_JOIN='$$raw'; using false" >&2
+            val=false
+            ;;
+        esac
+        printf '{"allow_anonymous_join":%s}\n' "$$val" > /usr/share/nginx/html/env.json
+        exec nginx -g 'daemon off;'
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/env.json"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 2s
+
+  opal-server:
+    image: permitio/opal-server:latest
+    environment:
+      OPAL_POLICY_REPO_URL: "${OPAL_POLICY_REPO_URL:-/policy-repo}"
+      OPAL_POLICY_REPO_MAIN_BRANCH: "${OPAL_POLICY_REPO_MAIN_BRANCH:-main}"
+      OPAL_POLICY_REPO_POLLING_INTERVAL: "${OPAL_POLICY_REPO_POLLING_INTERVAL:-30}"
+      OPAL_DATA_CONFIG_SOURCES: '{"config":{"entries":[{"url":"http://opal-data/env.json","topics":["policy_data"],"dst_path":"/env"}]}}'
+    volumes:
+      - ./:/policy-repo:ro
+    ports:
+      - "${OPAL_SERVER_PORT:-7002}:7002"
+    depends_on:
+      opal-data:
+        condition: service_healthy
+
+  opal-client:
+    image: permitio/opal-client:latest
+    environment:
+      OPAL_SERVER_URL: "http://opal-server:7002"
+      OPAL_OPA_HEALTH_CHECK_POLICY_ENABLED: "true"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8181/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    ports:
+      - "${OPA_PORT:-7766}:8181"
+    depends_on:
+      - opal-server
+
+  linked-workspace:
+    environment:
+      OPA_ALLOW_URL: "${OPA_ALLOW_URL:-http://opal-client:8181/v1/data/arch/diagram/allow}"
+      COLLAB_TRUST_PROXY_HEADERS: "${COLLAB_TRUST_PROXY_HEADERS:-1}"
+    depends_on:
+      opal-client:
+        condition: service_healthy
+
+  apisix-collab:
+    image: apache/apisix:${APISIX_IMAGE_TAG:-3.11.0-debian}
+    restart: unless-stopped
+    environment:
+      APISIX_STAND_ALONE: "true"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        cp /bootstrap/config.yaml /usr/local/apisix/conf/config.yaml &&
+        cp /bootstrap/apisix.yaml /usr/local/apisix/conf/apisix.yaml &&
+        exec /docker-entrypoint.sh docker-start
+    volumes:
+      - ./infra/apisix/config.yaml:/bootstrap/config.yaml:ro
+      - ./infra/apisix/apisix.yaml:/bootstrap/apisix.yaml:ro
+    ports:
+      - "${COLLAB_APISIX_PORT:-9081}:9081"
+    depends_on:
+      linked-workspace:
+        condition: service_healthy

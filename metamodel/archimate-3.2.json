@@ -1,0 +1,247 @@
+{
+  "id": "example-type-catalog-3.2-core-layers",
+  "title": "Example type catalog (business, application and technology layers)",
+  "notice": "This file is an example list of type names, layers and relation names. It is not a specification, contains no specification text, and is not an official language resource. Replace it with your own catalog if you need a different set of types. The product kernel does not depend on a particular vendor specification being present.",
+  "aspects": [
+    "technology",
+    "application",
+    "business",
+    "motivation"
+  ],
+  "elements": {
+    "BUSINESS_ACTOR": {
+      "aspect": "business",
+      "label": "Business Actor"
+    },
+    "BUSINESS_ROLE": {
+      "aspect": "business",
+      "label": "Business Role"
+    },
+    "BUSINESS_COLLABORATION": {
+      "aspect": "business",
+      "label": "Business Collaboration"
+    },
+    "BUSINESS_INTERFACE": {
+      "aspect": "business",
+      "label": "Business Interface"
+    },
+    "BUSINESS_PROCESS": {
+      "aspect": "business",
+      "label": "Business Process"
+    },
+    "BUSINESS_FUNCTION": {
+      "aspect": "business",
+      "label": "Business Function"
+    },
+    "BUSINESS_INTERACTION": {
+      "aspect": "business",
+      "label": "Business Interaction"
+    },
+    "BUSINESS_EVENT": {
+      "aspect": "business",
+      "label": "Business Event"
+    },
+    "BUSINESS_SERVICE": {
+      "aspect": "business",
+      "label": "Business Service"
+    },
+    "BUSINESS_OBJECT": {
+      "aspect": "business",
+      "label": "Business Object"
+    },
+    "CONTRACT": {
+      "aspect": "business",
+      "label": "Contract"
+    },
+    "REPRESENTATION": {
+      "aspect": "business",
+      "label": "Representation"
+    },
+    "PRODUCT": {
+      "aspect": "business",
+      "label": "Product"
+    },
+    "APPLICATION_COMPONENT": {
+      "aspect": "application",
+      "label": "Application Component"
+    },
+    "APPLICATION_COLLABORATION": {
+      "aspect": "application",
+      "label": "Application Collaboration"
+    },
+    "APPLICATION_INTERFACE": {
+      "aspect": "application",
+      "label": "Application Interface"
+    },
+    "APPLICATION_FUNCTION": {
+      "aspect": "application",
+      "label": "Application Function"
+    },
+    "APPLICATION_INTERACTION": {
+      "aspect": "application",
+      "label": "Application Interaction"
+    },
+    "APPLICATION_PROCESS": {
+      "aspect": "application",
+      "label": "Application Process"
+    },
+    "APPLICATION_EVENT": {
+      "aspect": "application",
+      "label": "Application Event"
+    },
+    "APPLICATION_SERVICE": {
+      "aspect": "application",
+      "label": "Application Service"
+    },
+    "DATA_OBJECT": {
+      "aspect": "application",
+      "label": "Data Object"
+    },
+    "NODE": {
+      "aspect": "technology",
+      "label": "Node"
+    },
+    "DEVICE": {
+      "aspect": "technology",
+      "label": "Device"
+    },
+    "SYSTEM_SOFTWARE": {
+      "aspect": "technology",
+      "label": "System Software"
+    },
+    "TECHNOLOGY_COLLABORATION": {
+      "aspect": "technology",
+      "label": "Technology Collaboration"
+    },
+    "TECHNOLOGY_INTERFACE": {
+      "aspect": "technology",
+      "label": "Technology Interface"
+    },
+    "PATH": {
+      "aspect": "technology",
+      "label": "Path"
+    },
+    "COMMUNICATION_NETWORK": {
+      "aspect": "technology",
+      "label": "Communication Network"
+    },
+    "TECHNOLOGY_FUNCTION": {
+      "aspect": "technology",
+      "label": "Technology Function"
+    },
+    "TECHNOLOGY_PROCESS": {
+      "aspect": "technology",
+      "label": "Technology Process"
+    },
+    "TECHNOLOGY_INTERACTION": {
+      "aspect": "technology",
+      "label": "Technology Interaction"
+    },
+    "TECHNOLOGY_EVENT": {
+      "aspect": "technology",
+      "label": "Technology Event"
+    },
+    "TECHNOLOGY_SERVICE": {
+      "aspect": "technology",
+      "label": "Technology Service"
+    },
+    "ARTIFACT": {
+      "aspect": "technology",
+      "label": "Artifact"
+    },
+    "EQUIPMENT": {
+      "aspect": "technology",
+      "label": "Equipment"
+    },
+    "FACILITY": {
+      "aspect": "technology",
+      "label": "Facility"
+    },
+    "DISTRIBUTION_NETWORK": {
+      "aspect": "technology",
+      "label": "Distribution Network"
+    },
+    "MATERIAL": {
+      "aspect": "technology",
+      "label": "Material"
+    },
+    "DOMAIN_AGGREGATE": {
+      "aspect": "application",
+      "label": "Domain aggregate"
+    },
+    "GROUPING": {
+      "aspect": "application",
+      "label": "Grouping"
+    },
+    "SERVICE": {
+      "aspect": "application",
+      "label": "Service"
+    },
+    "DATABASE": {
+      "aspect": "technology",
+      "label": "Database"
+    },
+    "QUEUE": {
+      "aspect": "technology",
+      "label": "Queue"
+    },
+    "GATEWAY": {
+      "aspect": "application",
+      "label": "Gateway"
+    },
+    "CACHE": {
+      "aspect": "technology",
+      "label": "Cache"
+    },
+    "CLIENT": {
+      "aspect": "business",
+      "label": "Client"
+    },
+    "EXTERNAL": {
+      "aspect": "application",
+      "label": "External System"
+    }
+  },
+  "relations": {
+    "SERVING": {
+      "label": "serves",
+      "flow": "read"
+    },
+    "FLOW": {
+      "label": "flows to",
+      "flow": "data"
+    },
+    "TRIGGERING": {
+      "label": "triggers",
+      "flow": "control"
+    },
+    "COMPOSITION": {
+      "label": "composes",
+      "flow": "control"
+    },
+    "AGGREGATION": {
+      "label": "aggregates",
+      "flow": "control"
+    },
+    "ASSIGNMENT": {
+      "label": "assigned to",
+      "flow": "control"
+    },
+    "REALIZATION": {
+      "label": "realizes",
+      "flow": "control"
+    },
+    "ACCESS": {
+      "label": "accesses",
+      "flow": "data"
+    },
+    "INFLUENCE": {
+      "label": "influences",
+      "flow": "control"
+    },
+    "ASSOCIATION": {
+      "label": "associated",
+      "flow": "data"
+    }
+  }
+}

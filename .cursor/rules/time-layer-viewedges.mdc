@@ -1,0 +1,45 @@
+---
+description: Time-layer relations, viewEdges, and canvas connection pitfalls
+globs: packages/arch-collab/**/*,packages/arch-core/src/schema/**/*,packages/arch-render/src/editor/**/*,apps/workspace/src/client/**
+alwaysApply: false
+---
+
+# Time layers + viewEdges (lessons learned)
+
+## Base vs time layer
+
+- Canvas mutations (`canEditCanvas`) are **blocked on Base**. New relations/elements go through time-layer deltas (`appendRelationAddInTimeLayer`, `appendElementAddInTimeLayer`).
+- Slice-only elements are placed via `viewPatches[viewId].viewNodePatches`, **not** baseline `view.viewNodes`.
+- Slice-only relations live in `relationDeltas` `{ op: 'add' }`, **not** baseline `relations`.
+
+## `yPatchViewEdgeRoute` writes real viewEdges
+
+Route/flow/handle patches call `yPatchViewEdgeRoute`, which **creates a viewEdge row on the view** even for slice-only relations. That is intentional (manual paths live on the view, shared across layers).
+
+Consequences:
+
+1. **`archProjectFromYDoc` validates the uncomposed project.** `viewEdge.relationId` must be allowed if the relation exists in **any** time-layer `add` delta (not only baseline `relations`).
+2. **Endpoint checks** must treat `viewPatches[viewId].viewNodePatches[].elementId` as valid endpoints (slice nodes are not in baseline `viewNodes`).
+3. **On slice-relation delete**, always remove viewEdges for that `relationId` from **all views** (`removeSliceOnlyRelationFromTimeLayer` already does this). Orphans break every `archProjectFromYDoc` call (frame sync, move, delete).
+4. **Self-heal** orphans in `archProjectFromYDoc` (drop viewEdges whose relation is in neither baseline nor layer adds).
+
+## Do not parse the whole project for membership checks
+
+```ts
+// BAD — throws if any orphan viewEdge exists
+const project = archProjectFromYDoc(ydoc);
+const inBaseline = project.relations.some((r) => r.id === relId);
+
+// GOOD
+if (isSliceOnlyRelation(ydoc, activeTl, relId)) { /* remove slice */ }
+else if (relationsMap(ydoc).has(relId)) { /* deprecate */ }
+else { yDeleteViewEdgesAcrossViews(ydoc, relId); }
+```
+
+## Canvas connection UX
+
+- **Dblclick edge** → edge edit popup (type/flow/label). Base = read-only popup.
+- **Drag edge body** → bend into freeform manual route (`insertWaypointOnRoute`); do **not** force orthogonal elbows on manual paths.
+- **EDIT PATH** toolbar = show waypoint / mid-segment `+` chrome; **AUTO** clears waypoints.
+- Keep handle hit targets small; oversized handles steal node/edge select and edit clicks.
+- Mermaid/export ignores waypoints and handles.

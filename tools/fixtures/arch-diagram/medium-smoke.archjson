@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "name": "medium-smoke",
+  "elements": [
+    {
+      "id": "client",
+      "type": "CLIENT",
+      "name": "Browser"
+    },
+    {
+      "id": "gw",
+      "type": "GATEWAY",
+      "name": "API Gateway"
+    },
+    {
+      "id": "api",
+      "type": "SERVICE",
+      "name": "Backend API"
+    }
+  ],
+  "relations": [
+    {
+      "id": "r1",
+      "type": "SERVING",
+      "source": "client",
+      "target": "gw",
+      "label": "HTTPS",
+      "properties": {
+        "protocol": "TLS1.3"
+      }
+    },
+    {
+      "id": "r2",
+      "type": "SERVING",
+      "source": "gw",
+      "target": "api",
+      "label": "REST"
+    }
+  ],
+  "views": [
+    {
+      "id": "default",
+      "name": "Default",
+      "viewNodes": [
+        {
+          "elementId": "client",
+          "x": 80,
+          "y": 120
+        },
+        {
+          "elementId": "gw",
+          "x": 280,
+          "y": 120
+        },
+        {
+          "elementId": "api",
+          "x": 480,
+          "y": 120
+        }
+      ],
+      "viewEdges": [
+        {
+          "relationId": "r1"
+        },
+        {
+          "relationId": "r2"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<!-- saved from url=(0056)https://exp-01kpxh2m9vssxz2nym1jmhv4rj.containerapps.ru/ -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arch Diagram - Software Architecture Editor</title>
+  <link href="./Arch Diagram - Software Architecture Editor_files/css2" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #080b14;
+      --surface: #0d1117;
+      --border: #1e2535;
+      --text: #e2e8f0;
+      --muted: #6b7280;
+      --accent: #00d9ff;
+      --accent-2: #f472b6;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      overflow: hidden;
+    }
+    #toolbar {
+      position: fixed; top: 0; left: 0; right: 0;
+      height: 48px;
+      background: #0a0f1a;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 100;
+    }
+    .toolbar-left, .toolbar-center, .toolbar-right {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .logo {
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .badge {
+      font-size: 11px;
+      color: var(--muted);
+      padding: 4px 8px;
+      background: var(--surface);
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+    .btn {
+      background: #1e2535;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover {
+      background: #00d9ff22;
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .btn.active {
+      background: var(--accent);
+      color: #000;
+      border-color: var(--accent);
+    }
+    .btn-icon {
+      padding: 6px 10px;
+    }
+    #canvas-container {
+      position: fixed; top: 48px; left: 0; right: 0; bottom: 0;
+    }
+    #canvas {
+      width: 100%; height: 100%;
+      cursor: default;
+    }
+    .popup {
+      position: absolute;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      z-index: 200;
+      display: none;
+      min-width: 200px;
+    }
+    .popup input, .popup select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .popup input:focus, .popup select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .popup-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .popup .btn {
+      flex: 1;
+    }
+    .popup .btn-danger {
+      background: #f8717122;
+      border-color: #f87171;
+      color: #f87171;
+    }
+    .popup .btn-danger:hover {
+      background: #f87171;
+      color: #000;
+    }
+    .dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      z-index: 150;
+      display: none;
+      min-width: 160px;
+    }
+    .dropdown-item {
+      padding: 8px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+    .dropdown-item:last-child { border-bottom: none; }
+    .dropdown-item:hover {
+      background: #00d9ff22;
+      color: var(--accent);
+    }
+    .dropdown-item .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+    }
+    #edit-popup { min-width: 220px; }
+    #connect-popup { min-width: 180px; }
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 300;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      max-width: 400px;
+      text-align: center;
+    }
+    .modal h3 { margin-bottom: 12px; color: var(--accent); }
+    .modal p { margin-bottom: 16px; color: var(--muted); font-size: 12px; }
+    .modal .btn-group {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="toolbar">
+    <div class="toolbar-left">
+      <span class="logo">ARCH DIAGRAM</span>
+      <span class="badge" id="badge">10 nodes · 10 edges</span>
+    </div>
+    <div class="toolbar-center">
+      <button class="btn active" id="btn-select">SELECT</button>
+      <button class="btn" id="btn-connect">CONNECT</button>
+    </div>
+    <div class="toolbar-right">
+      <div style="position: relative;">
+        <button class="btn" id="btn-add-node">+ NODE</button>
+        <div class="dropdown" id="node-type-dropdown" style="display: none;">
+          <div class="dropdown-item" data-type="SERVICE"><span class="dot" style="background:#00d9ff"></span>SERVICE</div>
+          <div class="dropdown-item" data-type="DATABASE"><span class="dot" style="background:#a78bfa"></span>DATABASE</div>
+          <div class="dropdown-item" data-type="QUEUE"><span class="dot" style="background:#fbbf24"></span>QUEUE</div>
+          <div class="dropdown-item" data-type="GATEWAY"><span class="dot" style="background:#f472b6"></span>GATEWAY</div>
+          <div class="dropdown-item" data-type="CACHE"><span class="dot" style="background:#34d399"></span>CACHE</div>
+          <div class="dropdown-item" data-type="CLIENT"><span class="dot" style="background:#94a3b8"></span>CLIENT</div>
+          <div class="dropdown-item" data-type="EXTERNAL"><span class="dot" style="background:#f87171"></span>EXTERNAL</div>
+        </div>
+      </div>
+      <button class="btn" id="btn-export">EXPORT PNG</button>
+      <button class="btn" id="btn-fit">FIT VIEW</button>
+      <button class="btn" id="btn-clear">CLEAR</button>
+    </div>
+  </div>
+
+  <div id="canvas-container">
+    <canvas id="canvas" width="1278" height="1262"></canvas>
+  </div>
+
+  <div class="popup" id="edit-popup">
+    <input type="text" id="edit-title" placeholder="Title">
+    <input type="text" id="edit-subtitle" placeholder="Subtitle">
+    <select id="edit-type">
+      <option value="SERVICE">SERVICE</option>
+      <option value="DATABASE">DATABASE</option>
+      <option value="QUEUE">QUEUE</option>
+      <option value="GATEWAY">GATEWAY</option>
+      <option value="CACHE">CACHE</option>
+      <option value="CLIENT">CLIENT</option>
+      <option value="EXTERNAL">EXTERNAL</option>
+    </select>
+    <label for="edit-properties" style="display:block;margin-top:8px;font-size:11px;color:#888;">Properties (JSON object, string values only, max 100 keys)</label>
+    <textarea id="edit-properties" rows="4" style="width:220px;margin-top:4px;font-family:monospace;font-size:11px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:4px;padding:6px;"></textarea>
+    <div class="popup-row">
+      <button class="btn" id="edit-save">SAVE</button>
+      <button class="btn btn-danger" id="edit-delete">DELETE</button>
+      <button class="btn" id="edit-cancel">CANCEL</button>
+    </div>
+  </div>
+
+  <div class="popup" id="connect-popup">
+    <label for="connect-properties" style="display:block;margin-top:8px;font-size:11px;color:#888;">Edge properties (JSON, optional)</label>
+    <textarea id="connect-properties" rows="3" style="width:220px;margin-top:4px;font-family:monospace;font-size:11px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:4px;padding:6px;">{}</textarea>
+    <select id="connect-label">
+      <option value="HTTPS">HTTPS</option>
+      <option value="gRPC">gRPC</option>
+      <option value="REST">REST</option>
+      <option value="SQL">SQL</option>
+      <option value="publish">publish</option>
+      <option value="consume">consume</option>
+      <option value="event">event</option>
+      <option value="WebSocket">WebSocket</option>
+      <option value="PUT">PUT</option>
+      <option value="GET/SET">GET/SET</option>
+      <option value="HTTP">HTTP</option>
+    </select>
+    <div class="popup-row">
+      <button class="btn" id="connect-confirm">CONFIRM</button>
+      <button class="btn" id="connect-cancel">CANCEL</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="clear-modal">
+    <div class="modal">
+      <h3>Clear Canvas?</h3>
+      <p>This will delete all nodes and edges. This action cannot be undone.</p>
+      <div class="modal-group">
+        <button class="btn" id="clear-confirm">CLEAR ALL</button>
+        <button class="btn" id="clear-cancel">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const NODE_TYPES = {
+      SERVICE: { color: '#00d9ff', icon: 'hexagon' },
+      DATABASE: { color: '#a78bfa', icon: 'cylinder' },
+      QUEUE: { color: '#fbbf24', icon: 'stack' },
+      GATEWAY: { color: '#f472b6', icon: 'diamond' },
+      CACHE: { color: '#34d399', icon: 'lightning' },
+      CLIENT: { color: '#94a3b8', icon: 'monitor' },
+      EXTERNAL: { color: '#f87171', icon: 'cloud' }
+    };
+
+    const NODE_WIDTH = 180;
+    const NODE_HEIGHT = 80;
+
+    const state = {
+      nodes: [],
+      edges: [],
+      selected: new Set(),
+      mode: 'select',
+      history: [],
+      historyIndex: -1,
+      offsetX: 0,
+      offsetY: 0,
+      scale: 1,
+      dragging: false,
+      draggingNode: null,
+      panning: false,
+      spaceDown: false,
+      connectSource: null,
+      connectPreview: null,
+      editingNode: null,
+      hoverNode: null,
+      dirty: true
+    };
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+      state.dirty = true;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function worldToScreen(x, y) {
+      return { x: x * state.scale + state.offsetX, y: y * state.scale + state.offsetY };
+    }
+
+    function screenToWorld(x, y) {
+      return { x: (x - state.offsetX) / state.scale, y: (y - state.offsetY) / state.scale };
+    }
+
+    function saveHistory() {
+      const snapshot = JSON.stringify({ nodes: state.nodes, edges: state.edges });
+      state.history = state.history.slice(0, state.historyIndex + 1);
+      state.history.push(snapshot);
+      if (state.history.length > 20) state.history.shift();
+      else state.historyIndex++;
+    }
+
+    function undo() {
+      if (state.historyIndex >= 0) {
+        const snapshot = JSON.parse(state.history[state.historyIndex]);
+        state.nodes = snapshot.nodes;
+        state.edges = snapshot.edges;
+        state.historyIndex--;
+        state.selected.clear();
+        state.dirty = true;
+        updateBadge();
+      }
+    }
+
+    function drawGrid() {
+      const dotSpacing = 24 * state.scale;
+      if (!Number.isFinite(dotSpacing) || dotSpacing <= 0) return;
+      const dotColor = '#1e2535';
+      const startX = state.offsetX % dotSpacing;
+      const startY = state.offsetY % dotSpacing;
+
+      ctx.fillStyle = dotColor;
+      for (let x = startX; x < canvas.width; x += dotSpacing) {
+        for (let y = startY; y < canvas.height; y += dotSpacing) {
+          ctx.beginPath();
+          ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawHexagon(ctx, x, y, size) {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI / 3) * i - Math.PI / 6;
+        const px = x + size * Math.cos(angle);
+        const py = y + size * Math.sin(angle);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function drawCylinder(ctx, x, y, w, h) {
+      const rx = w / 2;
+      const ry = 8;
+      ctx.beginPath();
+      ctx.ellipse(x, y - h / 2 + ry, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - rx, y - h / 2 + ry);
+      ctx.lineTo(x - rx, y + h / 2 - ry);
+      ctx.lineTo(x + rx, y + h / 2 - ry);
+      ctx.lineTo(x + rx, y - h / 2 + ry);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(x, y + h / 2 - ry, rx, ry, 0, 0, Math.PI);
+      ctx.stroke();
+    }
+
+    function drawStack(ctx, x, y, w) {
+      const h = 4;
+      const gap = 6;
+      for (let i = 0; i < 3; i++) {
+        const ly = y + (i - 1) * (h + gap);
+        ctx.beginPath();
+        ctx.roundRect(x - w/2, ly, w, h, 2);
+        ctx.stroke();
+      }
+    }
+
+    function drawDiamond(ctx, x, y, size) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - size);
+      ctx.lineTo(x + size, y);
+      ctx.lineTo(x, y + size);
+      ctx.lineTo(x - size, y);
+      ctx.closePath();
+      ctx.stroke();
+    }
+
+    function drawLightning(ctx, x, y, size) {
+      ctx.beginPath();
+      ctx.moveTo(x + size * 0.3, y - size);
+      ctx.lineTo(x - size * 0.3, y);
+      ctx.lineTo(x + size * 0.1, y);
+      ctx.lineTo(x - size * 0.3, y + size);
+      ctx.lineTo(x + size * 0.3, y);
+      ctx.lineTo(x - size * 0.1, y);
+      ctx.closePath();
+    }
+
+    function drawMonitor(ctx, x, y, size) {
+      const w = size * 1.4;
+      const h = size;
+      ctx.beginPath();
+      ctx.roundRect(x - w/2, y - h/2, w, h, 3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - size * 0.3, y + h/2);
+      ctx.lineTo(x, y + h/2 + size * 0.3);
+      ctx.lineTo(x + size * 0.3, y + h/2);
+      ctx.stroke();
+    }
+
+    function drawCloud(ctx, x, y, size) {
+      const w = size * 1.6;
+      const h = size;
+      ctx.beginPath();
+      ctx.arc(x - w * 0.25, y, h * 0.4, 0, Math.PI * 2);
+      ctx.arc(x + w * 0.1, y - h * 0.1, h * 0.5, 0, Math.PI * 2);
+      ctx.arc(x + w * 0.35, y, h * 0.45, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function drawIcon(ctx, type, x, y, color, size = 10) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      switch (type) {
+        case 'hexagon': drawHexagon(ctx, x, y, size); break;
+        case 'cylinder': drawCylinder(ctx, x, y, size * 1.6, size * 1.4); break;
+        case 'stack': drawStack(ctx, x, y, size * 1.2); break;
+        case 'diamond': drawDiamond(ctx, x, y, size); break;
+        case 'lightning': drawLightning(ctx, x, y, size); break;
+        case 'monitor': drawMonitor(ctx, x, y, size); break;
+        case 'cloud': drawCloud(ctx, x, y, size); break;
+      }
+    }
+
+    function drawNode(node) {
+      const pos = worldToScreen(node.x, node.y);
+      const w = NODE_WIDTH * state.scale;
+      const h = NODE_HEIGHT * state.scale;
+      const isSelected = state.selected.has(node.id);
+      const typeInfo = NODE_TYPES[node.type];
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.5)';
+      ctx.shadowBlur = 8 * state.scale;
+      ctx.shadowOffsetY = 4 * state.scale;
+
+      ctx.fillStyle = '#0d1117';
+      ctx.beginPath();
+      ctx.roundRect(pos.x, pos.y, w, h, 8 * state.scale);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+
+      ctx.strokeStyle = isSelected ? '#ffffff' : typeInfo.color;
+      ctx.lineWidth = (isSelected ? 2.5 : 1.5) * state.scale;
+      ctx.stroke();
+
+      if (isSelected) {
+        ctx.shadowColor = '#ffffff33';
+        ctx.shadowBlur = 12 * state.scale;
+        ctx.stroke();
+      }
+
+      ctx.font = `bold ${13 * state.scale}px "JetBrains Mono"`;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(node.title, pos.x + 12 * state.scale, pos.y + 24 * state.scale);
+
+      ctx.font = `${11 * state.scale}px "JetBrains Mono"`;
+      ctx.fillStyle = '#6b7280';
+      ctx.fillText(node.subtitle, pos.x + 12 * state.scale, pos.y + 42 * state.scale);
+
+      const pk = node.properties ? Object.keys(node.properties).length : 0;
+      if (pk > 0) {
+        ctx.font = `${9 * state.scale}px "JetBrains Mono"`;
+        ctx.fillStyle = '#22c55e';
+        ctx.fillText('props: ' + pk, pos.x + 12 * state.scale, pos.y + 56 * state.scale);
+      }
+
+      const iconX = pos.x + w - 20 * state.scale;
+      const iconY = pos.y + 18 * state.scale;
+      drawIcon(ctx, typeInfo.icon, iconX, iconY, typeInfo.color, 10 * state.scale);
+
+      ctx.restore();
+    }
+
+    function drawPortDots(node) {
+      const pos = worldToScreen(node.x, node.y);
+      const w = NODE_WIDTH * state.scale;
+      const h = NODE_HEIGHT * state.scale;
+      const cx = pos.x + w / 2;
+      const cy = pos.y + h / 2;
+      const portSize = 4 * state.scale;
+
+      const ports = [
+        { x: cx, y: pos.y },
+        { x: cx, y: pos.y + h },
+        { x: pos.x, y: cy },
+        { x: pos.x + w, y: cy }
+      ];
+
+      ctx.fillStyle = '#00d9ff';
+      ports.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, portSize, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function getNodeCenter(node) {
+      return { x: node.x + NODE_WIDTH / 2, y: node.y + NODE_HEIGHT / 2 };
+    }
+
+    function drawEdge(edge) {
+      const sourceNode = state.nodes.find(n => n.id === edge.source);
+      const targetNode = state.nodes.find(n => n.id === edge.target);
+      if (!sourceNode || !targetNode) return;
+
+      const source = worldToScreen(getNodeCenter(sourceNode).x, getNodeCenter(sourceNode).y);
+      const target = worldToScreen(getNodeCenter(targetNode).x, getNodeCenter(targetNode).y);
+
+      const isSelected = state.selected.has(edge.id);
+      const lineColor = isSelected ? '#00d9ff' : '#334155';
+      const labelColor = isSelected ? '#ffffff' : '#6b7280';
+
+      const dx = target.x - source.x;
+      const dy = target.y - source.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const nx = dx / dist;
+      const ny = dy / dist;
+
+      const sourceEdgeX = source.x + nx * (NODE_WIDTH / 2 * state.scale);
+      const sourceEdgeY = source.y + ny * (NODE_HEIGHT / 2 * state.scale);
+      const targetEdgeX = target.x - nx * (NODE_WIDTH / 2 * state.scale);
+      const targetEdgeY = target.y - ny * (NODE_HEIGHT / 2 * state.scale);
+
+      const midX = (sourceEdgeX + targetEdgeX) / 2;
+      const midY = (sourceEdgeY + targetEdgeY) / 2;
+      const perpX = -ny * 40 * state.scale;
+      const perpY = nx * 40 * state.scale;
+      const ctrlX = midX + perpX;
+      const ctrlY = midY + perpY;
+
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 1.5 * state.scale;
+      ctx.beginPath();
+      ctx.moveTo(sourceEdgeX, sourceEdgeY);
+      ctx.quadraticCurveTo(ctrlX, ctrlY, targetEdgeX, targetEdgeY);
+      ctx.stroke();
+
+      const angle = Math.atan2(targetEdgeY - ctrlY, targetEdgeX - ctrlX);
+      const arrowSize = 8 * state.scale;
+      ctx.fillStyle = lineColor;
+      ctx.beginPath();
+      ctx.moveTo(targetEdgeX, targetEdgeY);
+      ctx.lineTo(targetEdgeX - arrowSize * Math.cos(angle - Math.PI / 6), targetEdgeY - arrowSize * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(targetEdgeX - arrowSize * Math.cos(angle + Math.PI / 6), targetEdgeY - arrowSize * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.font = `${10 * state.scale}px "JetBrains Mono"`;
+      const metrics = ctx.measureText(edge.label);
+      const labelW = metrics.width + 8 * state.scale;
+      const labelH = 16 * state.scale;
+      const labelX = midX - labelW / 2;
+      const labelY = midY - labelH / 2;
+
+      ctx.fillStyle = '#0d1117';
+      ctx.beginPath();
+      ctx.roundRect(labelX, labelY, labelW, labelH, 4 * state.scale);
+      ctx.fill();
+
+      ctx.fillStyle = labelColor;
+      ctx.fillText(edge.label, midX - metrics.width / 2, midY + 4 * state.scale);
+    }
+
+    function drawConnectPreview() {
+      if (!state.connectPreview) return;
+      const { startNodeId, endX, endY } = state.connectPreview;
+      const startNode = state.nodes.find(n => n.id === startNodeId);
+      if (!startNode) return;
+      const source = worldToScreen(getNodeCenter(startNode).x, getNodeCenter(startNode).y);
+
+      ctx.strokeStyle = '#00d9ff';
+      ctx.lineWidth = 2 * state.scale;
+      ctx.setLineDash([6 * state.scale, 4 * state.scale]);
+      ctx.beginPath();
+      ctx.moveTo(source.x, source.y);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function draw() {
+      if (!state.dirty) return;
+
+      ctx.fillStyle = '#080b14';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      drawGrid();
+
+      state.edges.forEach(edge => drawEdge(edge));
+      drawConnectPreview();
+
+      state.nodes.forEach(node => drawNode(node));
+
+      if (state.mode === 'connect') {
+        if (state.connectSource) {
+          const node = state.nodes.find(n => n.id === state.connectSource);
+          if (node) drawPortDots(node);
+        }
+        if (state.hoverNode) {
+          const hoverNode = state.nodes.find(n => n.id === state.hoverNode);
+          if (hoverNode) drawPortDots(hoverNode);
+        }
+      }
+
+      state.dirty = false;
+    }
+
+    function hitTestNode(worldX, worldY) {
+      for (let i = state.nodes.length - 1; i >= 0; i--) {
+        const node = state.nodes[i];
+        if (worldX >= node.x && worldX <= node.x + NODE_WIDTH &&
+            worldY >= node.y && worldY <= node.y + NODE_HEIGHT) {
+          return node;
+        }
+      }
+      return null;
+    }
+
+    function hitTestEdge(worldX, worldY) {
+      const screenPt = worldToScreen(worldX, worldY);
+      for (const edge of state.edges) {
+        const sourceNode = state.nodes.find(n => n.id === edge.source);
+        const targetNode = state.nodes.find(n => n.id === edge.target);
+        if (!sourceNode || !targetNode) continue;
+
+        const source = worldToScreen(getNodeCenter(sourceNode).x, getNodeCenter(sourceNode).y);
+        const target = worldToScreen(getNodeCenter(targetNode).x, getNodeCenter(targetNode).y);
+
+        const dx = target.x - source.x;
+        const dy = target.y - source.y;
+        const len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 1e-6) continue;
+        const nx = dx / len;
+        const ny = dy / len;
+
+        const sourceEdgeX = source.x + nx * (NODE_WIDTH / 2 * state.scale);
+        const sourceEdgeY = source.y + ny * (NODE_HEIGHT / 2 * state.scale);
+        const targetEdgeX = target.x - nx * (NODE_WIDTH / 2 * state.scale);
+        const targetEdgeY = target.y - ny * (NODE_HEIGHT / 2 * state.scale);
+
+        const midX = (sourceEdgeX + targetEdgeX) / 2;
+        const midY = (sourceEdgeY + targetEdgeY) / 2;
+        const perpX = -ny * 40 * state.scale;
+        const perpY = nx * 40 * state.scale;
+        const ctrlX = midX + perpX;
+        const ctrlY = midY + perpY;
+
+        const dist = pointToQuadraticBezier(screenPt.x, screenPt.y, sourceEdgeX, sourceEdgeY, ctrlX, ctrlY, targetEdgeX, targetEdgeY);
+        if (dist < 8) return edge;
+      }
+      return null;
+    }
+
+    function pointToQuadraticBezier(px, py, x1, y1, x2, y2, x3, y3) {
+      let minDist = Infinity;
+      for (let t = 0; t <= 1; t += 0.05) {
+        const x = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * x2 + t * t * x3;
+        const y = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * y2 + t * t * y3;
+        const dist = Math.sqrt((px - x) ** 2 + (py - y) ** 2);
+        minDist = Math.min(minDist, dist);
+      }
+      return minDist;
+    }
+
+    function updateBadge() {
+      document.getElementById('badge').textContent = `${state.nodes.length} nodes · ${state.edges.length} edges`;
+    }
+
+    function bringToFront(nodeId) {
+      const idx = state.nodes.findIndex(n => n.id === nodeId);
+      if (idx >= 0 && idx < state.nodes.length - 1) {
+        const node = state.nodes.splice(idx, 1)[0];
+        state.nodes.push(node);
+      }
+    }
+
+    function showEditPopup(node, screenX, screenY) {
+      const popup = document.getElementById('edit-popup');
+      document.getElementById('edit-title').value = node.title;
+      document.getElementById('edit-subtitle').value = node.subtitle;
+      document.getElementById('edit-type').value = node.type;
+      document.getElementById('edit-properties').value = JSON.stringify(node.properties || {}, null, 2);
+      popup.style.display = 'block';
+      popup.style.left = screenX + 'px';
+      popup.style.top = screenY + 'px';
+      state.editingNode = node;
+    }
+
+    function hideEditPopup() {
+      document.getElementById('edit-popup').style.display = 'none';
+      state.editingNode = null;
+    }
+
+    function showConnectPopup(screenX, screenY) {
+      const popup = document.getElementById('connect-popup');
+      document.getElementById('connect-properties').value = '{}';
+      popup.style.display = 'block';
+      popup.style.left = screenX + 'px';
+      popup.style.top = screenY + 'px';
+    }
+
+    function hideConnectPopup() {
+      document.getElementById('connect-popup').style.display = 'none';
+    }
+
+    function fitView() {
+      if (state.nodes.length === 0) return;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      state.nodes.forEach(node => {
+        minX = Math.min(minX, node.x);
+        minY = Math.min(minY, node.y);
+        maxX = Math.max(maxX, node.x + NODE_WIDTH);
+        maxY = Math.max(maxY, node.y + NODE_HEIGHT);
+      });
+      const padding = 60;
+      const contentW = maxX - minX + padding * 2;
+      const contentH = maxY - minY + padding * 2;
+      const scaleX = canvas.width / contentW;
+      const scaleY = canvas.height / contentH;
+      state.scale = Math.min(Math.max(Math.min(scaleX, scaleY), 0.2), 3);
+      state.offsetX = (canvas.width - (maxX + minX + padding * 2) * state.scale) / 2;
+      state.offsetY = (canvas.height - (maxY + minY + padding * 2) * state.scale) / 2;
+      state.dirty = true;
+    }
+
+    function parsePropertiesObject(raw) {
+      const t = (raw || '').trim() || '{}';
+      let o;
+      try { o = JSON.parse(t); } catch (e) { throw new Error('Properties must be valid JSON object'); }
+      if (o === null || typeof o !== 'object' || Array.isArray(o)) throw new Error('Properties must be a JSON object');
+      const keys = Object.keys(o);
+      if (keys.length > 100) throw new Error('At most 100 properties');
+      for (const k of keys) {
+        if (!k.length) throw new Error('Property keys cannot be empty');
+        if (typeof o[k] !== 'string') throw new Error('Property values must be strings: ' + k);
+      }
+      return o;
+    }
+
+    function generateId() {
+      return 'n' + Date.now() + Math.random().toString(36).substr(2, 9);
+    }
+
+    function addNode(type, x, y) {
+      const node = {
+        id: generateId(),
+        type: type,
+        title: 'New ' + type,
+        subtitle: 'edit me',
+        x: x,
+        y: y
+      };
+      saveHistory();
+      state.nodes.push(node);
+      updateBadge();
+      state.dirty = true;
+      return node;
+    }
+
+    function addEdge(sourceId, targetId, label, properties) {
+      const edge = {
+        id: 'e' + Date.now() + Math.random().toString(36).substr(2, 9),
+        source: sourceId,
+        target: targetId,
+        label: label
+      };
+      if (properties && Object.keys(properties).length > 0) edge.properties = properties;
+      saveHistory();
+      state.edges.push(edge);
+      updateBadge();
+      state.dirty = true;
+    }
+
+    function deleteSelected() {
+      if (state.selected.size === 0) return;
+      saveHistory();
+      const selectedArray = Array.from(state.selected);
+      const nodesToDelete = selectedArray.filter(id => state.nodes.find(n => n.id === id));
+      const edgesToDelete = selectedArray.filter(id => state.edges.find(e => e.id === id));
+
+      nodesToDelete.forEach(nodeId => {
+        state.edges = state.edges.filter(e => e.source !== nodeId && e.target !== nodeId);
+      });
+
+      state.nodes = state.nodes.filter(n => !nodesToDelete.includes(n.id));
+      state.edges = state.edges.filter(e => !edgesToDelete.includes(e.id));
+      state.selected.clear();
+      updateBadge();
+      state.dirty = true;
+    }
+
+    function exportPNG() {
+      const tempCanvas = document.createElement('canvas');
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      state.nodes.forEach(node => {
+        minX = Math.min(minX, node.x);
+        minY = Math.min(minY, node.y);
+        maxX = Math.max(maxX, node.x + NODE_WIDTH);
+        maxY = Math.max(maxY, node.y + NODE_HEIGHT);
+      });
+      const padding = 40;
+      const w = Math.max(maxX - minX + padding * 2, 800);
+      const h = Math.max(maxY - minY + padding * 2, 600);
+      tempCanvas.width = w;
+      tempCanvas.height = h;
+      const tempCtx = tempCanvas.getContext('2d');
+
+      tempCtx.fillStyle = '#080b14';
+      tempCtx.fillRect(0, 0, w, h);
+
+      const oldOffsetX = state.offsetX;
+      const oldOffsetY = state.offsetY;
+      const oldScale = state.scale;
+
+      state.offsetX = -minX + padding;
+      state.offsetY = -minY + padding;
+      state.scale = 1;
+
+      state.edges.forEach(edge => {
+        const sourceNode = state.nodes.find(n => n.id === edge.source);
+        const targetNode = state.nodes.find(n => n.id === edge.target);
+        if (!sourceNode || !targetNode) return;
+
+        const source = getNodeCenter(sourceNode);
+        const target = getNodeCenter(targetNode);
+
+        tempCtx.strokeStyle = '#334155';
+        tempCtx.lineWidth = 1.5;
+        tempCtx.beginPath();
+        tempCtx.moveTo(source.x + NODE_WIDTH / 2, source.y + NODE_HEIGHT / 2);
+        tempCtx.lineTo(target.x + NODE_WIDTH / 2, target.y + NODE_HEIGHT / 2);
+        tempCtx.stroke();
+
+        const midX = (source.x + target.x) / 2 + NODE_WIDTH / 2;
+        const midY = (source.y + target.y) / 2 + NODE_HEIGHT / 2;
+        tempCtx.font = '10px "JetBrains Mono"';
+        tempCtx.fillStyle = '#0d1117';
+        const metrics = tempCtx.measureText(edge.label);
+        tempCtx.fillRect(midX - metrics.width / 2 - 4, midY - 8, metrics.width + 8, 16);
+        tempCtx.fillStyle = '#6b7280';
+        tempCtx.fillText(edge.label, midX - metrics.width / 2, midY + 4);
+      });
+
+      state.nodes.forEach(node => {
+        const typeInfo = NODE_TYPES[node.type];
+        tempCtx.fillStyle = '#0d1117';
+        tempCtx.beginPath();
+        tempCtx.roundRect(node.x, node.y, NODE_WIDTH, NODE_HEIGHT, 8);
+        tempCtx.fill();
+        tempCtx.strokeStyle = typeInfo.color;
+        tempCtx.lineWidth = 1.5;
+        tempCtx.stroke();
+
+        tempCtx.font = 'bold 13px "JetBrains Mono"';
+        tempCtx.fillStyle = '#ffffff';
+        tempCtx.fillText(node.title, node.x + 12, node.y + 24);
+
+        tempCtx.font = '11px "JetBrains Mono"';
+        tempCtx.fillStyle = '#6b7280';
+        tempCtx.fillText(node.subtitle, node.x + 12, node.y + 42);
+
+        drawIcon(tempCtx, typeInfo.icon, node.x + NODE_WIDTH - 20, node.y + 18, typeInfo.color, 10);
+      });
+
+      state.offsetX = oldOffsetX;
+      state.offsetY = oldOffsetY;
+      state.scale = oldScale;
+
+      tempCanvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'architecture-diagram.png';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+    }
+
+    let lastMouseX = 0, lastMouseY = 0;
+    let pendingConnectSource = null;
+    let pendingConnectTarget = null;
+
+    canvas.addEventListener('mousedown', e => {
+      const rect = canvas.getBoundingClientRect();
+      const screenX = e.clientX - rect.left;
+      const screenY = e.clientY - rect.top;
+      const world = screenToWorld(screenX, screenY);
+
+      if (e.button === 1 || (e.button === 0 && state.spaceDown)) {
+        state.panning = true;
+        lastMouseX = screenX;
+        lastMouseY = screenY;
+        canvas.style.cursor = 'grabbing';
+        return;
+      }
+
+      if (e.button === 0) {
+        const hitNode = hitTestNode(world.x, world.y);
+
+        if (state.mode === 'connect') {
+          if (hitNode) {
+            if (!state.connectSource) {
+              state.connectSource = hitNode.id;
+            } else if (hitNode.id !== state.connectSource) {
+              pendingConnectSource = state.connectSource;
+              pendingConnectTarget = hitNode.id;
+              showConnectPopup(e.clientX, e.clientY);
+            }
+          } else {
+            // Click on empty canvas - reset connection
+            state.connectSource = null;
+            state.connectPreview = null;
+            state.dirty = true;
+          }
+          return;
+        }
+
+        if (hitNode) {
+          if (!state.selected.has(hitNode.id)) {
+            if (!e.shiftKey) {
+              state.selected.clear();
+            }
+            state.selected.add(hitNode.id);
+          }
+          state.dragging = true;
+          state.draggingNode = hitNode;
+          state.dragOffsetX = world.x - hitNode.x;
+          state.dragOffsetY = world.y - hitNode.y;
+          bringToFront(hitNode.id);
+        } else {
+          const hitEdge = hitTestEdge(world.x, world.y);
+          if (hitEdge) {
+            if (!e.shiftKey) {
+              state.selected.clear();
+            }
+            state.selected.add(hitEdge.id);
+          } else {
+            if (!e.shiftKey) {
+              state.selected.clear();
+            }
+          }
+        }
+        state.dirty = true;
+      }
+    });
+
+    canvas.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      const screenX = e.clientX - rect.left;
+      const screenY = e.clientY - rect.top;
+      const world = screenToWorld(screenX, screenY);
+
+      if (state.panning) {
+        const dx = screenX - lastMouseX;
+        const dy = screenY - lastMouseY;
+        state.offsetX += dx;
+        state.offsetY += dy;
+        lastMouseX = screenX;
+        lastMouseY = screenY;
+        state.dirty = true;
+        return;
+      }
+
+      if (state.dragging && state.draggingNode) {
+        const selectedNodes = state.selected.has(state.draggingNode.id)
+          ? state.nodes.filter(n => state.selected.has(n.id))
+          : [state.draggingNode];
+
+        const dx = world.x - state.draggingNode.x - state.dragOffsetX;
+        const dy = world.y - state.draggingNode.y - state.dragOffsetY;
+
+        selectedNodes.forEach(node => {
+          node.x += dx;
+          node.y += dy;
+        });
+        state.dirty = true;
+        return;
+      }
+
+      if (state.mode === 'connect' && state.connectSource) {
+        state.connectPreview = {
+          startNodeId: state.connectSource,
+          endX: screenX,
+          endY: screenY
+        };
+        state.dirty = true;
+      }
+
+      // Update hover node for connect mode
+      const hitNodeHover = hitTestNode(world.x, world.y);
+      if (state.mode === 'connect' && hitNodeHover) {
+        state.hoverNode = hitNodeHover.id;
+      } else {
+        state.hoverNode = null;
+      }
+    });
+
+    canvas.addEventListener('mouseup', e => {
+      if (state.panning) {
+        state.panning = false;
+        canvas.style.cursor = 'default';
+      }
+      if (state.dragging) {
+        state.dragging = false;
+        if (state.draggingNode) {
+          saveHistory();
+        }
+        state.draggingNode = null;
+      }
+    });
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+      const newScale = Math.min(Math.max(state.scale * zoomFactor, 0.2), 3);
+
+      const worldBefore = screenToWorld(mouseX, mouseY);
+      state.offsetX = mouseX - worldBefore.x * newScale;
+      state.offsetY = mouseY - worldBefore.y * newScale;
+      state.scale = newScale;
+
+      state.dirty = true;
+    }, { passive: false });
+
+    canvas.addEventListener('dblclick', e => {
+      const rect = canvas.getBoundingClientRect();
+      const screenX = e.clientX - rect.left;
+      const screenY = e.clientY - rect.top;
+      const world = screenToWorld(screenX, screenY);
+
+      const hitNode = hitTestNode(world.x, world.y);
+      if (hitNode) {
+        showEditPopup(hitNode, e.clientX, e.clientY);
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        state.spaceDown = true;
+        canvas.style.cursor = 'grab';
+      }
+      if (e.code === 'Delete' || e.code === 'Backspace') {
+        deleteSelected();
+      }
+      if (e.code === 'Escape') {
+        state.selected.clear();
+        state.connectSource = null;
+        state.connectPreview = null;
+        hideEditPopup();
+        hideConnectPopup();
+        state.dirty = true;
+      }
+      if (e.ctrlKey && e.code === 'KeyZ') {
+        e.preventDefault();
+        undo();
+      }
+      if (e.ctrlKey && e.code === 'KeyA') {
+        e.preventDefault();
+        state.nodes.forEach(n => state.selected.add(n.id));
+        state.dirty = true;
+      }
+      if (e.code === 'KeyF') {
+        fitView();
+      }
+    });
+
+    document.addEventListener('keyup', e => {
+      if (e.code === 'Space') {
+        state.spaceDown = false;
+        canvas.style.cursor = 'default';
+      }
+    });
+
+    document.getElementById('btn-select').addEventListener('click', () => {
+      state.mode = 'select';
+      document.getElementById('btn-select').classList.add('active');
+      document.getElementById('btn-connect').classList.remove('active');
+      state.connectSource = null;
+      state.connectPreview = null;
+      state.dirty = true;
+    });
+
+    document.getElementById('btn-connect').addEventListener('click', () => {
+      state.mode = 'connect';
+      document.getElementById('btn-connect').classList.add('active');
+      document.getElementById('btn-select').classList.remove('active');
+    });
+
+    document.getElementById('btn-add-node').addEventListener('click', e => {
+      document.getElementById('node-type-dropdown').style.display = 'block';
+    });
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#btn-add-node') && !e.target.closest('#node-type-dropdown')) {
+        document.getElementById('node-type-dropdown').style.display = 'none';
+      }
+    });
+
+    document.querySelectorAll('.dropdown-item[data-type]').forEach(item => {
+      item.addEventListener('click', () => {
+        const type = item.dataset.type;
+        const world = screenToWorld(canvas.width / 2, canvas.height / 2);
+        const node = addNode(type, world.x - NODE_WIDTH / 2, world.y - NODE_HEIGHT / 2);
+        document.getElementById('node-type-dropdown').style.display = 'none';
+        showEditPopup(node, canvas.width / 2, canvas.height / 2);
+      });
+    });
+
+    document.getElementById('edit-save').addEventListener('click', () => {
+      if (state.editingNode) {
+        let props;
+        try {
+          props = parsePropertiesObject(document.getElementById('edit-properties').value);
+        } catch (err) {
+          alert(err.message);
+          return;
+        }
+        saveHistory();
+        state.editingNode.title = document.getElementById('edit-title').value;
+        state.editingNode.subtitle = document.getElementById('edit-subtitle').value;
+        state.editingNode.type = document.getElementById('edit-type').value;
+        if (Object.keys(props).length > 0) state.editingNode.properties = props;
+        else delete state.editingNode.properties;
+        hideEditPopup();
+        state.dirty = true;
+      }
+    });
+
+    document.getElementById('edit-delete').addEventListener('click', () => {
+      if (state.editingNode) {
+        saveHistory();
+        const nodeId = state.editingNode.id;
+        state.edges = state.edges.filter(e => e.source !== nodeId && e.target !== nodeId);
+        state.nodes = state.nodes.filter(n => n.id !== nodeId);
+        state.selected.delete(nodeId);
+        hideEditPopup();
+        updateBadge();
+        state.dirty = true;
+      }
+    });
+
+    document.getElementById('edit-cancel').addEventListener('click', hideEditPopup);
+
+    document.getElementById('connect-confirm').addEventListener('click', () => {
+      if (pendingConnectSource && pendingConnectTarget) {
+        const label = document.getElementById('connect-label').value;
+        let edgeProps;
+        try {
+          edgeProps = parsePropertiesObject(document.getElementById('connect-properties').value);
+        } catch (err) {
+          alert(err.message);
+          return;
+        }
+        addEdge(pendingConnectSource, pendingConnectTarget, label, edgeProps);
+      }
+      pendingConnectSource = null;
+      pendingConnectTarget = null;
+      state.connectSource = null;
+      state.connectPreview = null;
+      hideConnectPopup();
+      state.dirty = true;
+    });
+
+    document.getElementById('connect-cancel').addEventListener('click', () => {
+      pendingConnectSource = null;
+      pendingConnectTarget = null;
+      state.connectSource = null;
+      state.connectPreview = null;
+      hideConnectPopup();
+      state.dirty = true;
+    });
+
+    document.getElementById('btn-export').addEventListener('click', exportPNG);
+    document.getElementById('btn-fit').addEventListener('click', fitView);
+
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      document.getElementById('clear-modal').style.display = 'flex';
+    });
+
+    document.getElementById('clear-confirm').addEventListener('click', () => {
+      saveHistory();
+      state.nodes = [];
+      state.edges = [];
+      state.selected.clear();
+      updateBadge();
+      document.getElementById('clear-modal').style.display = 'none';
+      state.dirty = true;
+    });
+
+    document.getElementById('clear-cancel').addEventListener('click', () => {
+      document.getElementById('clear-modal').style.display = 'none';
+    });
+
+    function initDiagram() {
+      const nodes = [
+        { id: 'client', type: 'CLIENT', title: 'Web Client', subtitle: 'React SPA', x: 120, y: 200, properties: { region: 'eu', criticality: 'high' } },
+        { id: 'gateway', type: 'GATEWAY', title: 'API Gateway', subtitle: 'KrakenD', x: 380, y: 200 },
+        { id: 'auth', type: 'SERVICE', title: 'Auth Service', subtitle: 'Kotlin / JWT', x: 640, y: 100 },
+        { id: 'api', type: 'SERVICE', title: 'Core API', subtitle: 'Kotlin / Ktor', x: 640, y: 300 },
+        { id: 'queue', type: 'QUEUE', title: 'Event Bus', subtitle: 'RabbitMQ', x: 900, y: 200 },
+        { id: 'worker', type: 'SERVICE', title: 'Worker Service', subtitle: 'Kotlin Coroutines', x: 1160, y: 200 },
+        { id: 'db_main', type: 'DATABASE', title: 'Main DB', subtitle: 'PostgreSQL', x: 640, y: 500 },
+        { id: 'db_cache', type: 'CACHE', title: 'Cache', subtitle: 'Redis', x: 900, y: 400 },
+        { id: 'external', type: 'EXTERNAL', title: 'External document API', subtitle: 'example.com document service', x: 1160, y: 380 },
+        { id: 'storage', type: 'DATABASE', title: 'Object Storage', subtitle: 'S3-compatible', x: 900, y: 560 }
+      ];
+      state.nodes = nodes;
+
+      const edges = [
+        { source: 'client', target: 'gateway', label: 'HTTPS', properties: { protocol: 'TLS1.3' } },
+        { source: 'gateway', target: 'auth', label: 'gRPC' },
+        { source: 'gateway', target: 'api', label: 'REST' },
+        { source: 'api', target: 'queue', label: 'publish' },
+        { source: 'api', target: 'db_main', label: 'SQL' },
+        { source: 'api', target: 'db_cache', label: 'GET/SET' },
+        { source: 'queue', target: 'worker', label: 'consume' },
+        { source: 'worker', target: 'external', label: 'HTTP' },
+        { source: 'worker', target: 'storage', label: 'PUT' },
+        { source: 'auth', target: 'db_main', label: 'SQL' }
+      ];
+      state.edges = edges;
+
+      updateBadge();
+      fitView();
+    }
+
+    function loop() {
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    initDiagram();
+    loop();
+  </script>
+
+</body></html>

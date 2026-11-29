@@ -1,0 +1,59 @@
+{
+  "name": "linked-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "packageManager": "bun@1.4.4",
+  "engines": {
+    "bun": ">=1.4.4",
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && bun ./scripts/bundle-headless.mjs && bun ./scripts/bundle-collab.mjs",
+    "start": "bun apps/workspace/src/main.ts",
+    "stack:up": "bun scripts/stack-up.ts",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down",
+    "collab:test:persona": "bun scripts/collab-persona-proxy.ts",
+    "collab:test:architect": "bun scripts/collab-persona-proxy.ts --port 6181 --id architect-alice --role architect --type human",
+    "collab:test:maintainer": "bun scripts/collab-persona-proxy.ts --port 6182 --id maintainer-bob --role maintainer --type human",
+    "collab:test:viewer": "bun scripts/collab-persona-proxy.ts --port 6183 --id viewer-eve --role viewer --type human",
+    "check:boundaries": "bun scripts/check-boundaries.ts",
+    "test": "bunx vitest run",
+    "verify": "bun run check:boundaries && bun run build && bun run test && bun run render:fixture",
+    "validate:archjson": "bun packages/arch-cli/src/cli.ts validate:archjson",
+    "agent:diagram": "bun packages/arch-cli/src/cli.ts agent:diagram",
+    "render:fixture": "bun packages/arch-cli/src/cli.ts render:fixture",
+    "export:markdown": "bun packages/arch-cli/src/cli.ts export:markdown",
+    "export:diagram-doc": "bun packages/arch-cli/src/cli.ts export:diagram-doc",
+    "import:compose": "bun packages/arch-cli/src/cli.ts import:compose",
+    "cli": "bun packages/arch-cli/src/cli.ts",
+    "mess-arch": "bun packages/arch-cli/src/cli.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^3.0.58",
+    "@napi-rs/canvas": "^0.1.99",
+    "ai": "^6.0.174",
+    "lib0": "0.2.117",
+    "ws": "^8.18.1",
+    "y-leveldb": "^0.2.0",
+    "y-protocols": "1.0.7",
+    "y-websocket": "1.5.0",
+    "yjs": "^13.6.27",
+    "zod": "^3.24.3"
+  },
+  "overrides": {
+    "yjs": "13.6.30"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.16",
+    "@types/node": "^22.14.1",
+    "@types/ws": "^8.18.1",
+    "esbuild": "^0.25.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "name": "demo",
+  "elements": [
+    {
+      "id": "api",
+      "type": "SERVICE",
+      "name": "Core API",
+      "description": "Kotlin / Ktor"
+    },
+    {
+      "id": "db_main",
+      "type": "DATABASE",
+      "name": "Main DB",
+      "description": "PostgreSQL"
+    }
+  ],
+  "relations": [
+    {
+      "id": "e_import_0_api_db_main",
+      "type": "SERVING",
+      "source": "api",
+      "target": "db_main",
+      "label": "SQL"
+    }
+  ],
+  "views": [
+    {
+      "id": "default",
+      "name": "Default",
+      "viewNodes": [
+        {
+          "elementId": "api",
+          "x": 640,
+          "y": 300
+        },
+        {
+          "elementId": "db_main",
+          "x": 640,
+          "y": 500
+        }
+      ],
+      "viewEdges": [
+        {
+          "relationId": "e_import_0_api_db_main"
+        }
+      ]
+    }
+  ]
+}

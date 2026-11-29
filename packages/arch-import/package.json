@@ -1,0 +1,15 @@
+{
+  "name": "@linked-workspace/arch-import",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@linked-workspace/arch-core": "workspace:*",
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@linked-workspace/arch-render": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

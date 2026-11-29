@@ -1,0 +1,12 @@
+linked-workspace from mess.systems
+Copyright (c) 2026 mess.systems
+
+This product is licensed under the GNU Affero General Public License, version 3 only.
+See LICENSE. Documentation, ADRs and example models are licensed under CC BY 4.0.
+See LICENSE-docs.
+
+This product is not affiliated with The Open Group, the Archi modelling toolkit,
+or Arch Linux. "ArchiMate" is a registered trademark of The Open Group and is
+used here only as an adjective to describe a style of model. The type catalog
+shipped in metamodel/ is an example list of type names and layers, not the
+ArchiMate specification, and not specification text.

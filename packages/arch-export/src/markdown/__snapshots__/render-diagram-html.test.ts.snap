@@ -1,0 +1,125 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`renderDiagramSemanticHtml > matches snapshot for a small diagram with properties 1`] = `
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Test diagram</title>
+</head>
+<body>
+<main aria-labelledby="diagram-title">
+  <h1 id="diagram-title">Test diagram</h1>
+  <p>This document describes 2 node(s) and 1 connection(s).</p>
+
+  <h2>Nodes</h2>
+<section data-node-id="a" role="region" aria-label="Node Alpha &amp; Co">
+  <h3>Alpha &amp; Co</h3>
+  <dl>
+    <dt>id</dt><dd><code>a</code></dd>
+    <dt>type</dt><dd><code>SERVICE</code></dd>
+    <dt>subtitle</dt><dd>Test &lt;service&gt;</dd>
+    <dt>position</dt><dd>world x=0, y=0</dd>
+  </dl>
+  <h4>Properties</h4>
+  <dl>
+    <dt>owner</dt>
+    <dd>team-a</dd>
+    <dt>tier</dt>
+    <dd>1</dd>
+  </dl>
+</section>
+
+<section data-node-id="b" role="region" aria-label="Node Beta DB">
+  <h3>Beta DB</h3>
+  <dl>
+    <dt>id</dt><dd><code>b</code></dd>
+    <dt>type</dt><dd><code>DATABASE</code></dd>
+    <dt>subtitle</dt><dd>store</dd>
+    <dt>position</dt><dd>world x=200, y=0</dd>
+  </dl>
+</section>
+
+  <h2 id="connections">Connections</h2>
+  <ul>
+  <li>
+    <p><strong>Connection:</strong> Alpha &amp; Co → Beta DB (<code>SQL</code>)</p>
+    <dl>
+      <dt>edge id</dt><dd><code>e1</code></dd>
+      <dt>source id</dt><dd><code>a</code></dd>
+      <dt>target id</dt><dd><code>b</code></dd>
+    </dl>
+    <h4>Edge properties</h4>
+    <dl>
+      <dt>encrypted</dt>
+      <dd>true</dd>
+    </dl>
+  </li>
+  </ul>
+</main>
+</body>
+</html>
+"
+`;
+
+exports[`renderDiagramSemanticHtml matches snapshot for a small diagram with properties 1`] = `
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Test diagram</title>
+</head>
+<body>
+<main aria-labelledby="diagram-title">
+  <h1 id="diagram-title">Test diagram</h1>
+  <p>This document describes 2 node(s) and 1 connection(s).</p>
+
+  <h2>Nodes</h2>
+<section data-node-id="a" role="region" aria-label="Node Alpha &amp; Co">
+  <h3>Alpha &amp; Co</h3>
+  <dl>
+    <dt>id</dt><dd><code>a</code></dd>
+    <dt>type</dt><dd><code>SERVICE</code></dd>
+    <dt>subtitle</dt><dd>Test &lt;service&gt;</dd>
+    <dt>position</dt><dd>world x=0, y=0</dd>
+  </dl>
+  <h4>Properties</h4>
+  <dl>
+    <dt>owner</dt>
+    <dd>team-a</dd>
+    <dt>tier</dt>
+    <dd>1</dd>
+  </dl>
+</section>
+
+<section data-node-id="b" role="region" aria-label="Node Beta DB">
+  <h3>Beta DB</h3>
+  <dl>
+    <dt>id</dt><dd><code>b</code></dd>
+    <dt>type</dt><dd><code>DATABASE</code></dd>
+    <dt>subtitle</dt><dd>store</dd>
+    <dt>position</dt><dd>world x=200, y=0</dd>
+  </dl>
+</section>
+
+  <h2 id="connections">Connections</h2>
+  <ul>
+  <li>
+    <p><strong>Connection:</strong> Alpha &amp; Co → Beta DB (<code>SQL</code>)</p>
+    <dl>
+      <dt>edge id</dt><dd><code>e1</code></dd>
+      <dt>source id</dt><dd><code>a</code></dd>
+      <dt>target id</dt><dd><code>b</code></dd>
+    </dl>
+    <h4>Edge properties</h4>
+    <dl>
+      <dt>encrypted</dt>
+      <dd>true</dd>
+    </dl>
+  </li>
+  </ul>
+</main>
+</body>
+</html>
+"
+`;

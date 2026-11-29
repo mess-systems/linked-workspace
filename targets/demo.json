@@ -1,0 +1,9 @@
+{
+  "name": "demo",
+  "description": "Fictional mess.systems demo workspace shipped with the product",
+  "projectRoot": "tools/fixtures/workspace",
+  "archjsonDir": "archjson",
+  "pagesDir": "pages",
+  "outDir": "views",
+  "defaultView": "default"
+}

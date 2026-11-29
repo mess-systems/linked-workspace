@@ -1,0 +1,235 @@
+{
+  "version": 2,
+  "name": "sample",
+  "elements": [
+    {
+      "id": "client",
+      "type": "CLIENT",
+      "name": "Web Client",
+      "description": "React SPA",
+      "properties": {
+        "region": "eu",
+        "criticality": "high"
+      }
+    },
+    {
+      "id": "gateway",
+      "type": "GATEWAY",
+      "name": "API Gateway",
+      "description": "API gateway"
+    },
+    {
+      "id": "auth",
+      "type": "SERVICE",
+      "name": "Auth Service",
+      "description": "Kotlin / JWT"
+    },
+    {
+      "id": "api",
+      "type": "SERVICE",
+      "name": "Core API",
+      "description": "Kotlin / Ktor"
+    },
+    {
+      "id": "queue",
+      "type": "QUEUE",
+      "name": "Event Bus",
+      "description": "RabbitMQ"
+    },
+    {
+      "id": "worker",
+      "type": "SERVICE",
+      "name": "Worker Service",
+      "description": "Kotlin Coroutines"
+    },
+    {
+      "id": "db_main",
+      "type": "DATABASE",
+      "name": "Main DB",
+      "description": "PostgreSQL"
+    },
+    {
+      "id": "db_cache",
+      "type": "CACHE",
+      "name": "Cache",
+      "description": "Redis"
+    },
+    {
+      "id": "external",
+      "type": "EXTERNAL",
+      "name": "External document API",
+      "description": "example.com document service"
+    },
+    {
+      "id": "storage",
+      "type": "DATABASE",
+      "name": "Object Storage",
+      "description": "S3-compatible"
+    }
+  ],
+  "relations": [
+    {
+      "id": "e1",
+      "type": "SERVING",
+      "source": "client",
+      "target": "gateway",
+      "label": "HTTPS",
+      "properties": {
+        "protocol": "TLS1.3"
+      }
+    },
+    {
+      "id": "e2",
+      "type": "SERVING",
+      "source": "gateway",
+      "target": "auth",
+      "label": "gRPC"
+    },
+    {
+      "id": "e3",
+      "type": "SERVING",
+      "source": "gateway",
+      "target": "api",
+      "label": "REST"
+    },
+    {
+      "id": "e4",
+      "type": "SERVING",
+      "source": "api",
+      "target": "queue",
+      "label": "publish"
+    },
+    {
+      "id": "e5",
+      "type": "SERVING",
+      "source": "api",
+      "target": "db_main",
+      "label": "SQL"
+    },
+    {
+      "id": "e6",
+      "type": "SERVING",
+      "source": "api",
+      "target": "db_cache",
+      "label": "GET/SET"
+    },
+    {
+      "id": "e7",
+      "type": "SERVING",
+      "source": "queue",
+      "target": "worker",
+      "label": "consume"
+    },
+    {
+      "id": "e8",
+      "type": "SERVING",
+      "source": "worker",
+      "target": "external",
+      "label": "HTTP"
+    },
+    {
+      "id": "e9",
+      "type": "SERVING",
+      "source": "worker",
+      "target": "storage",
+      "label": "PUT"
+    },
+    {
+      "id": "e10",
+      "type": "SERVING",
+      "source": "auth",
+      "target": "db_main",
+      "label": "SQL"
+    }
+  ],
+  "views": [
+    {
+      "id": "default",
+      "name": "Default",
+      "viewNodes": [
+        {
+          "elementId": "client",
+          "x": 120,
+          "y": 200
+        },
+        {
+          "elementId": "gateway",
+          "x": 380,
+          "y": 200
+        },
+        {
+          "elementId": "auth",
+          "x": 640,
+          "y": 100
+        },
+        {
+          "elementId": "api",
+          "x": 640,
+          "y": 300
+        },
+        {
+          "elementId": "queue",
+          "x": 900,
+          "y": 200
+        },
+        {
+          "elementId": "worker",
+          "x": 1160,
+          "y": 200
+        },
+        {
+          "elementId": "db_main",
+          "x": 640,
+          "y": 500
+        },
+        {
+          "elementId": "db_cache",
+          "x": 900,
+          "y": 400
+        },
+        {
+          "elementId": "external",
+          "x": 1160,
+          "y": 380
+        },
+        {
+          "elementId": "storage",
+          "x": 900,
+          "y": 560
+        }
+      ],
+      "viewEdges": [
+        {
+          "relationId": "e1"
+        },
+        {
+          "relationId": "e2"
+        },
+        {
+          "relationId": "e3"
+        },
+        {
+          "relationId": "e4"
+        },
+        {
+          "relationId": "e5"
+        },
+        {
+          "relationId": "e6"
+        },
+        {
+          "relationId": "e7"
+        },
+        {
+          "relationId": "e8"
+        },
+        {
+          "relationId": "e9"
+        },
+        {
+          "relationId": "e10"
+        }
+      ]
+    }
+  ]
+}

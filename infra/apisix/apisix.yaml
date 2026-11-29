@@ -1,0 +1,37 @@
+# Standalone routes for optional gateway overlay (docker-compose.gateway.yml).
+# Upstream is the unified workspace on arch:8080.
+# Browser WebSocket URL: ws(s)://<apisix-host>/ws/<room>
+
+routes:
+  - name: workspace-yjs-ws
+    uri: /ws/*
+    priority: 100
+    enable_websocket: true
+    upstream:
+      nodes:
+        "arch:8080": 1
+      type: roundrobin
+
+  - name: workspace-agent-http
+    uri: /api/agent/diagram
+    priority: 50
+    methods:
+      - POST
+      - OPTIONS
+    upstream:
+      nodes:
+        "arch:8080": 1
+      type: roundrobin
+      timeout:
+        connect: 600
+        send: 600
+        read: 600
+
+  - name: workspace-http
+    uri: /*
+    priority: 10
+    upstream:
+      nodes:
+        "arch:8080": 1
+      type: roundrobin
+#END

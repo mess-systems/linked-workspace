@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { mkdir, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DEFAULT_VIEW_ID } from '@linked-workspace/arch-core';
+import { renderArchJsonFileToPngBuffer } from '@linked-workspace/arch-render';
+import { extractTarget, resolveTargetInput, resolveTargetOut, type ResolvedTarget } from '../target.js';
+
+const headlessDir = dirname(fileURLToPath(import.meta.url));
+const repoRoot = join(headlessDir, '../../../..');
+const defaultFixturePath = join(repoRoot, 'tools/fixtures/arch-diagram/sample.archjson');
+const defaultOutPath = join(repoRoot, 'tools/out/render-fixture/fixture.png');
+
+const USAGE =
+  'Usage: bun packages/arch-cli/src/commands/render-fixture.ts [--target <name>] [--input <file.archjson>] [--out <file.png>] [--view <viewId>] [--time-layer <id|base>] [--skip-time-layer <id> ...]';
+
+function parseHeadlessArgs(argv: string[], target?: ResolvedTarget): {
+  input: string;
+  out: string;
+  viewId: string;
+  timeLayerId?: 'base' | string;
+  skipTimeLayerIds?: Set<string>;
+} {
+  let input = defaultFixturePath;
+  let out: string | undefined;
+  let viewId = target?.defaultView ?? DEFAULT_VIEW_ID;
+  let timeLayerId: 'base' | string | undefined;
+  const skipTimeLayerIds = new Set<string>();
+  const missing = (flag: string) => new Error(`Missing value for ${flag}. ${USAGE}`);
+
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--input') {
+      const v = argv[i + 1];
+      if (!v || v.startsWith('--') || v === '-') {
+        throw missing('--input');
+      }
+      input = resolveTargetInput(argv[++i]!, target);
+      continue;
+    }
+    if (a === '--out') {
+      const v = argv[i + 1];
+      if (!v || v.startsWith('--') || v === '-') {
+        throw missing('--out');
+      }
+      out = resolveTargetOut(argv[++i]!, target);
+      continue;
+    }
+    if (a === '--view') {
+      const v = argv[i + 1];
+      if (!v || v.startsWith('--') || v === '-') {
+        throw missing('--view');
+      }
+      viewId = argv[++i]!;
+      continue;
+    }
+    if (a === '--time-layer') {
+      const v = argv[i + 1];
+      if (!v || v.startsWith('--') || v === '-') {
+        throw missing('--time-layer');
+      }
+      timeLayerId = argv[++i]!;
+      continue;
+    }
+    if (a === '--skip-time-layer') {
+      const v = argv[i + 1];
+      if (!v || v.startsWith('--') || v === '-') {
+        throw missing('--skip-time-layer');
+      }
+      skipTimeLayerIds.add(argv[++i]!);
+      continue;
+    }
+    if (a.startsWith('-')) {
+      throw new Error(`Unknown flag: ${a}. ${USAGE}`);
+    }
+    throw new Error(`Unexpected argument: ${a}. ${USAGE}`);
+  }
+
+  const resolvedOut =
+    out ??
+    (target
+      ? join(target.outDir, `${basename(input, extname(input))}.png`)
+      : defaultOutPath);
+
+  return {
+    input,
+    out: resolvedOut,
+    viewId,
+    timeLayerId,
+    skipTimeLayerIds: skipTimeLayerIds.size > 0 ? skipTimeLayerIds : undefined,
+  };
+}
+
+async function main(): Promise<void> {
+  const { target, rest } = extractTarget(process.argv.slice(2));
+  const { input, out, viewId, timeLayerId, skipTimeLayerIds } = parseHeadlessArgs(rest, target);
+  const buf = await renderArchJsonFileToPngBuffer(input, {
+    viewId,
+    timeLayerId,
+    skipTimeLayerIds,
+  });
+  await mkdir(dirname(out), { recursive: true });
+  await writeFile(out, buf);
+  console.log('wrote', out);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

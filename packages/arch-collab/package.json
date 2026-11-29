@@ -1,0 +1,12 @@
+{
+  "name": "@linked-workspace/arch-collab",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@linked-workspace/arch-core": "workspace:*",
+    "@linked-workspace/arch-render": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

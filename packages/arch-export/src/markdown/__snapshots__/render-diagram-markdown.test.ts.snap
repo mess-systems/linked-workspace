@@ -1,0 +1,63 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`renderDiagramMarkdown > matches snapshot for a small diagram with properties 1`] = `
+"# Test diagram
+
+This document describes 2 node(s) and 1 connection(s).
+
+## Nodes
+
+### Alpha & Co
+- **id:** \`a\`
+- **type:** \`SERVICE\`
+- **subtitle:** Test <service>
+- **position:** world x=0, y=0
+- **Properties**
+  - **owner:** team-a
+  - **tier:** 1
+### Beta DB
+- **id:** \`b\`
+- **type:** \`DATABASE\`
+- **subtitle:** store
+- **position:** world x=200, y=0
+## Connections
+
+- **Connection:** Alpha & Co → Beta DB (\`SQL\`)
+  - **edge id:** \`e1\`
+  - **source id:** \`a\`
+  - **target id:** \`b\`
+  - **Edge properties**
+    - **encrypted:** true
+"
+`;
+
+exports[`renderDiagramMarkdown matches snapshot for a small diagram with properties 1`] = `
+"# Test diagram
+
+This document describes 2 node(s) and 1 connection(s).
+
+## Nodes
+
+### Alpha & Co
+- **id:** \`a\`
+- **type:** \`SERVICE\`
+- **subtitle:** Test <service>
+- **position:** world x=0, y=0
+- **Properties**
+  - **owner:** team-a
+  - **tier:** 1
+### Beta DB
+- **id:** \`b\`
+- **type:** \`DATABASE\`
+- **subtitle:** store
+- **position:** world x=200, y=0
+## Connections
+
+- **Connection:** Alpha & Co → Beta DB (\`SQL\`)
+  - **edge id:** \`e1\`
+  - **source id:** \`a\`
+  - **target id:** \`b\`
+  - **Edge properties**
+    - **encrypted:** true
+"
+`;

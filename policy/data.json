@@ -1,0 +1,24 @@
+{
+  "roles": {
+    "architect": {
+      "canWriteToBe": true,
+      "canReadSensitiveProperties": true
+    },
+    "maintainer": {
+      "canWriteToBe": true,
+      "canReadSensitiveProperties": true
+    },
+    "agent": {
+      "canWriteToBe": true,
+      "canReadSensitiveProperties": true
+    },
+    "admin": {
+      "canWriteToBe": true,
+      "canReadSensitiveProperties": true
+    },
+    "viewer": {
+      "canWriteToBe": false,
+      "canReadSensitiveProperties": false
+    }
+  }
+}

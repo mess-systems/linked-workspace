@@ -1,0 +1,280 @@
+{
+  "version": 2,
+  "name": "mess-systems",
+  "elements": [
+    {
+      "id": "company",
+      "type": "BUSINESS_ACTOR",
+      "name": "mess.systems",
+      "description": "Fictional company that builds and publishes open tools."
+    },
+    {
+      "id": "product_team",
+      "type": "BUSINESS_ROLE",
+      "name": "Product team",
+      "description": "People who change the model and review agent proposals."
+    },
+    {
+      "id": "review_change",
+      "type": "BUSINESS_PROCESS",
+      "name": "Review a change",
+      "description": "A person applies a proposed change to the model after review."
+    },
+    {
+      "id": "workspace_app",
+      "type": "APPLICATION_COMPONENT",
+      "name": "arch workspace",
+      "description": "Collaborative canvas, model and wiki in one application."
+    },
+    {
+      "id": "wiki",
+      "type": "APPLICATION_COMPONENT",
+      "name": "Architecture wiki",
+      "description": "Markdown pages that link to model elements and views."
+    },
+    {
+      "id": "catalog",
+      "type": "APPLICATION_SERVICE",
+      "name": "Project catalogue",
+      "description": "Public list of mess.systems projects at mess.systems."
+    },
+    {
+      "id": "model_files",
+      "type": "DATA_OBJECT",
+      "name": "Architecture model",
+      "description": "Elements, relations and views stored as .archjson files."
+    },
+    {
+      "id": "git_host",
+      "type": "SYSTEM_SOFTWARE",
+      "name": "Git hosting",
+      "description": "Stores the model files and wiki pages, with review in pull requests."
+    },
+    {
+      "id": "ci_runner",
+      "type": "NODE",
+      "name": "CI runner",
+      "description": "Validates the model and renders views on every change."
+    },
+    {
+      "id": "container_host",
+      "type": "NODE",
+      "name": "Container host",
+      "description": "Runs a self-hosted instance of the workspace when one is needed."
+    }
+  ],
+  "relations": [
+    {
+      "id": "r1",
+      "type": "ASSIGNMENT",
+      "source": "product_team",
+      "target": "company",
+      "label": "belongs to"
+    },
+    {
+      "id": "r2",
+      "type": "ASSIGNMENT",
+      "source": "product_team",
+      "target": "review_change",
+      "label": "performs"
+    },
+    {
+      "id": "r3",
+      "type": "SERVING",
+      "source": "workspace_app",
+      "target": "review_change",
+      "label": "supports"
+    },
+    {
+      "id": "r4",
+      "type": "COMPOSITION",
+      "source": "workspace_app",
+      "target": "wiki",
+      "label": "includes"
+    },
+    {
+      "id": "r5",
+      "type": "ACCESS",
+      "source": "workspace_app",
+      "target": "model_files",
+      "label": "reads and writes"
+    },
+    {
+      "id": "r6",
+      "type": "REALIZATION",
+      "source": "workspace_app",
+      "target": "catalog",
+      "label": "described in"
+    },
+    {
+      "id": "r7",
+      "type": "ACCESS",
+      "source": "git_host",
+      "target": "model_files",
+      "label": "stores"
+    },
+    {
+      "id": "r8",
+      "type": "SERVING",
+      "source": "ci_runner",
+      "target": "git_host",
+      "label": "checks"
+    },
+    {
+      "id": "r9",
+      "type": "ASSIGNMENT",
+      "source": "container_host",
+      "target": "workspace_app",
+      "label": "runs"
+    },
+    {
+      "id": "r10",
+      "type": "FLOW",
+      "source": "wiki",
+      "target": "model_files",
+      "label": "links to"
+    }
+  ],
+  "views": [
+    {
+      "id": "default",
+      "name": "Default",
+      "edgeRouting": "orthogonal",
+      "viewNodes": [
+        {
+          "elementId": "company",
+          "x": 80,
+          "y": 40
+        },
+        {
+          "elementId": "product_team",
+          "x": 80,
+          "y": 180
+        },
+        {
+          "elementId": "review_change",
+          "x": 80,
+          "y": 320
+        },
+        {
+          "elementId": "workspace_app",
+          "x": 420,
+          "y": 160
+        },
+        {
+          "elementId": "wiki",
+          "x": 420,
+          "y": 320
+        },
+        {
+          "elementId": "catalog",
+          "x": 420,
+          "y": 40
+        },
+        {
+          "elementId": "model_files",
+          "x": 760,
+          "y": 160
+        },
+        {
+          "elementId": "git_host",
+          "x": 760,
+          "y": 320
+        },
+        {
+          "elementId": "ci_runner",
+          "x": 1100,
+          "y": 320
+        },
+        {
+          "elementId": "container_host",
+          "x": 1100,
+          "y": 160
+        }
+      ],
+      "viewEdges": [
+        {
+          "relationId": "r1"
+        },
+        {
+          "relationId": "r2"
+        },
+        {
+          "relationId": "r3"
+        },
+        {
+          "relationId": "r4"
+        },
+        {
+          "relationId": "r5"
+        },
+        {
+          "relationId": "r6"
+        },
+        {
+          "relationId": "r7"
+        },
+        {
+          "relationId": "r8"
+        },
+        {
+          "relationId": "r9"
+        },
+        {
+          "relationId": "r10"
+        }
+      ]
+    },
+    {
+      "id": "system-context",
+      "name": "System context",
+      "edgeRouting": "orthogonal",
+      "viewNodes": [
+        {
+          "elementId": "product_team",
+          "x": 80,
+          "y": 200
+        },
+        {
+          "elementId": "workspace_app",
+          "x": 420,
+          "y": 200
+        },
+        {
+          "elementId": "model_files",
+          "x": 760,
+          "y": 80
+        },
+        {
+          "elementId": "git_host",
+          "x": 760,
+          "y": 320
+        },
+        {
+          "elementId": "catalog",
+          "x": 420,
+          "y": 40
+        },
+        {
+          "elementId": "review_change",
+          "x": 80,
+          "y": 40
+        }
+      ],
+      "viewEdges": [
+        {
+          "relationId": "r3"
+        },
+        {
+          "relationId": "r5"
+        },
+        {
+          "relationId": "r6"
+        },
+        {
+          "relationId": "r7"
+        }
+      ]
+    }
+  ]
+}

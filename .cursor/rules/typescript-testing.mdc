@@ -1,0 +1,12 @@
+---
+description: TypeScript, Bun, and Vitest conventions for arch
+globs: "**/*.ts"
+alwaysApply: false
+---
+
+# TypeScript, Bun, and tests
+
+- **Runtime:** Prefer **Bun** (`bun install`, `bun run build`, `bun run test`). Use `bun ./path/to/script.ts` for small CLIs.
+- **Tests:** **Vitest** via `bun run test` (`bunx vitest run`). Headless PNG tests use **@napi-rs/canvas** (no Lightpanda); see [TOOLCHAIN.md](../../docs/TOOLCHAIN.md).
+- **Changes:** Match existing style and naming; avoid drive-by refactors outside the task.
+- **Canvas code:** Keep drawing helpers free of DOM except where a `CanvasRenderingContext2D` is passed in. Headless PNG reuses the same draw functions with a Skia canvas context (cast where needed).

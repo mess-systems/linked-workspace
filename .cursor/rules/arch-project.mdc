@@ -1,0 +1,12 @@
+---
+description: linked-workspace mission, targets, and stack expectations
+---
+
+# linked-workspace project
+
+- **Purpose:** Self-hosted architecture workspace (diagrams + wiki + models). Living `.archjson` and Markdown, not one-off pictures. Works against any *target project* via [`targets/`](../../targets/). The bundled example is `demo` (fictional mess.systems). Never hardcode a real organisation into code, prompts or fixtures.
+- **Stack:** TypeScript, Bun, Vitest, Yjs for the live canvas.
+- **Agent rule:** the diagram agent proposes a change; a person applies it. No default provider keys.
+- **Examples:** only `mess.systems` and `example.com`. No internal hostnames, IP addresses, secret paths or access groups.
+- **Type catalog:** `metamodel/` is a user-supplied list of type names. Do not add specification documentation to the tree.
+- **Licence:** AGPL-3.0-only for code, CC BY 4.0 for documentation. New TypeScript files get an SPDX header.

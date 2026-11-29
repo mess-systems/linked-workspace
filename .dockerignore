@@ -1,0 +1,11 @@
+node_modules
+.git
+.github
+.cursor
+**/.yjs-data
+apps/collab-sync/.yjs-data
+dist
+*.log
+.DS_Store
+coverage
+.vitest

@@ -1,0 +1,1180 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
+import type { ArchProject } from './schema/arch-project.js';
+import { parseArchProjectValue } from './schema/arch-project.js';
+import { emptyDiagramSpec, revalidateSpec } from './document/diagram-document.js';
+import { addNode, addEdge } from './editor/state.js';
+import { groupFrameDiagramId, parseSyntheticCompositeDiagramId } from './editor/render-view.js';
+import {
+  applyFrameCompositeMoveInTimeLayer,
+  archProjectFromYDoc,
+  clearActiveView,
+  createFrameCompositeFromSelection,
+  createView,
+  deleteView,
+  diagramSpecFromYDoc,
+  ensureDocShape,
+  getActiveViewId,
+  getProjectName,
+  getViewEdgeRouting,
+  listViews,
+  setViewEdgeRouting,
+  renameView,
+  replaceDiagramInYDoc,
+  replaceProjectInYDoc,
+  createTimeLayerInYDoc,
+  getActiveTimeLayerId,
+  setActiveTimeLayerId,
+  setActiveViewId,
+  setProjectName,
+  subscribeDiagram,
+  subscribeProjectName,
+  subscribeViews,
+  yBatchPatchNodePositions,
+  yDeleteViewEdge,
+  yDeleteViewNode,
+  yWriteEdge,
+  yWriteNode,
+  yWriteViewNode,
+  yPatchViewEdgeRoute,
+  yPatchRelation,
+  patchRelationAddInTimeLayer,
+  appendRelationAddInTimeLayer,
+  appendElementAddInTimeLayer,
+  removeSliceOnlyRelationFromTimeLayer,
+  isSliceOnlyRelation,
+  setCompositeCollapsed,
+  deleteViewCompositeSymbol,
+  mergeCompositesFromArchProject,
+} from './y-arch-sync.js';
+
+describe('y-arch-sync', () => {
+  it('round-trips empty diagram', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    replaceDiagramInYDoc(ydoc, emptyDiagramSpec());
+    const spec = diagramSpecFromYDoc(ydoc);
+    expect(spec.nodes).toHaveLength(0);
+    expect(spec.edges).toHaveLength(0);
+    expect(ydoc.getMap('meta').get('version')).toBe(2);
+  });
+
+  it('round-trips nodes and edges with validation', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    let spec = emptyDiagramSpec();
+    spec = addNode(spec, 'SERVICE', 100, 100);
+    spec = addNode(spec, 'DATABASE', 300, 100);
+    const a = spec.nodes[0]!.id;
+    const b = spec.nodes[1]!.id;
+    spec = revalidateSpec(addEdge(spec, a, b, 'HTTPS'));
+    replaceDiagramInYDoc(ydoc, spec);
+    const out = diagramSpecFromYDoc(ydoc);
+    expect(out.nodes).toHaveLength(2);
+    expect(out.edges).toHaveLength(1);
+    expect(out.edges[0]!.source).toBe(a);
+    expect(out.edges[0]!.target).toBe(b);
+  });
+
+  it('incremental node position patches merge', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    let spec = emptyDiagramSpec();
+    spec = addNode(spec, 'GATEWAY', 10, 20);
+    const id = spec.nodes[0]!.id;
+    replaceDiagramInYDoc(ydoc, spec);
+    yBatchPatchNodePositions(ydoc, [{ id, x: 99, y: 88 }]);
+    const out = diagramSpecFromYDoc(ydoc);
+    expect(out.nodes[0]!.x).toBe(99);
+    expect(out.nodes[0]!.y).toBe(88);
+  });
+
+  it('persists frame composite and moves members when the frame moves', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    let spec = emptyDiagramSpec();
+    spec = addNode(spec, 'SERVICE', 100, 100);
+    spec = addNode(spec, 'DATABASE', 300, 100);
+    spec = revalidateSpec(spec);
+    replaceDiagramInYDoc(ydoc, spec);
+    const project = archProjectFromYDoc(ydoc);
+    const a = project.elements[0]!.id;
+    const b = project.elements[1]!.id;
+    const ax0 = project.views[0]!.viewNodes.find((v) => v.elementId === a)!.x;
+    createFrameCompositeFromSelection(ydoc, 'default', [a, b], { label: 'G' });
+    const p2 = archProjectFromYDoc(ydoc);
+    const cs = p2.views[0]!.compositeSymbols![0]!;
+    expect(cs.layoutMode).toBe('frame');
+    const gid = groupFrameDiagramId('default', cs.id);
+    yBatchPatchNodePositions(ydoc, [{ id: gid, x: cs.x + 10, y: cs.y + 5 }]);
+    const p3 = archProjectFromYDoc(ydoc);
+    const cs3 = p3.views[0]!.compositeSymbols![0]!;
+    expect(cs3.x).toBe(cs.x + 10);
+    const ax1 = p3.views[0]!.viewNodes.find((v) => v.elementId === a)!.x;
+    expect(ax1).toBe(ax0 + 10);
+  });
+
+  it('frame move on time slice updates patches only (Base viewNodes unchanged)', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project = parseArchProjectValue({
+      version: 2,
+      name: 'p',
+      elements: [
+        { id: 'a', type: 'SERVICE', name: 'A' },
+        { id: 'b', type: 'DATABASE', name: 'B' },
+      ],
+      relations: [],
+      views: [
+        {
+          id: 'default',
+          name: 'D',
+          viewNodes: [
+            { elementId: 'a', x: 100, y: 100 },
+            { elementId: 'b', x: 300, y: 100 },
+          ],
+          viewEdges: [],
+        },
+      ],
+      timeLayers: [
+        {
+          id: 'L1',
+          label: 'Slice',
+          orderIndex: 1,
+          elementDeltas: [],
+          relationDeltas: [],
+          viewPatches: {
+            default: {
+              viewNodePatches: [
+                { elementId: 'a', patch: { x: 110, y: 105 } },
+                { elementId: 'b', patch: { x: 310, y: 105 } },
+              ],
+            },
+          },
+        },
+      ],
+    });
+    replaceProjectInYDoc(ydoc, project);
+    const axBase0 = archProjectFromYDoc(ydoc).views[0]!.viewNodes.find((v) => v.elementId === 'a')!.x;
+    createFrameCompositeFromSelection(ydoc, 'default', ['a', 'b'], {
+      label: 'G',
+      timeLayerScopeId: 'L1',
+      frameRect: { x: 90, y: 80, width: 240, height: 80 },
+    });
+    const p2 = archProjectFromYDoc(ydoc);
+    const cs = p2.views[0]!.compositeSymbols![0]!;
+    const gid = groupFrameDiagramId('default', cs.id);
+    const parsed = parseSyntheticCompositeDiagramId(gid);
+    expect(parsed?.mode).toBe('frame');
+    applyFrameCompositeMoveInTimeLayer(ydoc, 'default', 'L1', parsed!, cs.x + 10, cs.y + 7);
+    const p3 = archProjectFromYDoc(ydoc);
+    const axBase1 = p3.views[0]!.viewNodes.find((v) => v.elementId === 'a')!.x;
+    expect(axBase1).toBe(axBase0);
+    const layer = p3.timeLayers!.find((l) => l.id === 'L1')!;
+    const pa = layer.viewPatches!.default!.viewNodePatches!.find((p) => p.elementId === 'a')!;
+    expect(pa.patch.x).toBe(120);
+    expect(pa.patch.y).toBe(112);
+  });
+
+  it('groups slice-only elements on a time layer without baseline viewNodes', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project = parseArchProjectValue({
+      version: 2,
+      name: 'p',
+      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
+      relations: [],
+      views: [
+        {
+          id: 'default',
+          name: 'D',
+          viewNodes: [{ elementId: 'a', x: 100, y: 100 }],
+          viewEdges: [],
+        },
+      ],
+      timeLayers: [
+        {
+          id: 'L1',
+          label: 'Slice',
+          orderIndex: 1,
+          elementDeltas: [
+            { op: 'add', element: { id: 'el_slice', type: 'DATABASE', name: 'Slice DB' } },
+          ],
+          relationDeltas: [],
+          viewPatches: {
+            default: {
+              viewNodePatches: [{ elementId: 'el_slice', patch: { x: 300, y: 120 } }],
+            },
+          },
+        },
+      ],
+    });
+    replaceProjectInYDoc(ydoc, project);
+    expect(() =>
+      createFrameCompositeFromSelection(ydoc, 'default', ['el_slice'], {
+        label: 'Slice group',
+        timeLayerScopeId: 'L1',
+        frameRect: { x: 276, y: 96, width: 168, height: 128 },
+      }),
+    ).not.toThrow();
+    const p = archProjectFromYDoc(ydoc);
+    expect(p.views[0]!.compositeSymbols![0]!.memberElementIds).toEqual(['el_slice']);
+  });
+
+  it('creates nested frame from frames and elements', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    let spec = emptyDiagramSpec();
+    spec = addNode(spec, 'SERVICE', 100, 100);
+    spec = addNode(spec, 'DATABASE', 300, 100);
+    spec = revalidateSpec(spec);
+    replaceDiagramInYDoc(ydoc, spec);
+    const project = archProjectFromYDoc(ydoc);
+    const a = project.elements[0]!.id;
+    const b = project.elements[1]!.id;
+    createFrameCompositeFromSelection(ydoc, 'default', [b], { label: 'Inner' });
+    const innerId = archProjectFromYDoc(ydoc).views[0]!.compositeSymbols![0]!.id;
+    createFrameCompositeFromSelection(ydoc, 'default', [a], {
+      label: 'Outer',
+      memberCompositeIds: [innerId],
+    });
+    const p = archProjectFromYDoc(ydoc);
+    const outer = p.views[0]!.compositeSymbols!.find((c) => c.domainLabel === 'Outer')!;
+    expect(outer.memberCompositeIds).toEqual([innerId]);
+    expect(outer.memberElementIds).toEqual([a]);
+  });
+
+  it('re-parents an existing frame when nesting into a new outer group', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    let spec = emptyDiagramSpec();
+    spec = addNode(spec, 'SERVICE', 50, 50);
+    spec = addNode(spec, 'DATABASE', 200, 50);
+    spec = addNode(spec, 'GATEWAY', 400, 50);
+    spec = revalidateSpec(spec);
+    replaceDiagramInYDoc(ydoc, spec);
+    const p0 = archProjectFromYDoc(ydoc);
+    const [a, b, c] = p0.elements.map((e) => e.id);
+    createFrameCompositeFromSelection(ydoc, 'default', [a, b], {
+      label: 'Inner',
+      frameRect: { x: 26, y: 26, width: 220, height: 128 },
+    });
+    const innerId = archProjectFromYDoc(ydoc).views[0]!.compositeSymbols![0]!.id;
+    createFrameCompositeFromSelection(ydoc, 'default', [c], {
+      label: 'Outer',
+      memberCompositeIds: [innerId],
+      frameRect: { x: 0, y: 0, width: 500, height: 200 },
+    });
+    const p = archProjectFromYDoc(ydoc);
+    expect(p.views[0]!.compositeSymbols).toHaveLength(2);
+    const outer = p.views[0]!.compositeSymbols!.find((x) => x.domainLabel === 'Outer')!;
+    expect(outer.memberCompositeIds).toEqual([innerId]);
+    expect(outer.memberElementIds).toEqual([c]);
+  });
+
+  it('mergeCompositesFromArchProject restores composites missing from Yjs', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    let spec = emptyDiagramSpec();
+    spec = addNode(spec, 'SERVICE', 40, 40);
+    spec = revalidateSpec(spec);
+    replaceDiagramInYDoc(ydoc, spec);
+    const elId = archProjectFromYDoc(ydoc).elements[0]!.id;
+    const disk = parseArchProjectValue({
+      version: 2,
+      name: 'p',
+      elements: [{ id: elId, type: 'SERVICE', name: 'A' }],
+      relations: [],
+      views: [
+        {
+          id: 'default',
+          name: 'D',
+          compositeSymbols: [
+            {
+              id: 'g1',
+              domainLabel: 'Saved group',
+              x: 0,
+              y: 0,
+              width: 200,
+              height: 120,
+              memberElementIds: [elId],
+              layoutMode: 'frame',
+            },
+          ],
+          viewNodes: [{ elementId: elId, x: 40, y: 40 }],
+          viewEdges: [],
+        },
+      ],
+    });
+    mergeCompositesFromArchProject(ydoc, disk);
+    const p = archProjectFromYDoc(ydoc);
+    expect(p.views[0]!.compositeSymbols?.[0]?.id).toBe('g1');
+  });
+
+  it('collapse and expand preserve member viewNode positions', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    let spec = emptyDiagramSpec();
+    spec = addNode(spec, 'SERVICE', 100, 100);
+    spec = addNode(spec, 'DATABASE', 300, 100);
+    spec = revalidateSpec(spec);
+    replaceDiagramInYDoc(ydoc, spec);
+    const project = archProjectFromYDoc(ydoc);
+    const a = project.elements[0]!.id;
+    const b = project.elements[1]!.id;
+    createFrameCompositeFromSelection(ydoc, 'default', [a, b], { label: 'G' });
+    const csId = archProjectFromYDoc(ydoc).views[0]!.compositeSymbols![0]!.id;
+    const ax0 = archProjectFromYDoc(ydoc).views[0]!.viewNodes.find((v) => v.elementId === a)!.x;
+    setCompositeCollapsed(ydoc, 'default', csId, true);
+    const view = archProjectFromYDoc(ydoc).views[0]!;
+    expect(view.compositeSymbols![0]!.collapsed).toBe(true);
+    expect(view.viewNodes.find((v) => v.elementId === a)!.x).toBe(ax0);
+    setCompositeCollapsed(ydoc, 'default', csId, false);
+    expect(archProjectFromYDoc(ydoc).views[0]!.compositeSymbols![0]!.collapsed).toBe(false);
+  });
+
+  it('delete parent frame detaches nested frames without moving them', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    let spec = emptyDiagramSpec();
+    spec = addNode(spec, 'SERVICE', 100, 100);
+    spec = revalidateSpec(spec);
+    replaceDiagramInYDoc(ydoc, spec);
+    const a = archProjectFromYDoc(ydoc).elements[0]!.id;
+    createFrameCompositeFromSelection(ydoc, 'default', [a], { label: 'Inner' });
+    const innerId = archProjectFromYDoc(ydoc).views[0]!.compositeSymbols![0]!.id;
+    createFrameCompositeFromSelection(ydoc, 'default', [], {
+      label: 'Outer',
+      memberCompositeIds: [innerId],
+    });
+    const outerId = archProjectFromYDoc(ydoc).views[0]!.compositeSymbols!.find((c) => c.domainLabel === 'Outer')!.id;
+    const innerX = archProjectFromYDoc(ydoc).views[0]!.compositeSymbols!.find((c) => c.id === innerId)!.x;
+    deleteViewCompositeSymbol(ydoc, 'default', outerId);
+    const after = archProjectFromYDoc(ydoc).views[0]!.compositeSymbols!.find((c) => c.id === innerId)!;
+    expect(after.x).toBe(innerX);
+    expect(after.memberCompositeIds ?? []).toEqual([]);
+  });
+
+  it('ensureDocShape migrates legacy flat v1 Y.Map to v2 wire when nodes exist', () => {
+    const ydoc = new Y.Doc();
+    ydoc.transact(() => {
+      ydoc.getMap('meta').set('version', 1);
+      const inner = new Y.Map<string | number>();
+      inner.set('type', 'SERVICE');
+      inner.set('archType', 'SERVICE');
+      inner.set('title', 'API');
+      inner.set('subtitle', 'desc');
+      inner.set('x', 12);
+      inner.set('y', 34);
+      ydoc.getMap('nodes').set('legacy-node', inner);
+    });
+    ensureDocShape(ydoc);
+    expect(ydoc.getMap('meta').get('version')).toBe(2);
+    const spec = diagramSpecFromYDoc(ydoc);
+    expect(spec.nodes).toHaveLength(1);
+    expect(spec.nodes[0]!.id).toBe('legacy-node');
+    expect(spec.nodes[0]!.title).toBe('API');
+    expect(spec.nodes[0]!.x).toBe(12);
+    expect(spec.nodes[0]!.y).toBe(34);
+  });
+
+  it('view CRUD round-trip: create -> rename -> delete', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const id = createView(ydoc, 'Data Flow');
+    expect(id).toBe('data-flow');
+    expect(listViews(ydoc).map((v) => v.id)).toContain('data-flow');
+    expect(listViews(ydoc).find((v) => v.id === 'data-flow')!.name).toBe('Data Flow');
+
+    renameView(ydoc, 'data-flow', 'Data Flow v2');
+    expect(listViews(ydoc).find((v) => v.id === 'data-flow')!.name).toBe('Data Flow v2');
+
+    setActiveViewId(ydoc, 'data-flow');
+    expect(getActiveViewId(ydoc)).toBe('data-flow');
+
+    deleteView(ydoc, 'data-flow');
+    expect(listViews(ydoc).find((v) => v.id === 'data-flow')).toBeUndefined();
+    expect(getActiveViewId(ydoc)).not.toBe('data-flow');
+  });
+
+  it('createView dedupes ids when names slugify to the same string', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const a = createView(ydoc, 'View');
+    const b = createView(ydoc, 'view');
+    const c = createView(ydoc, 'VIEW!');
+    expect(new Set([a, b, c]).size).toBe(3);
+    expect([a, b, c]).toEqual(['view', 'view-2', 'view-3']);
+  });
+
+  it('createView falls back to "view" for empty-after-slug names', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    expect(() => createView(ydoc, '   ')).toThrow(/cannot be empty/);
+    const id = createView(ydoc, '!!!');
+    expect(id).toBe('view');
+  });
+
+  it('setActiveViewId rejects unknown ids', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    createView(ydoc, 'A');
+    expect(() => setActiveViewId(ydoc, 'nope')).toThrow(/View not found: nope/);
+  });
+
+  it('deleteView refuses to remove the last remaining view', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const id = createView(ydoc, 'Only');
+    // The doc now has 'default' (created by upgradeWireToV2) plus 'only'.
+    deleteView(ydoc, 'default');
+    expect(listViews(ydoc).map((v) => v.id)).toEqual([id]);
+    expect(() => deleteView(ydoc, id)).toThrow(/last remaining view/);
+  });
+
+  it('deleting the active view rebases to the first remaining view', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    createView(ydoc, 'B');
+    createView(ydoc, 'C');
+    setActiveViewId(ydoc, 'b');
+    deleteView(ydoc, 'b');
+    expect(getActiveViewId(ydoc)).not.toBe('b');
+    expect(listViews(ydoc).map((v) => v.id)).toContain(getActiveViewId(ydoc));
+  });
+
+  it('replaceProjectInYDoc preserves all views, elements, and relations', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project: ArchProject = {
+      version: 2,
+      name: 'demo-project',
+      elements: [
+        { id: 'a', type: 'BUSINESS_ACTOR', name: 'Actor A', tags: ['top'] },
+        { id: 'b', type: 'APPLICATION_COMPONENT', name: 'App B', description: 'hello' },
+      ],
+      relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
+      views: [
+        {
+          id: 'system-context',
+          name: 'System Context',
+          viewNodes: [
+            { elementId: 'a', x: 10, y: 10 },
+            { elementId: 'b', x: 200, y: 10 },
+          ],
+          viewEdges: [{ relationId: 'r1' }],
+        },
+        {
+          id: 'data-flow',
+          name: 'Data Flow',
+          viewNodes: [
+            { elementId: 'a', x: 0, y: 0 },
+            { elementId: 'b', x: 100, y: 100 },
+          ],
+          viewEdges: [{ relationId: 'r1', flow: 'data' }],
+        },
+      ],
+    };
+    replaceProjectInYDoc(ydoc, project);
+    expect(getActiveViewId(ydoc)).toBe('system-context');
+    expect(getProjectName(ydoc)).toBe('demo-project');
+    const out = archProjectFromYDoc(ydoc);
+    expect(out.elements.map((e) => e.id).sort()).toEqual(['a', 'b']);
+    expect(out.relations.map((r) => r.id)).toEqual(['r1']);
+    expect(new Set(out.views.map((v) => v.id))).toEqual(
+      new Set(['system-context', 'data-flow']),
+    );
+    const dataFlow = out.views.find((v) => v.id === 'data-flow')!;
+    expect(dataFlow.viewEdges[0]!.flow).toBe('data');
+    const elB = out.elements.find((e) => e.id === 'b')!;
+    expect(elB.description).toBe('hello');
+  });
+
+  it('subscribeViews fires once immediately and on view CRUD', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const calls: { count: number; lastIds: string[]; lastActive: string } = {
+      count: 0,
+      lastIds: [],
+      lastActive: '',
+    };
+    const unsub = subscribeViews(ydoc, (views, activeId) => {
+      calls.count += 1;
+      calls.lastIds = views.map((v) => v.id);
+      calls.lastActive = activeId;
+    });
+    expect(calls.count).toBe(1);
+    createView(ydoc, 'New');
+    expect(calls.lastIds).toContain('new');
+    expect(calls.count).toBeGreaterThanOrEqual(2);
+    unsub();
+  });
+
+  it('setProjectName + subscribeProjectName round-trip', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const seen: string[] = [];
+    const unsub = subscribeProjectName(ydoc, (n) => seen.push(n));
+    expect(seen.length).toBe(1);
+    setProjectName(ydoc, 'My Diagram');
+    expect(getProjectName(ydoc)).toBe('My Diagram');
+    expect(seen[seen.length - 1]).toBe('My Diagram');
+    unsub();
+  });
+
+  it('yWriteViewNode places one element into multiple views without duplicating elementsMap', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project: ArchProject = {
+      version: 2,
+      name: 'reuse',
+      elements: [{ id: 'shared', type: 'ARTIFACT', name: 'Shared' }],
+      relations: [],
+      views: [
+        { id: 'default', name: 'Default View', viewNodes: [], viewEdges: [] },
+        { id: 'asdf', name: 'asdf', viewNodes: [], viewEdges: [] },
+        { id: 'asdf-2', name: 'asdf', viewNodes: [], viewEdges: [] },
+      ],
+    };
+    replaceProjectInYDoc(ydoc, project);
+    yWriteViewNode(ydoc, { elementId: 'shared', x: 10, y: 20 }, 'default');
+    yWriteViewNode(ydoc, { elementId: 'shared', x: 30, y: 40 }, 'asdf');
+    yWriteViewNode(ydoc, { elementId: 'shared', x: 50, y: 60 }, 'asdf-2');
+    const out = archProjectFromYDoc(ydoc);
+    expect(out.elements).toHaveLength(1);
+    for (const viewId of ['default', 'asdf', 'asdf-2']) {
+      const vn = out.views.find((v) => v.id === viewId)!.viewNodes;
+      expect(vn).toHaveLength(1);
+      expect(vn[0]!.elementId).toBe('shared');
+    }
+  });
+
+  it('yDeleteViewNode removes the viewNode from the target view only and leaves the element + other views intact', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project: ArchProject = {
+      version: 2,
+      name: 'p',
+      elements: [{ id: 'shared', type: 'ARTIFACT', name: 'Shared' }],
+      relations: [],
+      views: [
+        {
+          id: 'default',
+          name: 'Default',
+          viewNodes: [{ elementId: 'shared', x: 0, y: 0 }],
+          viewEdges: [],
+        },
+        {
+          id: 'other',
+          name: 'Other',
+          viewNodes: [{ elementId: 'shared', x: 99, y: 99 }],
+          viewEdges: [],
+        },
+      ],
+    };
+    replaceProjectInYDoc(ydoc, project);
+    yDeleteViewNode(ydoc, 'shared', 'default');
+    const out = archProjectFromYDoc(ydoc);
+    expect(out.elements.find((e) => e.id === 'shared')).toBeDefined();
+    expect(out.views.find((v) => v.id === 'default')!.viewNodes).toHaveLength(0);
+    expect(out.views.find((v) => v.id === 'other')!.viewNodes).toHaveLength(1);
+  });
+
+  it('yDeleteViewNode also drops view-edges in the same view that touch the element', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project: ArchProject = {
+      version: 2,
+      name: 'p',
+      elements: [
+        { id: 'a', type: 'ARTIFACT', name: 'A' },
+        { id: 'b', type: 'ARTIFACT', name: 'B' },
+      ],
+      relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
+      views: [
+        {
+          id: 'default',
+          name: 'Default',
+          viewNodes: [
+            { elementId: 'a', x: 0, y: 0 },
+            { elementId: 'b', x: 100, y: 0 },
+          ],
+          viewEdges: [{ relationId: 'r1' }],
+        },
+        {
+          id: 'other',
+          name: 'Other',
+          viewNodes: [
+            { elementId: 'a', x: 0, y: 0 },
+            { elementId: 'b', x: 100, y: 0 },
+          ],
+          viewEdges: [{ relationId: 'r1' }],
+        },
+      ],
+    };
+    replaceProjectInYDoc(ydoc, project);
+    yDeleteViewNode(ydoc, 'a', 'default');
+    const out = archProjectFromYDoc(ydoc);
+    expect(out.relations.map((r) => r.id)).toEqual(['r1']);
+    const def = out.views.find((v) => v.id === 'default')!;
+    expect(def.viewNodes.map((vn) => vn.elementId)).toEqual(['b']);
+    expect(def.viewEdges).toHaveLength(0);
+    const other = out.views.find((v) => v.id === 'other')!;
+    expect(other.viewNodes).toHaveLength(2);
+    expect(other.viewEdges).toHaveLength(1);
+  });
+
+  it('yDeleteViewEdge removes the viewEdge from the target view only and leaves the relation + other views intact', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project: ArchProject = {
+      version: 2,
+      name: 'p',
+      elements: [
+        { id: 'a', type: 'ARTIFACT', name: 'A' },
+        { id: 'b', type: 'ARTIFACT', name: 'B' },
+      ],
+      relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
+      views: [
+        {
+          id: 'default',
+          name: 'Default',
+          viewNodes: [
+            { elementId: 'a', x: 0, y: 0 },
+            { elementId: 'b', x: 100, y: 0 },
+          ],
+          viewEdges: [{ relationId: 'r1' }],
+        },
+        {
+          id: 'other',
+          name: 'Other',
+          viewNodes: [
+            { elementId: 'a', x: 0, y: 0 },
+            { elementId: 'b', x: 100, y: 0 },
+          ],
+          viewEdges: [{ relationId: 'r1' }],
+        },
+      ],
+    };
+    replaceProjectInYDoc(ydoc, project);
+    yDeleteViewEdge(ydoc, 'r1', 'default');
+    const out = archProjectFromYDoc(ydoc);
+    expect(out.relations.map((r) => r.id)).toEqual(['r1']);
+    expect(out.views.find((v) => v.id === 'default')!.viewEdges).toHaveLength(0);
+    expect(out.views.find((v) => v.id === 'other')!.viewEdges).toHaveLength(1);
+  });
+
+  it('clearActiveView removes all viewNodes and viewEdges from the target view but leaves elements/relations and other views intact', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project: ArchProject = {
+      version: 2,
+      name: 'p',
+      elements: [
+        { id: 'a', type: 'ARTIFACT', name: 'A' },
+        { id: 'b', type: 'ARTIFACT', name: 'B' },
+      ],
+      relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
+      views: [
+        {
+          id: 'default',
+          name: 'Default',
+          viewNodes: [
+            { elementId: 'a', x: 0, y: 0 },
+            { elementId: 'b', x: 100, y: 0 },
+          ],
+          viewEdges: [{ relationId: 'r1' }],
+        },
+        {
+          id: 'other',
+          name: 'Other',
+          viewNodes: [{ elementId: 'a', x: 0, y: 0 }],
+          viewEdges: [],
+        },
+      ],
+    };
+    replaceProjectInYDoc(ydoc, project);
+    clearActiveView(ydoc, 'default');
+    const out = archProjectFromYDoc(ydoc);
+    expect(out.elements).toHaveLength(2);
+    expect(out.relations).toHaveLength(1);
+    const def = out.views.find((v) => v.id === 'default')!;
+    expect(def.viewNodes).toHaveLength(0);
+    expect(def.viewEdges).toHaveLength(0);
+    expect(out.views.find((v) => v.id === 'other')!.viewNodes).toHaveLength(1);
+  });
+
+  it('subscribeDiagram emits updates', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    replaceDiagramInYDoc(ydoc, emptyDiagramSpec());
+    let count = 0;
+    const unsub = subscribeDiagram(ydoc, () => {
+      count++;
+    });
+    expect(count).toBeGreaterThanOrEqual(1);
+    yWriteNode(ydoc, {
+      id: 'n1',
+      type: 'CLIENT',
+      title: 'C',
+      subtitle: '',
+      x: 0,
+      y: 0,
+    });
+    expect(count).toBeGreaterThanOrEqual(2);
+    unsub();
+    yWriteEdge(ydoc, {
+      id: 'e1',
+      source: 'n1',
+      target: 'n1',
+      label: 'loop',
+    });
+    expect(diagramSpecFromYDoc(ydoc).edges).toHaveLength(1);
+  });
+
+  it('persists timeLayers on wire v2 and resolves diagram with active slice', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project = parseArchProjectValue({
+      version: 2,
+      name: 'p',
+      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
+      relations: [],
+      views: [{ id: 'default', name: 'D', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] }],
+      timeLayers: [
+        {
+          id: 'L1',
+          label: 'Slice',
+          orderIndex: 1,
+          elementDeltas: [{ op: 'patch', id: 'a', patch: { name: 'Renamed' } }],
+          relationDeltas: [],
+        },
+      ],
+    });
+    replaceProjectInYDoc(ydoc, project);
+    const round = archProjectFromYDoc(ydoc);
+    expect(round.timeLayers).toHaveLength(1);
+    expect(round.timeLayers![0]!.elementDeltas[0]).toMatchObject({
+      op: 'patch',
+      id: 'a',
+      patch: { name: 'Renamed' },
+    });
+    setActiveTimeLayerId(ydoc, 'L1');
+    const spec = diagramSpecFromYDoc(ydoc);
+    expect(spec.nodes.find((n) => n.archElementId === 'a' || n.id === 'a')?.title).toBe('Renamed');
+  });
+
+  it('createTimeLayerInYDoc activates the new layer', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project = parseArchProjectValue({
+      version: 2,
+      name: 'p',
+      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
+      relations: [],
+      views: [{ id: 'default', name: 'D', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] }],
+      timeLayers: [],
+    });
+    replaceProjectInYDoc(ydoc, project);
+    expect(getActiveTimeLayerId(ydoc)).toBe('base');
+    createTimeLayerInYDoc(ydoc, 'Lnew', 'New slice');
+    expect(getActiveTimeLayerId(ydoc)).toBe('Lnew');
+  });
+
+  it('createTimeLayerInYDoc rejects reserved id and duplicates', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project = parseArchProjectValue({
+      version: 2,
+      name: 'p',
+      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
+      relations: [],
+      views: [{ id: 'default', name: 'D', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] }],
+      timeLayers: [
+        {
+          id: 'dup',
+          label: 'Dup',
+          orderIndex: 1,
+          elementDeltas: [],
+          relationDeltas: [],
+        },
+      ],
+    });
+    replaceProjectInYDoc(ydoc, project);
+    expect(() => createTimeLayerInYDoc(ydoc, 'base', 'Base')).toThrow(/reserved/);
+    expect(() => createTimeLayerInYDoc(ydoc, 'dup', 'Again')).toThrow(/already exists/);
+  });
+
+  it('round-trips per-view edgeRouting and resolves it onto spec edges', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    const project = parseArchProjectValue({
+      version: 2,
+      name: 'p',
+      elements: [
+        { id: 'a', type: 'SERVICE', name: 'A' },
+        { id: 'b', type: 'SERVICE', name: 'B' },
+      ],
+      relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
+      views: [
+        {
+          id: 'default',
+          name: 'D',
+          viewNodes: [
+            { elementId: 'a', x: 0, y: 0 },
+            { elementId: 'b', x: 300, y: 0 },
+          ],
+          viewEdges: [{ relationId: 'r1' }],
+        },
+      ],
+    });
+    replaceProjectInYDoc(ydoc, project);
+
+    expect(getViewEdgeRouting(ydoc, 'default')).toBe('curved');
+    expect(diagramSpecFromYDoc(ydoc).edges[0]?.routing).toBeUndefined();
+
+    setViewEdgeRouting(ydoc, 'default', 'orthogonal');
+    expect(getViewEdgeRouting(ydoc, 'default')).toBe('orthogonal');
+    expect(archProjectFromYDoc(ydoc).views[0]?.edgeRouting).toBe('orthogonal');
+    expect(diagramSpecFromYDoc(ydoc).edges[0]?.routing).toBe('orthogonal');
+
+    // Full project round-trip keeps the setting.
+    replaceProjectInYDoc(ydoc, archProjectFromYDoc(ydoc));
+    expect(getViewEdgeRouting(ydoc, 'default')).toBe('orthogonal');
+
+    setViewEdgeRouting(ydoc, 'default', 'curved');
+    expect(archProjectFromYDoc(ydoc).views[0]?.edgeRouting).toBeUndefined();
+  });
+
+  it('round-trips sourceHandle, waypoints, and routingMode on a viewEdge', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    replaceProjectInYDoc(
+      ydoc,
+      parseArchProjectValue({
+        version: 2,
+        name: 'p',
+        elements: [
+          { id: 'a', type: 'SERVICE', name: 'A' },
+          { id: 'b', type: 'SERVICE', name: 'B' },
+        ],
+        relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
+        views: [
+          {
+            id: 'default',
+            name: 'D',
+            viewNodes: [
+              { elementId: 'a', x: 0, y: 0 },
+              { elementId: 'b', x: 300, y: 0 },
+            ],
+            viewEdges: [{ relationId: 'r1', sourceHandle: 'e', targetHandle: 'w' }],
+          },
+        ],
+      }),
+    );
+    yPatchViewEdgeRoute(ydoc, 'r1', {
+      routingMode: 'manual',
+      waypoints: [{ x: 140, y: -12 }],
+      routeAnchors: { sx: 180, sy: 40, tx: 300, ty: 40 },
+    });
+    const ve = archProjectFromYDoc(ydoc).views[0]!.viewEdges[0]!;
+    expect(ve.sourceHandle).toBe('e');
+    expect(ve.targetHandle).toBe('w');
+    expect(ve.routingMode).toBe('manual');
+    expect(ve.waypoints).toEqual([{ x: 140, y: -12 }]);
+    expect(diagramSpecFromYDoc(ydoc).edges[0]?.waypoints).toEqual([{ x: 140, y: -12 }]);
+
+    yPatchViewEdgeRoute(ydoc, 'r1', {
+      routingMode: null,
+      waypoints: null,
+      routeAnchors: null,
+    });
+    const cleared = archProjectFromYDoc(ydoc).views[0]!.viewEdges[0]!;
+    expect(cleared.routingMode).toBeUndefined();
+    expect(cleared.waypoints).toBeUndefined();
+  });
+
+  it('yPatchRelation updates baseline relation type, label, and properties', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    replaceProjectInYDoc(
+      ydoc,
+      parseArchProjectValue({
+        version: 2,
+        name: 't',
+        elements: [
+          { id: 'a', type: 'SERVICE', name: 'A' },
+          { id: 'b', type: 'SERVICE', name: 'B' },
+        ],
+        relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b', label: 'old' }],
+        views: [
+          {
+            id: 'default',
+            name: 'D',
+            viewNodes: [
+              { elementId: 'a', x: 0, y: 0 },
+              { elementId: 'b', x: 300, y: 0 },
+            ],
+            viewEdges: [{ relationId: 'r1' }],
+          },
+        ],
+      }),
+    );
+    yPatchRelation(ydoc, 'r1', {
+      type: 'FLOW',
+      label: 'HTTPS',
+      properties: { proto: 'tls' },
+    });
+    const rel = archProjectFromYDoc(ydoc).relations.find((r) => r.id === 'r1')!;
+    expect(rel.type).toBe('FLOW');
+    expect(rel.label).toBe('HTTPS');
+    expect(rel.properties).toEqual({ proto: 'tls' });
+
+    yPatchRelation(ydoc, 'r1', { label: null, properties: null });
+    const cleared = archProjectFromYDoc(ydoc).relations.find((r) => r.id === 'r1')!;
+    expect(cleared.label).toBeUndefined();
+    expect(cleared.properties).toBeUndefined();
+    expect(cleared.type).toBe('FLOW');
+  });
+
+  it('patchRelationAddInTimeLayer rewrites a slice-only relation add delta', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    replaceProjectInYDoc(
+      ydoc,
+      parseArchProjectValue({
+        version: 2,
+        name: 't',
+        elements: [
+          { id: 'a', type: 'SERVICE', name: 'A' },
+          { id: 'b', type: 'SERVICE', name: 'B' },
+        ],
+        relations: [],
+        views: [
+          {
+            id: 'default',
+            name: 'D',
+            viewNodes: [
+              { elementId: 'a', x: 0, y: 0 },
+              { elementId: 'b', x: 300, y: 0 },
+            ],
+            viewEdges: [],
+          },
+        ],
+      }),
+    );
+    createTimeLayerInYDoc(ydoc, 't1', 'Slice');
+    setActiveTimeLayerId(ydoc, 't1');
+    appendRelationAddInTimeLayer(ydoc, 't1', {
+      id: 'r_new',
+      type: 'SERVING',
+      source: 'a',
+      target: 'b',
+      label: 'v1',
+    });
+    expect(isSliceOnlyRelation(ydoc, 't1', 'r_new')).toBe(true);
+    patchRelationAddInTimeLayer(ydoc, 't1', 'r_new', {
+      type: 'FLOW',
+      label: 'v2',
+      properties: { k: 'v' },
+    });
+    const layer = archProjectFromYDoc(ydoc).timeLayers!.find((l) => l.id === 't1')!;
+    const add = layer.relationDeltas.find((d) => d.op === 'add' && d.relation.id === 'r_new');
+    expect(add?.op).toBe('add');
+    if (add?.op === 'add') {
+      expect(add.relation.type).toBe('FLOW');
+      expect(add.relation.label).toBe('v2');
+      expect(add.relation.properties).toEqual({ k: 'v' });
+    }
+    expect(() => patchRelationAddInTimeLayer(ydoc, 't1', 'missing', { label: 'x' })).toThrow(
+      /Only relations created/,
+    );
+  });
+
+  it('allows viewEdge route patches for slice-only relations and cleans them on remove', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    replaceProjectInYDoc(
+      ydoc,
+      parseArchProjectValue({
+        version: 2,
+        name: 't',
+        elements: [
+          { id: 'a', type: 'SERVICE', name: 'A' },
+          { id: 'b', type: 'SERVICE', name: 'B' },
+        ],
+        relations: [],
+        views: [
+          {
+            id: 'default',
+            name: 'D',
+            viewNodes: [
+              { elementId: 'a', x: 0, y: 0 },
+              { elementId: 'b', x: 300, y: 0 },
+            ],
+            viewEdges: [],
+          },
+        ],
+      }),
+    );
+    createTimeLayerInYDoc(ydoc, 't1', 'Slice');
+    setActiveTimeLayerId(ydoc, 't1');
+    appendRelationAddInTimeLayer(ydoc, 't1', {
+      id: 'r_slice',
+      type: 'SERVING',
+      source: 'a',
+      target: 'b',
+    });
+    yPatchViewEdgeRoute(ydoc, 'r_slice', {
+      routingMode: 'manual',
+      waypoints: [{ x: 140, y: -20 }],
+      sourceHandle: 'e',
+      targetHandle: 'w',
+    });
+    // Must parse even though relation lives only in the time layer.
+    const project = archProjectFromYDoc(ydoc);
+    expect(project.views[0]!.viewEdges.find((ve) => ve.relationId === 'r_slice')?.routingMode).toBe(
+      'manual',
+    );
+
+    removeSliceOnlyRelationFromTimeLayer(ydoc, 't1', 'r_slice');
+    const after = archProjectFromYDoc(ydoc);
+    expect(after.views[0]!.viewEdges.some((ve) => ve.relationId === 'r_slice')).toBe(false);
+    expect(isSliceOnlyRelation(ydoc, 't1', 'r_slice')).toBe(false);
+  });
+
+  it('self-heals viewEdges whose endpoints reference removed slice nodes', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    replaceProjectInYDoc(
+      ydoc,
+      parseArchProjectValue({
+        version: 2,
+        name: 't',
+        elements: [],
+        relations: [],
+        views: [
+          {
+            id: 'system-context',
+            name: 'System context',
+            viewNodes: [],
+            viewEdges: [],
+          },
+        ],
+      }),
+    );
+    createTimeLayerInYDoc(ydoc, 't1', 'Slice');
+    appendElementAddInTimeLayer(
+      ydoc,
+      't1',
+      { id: 'el_src', type: 'SERVICE', name: 'Src' },
+      'system-context',
+      { x: 10, y: 20 },
+    );
+    appendRelationAddInTimeLayer(ydoc, 't1', {
+      id: 'r_bad',
+      type: 'SERVING',
+      source: 'el_src',
+      target: 'el_gone',
+    });
+    yPatchViewEdgeRoute(ydoc, 'r_bad', {
+      routingMode: 'manual',
+      waypoints: [{ x: 1, y: 2 }],
+    });
+    const healed = archProjectFromYDoc(ydoc);
+    expect(healed.views[0]!.viewEdges).toEqual([]);
+    expect(archProjectFromYDoc(ydoc).views[0]!.viewEdges).toEqual([]);
+  });
+
+  it('self-heals orphaned viewEdges left after a slice relation disappears', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    replaceProjectInYDoc(
+      ydoc,
+      parseArchProjectValue({
+        version: 2,
+        name: 't',
+        elements: [
+          { id: 'a', type: 'SERVICE', name: 'A' },
+          { id: 'b', type: 'SERVICE', name: 'B' },
+        ],
+        relations: [],
+        views: [
+          {
+            id: 'default',
+            name: 'D',
+            viewNodes: [
+              { elementId: 'a', x: 0, y: 0 },
+              { elementId: 'b', x: 300, y: 0 },
+            ],
+            viewEdges: [],
+          },
+        ],
+      }),
+    );
+    // Simulate corruption: route patch wrote a viewEdge with no matching relation.
+    yPatchViewEdgeRoute(ydoc, 'rel_orphan_xyz', {
+      routingMode: 'manual',
+      waypoints: [{ x: 1, y: 2 }],
+    });
+    const healed = archProjectFromYDoc(ydoc);
+    expect(healed.views[0]!.viewEdges).toEqual([]);
+    expect(archProjectFromYDoc(ydoc).views[0]!.viewEdges).toEqual([]);
+  });
+
+  it('parses viewEdges for slice-only elements placed only via viewPatches', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    replaceProjectInYDoc(
+      ydoc,
+      parseArchProjectValue({
+        version: 2,
+        name: 't',
+        elements: [],
+        relations: [],
+        views: [
+          {
+            id: 'system-context',
+            name: 'System context',
+            viewNodes: [],
+            viewEdges: [],
+          },
+        ],
+      }),
+    );
+    createTimeLayerInYDoc(ydoc, 't1', 'Slice');
+    setActiveTimeLayerId(ydoc, 't1');
+    appendElementAddInTimeLayer(
+      ydoc,
+      't1',
+      { id: 'el_src', type: 'SERVICE', name: 'Src' },
+      'system-context',
+      { x: 10, y: 20 },
+    );
+    appendElementAddInTimeLayer(
+      ydoc,
+      't1',
+      { id: 'el_tgt', type: 'SERVICE', name: 'Tgt' },
+      'system-context',
+      { x: 300, y: 20 },
+    );
+    appendRelationAddInTimeLayer(ydoc, 't1', {
+      id: 'r_new',
+      type: 'SERVING',
+      source: 'el_src',
+      target: 'el_tgt',
+    });
+    setActiveViewId(ydoc, 'system-context');
+    yPatchViewEdgeRoute(ydoc, 'r_new', {
+      routingMode: 'manual',
+      waypoints: [{ x: 150, y: 0 }],
+      sourceHandle: 'e',
+      targetHandle: 'w',
+    });
+    expect(() => archProjectFromYDoc(ydoc)).not.toThrow();
+    expect(diagramSpecFromYDoc(ydoc).edges.some((e) => (e.archRelationId ?? e.id) === 'r_new')).toBe(
+      true,
+    );
+  });
+});

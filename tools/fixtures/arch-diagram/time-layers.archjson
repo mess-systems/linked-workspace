@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "name": "layer-demo",
+  "elements": [
+    { "id": "a", "type": "SERVICE", "name": "Service A" },
+    { "id": "b", "type": "DATABASE", "name": "DB B" }
+  ],
+  "relations": [
+    { "id": "r1", "type": "SERVING", "source": "a", "target": "b", "label": "SQL" }
+  ],
+  "views": [
+    {
+      "id": "default",
+      "name": "Default",
+      "viewNodes": [
+        { "elementId": "a", "x": 0, "y": 0 },
+        { "elementId": "b", "x": 240, "y": 0 }
+      ],
+      "viewEdges": [{ "relationId": "r1" }]
+    }
+  ],
+  "timeLayers": [
+    {
+      "id": "2026-q3",
+      "label": "3Q2026",
+      "orderIndex": 1,
+      "elementDeltas": [
+        { "op": "patch", "id": "a", "patch": { "name": "Service A (scaled)" } }
+      ],
+      "relationDeltas": [
+        { "op": "patch", "id": "r1", "patch": { "label": "SQL (pooled)" } }
+      ],
+      "viewPatches": {
+        "default": {
+          "viewNodePatches": [{ "elementId": "b", "patch": { "x": 300, "y": 40 } }]
+        }
+      }
+    },
+    {
+      "id": "2027",
+      "label": "2027",
+      "orderIndex": 2,
+      "elementDeltas": [{ "op": "deprecate", "id": "b" }],
+      "relationDeltas": []
+    }
+  ]
+}

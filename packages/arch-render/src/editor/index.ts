@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+export { NODE_HEIGHT, NODE_TYPES, NODE_WIDTH } from './constants.js';
+export { renderDiagram, renderProjectView } from './canvas.js';
+export {
+  FLOW_ARROW_STYLES,
+  resolveFlow,
+  resolveFlowFromRelationType,
+} from './flow.js';
+export type { FlowArrowStyle } from './flow.js';
+export {
+  resolveRenderModel,
+  resolveRenderModelForView,
+} from './render-view.js';
+export type { ResolveRenderModelForViewOptions } from './render-view.js';
+export { drawShapeCtx, SHAPES } from './shapes/index.js';
+export type { Shape, ShapeDecorateFn, ShapePathFn } from './shapes/index.js';
+export { renderDiagramExport } from './export.js';
+export type { ExportResult } from './export.js';
+export { drawEdge } from './edges.js';
+export { drawNode } from './nodes.js';
+export { drawGrid } from './grid.js';
+export {
+  addEdge,
+  addNode,
+  bringNodeToFront,
+  clearDiagram,
+  deleteSelectedShapes,
+  removeEdge,
+  removeNode,
+  updateNode,
+} from './state.js';
+export type { Viewport } from './viewport.js';
+export { getNodeCenter, screenToWorld, worldToScreen } from './viewport.js';
+export {
+  hitTestEdgeAtWorld,
+  hitTestNodeAtWorld,
+  hitTestResizeHandleAtWorld,
+} from './hit-test.js';
+export {
+  hitTestConnectPortAtWorld,
+  hitTestQuickAddAtWorld,
+  hitTestResizeCornerAtWorld,
+  quickAddCenterWorld,
+  quickAddNodeOriginWorld,
+} from './selection-chrome.js';
+export type { ConnectPortSide, ResizeCorner } from './selection-chrome.js';
+export {
+  facingHandleIds,
+  handleWorldPoint,
+  handlesForNode,
+  hitTestHandleAtWorld,
+} from './handles.js';
+export type { HandleDef, HandleSide } from './handles.js';
+export {
+  computeEdgePath,
+  duplicateOffsetMap,
+  duplicateOffsetPx,
+  orthogonalWorldPoints,
+} from './edge-geometry.js';
+export type { EdgePath } from './edge-geometry.js';
+export {
+  currentRouteAnchors,
+  fullRoutePoints,
+  hitTestSegmentMidIndex,
+  hitTestWaypointIndex,
+  insertWaypointAtSegment,
+  insertWaypointOnRoute,
+  isRouteStale,
+  orthogonalizePoints,
+  orthogonalizedInteriorWaypoints,
+  removeWaypoint,
+  replaceWaypoint,
+  seedWaypointsFromOrthogonal,
+  seedWaypointsFromStraight,
+  segmentMidpoints,
+} from './edge-route.js';
+export {
+  SNAP_GRID,
+  SNAP_MIN_H,
+  SNAP_MIN_W,
+  SNAP_THRESHOLD_SCREEN_PX,
+  collectAlignmentTargets,
+  nodeAlignmentLines,
+  snapNodePosition,
+  snapNodeResize,
+  snapWaypoint,
+} from './snap-align.js';
+export type { AlignmentGuides, SnapAlignNode } from './snap-align.js';

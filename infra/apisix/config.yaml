@@ -1,0 +1,11 @@
+# APISIX standalone (YAML provider, no etcd). Derived from apache/apisix-docker example.
+# https://github.com/apache/apisix-docker/blob/master/example/apisix_conf/config-standalone.yaml
+
+apisix:
+  node_listen: 9081
+  enable_ipv6: false
+
+deployment:
+  role: data_plane
+  role_data_plane:
+    config_provider: yaml

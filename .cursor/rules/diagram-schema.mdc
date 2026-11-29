@@ -1,0 +1,17 @@
+---
+description: Diagram JSON (.archjson), node types, and validation rules
+globs: packages/**/*,apps/**/*
+alwaysApply: false
+---
+
+# Diagram schema
+
+- **File extension:** `.archjson` — **v2 `ArchProject`** (`version: 2`, `elements`, `relations`, `views`). See `packages/arch-core/src/schema/arch-project.ts` and `docs/ARCH-DIAGRAM-MODEL-FOR-AI.md`.
+- **Semantic elements:** `id`, `type` (ArchiMate-style catalog in `ARCH_ELEMENT_SEMANTICS`), `name`, optional `description`, **`documentation`**, `tags`, `properties` (string map, max 100 keys). Elements do **not** carry canvas styling.
+- **Views:** `viewNodes` carry layout (`elementId`, `x`, `y`) and optional presentation overrides (`kind`, `fill`, `stroke`, `icon`, …). Optional `compositeSymbols` for domain aggregates. Project may set `aspectPresentation` / `presentationDefaults` for diagram defaults.
+- **Internal flat `DiagramSpec`:** used for render pipeline and collab; not the on-disk `.archjson` format. `x`/`y` are **top-left** in world space; default box 180×80 unless `width`/`height` on a node.
+- **Edge / relation model:** relations in the project; `viewEdges` select which relations appear per view. Headless render uses `resolveRenderModel`.
+- **Time layers:** slice-only relations/elements + `yPatchViewEdgeRoute` pitfalls — see [time-layer-viewedges.mdc](./time-layer-viewedges.mdc).
+- **Validation:** Zod + `archProjectSchema` structural rules (unique ids, valid references, composite membership). ViewEdges may reference time-layer `add` relations; endpoints may be in `viewPatches`.
+- **Headless PNG:** **@napi-rs/canvas** (Skia); see [TOOLCHAIN.md](../../docs/TOOLCHAIN.md).
+- **Markdown export:** Semantic HTML from `markdown-export/`, then Lightpanda when used; see [LIGHTPANDA.md](../../docs/LIGHTPANDA.md).

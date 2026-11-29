@@ -1,0 +1,404 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type {
+  ArchElement,
+  ArchProject,
+  ArchView,
+  ViewCompositeSymbol,
+  ViewEdge,
+  ViewNode,
+} from '../schema/arch-project.js';
+import { findView } from '../schema/arch-project.js';
+import {
+  DEFAULT_ASPECT_PRESENTATION,
+  type ArchAspect,
+  type ArchIcon,
+  type ArchRelationType,
+  type NodeKind,
+  aspectForElementType,
+  resolveFlowFromRelationType,
+} from '../schema/arch-types.js';
+import type { DiagramEdge, DiagramNode, DiagramSpec } from '../schema/diagram-spec.js';
+import {
+  compositeDiagramId,
+  groupFrameDiagramId,
+  parseSyntheticCompositeDiagramId,
+} from '../composite-ids.js';
+export { compositeDiagramId, groupFrameDiagramId, parseSyntheticCompositeDiagramId };
+
+/**
+ * Merge aspect defaults, project/view presentation layers, and viewNode overrides.
+ * Presentation is fully view-driven; {@link DEFAULT_ASPECT_PRESENTATION} is only
+ * a last resort when optional fields are omitted everywhere.
+ */
+export function mergedNodePresentation(
+  aspect: ArchAspect,
+  project: ArchProject,
+  view: ArchView,
+  vn: Pick<ViewNode, 'kind' | 'fill' | 'stroke' | 'icon'>,
+): { kind: NodeKind; stroke: string; fill: string; icon: ArchIcon | null } {
+  const base = DEFAULT_ASPECT_PRESENTATION[aspect];
+  const layerAsp = project.aspectPresentation?.[aspect];
+
+  const kind =
+    vn.kind ??
+    view.presentationDefaults?.kind ??
+    project.presentationDefaults?.kind ??
+    layerAsp?.kind ??
+    base.kind;
+
+  const stroke =
+    vn.stroke ??
+    view.presentationDefaults?.stroke ??
+    project.presentationDefaults?.stroke ??
+    layerAsp?.stroke ??
+    base.stroke;
+
+  const fill =
+    vn.fill ??
+    view.presentationDefaults?.fill ??
+    project.presentationDefaults?.fill ??
+    layerAsp?.fill ??
+    base.fill;
+
+  let icon: ArchIcon | null;
+  if (vn.icon !== undefined) {
+    icon = vn.icon;
+  } else if (view.presentationDefaults?.icon !== undefined) {
+    icon = view.presentationDefaults.icon;
+  } else if (project.presentationDefaults?.icon !== undefined) {
+    icon = project.presentationDefaults.icon;
+  } else if (layerAsp?.icon !== undefined) {
+    icon = layerAsp.icon;
+  } else {
+    icon = base.icon;
+  }
+
+  return { kind, stroke, fill, icon };
+}
+
+function mergedCompositePresentation(
+  aspect: ArchAspect,
+  project: ArchProject,
+  view: ArchView,
+  cs: ViewCompositeSymbol,
+): { kind: NodeKind; stroke: string; fill: string; icon: ArchIcon | null } {
+  const vnLike = {
+    kind: cs.kind,
+    fill: cs.fill,
+    stroke: cs.stroke,
+    icon: cs.icon,
+  };
+  return mergedNodePresentation(aspect, project, view, vnLike);
+}
+
+/**
+ * Project + view → flat `DiagramSpec` for {@link import('./canvas.js').renderDiagram}.
+ *
+ * Semantic fields come from {@link ArchElement}; canvas presentation comes from the
+ * view (`viewNodes`, `presentationDefaults`, composites) and project-level defaults.
+ */
+/** Controls visibility of slice-scoped {@link ViewCompositeSymbol}s (see `timeLayerScopeId`). */
+export type ResolveRenderModelForViewOptions = {
+  /**
+   * `'base'` = canonical Base diagram (hide composites that belong to a single slice only).
+   * A slice id = show only global composites plus composites scoped to that id.
+   * Omit = no filtering (e.g. static export).
+   */
+  activeTimeLayerId?: 'base' | string;
+};
+
+function compositeVisibleForActiveLayer(
+  cs: ViewCompositeSymbol,
+  active?: ResolveRenderModelForViewOptions['activeTimeLayerId'],
+): boolean {
+  const scope = cs.timeLayerScopeId;
+  if (!scope) return true;
+  if (active === undefined) return true;
+  if (active === 'base') return false;
+  return scope === active;
+}
+
+function compositeByIdMap(composites: ViewCompositeSymbol[]): Map<string, ViewCompositeSymbol> {
+  return new Map(composites.map((c) => [c.id, c]));
+}
+
+function parentFrameId(compositeId: string, composites: ViewCompositeSymbol[]): string | null {
+  for (const c of composites) {
+    if ((c.layoutMode ?? 'bundle') === 'frame' && (c.memberCompositeIds ?? []).includes(compositeId)) {
+      return c.id;
+    }
+  }
+  return null;
+}
+
+function nestingDepth(compositeId: string, composites: ViewCompositeSymbol[]): number {
+  let depth = 0;
+  let cur: string | null = compositeId;
+  while (cur) {
+    const p = parentFrameId(cur, composites);
+    if (!p) break;
+    depth++;
+    cur = p;
+  }
+  return depth;
+}
+
+function hasCollapsedAncestor(
+  compositeId: string,
+  composites: ViewCompositeSymbol[],
+  byId: Map<string, ViewCompositeSymbol>,
+): boolean {
+  let cur: string | null = compositeId;
+  while (cur) {
+    const p = parentFrameId(cur, composites);
+    if (!p) return false;
+    const parent = byId.get(p);
+    if (parent?.collapsed) return true;
+    cur = p;
+  }
+  return false;
+}
+
+function subtreeElementIds(cs: ViewCompositeSymbol, byId: Map<string, ViewCompositeSymbol>): Set<string> {
+  const out = new Set(cs.memberElementIds);
+  for (const cid of cs.memberCompositeIds ?? []) {
+    const child = byId.get(cid);
+    if (child) for (const e of subtreeElementIds(child, byId)) out.add(e);
+  }
+  return out;
+}
+
+function subtreeCompositeIds(cs: ViewCompositeSymbol, byId: Map<string, ViewCompositeSymbol>): Set<string> {
+  const out = new Set<string>();
+  for (const cid of cs.memberCompositeIds ?? []) {
+    out.add(cid);
+    const child = byId.get(cid);
+    if (child) for (const id of subtreeCompositeIds(child, byId)) out.add(id);
+  }
+  return out;
+}
+
+export function resolveRenderModel(
+  project: ArchProject,
+  viewId?: string,
+  opts?: ResolveRenderModelForViewOptions,
+): DiagramSpec {
+  const view = findView(project, viewId);
+  return resolveRenderModelForView(project, view, opts);
+}
+
+export function resolveRenderModelForView(
+  project: ArchProject,
+  view: ArchView,
+  opts?: ResolveRenderModelForViewOptions,
+): DiagramSpec {
+  const elementById = new Map(project.elements.map((e) => [e.id, e]));
+  const relationById = new Map(project.relations.map((r) => [r.id, r]));
+
+  const composites = (view.compositeSymbols ?? []).filter((c) =>
+    compositeVisibleForActiveLayer(c, opts?.activeTimeLayerId),
+  );
+  const byId = compositeByIdMap(composites);
+  const frameComposites = composites.filter((c) => (c.layoutMode ?? 'bundle') === 'frame');
+  const bundleComposites = composites.filter((c) => (c.layoutMode ?? 'bundle') !== 'frame');
+  const hiddenMembers = new Set(bundleComposites.flatMap((c) => c.memberElementIds));
+
+  for (const cs of frameComposites) {
+    if (!cs.collapsed) continue;
+    for (const e of subtreeElementIds(cs, byId)) hiddenMembers.add(e);
+  }
+
+  const hiddenFrameIds = new Set<string>();
+  for (const cs of frameComposites) {
+    if (hasCollapsedAncestor(cs.id, frameComposites, byId)) hiddenFrameIds.add(cs.id);
+  }
+  for (const cs of frameComposites) {
+    if (!cs.collapsed) continue;
+    for (const cid of subtreeCompositeIds(cs, byId)) hiddenFrameIds.add(cid);
+  }
+
+  const visibleFrames = frameComposites
+    .filter((cs) => !hiddenFrameIds.has(cs.id))
+    .sort(
+      (a, b) =>
+        nestingDepth(a.id, frameComposites) - nestingDepth(b.id, frameComposites) ||
+        b.width * b.height - a.width * a.height,
+    );
+
+  const nodes: DiagramNode[] = [];
+  const viewNodeIdToLocalId = new Map<string, string>();
+  const elementIdToDiagramId = new Map<string, string>();
+
+  for (const cs of visibleFrames) {
+    const syntheticId = groupFrameDiagramId(view.id, cs.id);
+    const aspect: ArchAspect = 'application';
+    const pres = mergedCompositePresentation(aspect, project, view, cs);
+    const node: DiagramNode = {
+      id: syntheticId,
+      type: 'GROUPING',
+      title: cs.domainLabel,
+      subtitle: '',
+      x: cs.x,
+      y: cs.y,
+      kind: pres.kind,
+      strokeColor: pres.stroke,
+      bodyFill: pres.fill,
+      decorativeIcon: pres.icon,
+      width: cs.width,
+      height: cs.height,
+    };
+    if (cs.collapsed) node.collapsed = true;
+    if (cs.documentation !== undefined && cs.documentation.length > 0) {
+      node.properties = { ...(node.properties ?? {}), documentation: cs.documentation };
+    }
+    nodes.push(node);
+  }
+
+  for (const vn of view.viewNodes) {
+    if (hiddenMembers.has(vn.elementId)) continue;
+
+    const element = elementById.get(vn.elementId);
+    if (!element) continue;
+
+    const localId = vn.id ?? vn.elementId;
+    const pres = mergedNodePresentation(
+      aspectForElementType(element.type),
+      project,
+      view,
+      vn,
+    );
+    const node = buildDiagramNodeFromElement(element, vn, localId, pres);
+    if (vn.width !== undefined) node.width = vn.width;
+    if (vn.height !== undefined) node.height = vn.height;
+    if (vn.fontSize !== undefined) node.fontSize = vn.fontSize;
+
+    nodes.push(node);
+    viewNodeIdToLocalId.set(localId, localId);
+    viewNodeIdToLocalId.set(vn.elementId, localId);
+    elementIdToDiagramId.set(vn.elementId, localId);
+  }
+
+  for (const cs of bundleComposites) {
+    const syntheticId = compositeDiagramId(view.id, cs.id);
+    const aspect: ArchAspect = 'application';
+    const pres = mergedCompositePresentation(aspect, project, view, cs);
+    const node: DiagramNode = {
+      id: syntheticId,
+      type: 'DOMAIN_AGGREGATE',
+      title: cs.domainLabel,
+      subtitle: '',
+      x: cs.x,
+      y: cs.y,
+      kind: pres.kind,
+      strokeColor: pres.stroke,
+      bodyFill: pres.fill,
+      decorativeIcon: pres.icon,
+      width: cs.width,
+      height: cs.height,
+    };
+    if (cs.documentation !== undefined && cs.documentation.length > 0) {
+      node.properties = { ...(node.properties ?? {}), documentation: cs.documentation };
+    }
+    nodes.push(node);
+    for (const mid of cs.memberElementIds) {
+      elementIdToDiagramId.set(mid, syntheticId);
+    }
+  }
+
+  for (const cs of frameComposites) {
+    if (!cs.collapsed || hasCollapsedAncestor(cs.id, frameComposites, byId)) continue;
+    const syntheticId = groupFrameDiagramId(view.id, cs.id);
+    for (const eid of subtreeElementIds(cs, byId)) {
+      elementIdToDiagramId.set(eid, syntheticId);
+    }
+  }
+
+  const edges: DiagramEdge[] = [];
+  for (const ve of view.viewEdges) {
+    const relation = relationById.get(ve.relationId);
+    if (!relation) continue;
+
+    const srcEl = relation.source;
+    const tgtEl = relation.target;
+    const source =
+      elementIdToDiagramId.get(srcEl) ??
+      viewNodeIdToLocalId.get(ve.source ?? srcEl) ??
+      (ve.source ?? srcEl);
+    const target =
+      elementIdToDiagramId.get(tgtEl) ??
+      viewNodeIdToLocalId.get(ve.target ?? tgtEl) ??
+      (ve.target ?? tgtEl);
+
+    // Drop only edges that collapse to the same diagram node because of a composite
+    // hiding two distinct elements — keep legitimate self-loops (same element).
+    if (source === target && srcEl !== tgtEl) continue;
+
+    const edge: DiagramEdge = {
+      id: ve.id ?? relation.id,
+      source,
+      target,
+      label: edgeLabel(relation.label, ve.label),
+      relationType: relation.type as ArchRelationType,
+      flow: ve.flow ?? resolveFlowFromRelationType(relation.type as ArchRelationType),
+      archRelationId: relation.id,
+    };
+    if (ve.routing !== undefined) edge.routing = ve.routing;
+    else if (view.edgeRouting !== undefined) edge.routing = view.edgeRouting;
+    if (ve.sourceHandle !== undefined) edge.sourceHandle = ve.sourceHandle;
+    if (ve.targetHandle !== undefined) edge.targetHandle = ve.targetHandle;
+    if (ve.routingMode !== undefined) edge.routingMode = ve.routingMode;
+    if (ve.waypoints !== undefined) edge.waypoints = ve.waypoints.map((p) => ({ x: p.x, y: p.y }));
+    if (ve.routeAnchors !== undefined) edge.routeAnchors = { ...ve.routeAnchors };
+    if (relation.properties && Object.keys(relation.properties).length > 0) {
+      edge.properties = relation.properties;
+    }
+    edges.push(edge);
+  }
+
+  return { nodes, edges };
+}
+
+function buildDiagramNodeFromElement(
+  element: ArchElement,
+  vn: ViewNode,
+  localId: string,
+  pres: ReturnType<typeof mergedNodePresentation>,
+): DiagramNode {
+  const node: DiagramNode = {
+    id: localId,
+    type: element.type,
+    title: vnTitle(element.name, vn),
+    subtitle: vnSubtitle(element.description, vn),
+    x: vn.x,
+    y: vn.y,
+    kind: pres.kind,
+    strokeColor: pres.stroke,
+    bodyFill: pres.fill,
+    decorativeIcon: pres.icon,
+    archElementId: element.id,
+  };
+  if (element.properties && Object.keys(element.properties).length > 0) {
+    node.properties = element.properties;
+  }
+  if (element.documentation !== undefined && element.documentation.length > 0) {
+    node.properties = {
+      ...(node.properties ?? {}),
+      documentation: element.documentation,
+    };
+  }
+  return node;
+}
+
+function vnTitle(elementName: string, vn: ViewNode): string {
+  return elementName.length > 0 ? elementName : (vn.id ?? vn.elementId);
+}
+
+function vnSubtitle(elementDescription: string | undefined, vn: ViewNode): string {
+  if (vn.sublabel !== undefined) return vn.sublabel;
+  return elementDescription ?? '';
+}
+
+function edgeLabel(relationLabel: string | undefined, viewEdgeLabel: ViewEdge['label']): string {
+  if (viewEdgeLabel !== undefined) return viewEdgeLabel;
+  return relationLabel ?? '';
+}

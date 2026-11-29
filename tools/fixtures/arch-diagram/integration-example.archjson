@@ -1,0 +1,221 @@
+{
+  "version": 2,
+  "name": "integration-example",
+  "elements": [
+    {
+      "id": "spa",
+      "type": "CLIENT",
+      "name": "Storefront SPA",
+      "description": "React checkout UI"
+    },
+    {
+      "id": "kong",
+      "type": "GATEWAY",
+      "name": "Ingress",
+      "description": "API gateway / TLS termination"
+    },
+    {
+      "id": "checkout",
+      "type": "SERVICE",
+      "name": "Checkout API",
+      "description": "Orchestrates catalog read + order placement"
+    },
+    {
+      "id": "catalog",
+      "type": "SERVICE",
+      "name": "Catalog API",
+      "description": "Product catalog reads"
+    },
+    {
+      "id": "orders",
+      "type": "SERVICE",
+      "name": "Orders API",
+      "description": "Writes orders; emits domain events"
+    },
+    {
+      "id": "events",
+      "type": "QUEUE",
+      "name": "Orders topic",
+      "description": "Kafka / NATS subject for OrderPlaced"
+    },
+    {
+      "id": "projector",
+      "type": "SERVICE",
+      "name": "Read-model projector",
+      "description": "Consumes events; updates query side"
+    },
+    {
+      "id": "postgres",
+      "type": "DATABASE",
+      "name": "PostgreSQL",
+      "description": "Authoritative order rows"
+    },
+    {
+      "id": "redis",
+      "type": "CACHE",
+      "name": "Redis",
+      "description": "Cart / session cache"
+    },
+    {
+      "id": "payments",
+      "type": "EXTERNAL",
+      "name": "Payment PSP",
+      "description": "External card processor"
+    }
+  ],
+  "relations": [
+    {
+      "id": "r_spa_kong",
+      "type": "SERVING",
+      "source": "spa",
+      "target": "kong",
+      "label": "HTTPS",
+      "properties": {
+        "tls": "1.3"
+      }
+    },
+    {
+      "id": "r_kong_checkout",
+      "type": "SERVING",
+      "source": "kong",
+      "target": "checkout",
+      "label": "REST"
+    },
+    {
+      "id": "r_check_catalog",
+      "type": "SERVING",
+      "source": "checkout",
+      "target": "catalog",
+      "label": "catalog read"
+    },
+    {
+      "id": "r_check_orders",
+      "type": "SERVING",
+      "source": "checkout",
+      "target": "orders",
+      "label": "place order"
+    },
+    {
+      "id": "r_orders_events",
+      "type": "FLOW",
+      "source": "orders",
+      "target": "events",
+      "label": "OrderPlaced"
+    },
+    {
+      "id": "r_events_proj",
+      "type": "FLOW",
+      "source": "events",
+      "target": "projector",
+      "label": "consume"
+    },
+    {
+      "id": "r_orders_pg",
+      "type": "ACCESS",
+      "source": "orders",
+      "target": "postgres",
+      "label": "persist"
+    },
+    {
+      "id": "r_check_redis",
+      "type": "ACCESS",
+      "source": "checkout",
+      "target": "redis",
+      "label": "session"
+    },
+    {
+      "id": "r_check_pay",
+      "type": "SERVING",
+      "source": "checkout",
+      "target": "payments",
+      "label": "authorize"
+    }
+  ],
+  "views": [
+    {
+      "id": "default",
+      "name": "Checkout slice",
+      "viewNodes": [
+        {
+          "elementId": "spa",
+          "x": 60,
+          "y": 180
+        },
+        {
+          "elementId": "kong",
+          "x": 260,
+          "y": 180
+        },
+        {
+          "elementId": "checkout",
+          "x": 480,
+          "y": 180
+        },
+        {
+          "elementId": "catalog",
+          "x": 260,
+          "y": 380
+        },
+        {
+          "elementId": "orders",
+          "x": 700,
+          "y": 180
+        },
+        {
+          "elementId": "events",
+          "x": 920,
+          "y": 180
+        },
+        {
+          "elementId": "projector",
+          "x": 1140,
+          "y": 180
+        },
+        {
+          "elementId": "postgres",
+          "x": 700,
+          "y": 380
+        },
+        {
+          "elementId": "redis",
+          "x": 480,
+          "y": 380
+        },
+        {
+          "elementId": "payments",
+          "x": 920,
+          "y": 380
+        }
+      ],
+      "viewEdges": [
+        {
+          "relationId": "r_spa_kong"
+        },
+        {
+          "relationId": "r_kong_checkout"
+        },
+        {
+          "relationId": "r_check_catalog"
+        },
+        {
+          "relationId": "r_check_orders"
+        },
+        {
+          "relationId": "r_orders_events"
+        },
+        {
+          "relationId": "r_events_proj"
+        },
+        {
+          "relationId": "r_orders_pg"
+        },
+        {
+          "relationId": "r_check_redis"
+        },
+        {
+          "relationId": "r_check_pay"
+        }
+      ]
+    }
+  ]
+}

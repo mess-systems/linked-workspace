@@ -1,0 +1,11 @@
+{
+  "name": "@linked-workspace/arch-render",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@linked-workspace/arch-core": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

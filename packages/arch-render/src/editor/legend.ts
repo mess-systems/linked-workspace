@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { ArchElementType, EdgeFlow } from '../schema/arch-types.js';
+import { ARCH_ELEMENT_TYPES, DEFAULT_ASPECT_PRESENTATION } from '../schema/arch-types.js';
+import type { DiagramSpec } from '../schema/diagram-spec.js';
+import { DEFAULT_FONT } from './constants.js';
+import { FLOW_ARROW_STYLES, resolveFlow } from './flow.js';
+
+export type LegendTypeEntry = { label: string; color: string };
+export type LegendFlowEntry = { flow: EdgeFlow; color: string; dash: number[] };
+
+export type LegendModel = {
+  types: LegendTypeEntry[];
+  flows: LegendFlowEntry[];
+};
+
+/**
+ * Derive the legend from what the diagram actually uses: one swatch per
+ * element type present (GROUPING frames are structural, not legend-worthy)
+ * and one line sample per edge flow class present.
+ */
+export function computeLegendModel(spec: DiagramSpec): LegendModel {
+  const typeColors = new Map<string, string>();
+  for (const node of spec.nodes ?? []) {
+    if (node.type === 'GROUPING') continue;
+    if (typeColors.has(node.type)) continue;
+    const def = ARCH_ELEMENT_TYPES[node.type as ArchElementType];
+    const fallback = def ? DEFAULT_ASPECT_PRESENTATION[def.aspect].stroke : '#94a3b8';
+    typeColors.set(node.type, node.strokeColor ?? fallback);
+  }
+  const types: LegendTypeEntry[] = [...typeColors.entries()]
+    .map(([type, color]) => ({
+      label: ARCH_ELEMENT_TYPES[type as ArchElementType]?.label ?? type,
+      color,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+  const flowsSeen = new Set<EdgeFlow>();
+  for (const edge of spec.edges ?? []) {
+    flowsSeen.add(resolveFlow({ flow: edge.flow, relationType: edge.relationType }));
+  }
+  const flows: LegendFlowEntry[] = [...flowsSeen]
+    .sort((a, b) => a.localeCompare(b))
+    .map((flow) => ({
+      flow,
+      color: FLOW_ARROW_STYLES[flow].color,
+      dash: FLOW_ARROW_STYLES[flow].dash,
+    }));
+
+  return { types, flows };
+}
+
+function measureLegendText(ctx: CanvasRenderingContext2D, text: string): number {
+  if (typeof ctx.measureText === 'function') return ctx.measureText(text).width;
+  return text.length * 6;
+}
+
+/**
+ * Draw the legend panel in **screen space** (bottom-left, fixed size,
+ * independent of viewport zoom). Shared by the live canvas and PNG/SVG
+ * export so exported diagrams carry the same legend.
+ */
+export function drawLegend(
+  ctx: CanvasRenderingContext2D,
+  canvasWidth: number,
+  canvasHeight: number,
+  spec: DiagramSpec,
+): void {
+  const model = computeLegendModel(spec);
+  const rows = model.types.length + model.flows.length;
+  if (rows === 0) return;
+
+  const pad = 10;
+  const rowH = 16;
+  const headerH = 18;
+  const swatch = 10;
+  const sampleLineW = 22;
+  const fontPx = 10;
+
+  ctx.save();
+  ctx.font = `${fontPx}px ${DEFAULT_FONT}`;
+  let maxText = measureLegendText(ctx, 'LEGEND');
+  for (const t of model.types) maxText = Math.max(maxText, measureLegendText(ctx, t.label));
+  for (const f of model.flows) maxText = Math.max(maxText, measureLegendText(ctx, f.flow));
+
+  const panelW = pad * 2 + sampleLineW + 8 + maxText;
+  const panelH = pad * 2 + headerH + rows * rowH;
+  const x = 12;
+  const y = canvasHeight - panelH - 12;
+
+  ctx.globalAlpha = 0.94;
+  ctx.fillStyle = '#0d1117';
+  ctx.strokeStyle = '#1e2535';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.rect(x, y, panelW, panelH);
+  ctx.fill();
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = '#6b7280';
+  ctx.fillText('LEGEND', x + pad, y + pad + fontPx);
+
+  let rowY = y + pad + headerH;
+  for (const t of model.types) {
+    ctx.fillStyle = t.color;
+    ctx.beginPath();
+    ctx.rect(x + pad + (sampleLineW - swatch) / 2, rowY + (rowH - swatch) / 2 - 1, swatch, swatch);
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(t.label, x + pad + sampleLineW + 8, rowY + rowH / 2 + fontPx / 2 - 1);
+    rowY += rowH;
+  }
+  for (const f of model.flows) {
+    const cy = rowY + rowH / 2;
+    if (typeof ctx.setLineDash === 'function') ctx.setLineDash(f.dash);
+    ctx.strokeStyle = f.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + pad, cy);
+    ctx.lineTo(x + pad + sampleLineW, cy);
+    ctx.stroke();
+    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+    ctx.fillStyle = f.color;
+    ctx.beginPath();
+    ctx.moveTo(x + pad + sampleLineW, cy);
+    ctx.lineTo(x + pad + sampleLineW - 5, cy - 3);
+    ctx.lineTo(x + pad + sampleLineW - 5, cy + 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(f.flow, x + pad + sampleLineW + 8, cy + fontPx / 2 - 1);
+    rowY += rowH;
+  }
+  ctx.restore();
+}

@@ -1,0 +1,108 @@
+# linked-workspace from mess.systems
+
+**linked-workspace from mess.systems** is an open, self-hosted workspace for architecture design and documentation. The architecture model, the diagrams and the wiki live together: a diagram is a view of the model, not a detached picture, and a wiki page can link to an element or embed a view. The model is stored as files you can keep in git and check in CI. People edit the canvas together. An optional agent can propose a change; a person reviews it and applies it.
+
+> **Status: first version, working prototype, not a release.** File formats and commands will change. The product name is `linked-workspace`. The CLI is `mess-arch`. Internal packages keep the `arch-` prefix.
+
+The software is licensed under [AGPL-3.0-only](LICENSE). Documentation, ADRs and example models are under [CC BY 4.0](LICENSE-docs).
+
+Choose your entry point: [For leaders](#for-leaders) or [For engineers](#for-engineers). To see it run: [Quick start](#quick-start).
+
+## For leaders
+
+**The problem.** The agreed picture of a system is usually spread across several drawing tools, a wiki and a set of tickets. Agents that already help with delivery only see what someone pasted into a prompt. Nobody hid the picture; it was never collected in one place.
+
+**What this first version shows.**
+
+- One workspace where the model, the diagrams and the pages stay linked.
+- Changes go through files, so they can be reviewed like code.
+- Several people can edit a diagram at the same time.
+- An agent may propose a change. It does not apply the change itself.
+- You run it yourself. There is no mess.systems-hosted service in this version.
+
+**What it costs.** The software is free (AGPL-3.0-only). You need a machine that can run [Bun](https://bun.sh), or Docker. The optional agent uses an OpenAI-compatible API that you configure; without that configuration the rest of the product still works.
+
+**What it is not.** Not a hosted service, not a replacement for every modelling tool, not an official ArchiMate tool. It can work with an ArchiMate-style type catalog that you supply. "ArchiMate" is used only as an adjective for that style of model.
+
+## For engineers
+
+- **Model as files.** A project is a v2 `.archjson` document: elements, relations and views. Wiki pages are Markdown, with `[[Page]]`, `![[model:view]]` and `[[el:id]]` links.
+- **One process.** `apps/workspace` serves the UI, the wiki, the models and a Yjs WebSocket for the live canvas.
+- **Headless CLI.** Validate a model, render a PNG, export Markdown, import docker-compose, run the diagram agent. See [AGENTS.md](AGENTS.md).
+- **Optional agent.** Set `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `AGENT_MODEL` to any OpenAI-compatible API, for example `https://gateway.ai.corp.svc.mess.systems/v1`. With those unset, agent features stay off.
+- **Optional policy.** A gateway overlay can put OPA/OPAL in front of writes. See [docs/POLICY.md](docs/POLICY.md).
+- **Type catalog.** Element and relation types are not the ArchiMate specification. The repository ships an example catalog of type names and layers in [`metamodel/archimate-3.2.json`](metamodel/archimate-3.2.json). You may replace it with your own catalog. The kernel does not bundle specification text.
+
+## Quick start
+
+Requirements: [Bun](https://bun.sh) 1.4.4 (see `.bun-version`). No network is needed for the demo, and the agent stays off unless you configure an API.
+
+```sh
+bun install
+./demo.sh        # validate the demo model, render a view, start the workspace briefly, run the tests
+bun test
+bun run start    # then open http://localhost:8080/
+```
+
+What `demo.sh` shows:
+
+1. The fictional mess.systems model in `tools/fixtures/workspace/` validates.
+2. A view is rendered to PNG without a browser.
+3. The workspace starts, serves the welcome page and reports a healthy status, then stops.
+4. The test suite runs.
+
+Use your own workspace:
+
+```sh
+DATA_DIR=/path/to/my-workspace bun run start
+# or a named target from targets/:
+bun run start -- --target demo
+```
+
+```sh
+bun run mess-arch -- validate:archjson --target demo mess-systems.archjson
+bun run render:fixture -- --input tools/fixtures/arch-diagram/sample.archjson --out /tmp/view.png
+```
+
+Docker:
+
+```sh
+docker compose up --build
+# → http://localhost:8080/
+```
+
+Do not publish an instance to the internet until authentication and CORS are in place (planned, not in this version). Behind your own reverse proxy, restrict who can reach it.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Person["Person"] --> UI["Workspace UI"]
+  Agent["Agent"] -->|"proposes a change"| UI
+  UI --> Server["Workspace process"]
+  Server --> Files["Model, wiki and views in git"]
+  Server --> Collab["Live canvas sync"]
+  CLI["mess-arch CLI"] --> Files
+  CI["CI"] --> CLI
+```
+
+Packages: `arch-core`, `arch-render`, `arch-export`, `arch-import`, `arch-collab`, `arch-agent`, `arch-cli`, and the `workspace` application.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Commands, tests and project conventions |
+| [docs/adr](docs/adr) | Decisions, including licence, name, repository and AI policy |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | DCO and how to propose a change |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability |
+| [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md) | Bun, build and headless PNG |
+| [docs/DOCKER.md](docs/DOCKER.md) | Docker and the optional gateway overlay |
+| [docs/POLICY.md](docs/POLICY.md) | Optional OPA/OPAL policy |
+| [metamodel/README.md](metamodel/README.md) | User-supplied type catalog |
+
+## Name
+
+The product name is **linked-workspace**. In text we write “linked-workspace from mess.systems”. The repository is `mess-systems/linked-workspace`. The CLI is `mess-arch`. Internal packages keep the `arch-` prefix, and the model file format remains `.archjson`. See [docs/adr/ADR-002-name-and-platform-x.md](docs/adr/ADR-002-name-and-platform-x.md).
+
+There is no public hosted instance in this version. If an instance is published later, the addresses follow naming-standard v2.7: `linked-workspace.x.mess.systems` (demo), `app.linked-workspace.x.mess.systems` (working instance). Access uses the access group defined by the naming standard.

@@ -1,0 +1,49 @@
+# Importer fixture: covers depends_on (list + map), named volumes, ports,
+# profiles, build-only services, and the image-name type heuristics.
+name: sample-stack
+services:
+  gateway:
+    image: apache/apisix:3.11.0-debian
+    ports:
+      - "9080:9080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - db
+      - cache
+      - queue
+    volumes:
+      - api-data:/data
+
+  worker:
+    image: example/worker:latest
+    profiles:
+      - jobs
+    depends_on:
+      queue:
+        condition: service_started
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+  cache:
+    image: redis:7-alpine
+
+  queue:
+    image: rabbitmq:4-management
+
+volumes:
+  db-data:
+  api-data:
+  unused-volume:

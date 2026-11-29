@@ -1,0 +1,44 @@
+# linked-workspace
+#
+# Quick start:  docker compose up --build
+#               → http://localhost:8080/
+#
+# One process: static UI + Yjs sync + wiki/model APIs.
+# Optional gateway/OPAL overlay: docker compose -f docker-compose.yml -f docker-compose.gateway.yml up --build
+
+services:
+  linked-workspace:
+    image: linked-workspace:latest
+    build: .
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      PORT: "8080"
+      DATA_DIR: /data/workspace
+      PERSISTENCE_DIR: /data/yjs
+      LINKED_WORKSPACE_REPO_ROOT: /app
+      # Leave OPA_ALLOW_URL unset to skip OPA (anonymous read/write).
+      # OPA_ALLOW_URL: http://opal-client:8181/v1/data/arch/diagram/allow
+      AGENT_MODEL: "${AGENT_MODEL:-}"
+      OPENAI_BASE_URL: "${OPENAI_BASE_URL:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-lm-studio}"
+      AGENT_HTTP_TIMEOUT_MS: "${AGENT_HTTP_TIMEOUT_MS:-600000}"
+    volumes:
+      - workspace-data:/data/workspace
+      - yjs-data:/data/yjs
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  workspace-data:
+  yjs-data:
