@@ -1,0 +1,110 @@
+/*
+ * ArchiMate-style layer presentation tokens for linked-workspace.
+ * Built only from mess.systems primitives (--ms-*) already defined in brand-tokens.css.
+ * See docs/branding.md for contrast notes.
+ */
+
+:root,
+[data-theme='light'] {
+  --layer-business-stroke: var(--ms-amber-700);
+  --layer-business-fill: var(--bg-surface);
+  --layer-application-stroke: var(--ms-link-600);
+  --layer-application-fill: var(--bg-surface);
+  --layer-technology-stroke: var(--ms-green-600);
+  --layer-technology-fill: var(--bg-surface);
+  --layer-motivation-stroke: var(--ms-ink-600);
+  --layer-motivation-fill: var(--bg-surface);
+
+  --flow-read: var(--ms-ink-500);
+  --flow-write: var(--ms-signal-700);
+  --flow-control: var(--ms-link-600);
+  --flow-data: var(--ms-green-600);
+  --flow-async: var(--ms-amber-700);
+  --flow-feedback: var(--ms-ink-400);
+
+  --canvas-grid: var(--ms-ink-200);
+  --canvas-selection: var(--ms-link-600);
+  --canvas-label: var(--text-primary);
+  --canvas-label-muted: var(--text-secondary);
+  --canvas-label-on-node: var(--text-primary);
+  --canvas-handle: var(--ms-link-600);
+  --canvas-danger: var(--ms-signal-700);
+  --canvas-ok: var(--ms-green-600);
+  --canvas-legend-bg: var(--bg-surface);
+  --canvas-legend-border: var(--ms-ink-200);
+  --focus-ring: var(--ms-link-600);
+
+  --status-success: var(--ms-green-600);
+  --status-warning: var(--ms-amber-700);
+  --status-danger: var(--ms-signal-700);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --layer-business-stroke: var(--ms-amber-300);
+    --layer-business-fill: var(--bg-surface);
+    --layer-application-stroke: var(--ms-link-300);
+    --layer-application-fill: var(--bg-surface);
+    --layer-technology-stroke: var(--ms-green-300);
+    --layer-technology-fill: var(--bg-surface);
+    --layer-motivation-stroke: var(--ms-ink-300);
+    --layer-motivation-fill: var(--bg-surface);
+
+    --flow-read: var(--ms-ink-400);
+    --flow-write: var(--ms-signal-300);
+    --flow-control: var(--ms-link-300);
+    --flow-data: var(--ms-green-300);
+    --flow-async: var(--ms-amber-300);
+    --flow-feedback: var(--ms-ink-400);
+
+    --canvas-grid: var(--ms-ink-700);
+    --canvas-selection: var(--ms-link-300);
+    --canvas-label: var(--text-primary);
+    --canvas-label-muted: var(--text-secondary);
+    --canvas-label-on-node: var(--text-primary);
+    --canvas-handle: var(--ms-link-300);
+    --canvas-danger: var(--ms-signal-300);
+    --canvas-ok: var(--ms-green-300);
+    --canvas-legend-bg: var(--bg-surface);
+    --canvas-legend-border: var(--ms-ink-700);
+    --focus-ring: var(--ms-link-300);
+
+    --status-success: var(--ms-green-300);
+    --status-warning: var(--ms-amber-300);
+    --status-danger: var(--ms-signal-300);
+  }
+}
+
+[data-theme='dark'] {
+  --layer-business-stroke: var(--ms-amber-300);
+  --layer-business-fill: var(--bg-surface);
+  --layer-application-stroke: var(--ms-link-300);
+  --layer-application-fill: var(--bg-surface);
+  --layer-technology-stroke: var(--ms-green-300);
+  --layer-technology-fill: var(--bg-surface);
+  --layer-motivation-stroke: var(--ms-ink-300);
+  --layer-motivation-fill: var(--bg-surface);
+
+  --flow-read: var(--ms-ink-400);
+  --flow-write: var(--ms-signal-300);
+  --flow-control: var(--ms-link-300);
+  --flow-data: var(--ms-green-300);
+  --flow-async: var(--ms-amber-300);
+  --flow-feedback: var(--ms-ink-400);
+
+  --canvas-grid: var(--ms-ink-700);
+  --canvas-selection: var(--ms-link-300);
+  --canvas-label: var(--text-primary);
+  --canvas-label-muted: var(--text-secondary);
+  --canvas-label-on-node: var(--text-primary);
+  --canvas-handle: var(--ms-link-300);
+  --canvas-danger: var(--ms-signal-300);
+  --canvas-ok: var(--ms-green-300);
+  --canvas-legend-bg: var(--bg-surface);
+  --canvas-legend-border: var(--ms-ink-700);
+  --focus-ring: var(--ms-link-300);
+
+  --status-success: var(--ms-green-300);
+  --status-warning: var(--ms-amber-300);
+  --status-danger: var(--ms-signal-300);
+}

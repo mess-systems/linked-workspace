@@ -16,8 +16,22 @@ export { drawShapeCtx, SHAPES } from './shapes/index.js';
 export type { Shape, ShapeDecorateFn, ShapePathFn } from './shapes/index.js';
 export { renderDiagramExport } from './export.js';
 export type { ExportResult } from './export.js';
+export {
+  getCanvasTheme,
+  setCanvasTheme,
+  syncCanvasThemeFromDocument,
+  useLightCanvasTheme,
+  useDarkCanvasTheme,
+  resolveCanvasThemeFromCss,
+  contrastRatio,
+  relativeLuminance,
+  LIGHT_CANVAS_THEME,
+  DARK_CANVAS_THEME,
+} from './theme.js';
+export type { CanvasTheme } from './theme.js';
 export { drawEdge } from './edges.js';
 export { drawNode } from './nodes.js';
+export { layoutWrappedText } from './text-layout.js';
 export { drawGrid } from './grid.js';
 export {
   addEdge,

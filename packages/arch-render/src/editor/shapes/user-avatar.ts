@@ -30,7 +30,7 @@ export function decorate(
   scale: number,
   strokeColor: string,
   lineWidth: number,
-  fillColor = '#0d1117',
+  fillColor = '#FFFFFF',
 ): void {
   void scale;
   const headR = h * HEAD_RADIUS_RATIO;

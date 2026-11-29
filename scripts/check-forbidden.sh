@@ -12,11 +12,14 @@ excludes=(
   --exclude-dir=dist
   --exclude-dir=coverage
   --exclude-dir=tools/out
+  --exclude-dir=out
   --exclude-dir=apps/workspace/.yjs-data
+  --exclude-dir=.yjs-data
   --exclude=bun.lock
   --exclude=LICENSE
   --exclude=LICENSE-docs
   --exclude=*.png
+  --exclude=*.log
   --exclude=check-forbidden.sh
 )
 
@@ -36,7 +39,7 @@ check() {
   fi
 }
 
-check "private-lab-domain" -E 'service\.lab|\.lab([/"'\''[:space:]]|$)'
+check "private-lab-domain" -E '\.lab\b'
 check "rfc1918-or-cgnat" -E '192\.168\.[0-9]+\.[0-9]+|10\.[0-9]+\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[0-1])\.[0-9]+\.[0-9]+|100\.(6[4-9]|[7-9][0-9]|1[0-2][0-7])\.[0-9]+\.[0-9]+'
 check "home-paths" -E '/home/[A-Za-z0-9._-]+|/Users/[A-Za-z0-9._-]+'
 # Personal machine names and account handles are reviewed in a private
@@ -49,6 +52,26 @@ check "section-sign" -e '§'
 check "personal-mail" -E '@gmail\.com|@yandex|@ya\.ru'
 check "timezone" -E 'Europe/Moscow|\bUTC[+-][0-9]|\bMSK\b'
 check "other-forbidden" -E '152-ФЗ|152-FZ|Qwen Token Plan|харнес важнее модели'
+
+# bun.lock must only reference the public npm registry (or omit host URLs entirely).
+if [ -f bun.lock ]; then
+  lock_hosts="$(grep -oE 'https?://[a-zA-Z0-9.-]+' bun.lock 2>/dev/null | sort -u || true)"
+  bad_hosts=""
+  while IFS= read -r host; do
+    [ -z "$host" ] && continue
+    case "$host" in
+      https://registry.npmjs.org|http://registry.npmjs.org) ;;
+      *)
+        bad_hosts="${bad_hosts}${host}"$'\n'
+        ;;
+    esac
+  done <<< "$lock_hosts"
+  if [ -n "$bad_hosts" ]; then
+    note "FORBIDDEN (bun.lock-non-public-registry):"
+    note "$bad_hosts"
+    fail=1
+  fi
+fi
 
 # Domains other than mess.systems / example.com in our sources (not in lockfiles or licences)
 # This is a hint list; review hits. Allow github.com, bun.sh and other public docs in markdown.

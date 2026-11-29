@@ -10,3 +10,14 @@ or Arch Linux. "ArchiMate" is a registered trademark of The Open Group and is
 used here only as an adjective to describe a style of model. The type catalog
 shipped in metamodel/ is an example list of type names and layers, not the
 ArchiMate specification, and not specification text.
+
+Design tokens copied from https://github.com/mess-systems/brand are licensed
+under CC BY 4.0. Attribution: "mess.systems, Pavel Evdokimov".
+
+The “m.” mark, the wordmark, lockups, favicons and the name “mess.systems”
+are not covered by CC BY 4.0. They belong to Pavel Evdokimov; see
+https://github.com/mess-systems/brand/blob/main/TRADEMARK.md. This product
+shows them unchanged to identify linked-workspace as part of mess.systems.
+
+IBM Plex Sans, IBM Plex Mono and Noto Sans SC are under the SIL Open Font
+License 1.1 and are self-hosted under apps/workspace/public/fonts/.

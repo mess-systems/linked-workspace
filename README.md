@@ -88,12 +88,23 @@ flowchart LR
 
 Packages: `arch-core`, `arch-render`, `arch-export`, `arch-import`, `arch-collab`, `arch-agent`, `arch-cli`, and the `workspace` application.
 
+## Themes
+
+The UI follows the [mess.systems brand](https://github.com/mess-systems/brand): light and dark themes, system preference by default, and a System / Light / Dark switch in the sidebar. PNG/SVG export uses the light palette by default. Details and contrast notes: [docs/branding.md](docs/branding.md).
+
+| Light | Dark |
+|---|---|
+| ![Welcome light](docs/screenshots/welcome-light.png) | ![Welcome dark](docs/screenshots/welcome-dark.png) |
+| ![Canvas light](docs/screenshots/canvas-light.png) | ![Canvas dark](docs/screenshots/canvas-dark.png) |
+| ![Wiki light](docs/screenshots/wiki-light.png) | ![Wiki dark](docs/screenshots/wiki-dark.png) |
+
 ## Documentation
 
 | Document | Contents |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Commands, tests and project conventions |
 | [docs/adr](docs/adr) | Decisions, including licence, name, repository and AI policy |
+| [docs/branding.md](docs/branding.md) | Brand tokens, themes, signal rules |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | DCO and how to propose a change |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability |
 | [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md) | Bun, build and headless PNG |
