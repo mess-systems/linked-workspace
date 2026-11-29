@@ -9,3 +9,6 @@ apps/workspace/dist/
 test-results/
 ideas/
 .env
+
+# Default UI room id ("sample") autosaved when start uses the shipped demo workspace
+tools/fixtures/workspace/archjson/sample.archjson
