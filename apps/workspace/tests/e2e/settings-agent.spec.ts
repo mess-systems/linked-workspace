@@ -21,9 +21,12 @@ test('L-08 settings: test connection OK, save, key write-only, dock updates, aut
   await page.click('#btn-settings');
   const modal = page.locator('#settings-modal');
   await expect(modal).toHaveClass(/open/);
-  await page.fill('#set-base-url', `${LLM_BASE}/v1`);
-  await page.fill('#set-model', 'mock-model');
-  await page.fill('#set-apikey', MARKER);
+  // The e2e server provides every AGENT_* field via env, so after load() the
+  // inputs are read-only. Wait for load() instead of filling them: filling a
+  // read-only input waits for it to become editable and times out.
+  await expect(page.locator('#set-base-url')).toHaveValue(`${LLM_BASE}/v1`);
+  await expect(page.locator('#set-model')).toHaveValue('mock-model');
+  await expect(page.locator('#set-apikey')).not.toBeEditable();
 
   // Test connection -> OK.
   await page.click('#set-test');
@@ -65,7 +68,7 @@ test('L-08 settings: test connection OK, save, key write-only, dock updates, aut
   // env, so the key field is read-only in the UI — this check is API-level.)
   const api2 = await request.newContext({ baseURL: BASE });
   const bad = await api2.post('/api/settings/agent/test', {
-    data: { baseUrl: `${LLM_BASE}/v1`, model: 'mock-model', apiKey: 'bad-key-12345' },
+    data: { baseUrl: `${LLM_BASE}/v1`, model: 'mock-model', apiKey: 'bad-key-12345' }, // gitleaks:allow (test marker for the mock LLM)
   });
   expect((await bad.json()).errorKind).toBe('auth');
   expect(await bad.text()).not.toContain('bad-key-12345');

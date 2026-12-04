@@ -101,9 +101,6 @@
   --status-trial: var(--ms-link-600);
   --status-assess: var(--ms-amber-700);
   --status-hold: var(--ms-signal-700);
-  /* B-07 (Figma token status/danger, frame 3:29 / 48:383-395) */
-  --status-danger: #C2341A;
-  --status-success: var(--ms-green-600);
 }
 
 /* dark: follows the OS unless the page forces a theme */
@@ -130,8 +127,6 @@
     --status-trial: var(--ms-link-300);
     --status-assess: var(--ms-amber-300);
     --status-hold: var(--ms-signal-300);
-    --status-danger: #C2341A;
-    --status-success: var(--ms-green-300);
   }
 }
 
@@ -157,6 +152,4 @@
   --status-trial: var(--ms-link-300);
   --status-assess: var(--ms-amber-300);
   --status-hold: var(--ms-signal-300);
-  --status-danger: #C2341A;
-  --status-success: var(--ms-green-300);
 }

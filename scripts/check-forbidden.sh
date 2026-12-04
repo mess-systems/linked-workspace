@@ -88,12 +88,28 @@ excludes=(
 fail=0
 note() { printf '%s\n' "$1"; }
 
+# Extra excludes for the private-address check only: the cloud template is an
+# example address plan (VPC and subnet CIDRs), and its validator and tests parse
+# such CIDRs. These are documentation values, not lab hosts.
+rfc1918_example_excludes=(
+  --exclude-dir=cloud-web-service
+  --exclude=cloud-rules.ts
+  --exclude=cloud-rules.test.ts
+)
+
 # grep -R is used so this script runs in CI images without ripgrep.
+# Usage: check LABEL [--extra-excludes NAME_OF_ARRAY] GREP_ARGS...
 check() {
   local label="$1"
   shift
+  local -a extra=()
+  if [ "${1:-}" = "--extra-excludes" ]; then
+    local -n extra_ref="$2"
+    extra=("${extra_ref[@]}")
+    shift 2
+  fi
   local hits
-  hits="$(grep -RIn --binary-files=without-match "${excludes[@]}" "$@" . || true)"
+  hits="$(grep -RIn --binary-files=without-match "${excludes[@]}" "${extra[@]}" "$@" . || true)"
   if [ -n "$hits" ]; then
     note "FORBIDDEN ($label):"
     note "$hits"
@@ -126,7 +142,7 @@ check_urls() {
 scan_dir() {
   cd "$1"
   check "private-lab-domain" -E '\.lab\b'
-  check "rfc1918-or-cgnat" -E '192\.168\.[0-9]+\.[0-9]+|10\.[0-9]+\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[0-1])\.[0-9]+\.[0-9]+|100\.(6[4-9]|[7-9][0-9]|1[0-2][0-7])\.[0-9]+\.[0-9]+'
+  check "rfc1918-or-cgnat" --extra-excludes rfc1918_example_excludes -E '192\.168\.[0-9]+\.[0-9]+|10\.[0-9]+\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[0-1])\.[0-9]+\.[0-9]+|100\.(6[4-9]|[7-9][0-9]|1[0-2][0-7])\.[0-9]+\.[0-9]+'
   check "home-paths" -E '/home/[A-Za-z0-9._-]+|/Users/[A-Za-z0-9._-]+'
   check "secret-paths" -E 'secret/projects|BAO_TOKEN|OpenBao'
   check "private-context" -E 'logic-arch|edu-arch|\bveles\b|\bVeles\b|archlab|Archlab|enterprise-homelab'
