@@ -1,0 +1,1061 @@
+{
+  "name": "云 Web 服务（模板）",
+  "elements": [
+    {
+      "id": "region",
+      "type": "GROUPING",
+      "name": "区域 eu-central-1",
+      "properties": {
+        "cloud.kind": "region"
+      }
+    },
+    {
+      "id": "network",
+      "type": "GROUPING",
+      "name": "网络 main (VPC)",
+      "properties": {
+        "cloud.kind": "network",
+        "cloud.cidr": "10.0.0.0/16"
+      }
+    },
+    {
+      "id": "zone-a",
+      "type": "GROUPING",
+      "name": "可用区 A",
+      "properties": {
+        "cloud.kind": "zone"
+      }
+    },
+    {
+      "id": "zone-b",
+      "type": "GROUPING",
+      "name": "可用区 B",
+      "properties": {
+        "cloud.kind": "zone"
+      }
+    },
+    {
+      "id": "subnet-a-public",
+      "type": "GROUPING",
+      "name": "公有子网 A 10.0.1.0/24",
+      "properties": {
+        "cloud.kind": "subnet",
+        "cloud.cidr": "10.0.1.0/24",
+        "cloud.tier": "public"
+      }
+    },
+    {
+      "id": "subnet-a-private",
+      "type": "GROUPING",
+      "name": "私有子网 A 10.0.2.0/24",
+      "properties": {
+        "cloud.kind": "subnet",
+        "cloud.cidr": "10.0.2.0/24",
+        "cloud.tier": "private"
+      }
+    },
+    {
+      "id": "subnet-a-data",
+      "type": "GROUPING",
+      "name": "数据子网 A 10.0.3.0/24",
+      "properties": {
+        "cloud.kind": "subnet",
+        "cloud.cidr": "10.0.3.0/24",
+        "cloud.tier": "data"
+      }
+    },
+    {
+      "id": "subnet-b-public",
+      "type": "GROUPING",
+      "name": "公有子网 B 10.0.4.0/24",
+      "properties": {
+        "cloud.kind": "subnet",
+        "cloud.cidr": "10.0.4.0/24",
+        "cloud.tier": "public"
+      }
+    },
+    {
+      "id": "subnet-b-private",
+      "type": "GROUPING",
+      "name": "私有子网 B 10.0.5.0/24",
+      "properties": {
+        "cloud.kind": "subnet",
+        "cloud.cidr": "10.0.5.0/24",
+        "cloud.tier": "private"
+      }
+    },
+    {
+      "id": "subnet-b-data",
+      "type": "GROUPING",
+      "name": "数据子网 B 10.0.6.0/24",
+      "properties": {
+        "cloud.kind": "subnet",
+        "cloud.cidr": "10.0.6.0/24",
+        "cloud.tier": "data"
+      }
+    },
+    {
+      "id": "igw",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "因特网网关",
+      "properties": {
+        "cloud.kind": "internet-gateway"
+      }
+    },
+    {
+      "id": "nat-a",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "NAT 网关 A",
+      "properties": {
+        "cloud.kind": "nat-gateway"
+      }
+    },
+    {
+      "id": "nat-b",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "NAT 网关 B",
+      "properties": {
+        "cloud.kind": "nat-gateway"
+      }
+    },
+    {
+      "id": "lb",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "负载均衡器",
+      "properties": {
+        "cloud.kind": "load-balancer"
+      }
+    },
+    {
+      "id": "waf",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "WAF",
+      "tags": [
+        "cloud:security"
+      ],
+      "properties": {
+        "cloud.kind": "waf"
+      }
+    },
+    {
+      "id": "web-a1",
+      "type": "NODE",
+      "name": "Web 虚拟机 A1",
+      "properties": {
+        "cloud.kind": "vm"
+      }
+    },
+    {
+      "id": "web-a2",
+      "type": "NODE",
+      "name": "Web 虚拟机 A2",
+      "properties": {
+        "cloud.kind": "vm"
+      }
+    },
+    {
+      "id": "web-b1",
+      "type": "NODE",
+      "name": "Web 虚拟机 B1",
+      "properties": {
+        "cloud.kind": "vm"
+      }
+    },
+    {
+      "id": "web-b2",
+      "type": "NODE",
+      "name": "Web 虚拟机 B2",
+      "properties": {
+        "cloud.kind": "vm"
+      }
+    },
+    {
+      "id": "bastion",
+      "type": "NODE",
+      "name": "堡垒机",
+      "properties": {
+        "cloud.kind": "vm"
+      }
+    },
+    {
+      "id": "db-primary",
+      "type": "SYSTEM_SOFTWARE",
+      "name": "主数据库（可用区 A）",
+      "properties": {
+        "cloud.kind": "database"
+      }
+    },
+    {
+      "id": "db-replica",
+      "type": "SYSTEM_SOFTWARE",
+      "name": "数据库副本（可用区 B）",
+      "properties": {
+        "cloud.kind": "database"
+      }
+    },
+    {
+      "id": "object-storage",
+      "type": "DATA_OBJECT",
+      "name": "对象存储",
+      "properties": {
+        "cloud.kind": "object-storage"
+      }
+    },
+    {
+      "id": "dns",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "DNS",
+      "properties": {
+        "cloud.kind": "dns"
+      }
+    },
+    {
+      "id": "cdn",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "CDN",
+      "properties": {
+        "cloud.kind": "cdn"
+      }
+    },
+    {
+      "id": "monitoring",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "监控",
+      "properties": {
+        "cloud.kind": "monitoring"
+      }
+    },
+    {
+      "id": "sg-lb",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "安全组-负载均衡器",
+      "tags": [
+        "cloud:security"
+      ],
+      "properties": {
+        "cloud.kind": "security-group"
+      }
+    },
+    {
+      "id": "sg-app",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "安全组-应用",
+      "tags": [
+        "cloud:security"
+      ],
+      "properties": {
+        "cloud.kind": "security-group"
+      }
+    },
+    {
+      "id": "sg-db",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "安全组-数据库",
+      "tags": [
+        "cloud:security"
+      ],
+      "properties": {
+        "cloud.kind": "security-group"
+      }
+    },
+    {
+      "id": "users",
+      "type": "BUSINESS_ACTOR",
+      "name": "互联网用户"
+    },
+    {
+      "id": "cache",
+      "type": "SYSTEM_SOFTWARE",
+      "name": "缓存",
+      "properties": {
+        "cloud.kind": "cache"
+      }
+    },
+    {
+      "id": "queue",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "消息队列",
+      "properties": {
+        "cloud.kind": "queue"
+      }
+    },
+    {
+      "id": "secrets",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "密钥管理器",
+      "tags": [
+        "cloud:security"
+      ],
+      "properties": {
+        "cloud.kind": "secrets-manager"
+      }
+    },
+    {
+      "id": "ci",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "CI/CD",
+      "properties": {
+        "cloud.kind": "ci-cd"
+      }
+    },
+    {
+      "id": "registry",
+      "type": "ARTIFACT",
+      "name": "容器镜像仓库",
+      "properties": {
+        "cloud.kind": "container-registry"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "id": "c01",
+      "type": "COMPOSITION",
+      "source": "region",
+      "target": "network"
+    },
+    {
+      "id": "c02",
+      "type": "COMPOSITION",
+      "source": "network",
+      "target": "zone-a"
+    },
+    {
+      "id": "c03",
+      "type": "COMPOSITION",
+      "source": "network",
+      "target": "zone-b"
+    },
+    {
+      "id": "c04",
+      "type": "COMPOSITION",
+      "source": "zone-a",
+      "target": "subnet-a-public"
+    },
+    {
+      "id": "c05",
+      "type": "COMPOSITION",
+      "source": "zone-a",
+      "target": "subnet-a-private"
+    },
+    {
+      "id": "c06",
+      "type": "COMPOSITION",
+      "source": "zone-a",
+      "target": "subnet-a-data"
+    },
+    {
+      "id": "c07",
+      "type": "COMPOSITION",
+      "source": "zone-b",
+      "target": "subnet-b-public"
+    },
+    {
+      "id": "c08",
+      "type": "COMPOSITION",
+      "source": "zone-b",
+      "target": "subnet-b-private"
+    },
+    {
+      "id": "c09",
+      "type": "COMPOSITION",
+      "source": "zone-b",
+      "target": "subnet-b-data"
+    },
+    {
+      "id": "c10",
+      "type": "COMPOSITION",
+      "source": "subnet-a-public",
+      "target": "nat-a"
+    },
+    {
+      "id": "c11",
+      "type": "COMPOSITION",
+      "source": "subnet-b-public",
+      "target": "nat-b"
+    },
+    {
+      "id": "c12",
+      "type": "COMPOSITION",
+      "source": "subnet-a-public",
+      "target": "lb"
+    },
+    {
+      "id": "c13",
+      "type": "COMPOSITION",
+      "source": "subnet-a-public",
+      "target": "bastion"
+    },
+    {
+      "id": "c14",
+      "type": "COMPOSITION",
+      "source": "subnet-a-private",
+      "target": "web-a1"
+    },
+    {
+      "id": "c15",
+      "type": "COMPOSITION",
+      "source": "subnet-a-private",
+      "target": "web-a2"
+    },
+    {
+      "id": "c16",
+      "type": "COMPOSITION",
+      "source": "subnet-b-private",
+      "target": "web-b1"
+    },
+    {
+      "id": "c17",
+      "type": "COMPOSITION",
+      "source": "subnet-b-private",
+      "target": "web-b2"
+    },
+    {
+      "id": "c18",
+      "type": "COMPOSITION",
+      "source": "subnet-a-data",
+      "target": "db-primary"
+    },
+    {
+      "id": "c19",
+      "type": "COMPOSITION",
+      "source": "subnet-b-data",
+      "target": "db-replica"
+    },
+    {
+      "id": "c20",
+      "type": "COMPOSITION",
+      "source": "subnet-a-data",
+      "target": "cache"
+    },
+    {
+      "id": "c21",
+      "type": "COMPOSITION",
+      "source": "subnet-a-data",
+      "target": "queue"
+    },
+    {
+      "id": "c22",
+      "type": "COMPOSITION",
+      "source": "network",
+      "target": "dns"
+    },
+    {
+      "id": "c23",
+      "type": "COMPOSITION",
+      "source": "network",
+      "target": "cdn"
+    },
+    {
+      "id": "c24",
+      "type": "COMPOSITION",
+      "source": "network",
+      "target": "monitoring"
+    },
+    {
+      "id": "c25",
+      "type": "COMPOSITION",
+      "source": "network",
+      "target": "ci"
+    },
+    {
+      "id": "c26",
+      "type": "COMPOSITION",
+      "source": "network",
+      "target": "registry"
+    },
+    {
+      "id": "c27",
+      "type": "COMPOSITION",
+      "source": "network",
+      "target": "secrets"
+    },
+    {
+      "id": "c28",
+      "type": "COMPOSITION",
+      "source": "network",
+      "target": "object-storage"
+    },
+    {
+      "id": "a01",
+      "type": "ASSIGNMENT",
+      "source": "igw",
+      "target": "network"
+    },
+    {
+      "id": "a02",
+      "type": "ASSIGNMENT",
+      "source": "sg-lb",
+      "target": "lb"
+    },
+    {
+      "id": "a03",
+      "type": "ASSIGNMENT",
+      "source": "sg-app",
+      "target": "web-a1"
+    },
+    {
+      "id": "a04",
+      "type": "ASSIGNMENT",
+      "source": "sg-app",
+      "target": "web-a2"
+    },
+    {
+      "id": "a05",
+      "type": "ASSIGNMENT",
+      "source": "sg-app",
+      "target": "web-b1"
+    },
+    {
+      "id": "a06",
+      "type": "ASSIGNMENT",
+      "source": "sg-app",
+      "target": "web-b2"
+    },
+    {
+      "id": "a07",
+      "type": "ASSIGNMENT",
+      "source": "sg-db",
+      "target": "db-primary"
+    },
+    {
+      "id": "a08",
+      "type": "ASSIGNMENT",
+      "source": "sg-db",
+      "target": "db-replica"
+    },
+    {
+      "id": "f01",
+      "type": "FLOW",
+      "source": "users",
+      "target": "cdn",
+      "properties": {
+        "protocol": "https",
+        "port": "443"
+      }
+    },
+    {
+      "id": "f02",
+      "type": "FLOW",
+      "source": "cdn",
+      "target": "waf",
+      "properties": {
+        "protocol": "https",
+        "port": "443"
+      }
+    },
+    {
+      "id": "f03",
+      "type": "FLOW",
+      "source": "waf",
+      "target": "lb",
+      "properties": {
+        "protocol": "https",
+        "port": "443"
+      }
+    },
+    {
+      "id": "f04",
+      "type": "FLOW",
+      "source": "lb",
+      "target": "web-a1",
+      "properties": {
+        "protocol": "http",
+        "port": "8080"
+      }
+    },
+    {
+      "id": "f05",
+      "type": "FLOW",
+      "source": "lb",
+      "target": "web-a2",
+      "properties": {
+        "protocol": "http",
+        "port": "8080"
+      }
+    },
+    {
+      "id": "f06",
+      "type": "FLOW",
+      "source": "lb",
+      "target": "web-b1",
+      "properties": {
+        "protocol": "http",
+        "port": "8080"
+      }
+    },
+    {
+      "id": "f07",
+      "type": "FLOW",
+      "source": "lb",
+      "target": "web-b2",
+      "properties": {
+        "protocol": "http",
+        "port": "8080"
+      }
+    },
+    {
+      "id": "f08",
+      "type": "FLOW",
+      "source": "web-a1",
+      "target": "db-primary",
+      "properties": {
+        "protocol": "tcp",
+        "port": "5432"
+      }
+    },
+    {
+      "id": "f09",
+      "type": "FLOW",
+      "source": "web-a1",
+      "target": "cache",
+      "properties": {
+        "protocol": "tcp",
+        "port": "6379"
+      }
+    },
+    {
+      "id": "f10",
+      "type": "FLOW",
+      "source": "web-a2",
+      "target": "queue",
+      "properties": {
+        "protocol": "amqp",
+        "port": "5672"
+      }
+    },
+    {
+      "id": "f11",
+      "type": "FLOW",
+      "source": "web-b1",
+      "target": "object-storage",
+      "properties": {
+        "protocol": "https",
+        "port": "443"
+      }
+    },
+    {
+      "id": "s01",
+      "type": "SERVING",
+      "source": "db-primary",
+      "target": "db-replica"
+    },
+    {
+      "id": "s02",
+      "type": "SERVING",
+      "source": "monitoring",
+      "target": "lb"
+    },
+    {
+      "id": "s03",
+      "type": "SERVING",
+      "source": "monitoring",
+      "target": "db-primary"
+    }
+  ],
+  "views": [
+    {
+      "id": "default",
+      "name": "云 Web 服务",
+      "viewNodes": [
+        {
+          "elementId": "region",
+          "x": 0,
+          "y": 0,
+          "width": 1600,
+          "height": 1230
+        },
+        {
+          "elementId": "network",
+          "x": 40,
+          "y": 90,
+          "width": 1520,
+          "height": 1100
+        },
+        {
+          "elementId": "zone-a",
+          "x": 310,
+          "y": 150,
+          "width": 590,
+          "height": 860
+        },
+        {
+          "elementId": "zone-b",
+          "x": 920,
+          "y": 150,
+          "width": 590,
+          "height": 860
+        },
+        {
+          "elementId": "subnet-a-public",
+          "x": 330,
+          "y": 190,
+          "width": 550,
+          "height": 250
+        },
+        {
+          "elementId": "subnet-a-private",
+          "x": 330,
+          "y": 460,
+          "width": 550,
+          "height": 250
+        },
+        {
+          "elementId": "subnet-a-data",
+          "x": 330,
+          "y": 730,
+          "width": 550,
+          "height": 250
+        },
+        {
+          "elementId": "subnet-b-public",
+          "x": 940,
+          "y": 190,
+          "width": 550,
+          "height": 250
+        },
+        {
+          "elementId": "subnet-b-private",
+          "x": 940,
+          "y": 460,
+          "width": 550,
+          "height": 250
+        },
+        {
+          "elementId": "subnet-b-data",
+          "x": 940,
+          "y": 730,
+          "width": 550,
+          "height": 250
+        },
+        {
+          "elementId": "igw",
+          "x": 1330,
+          "y": 150,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "nat-a",
+          "x": 350,
+          "y": 250,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "nat-b",
+          "x": 960,
+          "y": 250,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "lb",
+          "x": 540,
+          "y": 250,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "waf",
+          "x": 80,
+          "y": 1050,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "web-a1",
+          "x": 360,
+          "y": 530,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "web-a2",
+          "x": 600,
+          "y": 530,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "web-b1",
+          "x": 970,
+          "y": 530,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "web-b2",
+          "x": 1210,
+          "y": 530,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "bastion",
+          "x": 715,
+          "y": 250,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "db-primary",
+          "x": 350,
+          "y": 800,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "db-replica",
+          "x": 960,
+          "y": 800,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "object-storage",
+          "x": 80,
+          "y": 690,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "dns",
+          "x": 80,
+          "y": 150,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "cdn",
+          "x": 80,
+          "y": 240,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "monitoring",
+          "x": 80,
+          "y": 330,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "sg-lb",
+          "x": 80,
+          "y": 780,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "sg-app",
+          "x": 80,
+          "y": 870,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "sg-db",
+          "x": 80,
+          "y": 960,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "users",
+          "x": -300,
+          "y": 470,
+          "width": 170,
+          "height": 80
+        },
+        {
+          "elementId": "cache",
+          "x": 540,
+          "y": 800,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "queue",
+          "x": 715,
+          "y": 800,
+          "width": 160,
+          "height": 56
+        },
+        {
+          "elementId": "secrets",
+          "x": 80,
+          "y": 600,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "ci",
+          "x": 80,
+          "y": 420,
+          "width": 190,
+          "height": 64
+        },
+        {
+          "elementId": "registry",
+          "x": 80,
+          "y": 510,
+          "width": 190,
+          "height": 64
+        }
+      ],
+      "viewEdges": [
+        {
+          "relationId": "c01"
+        },
+        {
+          "relationId": "c02"
+        },
+        {
+          "relationId": "c03"
+        },
+        {
+          "relationId": "c04"
+        },
+        {
+          "relationId": "c05"
+        },
+        {
+          "relationId": "c06"
+        },
+        {
+          "relationId": "c07"
+        },
+        {
+          "relationId": "c08"
+        },
+        {
+          "relationId": "c09"
+        },
+        {
+          "relationId": "c10"
+        },
+        {
+          "relationId": "c11"
+        },
+        {
+          "relationId": "c12"
+        },
+        {
+          "relationId": "c13"
+        },
+        {
+          "relationId": "c14"
+        },
+        {
+          "relationId": "c15"
+        },
+        {
+          "relationId": "c16"
+        },
+        {
+          "relationId": "c17"
+        },
+        {
+          "relationId": "c18"
+        },
+        {
+          "relationId": "c19"
+        },
+        {
+          "relationId": "c20"
+        },
+        {
+          "relationId": "c21"
+        },
+        {
+          "relationId": "c22"
+        },
+        {
+          "relationId": "c23"
+        },
+        {
+          "relationId": "c24"
+        },
+        {
+          "relationId": "c25"
+        },
+        {
+          "relationId": "c26"
+        },
+        {
+          "relationId": "c27"
+        },
+        {
+          "relationId": "c28"
+        },
+        {
+          "relationId": "a01"
+        },
+        {
+          "relationId": "a02"
+        },
+        {
+          "relationId": "a03"
+        },
+        {
+          "relationId": "a04"
+        },
+        {
+          "relationId": "a05"
+        },
+        {
+          "relationId": "a06"
+        },
+        {
+          "relationId": "a07"
+        },
+        {
+          "relationId": "a08"
+        },
+        {
+          "relationId": "f01"
+        },
+        {
+          "relationId": "f02"
+        },
+        {
+          "relationId": "f03"
+        },
+        {
+          "relationId": "f04"
+        },
+        {
+          "relationId": "f05"
+        },
+        {
+          "relationId": "f06"
+        },
+        {
+          "relationId": "f07"
+        },
+        {
+          "relationId": "f08"
+        },
+        {
+          "relationId": "f09"
+        },
+        {
+          "relationId": "f10"
+        },
+        {
+          "relationId": "f11"
+        },
+        {
+          "relationId": "s01"
+        },
+        {
+          "relationId": "s02"
+        },
+        {
+          "relationId": "s03"
+        }
+      ]
+    }
+  ]
+}

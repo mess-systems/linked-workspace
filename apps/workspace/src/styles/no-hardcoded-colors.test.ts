@@ -12,7 +12,6 @@ const ALLOWED_PATH_FRAGMENTS = [
   'styles/brand-tokens.css',
   'packages/arch-render/src/editor/theme.ts',
   'packages/arch-core/src/schema/arch-types.ts', // DEFAULT_ASPECT_PRESENTATION light brand defaults
-  'packages/arch-render/src/editor/constants.ts', // NODE_TYPES brand primitives
   'apps/workspace/src/client/display-name.ts', // USER_COLORS brand primitives
   'apps/workspace/src/client/collab-app.ts', // STYLE_SWATCHES brand primitives
   'apps/workspace/public/index.html', // datalist palette brand primitives

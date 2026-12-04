@@ -2,6 +2,7 @@
   "name": "@linked-workspace/arch-import",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "dependencies": {
     "@linked-workspace/arch-core": "workspace:*",
     "yaml": "^2.7.0"

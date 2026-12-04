@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Workspace shell: nav + wiki pages; coordinates with the collab canvas. */
+import { installHistoryPanel } from './history-ui.js';
+import { toastApi } from './ui/toast.js';
+import { humanizeError, promptDialog } from './ui/dialogs.js';
+import { currentLang, tr } from './i18n.js';
 
 type ModelItem = { id: string; name: string; views: { id: string; name: string }[] };
 type PageItem = { slug: string; title: string };
@@ -13,9 +17,49 @@ function $(id: string): HTMLElement | null {
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
-  const data = (await res.json()) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? res.statusText);
+  const data = (await res.json()) as T & { error?: string; code?: string };
+  if (!res.ok) {
+    // B-05: keep the server's stable error code so toasts can localize.
+    const e = new Error(data.error ?? res.statusText) as Error & { code?: string; status?: number };
+    if (typeof data.code === 'string') e.code = data.code;
+    e.status = res.status;
+    throw e;
+  }
   return data;
+}
+
+const NAV_COLLAPSED_KEY = 'linked-workspace.nav-collapsed';
+
+/** L-05: initial sidebar state — stored choice wins; below 1100px default collapsed. */
+export function initialNavCollapsed(stored: string | null, width: number): boolean {
+  if (stored === '1') return true;
+  if (stored === '0') return false;
+  return width < 1100;
+}
+
+export function applyNavCollapsed(collapsed: boolean): void {
+  const nav = $('workspace-nav');
+  if (!nav) return;
+  nav.classList.toggle('collapsed', collapsed);
+  document.documentElement.style.setProperty('--nav-width', collapsed ? '48px' : ''); // B-07: Figma frame 18 rail
+  const btn = $('btn-toggle-nav');
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    btn.textContent = collapsed ? '»' : '«';
+    btn.title = tr(collapsed ? 'nav.expand' : 'nav.toggle');
+  }
+  try {
+    localStorage.setItem(NAV_COLLAPSED_KEY, collapsed ? '1' : '0');
+  } catch {
+    /* private mode */
+  }
+  // Let the canvas recompute its size for the new width.
+  window.dispatchEvent(new Event('resize'));
+}
+
+export function toggleNavCollapsed(): void {
+  const nav = $('workspace-nav');
+  applyNavCollapsed(!(nav?.classList.contains('collapsed') ?? false));
 }
 
 function setActiveNav(kind: 'page' | 'model', id: string): void {
@@ -44,16 +88,20 @@ function openModel(modelId: string, viewId?: string): void {
   if (location.hash !== hash) history.replaceState(null, '', hash);
   $('btn-join')?.click();
   if (viewId) {
-    // Best-effort: select view after sync settles.
-    setTimeout(() => {
-      const sel = $('view-select') as HTMLSelectElement | null;
-      if (!sel) return;
-      const opt = Array.from(sel.options).find((o) => o.value === viewId);
-      if (opt) {
-        sel.value = viewId;
-        sel.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    }, 800);
+    // Local-only view selection: wait for the canvas sync event (not a fixed
+    // timeout) and ask the canvas to switch view locally — no shared-doc write.
+    const select = (): void => {
+      window.dispatchEvent(
+        new CustomEvent('lw:select-view', { detail: { viewId, modelId } }),
+      );
+    };
+    const onSynced = (): void => {
+      window.removeEventListener('lw:canvas-synced', onSynced);
+      select();
+    };
+    window.addEventListener('lw:canvas-synced', onSynced);
+    // Fallback if the canvas was already synced before we subscribed.
+    if ((window as unknown as { __lwCanvasSynced?: boolean }).__lwCanvasSynced) select();
   }
 }
 
@@ -69,7 +117,7 @@ async function openPage(slug: string): Promise<void> {
       html: string;
     }>(`/api/pages/${encodeURIComponent(slug)}`);
   } catch (e) {
-    window.alert(e instanceof Error ? e.message : String(e));
+    toastApi.error(humanizeError(e));
     return;
   }
   currentPageSlug = slug;
@@ -86,6 +134,41 @@ async function openPage(slug: string): Promise<void> {
   }
 }
 
+/**
+ * LW-FR-WIK-002: `[[el:id]]` deep-link — find the model that contains the
+ * element, open it, and ask the canvas to select the element.
+ */
+async function openElementDeepLink(elementId: string): Promise<void> {
+  try {
+    const { models } = await fetchJson<{ models: { id: string }[] }>('/api/models');
+    for (const m of models) {
+      const project = await fetchJson<{ elements: { id: string }[] }>(
+        `/api/models/${encodeURIComponent(m.id)}`,
+      );
+      if (project.elements?.some((e) => e.id === elementId)) {
+        openModel(m.id);
+        // LW-FR-WIK-002: wait for the canvas sync event, not a fixed timeout.
+        const select = (): void => {
+          window.dispatchEvent(
+            new CustomEvent('lw:select-element', { detail: { elementId, modelId: m.id } }),
+          );
+        };
+        const onSynced = (): void => {
+          window.removeEventListener('lw:canvas-synced', onSynced);
+          select();
+        };
+        window.addEventListener('lw:canvas-synced', onSynced);
+        // Fallback if the canvas was already synced before we subscribed.
+        if ((window as unknown as { __lwCanvasSynced?: boolean }).__lwCanvasSynced) select();
+        return;
+      }
+    }
+    toastApi.info(tr('toast.info.elementNotFound', { id: elementId }));
+  } catch (e) {
+    toastApi.error(humanizeError(e));
+  }
+}
+
 function wirePreviewLinks(root: HTMLElement): void {
   root.querySelectorAll('[data-wiki-link]').forEach((a) => {
     a.addEventListener('click', (ev) => {
@@ -93,9 +176,8 @@ function wirePreviewLinks(root: HTMLElement): void {
       const href = (a as HTMLElement).getAttribute('data-wiki-link') ?? '';
       if (href.startsWith('#page/')) void openPage(href.slice('#page/'.length));
       else if (href.startsWith('#el/')) {
-        /* element deep-link: show page note for now */
         const id = decodeURIComponent(href.slice('#el/'.length));
-        window.alert(`Element: ${id}\nOpen a model and select it in the library.`);
+        void openElementDeepLink(id);
       }
     });
   });
@@ -218,7 +300,7 @@ async function actuallyDeleteWikiPage(slug: string): Promise<void> {
   try {
     await fetchJson(`/api/pages/${encodeURIComponent(slug)}`, { method: 'DELETE' });
   } catch (e) {
-    window.alert(e instanceof Error ? e.message : String(e));
+    toastApi.error(humanizeError(e));
     return;
   }
   await refreshNav();
@@ -227,7 +309,7 @@ async function actuallyDeleteWikiPage(slug: string): Promise<void> {
 
 function deleteWikiPage(slug: string, title: string): void {
   if (slug === HOME_PAGE_SLUG) {
-    window.alert('The home page cannot be deleted.');
+    toastApi.info(tr('toast.info.homeCannotDelete'));
     return;
   }
   const label = title.trim() || slug;
@@ -265,30 +347,123 @@ function routeFromHash(): void {
 }
 
 export function mountWorkspaceShell(): void {
+  // L-05: collapsible sidebar — chevron button, Ctrl+B, persisted state.
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(NAV_COLLAPSED_KEY);
+  } catch {
+    /* ignore */
+  }
+  applyNavCollapsed(initialNavCollapsed(stored, window.innerWidth));
+  $('btn-toggle-nav')?.addEventListener('click', () => toggleNavCollapsed());
+  window.addEventListener('lw:toggle-sidebar', () => toggleNavCollapsed());
   void refreshNav().then(() => routeFromHash());
+  installHistoryPanel(() => {
+    const input = $('room-input') as HTMLInputElement | null;
+    return input?.value ?? '';
+  });
 
   $('btn-refresh-nav')?.addEventListener('click', () => void refreshNav());
+
+  /* L-10: "Models" menu lists server templates; clicking instantiates one. */
+  async function refreshTemplatesMenu(): Promise<void> {
+    const menu = $('models-menu');
+    if (!menu) return;
+    menu.innerHTML = '';
+    let templates: { id: string; name: string }[] = [];
+    try {
+      const lang = currentLang();
+      const data = await fetchJson<{ templates: { id: string; name: string }[] }>(
+        `/api/templates?lang=${encodeURIComponent(lang)}`,
+      );
+      templates = data.templates;
+    } catch {
+      const empty = document.createElement('div');
+      empty.className = 'dropdown-item';
+      empty.textContent = tr('menu.templatesUnavailable');
+      menu.appendChild(empty);
+      return;
+    }
+    for (const t of templates) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'dropdown-item';
+      item.setAttribute('data-template-id', t.id);
+      item.setAttribute('data-testid', `tpl-item-${t.id}`);
+      item.textContent = `${tr('menu.newFromTemplate')}: ${t.name}`;
+      item.addEventListener('click', () => void createFromTemplate(t.id));
+      menu.appendChild(item);
+    }
+  }
+
+  async function createFromTemplate(templateId: string): Promise<void> {
+    try {
+      const res = await fetchJson<{ ok: boolean; id: string }>(
+        `/api/templates/${encodeURIComponent(templateId)}/instantiate`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ lang: currentLang() }),
+        },
+      );
+      await refreshNav();
+      location.hash = `#model/${res.id}`;
+      toastApi.success(tr('toast.templateCreated'));
+    } catch (e) {
+      toastApi.error(humanizeError(e));
+    }
+  }
+
+  // L-10: palette command "New from template" opens the first template.
+  window.addEventListener('lw:new-from-template', () => {
+    void (async () => {
+      try {
+        const lang = currentLang();
+        const data = await fetchJson<{ templates: { id: string; name: string }[] }>(
+          `/api/templates?lang=${encodeURIComponent(lang)}`,
+        );
+        if (data.templates.length === 0) {
+          toastApi.error(tr('menu.templatesUnavailable'));
+          return;
+        }
+        await createFromTemplate(data.templates[0]!.id);
+      } catch (e) {
+        toastApi.error(humanizeError(e));
+      }
+    })();
+  });
+  document.addEventListener('linked-workspace:lang-changed', () => {
+    const nav = $('workspace-nav');
+    if (nav) applyNavCollapsed(nav.classList.contains('collapsed'));
+    void refreshTemplatesMenu();
+  });
+  void refreshTemplatesMenu();
   $('btn-page-delete')?.addEventListener('click', () => {
     const title = $('page-title')?.textContent ?? currentPageSlug;
     deleteWikiPage(currentPageSlug, title);
   });
   $('btn-new-page')?.addEventListener('click', () => {
-    const name = window.prompt('New page slug (e.g. guides/overview)', 'new-page');
-    if (!name) return;
-    const slug = name
-      .trim()
-      .replace(/\.md$/i, '')
-      .replace(/\s+/g, '-')
-      .toLowerCase();
-    void (async () => {
-      await fetchJson(`/api/pages/${encodeURIComponent(slug)}`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ markdown: `# ${slug}\n\n` }),
-      });
-      await refreshNav();
-      await openPage(slug);
-    })();
+    void promptDialog({
+      titleKey: 'dialog.newPage.title',
+      hintKey: 'dialog.newPage.hint',
+      initial: 'new-page',
+    }).then((name) => {
+      if (!name) return;
+      const slug = name
+        .trim()
+        .replace(/\.md$/i, '')
+        .replace(/\s+/g, '-')
+        .toLowerCase();
+      void (async () => {
+        await fetchJson(`/api/pages/${encodeURIComponent(slug)}`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ markdown: `# ${slug}\n\n` }),
+        });
+        await refreshNav();
+        await openPage(slug);
+      })();
+    });
   });
 
   let previewTimer: ReturnType<typeof setTimeout> | null = null;
@@ -328,10 +503,10 @@ export function mountWorkspaceShell(): void {
       }
       if (title) title.textContent = data.title;
       if (status) {
-        status.style.display = '';
+        status.hidden = false;
         status.textContent = 'saved';
         setTimeout(() => {
-          status.style.display = 'none';
+          status.hidden = true;
         }, 1500);
       }
       await refreshNav();
@@ -343,17 +518,20 @@ export function mountWorkspaceShell(): void {
       const room = ($('room-input') as HTMLInputElement | null)?.value?.trim() || 'sample';
       try {
         await fetchJson(`/api/models/${encodeURIComponent(room)}/save`, { method: 'POST' });
+        // Tell the collab canvas the model is persisted, so the shared
+        // saved/dirty flag (A4) flips to Saved for every client in the room.
+        window.dispatchEvent(new CustomEvent('lw:model-saved'));
         const badge = $('badge');
         if (badge) {
           const prev = badge.textContent;
-          badge.textContent = 'saved to disk';
+          badge.textContent = tr('badge.savedToDisk');
           setTimeout(() => {
-            if (badge.textContent === 'saved to disk') badge.textContent = prev;
+            if (badge.textContent === tr('badge.savedToDisk')) badge.textContent = prev;
           }, 1200);
         }
         await refreshNav();
       } catch (e) {
-        window.alert(e instanceof Error ? e.message : String(e));
+        toastApi.error(humanizeError(e));
       }
     })();
   });

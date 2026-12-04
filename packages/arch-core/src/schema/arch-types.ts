@@ -88,10 +88,9 @@ export type ElementSemanticDef = {
  * application and technology layers). Aspects follow those layers;
  * `{@link ARCH_ASPECTS}` still includes `motivation` for presentation defaults only.
  *
- * Also includes **`DOMAIN_AGGREGATE`**, **`GROUPING`** (view symbols) and **legacy alias** types
- * (`SERVICE`, `DATABASE`, …) for older fixtures.
+ * Also includes **`DOMAIN_AGGREGATE`** and **`GROUPING`** (view symbols).
  *
- * No presentation here; alias {@link ARCH_ELEMENT_TYPES} keeps older imports.
+ * No presentation here; canvas defaults live in {@link DEFAULT_ASPECT_PRESENTATION}.
  */
 export const ARCH_ELEMENT_SEMANTICS = {
   // Business layer — bundled example catalog
@@ -144,19 +143,7 @@ export const ARCH_ELEMENT_SEMANTICS = {
 
   /** View-only movable frame that keeps member elements visible (see `ViewCompositeSymbol.layoutMode: 'frame'`). */
   GROUPING: { aspect: 'application', label: 'Grouping' },
-
-  // Legacy alias names (keep existing `.archjson` valid; prefer Core types above).
-  SERVICE: { aspect: 'application', label: 'Service' },
-  DATABASE: { aspect: 'technology', label: 'Database' },
-  QUEUE: { aspect: 'technology', label: 'Queue' },
-  GATEWAY: { aspect: 'application', label: 'Gateway' },
-  CACHE: { aspect: 'technology', label: 'Cache' },
-  CLIENT: { aspect: 'business', label: 'Client' },
-  EXTERNAL: { aspect: 'application', label: 'External System' },
 } as const satisfies Record<string, ElementSemanticDef>;
-
-/** @deprecated Use {@link ARCH_ELEMENT_SEMANTICS}; name kept for imports. */
-export const ARCH_ELEMENT_TYPES = ARCH_ELEMENT_SEMANTICS;
 
 export type ArchElementType = keyof typeof ARCH_ELEMENT_SEMANTICS;
 
@@ -234,11 +221,6 @@ export function resolveFlowFromRelationType(type: ArchRelationType): EdgeFlow {
 
 export function aspectForElementType(type: ArchElementType): ArchAspect {
   return ARCH_ELEMENT_SEMANTICS[type].aspect;
-}
-
-/** @deprecated Presentation is view-driven; use aspect defaults + viewNode fields. */
-export function resolveKindFromElementType(type: ArchElementType): NodeKind {
-  return DEFAULT_ASPECT_PRESENTATION[ARCH_ELEMENT_SEMANTICS[type].aspect].kind;
 }
 
 export const archPropertiesSchema = z

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
-import type { DiagramSpec } from '../schema/diagram-spec.js';
+import type { RenderView } from '@linked-workspace/arch-core';
 import { computeLegendModel } from './legend.js';
 
 describe('computeLegendModel', () => {
   it('lists used element types and edge flows, skipping GROUPING frames', () => {
-    const spec: DiagramSpec = {
+    const spec: RenderView = {
       nodes: [
         { id: 'a', type: 'APPLICATION_COMPONENT', title: 'A', subtitle: '', x: 0, y: 0 },
         { id: 'b', type: 'NODE', title: 'B', subtitle: '', x: 200, y: 0 },
@@ -24,7 +24,7 @@ describe('computeLegendModel', () => {
   });
 
   it('prefers explicit node stroke colors over aspect defaults', () => {
-    const spec: DiagramSpec = {
+    const spec: RenderView = {
       nodes: [
         {
           id: 'a',

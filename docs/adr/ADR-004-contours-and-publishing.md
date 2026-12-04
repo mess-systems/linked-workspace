@@ -1,119 +1,75 @@
-# ADR-004. Модель контуров и публикация через x.mess.systems
+# ADR-004. Contour model and publishing through x.mess.systems
 
-Статус: Accepted
-Дата: 2026-10-27
-Дополнено: 2026-10-27, выбор собственной установки NetBird; 2026-11-27, первая версия без публичного экземпляра, адреса по naming-standard v2.7
+Status: Accepted
+Date: 2026-10-27
+Updated: 2026-11-27, first version without a public instance, addresses per naming-standard v2.7
 
-## Контекст
+## Context
 
-linked-workspace будут использовать в разных организациях и проектах. У каждой организации свои требования к хранению данных, сети и доступу. Модели архитектуры и wiki содержат чувствительные сведения: состав систем, интеграции, адреса, зоны ответственности.
+linked-workspace will be used in different organisations and projects. Each organisation has its own requirements for data storage, network and access. Architecture models and the wiki hold sensitive information: system makeup, integrations, addresses, areas of responsibility.
 
-Встроенной многоарендности в продукте нет: один экземпляр хранит все рабочие пространства в одном хранилище, а встроенная аутентификация запланирована на фазу 2.
+The product has no built-in multi-tenancy: one instance stores all workspaces in one store, and authentication is plugged in through an adapter (see the authentication ADR).
 
-Контур в этом ADR это граница, внутри которой одна организация владеет данными, сетью и учётными записями.
+A contour in this ADR is a boundary inside which one organisation owns the data, the network and the accounts.
 
-По ADR-002 продукты компании публикуются на адресах `<name>.x.mess.systems`. Нужно выбрать, как экземпляр из контура mess.systems становится доступен по такому адресу, кто выпускает TLS-сертификаты и как защищается доступ. Экземпляр не должен иметь публичного IP-адреса и открытых входящих портов.
+Company products are published at `<name>.x.mess.systems`. We need to choose how an instance from the mess.systems contour becomes reachable at such an address, who issues TLS certificates, and how access is protected. The instance must not have a public IP address or open inbound ports.
 
-Зона `mess.systems` обслуживается Cloudflare (DNS-серверы Cloudflare, полная настройка зоны). На 27.10.2026 CAA-записей у `mess.systems` нет.
+## Decision
 
-## Проверенные факты
+Contours:
 
-NetBird Reverse Proxy ([документация](https://docs.netbird.io/manage/reverse-proxy), обновлена 15.10.2026):
+- One contour, one product instance. Instances of different contours do not share storage, processes, keys or accounts.
+- An organisation's data is stored only inside its contour: models, wiki, attachments, logs, change history, requests to AI models.
+- The instance connects to the identity provider of its own contour (OIDC) and to the AI model allowed in that contour.
+- Data moves between contours only by explicit export and import of `.archjson` and Markdown files, by a decision of the data owner. There is no automatic sync.
+- By default the product does not send data or telemetry outside the contour.
+- Only instances of the mess.systems contour are published through `x.mess.systems`. The author's internal contours and the contours of user organisations are not published through `x.mess.systems` without a separate decision. They use their own domains and their own access methods.
 
-- Публикует внутренние сервисы, которые доступны только внутри сети NetBird, в интернет. Трафик принимает кластер прокси и передаёт его через туннель NetBird целевому peer или сетевому ресурсу. Публичный IP-адрес и открытые порты на целевой машине не нужны.
-- Функция в статусе beta.
-- В режиме HTTP прокси завершает TLS, поддерживает маршрутизацию по префиксу пути, передачу заголовка Host, переписывание редиректов, WebSocket и Server-Sent Events.
-- В самостоятельно развёрнутой установке перед сервером управления должен стоять Traefik, потому что нужен TLS passthrough.
-- Адрес сервиса имеет вид `{subdomain}.{base-domain}`. Базовым доменом может быть домен кластера (`NB_PROXY_DOMAIN`) или собственный домен.
+Publishing:
 
-Собственный домен ([Custom Domains](https://docs.netbird.io/manage/reverse-proxy/custom-domains)):
+- Instances are published through a self-hosted reverse proxy with TLS termination and access control. The specific proxy product is a deployment choice, not part of the product; the application does not include it and does not depend on it.
+- The proxy accepts inbound traffic and forwards it to the instance over an internal channel. A public IP address and open inbound ports on the instance machine are not needed.
+- TLS certificates are issued by the proxy (ACME) or by a separate process that issues a wildcard certificate; the mode is a deployment task.
+- A `*.x.mess.systems` record is created in the DNS zone, pointing at the proxy address. TLS for products is terminated by the proxy, not by the DNS provider.
+- Each product is a separate proxy HTTP service, with the target being the internal address where the instance runs.
+- Access is restricted at the proxy: authentication through OIDC with a group restriction, or access only from the internal network by group. For a public demo, authentication is turned off and operational paths are closed.
 
-- Домен добавляется без префикса `*.` (например, `x.mess.systems`), регистрация вида `*.example.com` отклоняется.
-- Владение подтверждается wildcard CNAME-записью на адрес кластера прокси, например `*.x.mess.systems`. Подтвердить нужно в течение 48 часов.
-- Все типы доменов получают TLS-сертификаты, которыми управляет прокси.
-- Если у домена или его родителей есть CAA-записи, они должны разрешать центр сертификации прокси для тегов `issue` и `issuewild`: `letsencrypt.org` для своего прокси с Let's Encrypt, `sectigo.com` для общих кластеров NetBird Cloud (сертификаты ZeroSSL).
+Instances of the mess.systems contour:
 
-TLS ([раздел TLS certificate configuration](https://docs.netbird.io/manage/reverse-proxy#tls-certificate-configuration)):
-
-- Режим ACME с Let's Encrypt: `NB_PROXY_ACME_CERTIFICATES=true`, сертификат выпускается на каждый домен сервиса.
-- Проверка по умолчанию `tls-alpn-01`: порт 443 прокси должен быть доступен из интернета, без геоблокировки. Промежуточный прокси или CDN должен пропускать ALPN `acme-tls/1`; документация прямо называет Cloudflare среди тех, кто может его не пропустить. Альтернатива: `NB_PROXY_ACME_CHALLENGE_TYPE=http-01`, нужен порт 80.
-- Режим статического сертификата и режим wildcard-сертификата (`NB_PROXY_WILDCARD_CERT_DIR`): сертификат выпускается вне прокси, в том числе через DNS-01, прокси подбирает его по SNI и подхватывает обновление файла без перезапуска. Сервисы, подходящие под wildcard-сертификат, ACME не используют.
-
-Аутентификация ([Authentication](https://docs.netbird.io/manage/reverse-proxy/authentication)):
-
-- Для HTTP-сервисов: SSO через OIDC с ограничением по группам, общий пароль, PIN, проверка заголовка (Basic, Bearer или свой заголовок). Значения паролей, PIN и заголовков хранятся как хеши Argon2id. Сессия 24 часа, ключ подписи сессии отдельный для каждого сервиса.
-- NetBird-Only Access: сервис доступен только peer из сети NetBird, входящим в указанные группы. Не сочетается с SSO, паролем, PIN и заголовком на одном сервисе. Требует кластера с возможностью `Private` (прокси во встроенном режиме `netbird proxy`). Бэкенд получает заголовки `X-NetBird-User` и `X-NetBird-Groups`.
-- Ограничения доступа для всех режимов: списки CIDR, страны (нужна база GeoLite2), репутация IP по CrowdSec. Проверяются до аутентификации.
-- Для отдельного пути можно отключить аутентификацию или запретить доступ (ответ 403).
-- Сервис без аутентификации доступен всем, панель управления предупреждает об этом при сохранении.
-
-Cloudflare ([Universal SSL limitations](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/), [Advanced certificates](https://developers.cloudflare.com/ssl/edge-certificates/advanced-certificate-manager/)):
-
-- При полной настройке зоны Universal SSL покрывает корень (`mess.systems`) и поддомены первого уровня (`x.mess.systems`). Поддомены глубже, например `linked-workspace.x.mess.systems`, не покрываются.
-- Cloudflare отдаёт свой сертификат только для записей в режиме Proxied. Для записи в режиме DNS only за TLS отвечает сервер, на который она указывает.
-- Advanced Certificate Manager (платное дополнение) позволяет заказать сертификат на несколько уровней поддоменов, до 50 имён, или включить Total TLS для всех проксируемых имён. Wildcard в сертификате покрывает один уровень, поэтому нужен явный `*.x.mess.systems`.
-
-## Решение
-
-Контуры:
-
-- Один контур, один экземпляр продукта. Экземпляры разных контуров не делят хранилище, процессы, ключи и учётные записи.
-- Данные организации хранятся только внутри её контура: модели, wiki, вложения, журналы, история изменений, запросы к AI-моделям.
-- Экземпляр подключается к поставщику учётных записей своего контура (OIDC) и к AI-модели, разрешённой в этом контуре (ADR-005).
-- Между контурами данные переносятся только явной выгрузкой и загрузкой файлов `.archjson` и Markdown, по решению владельца данных. Автоматической синхронизации нет.
-- Продукт не отправляет данные и телеметрию за пределы контура по умолчанию.
-- Через `x.mess.systems` публикуются только экземпляры контура mess.systems. Внутренние контуры автора и контуры организаций-пользователей через `x.mess.systems` не публикуются без отдельного решения. Они используют свои домены и свои способы доступа.
-
-Публикация:
-
-- Используется собственная (self-hosted) установка NetBird: свой сервер управления и свой кластер NetBird Reverse Proxy. NetBird Cloud, в том числе общие кластеры прокси NetBird Cloud, не используется.
-- Развёртывание собственной установки NetBird выполняется отдельной задачей фазы 6 (README проекта) и предшествует публикации продуктов.
-- Продукты контура mess.systems публикуются через NetBird Reverse Proxy. Вместо типового базового домена прокси используется собственный домен `x.mess.systems`.
-- Используется свой прокси NetBird в режиме ACME с Let's Encrypt. Проверка `tls-alpn-01`, порт 443 прокси доступен из интернета. Если это невозможно, переключаемся на `http-01`.
-- В зоне Cloudflare создаётся запись `*.x.mess.systems` типа CNAME на адрес кластера прокси в режиме DNS only. Cloudflare не завершает TLS для продуктов, сертификаты выпускает прокси NetBird.
-- Витрина `x.mess.systems` публикуется отдельно от прокси NetBird: это поддомен первого уровня, его покрывает Universal SSL. Документация NetBird описывает адреса сервисов только в виде `{subdomain}.{base-domain}`, публикация самого базового домена в ней не описана.
-- Если в зоне появятся CAA-записи, в них добавляется `letsencrypt.org` для `issue` и `issuewild`.
-- Каждый продукт это отдельный HTTP-сервис прокси с целью в виде peer или сетевого ресурса, где работает экземпляр.
-
-Экземпляры контура mess.systems:
-
-| Экземпляр | Адрес | Данные | Доступ |
+| Instance | Address | Data | Access |
 |---|---|---|---|
-| Витрина платформы | `x.mess.systems` | список продуктов | публичный |
-| linked-workspace, публичное демо | `linked-workspace.x.mess.systems` | только демо-модель mess.systems, только чтение | публичный, без аутентификации, служебные пути закрыты (Block access) |
-| linked-workspace, рабочий | `app.linked-workspace.x.mess.systems` | модели и wiki компании | NetBird-Only Access по группе, либо SSO через `sso.mess.systems` по группе |
+| Platform showcase | `x.mess.systems` | product list | public |
+| linked-workspace, public demo | `linked-workspace.x.mess.systems` | mess.systems demo model only, read-only | public, no authentication, operational paths closed |
+| linked-workspace, working | `app.linked-workspace.x.mess.systems` | company models and wiki | access by group through the proxy, or SSO through `sso.mess.systems` by group |
 
-## Последствия
+## Consequences
 
-- Сервер управления NetBird, кластер прокси, их обновление, резервное копирование и мониторинг обслуживает mess.systems. По документации перед сервером управления в собственной установке нужен Traefik с TLS passthrough.
-- Пока собственная установка NetBird не развёрнута, продукты на `*.x.mess.systems` не публикуются.
-- Изоляция контуров обеспечивается развёртыванием, встроенная многоарендность для первых фаз не нужна.
-- На машине экземпляра не нужен публичный IP-адрес и входящие порты. Порт 443 (и, при `http-01`, порт 80) открыт только на прокси NetBird.
-- Для продуктов на `*.x.mess.systems` не работают функции Cloudflare, которые требуют режима Proxied: кэш, WAF, скрытие адреса прокси. Защита на этом участке это ограничения доступа и аутентификация прокси NetBird.
-- Адрес прокси NetBird виден в DNS. Это принимается: он и так принимает входящие соединения.
-- Reverse Proxy NetBird в статусе beta. При обновлении NetBird нужно читать заметки о выпуске и проверять сервисы после обновления.
-- Публичное демо без аутентификации вызывает предупреждение в панели. Это осознанный выбор: в демо только демо-данные и режим только чтения в самом приложении.
-- Если для рабочего экземпляра выбран SSO через внешний OIDC-провайдер, нужно зарегистрировать callback прокси у провайдера.
-- Обновление продукта выполняется в каждом контуре отдельно. Версия продукта и формата `.archjson` должна быть видна.
-- Конфигурация экземпляра не должна содержать значений по умолчанию, указывающих на чью-либо инфраструктуру.
+- mess.systems operates the reverse proxy, its updates, backups and monitoring.
+- Until the proxy is deployed, products on `*.x.mess.systems` are not published.
+- Contour isolation is provided by deployment; built-in multi-tenancy is not needed for the first phases.
+- The instance machine does not need a public IP address or inbound ports. Inbound ports are open only on the proxy.
+- The proxy address is visible in DNS. This is accepted: it already accepts inbound connections.
+- A public demo without authentication is a deliberate choice: the demo holds only demo data and is read-only in the application itself.
+- If SSO through an external OIDC provider is chosen for the working instance, the proxy callback must be registered with the provider.
+- Product updates are performed in each contour separately. The product version and the `.archjson` schema revision must be visible.
+- Instance configuration must not contain default values that point at anyone's infrastructure.
 
-## Альтернативы
+## Alternatives
 
-- Записи `*.x.mess.systems` в режиме Proxied с Advanced Certificate Manager: сертификат Cloudflare на `*.x.mess.systems` или Total TLS. Даёт кэш и WAF Cloudflare, но стоит денег. Кроме того, за Cloudflare прокси NetBird не может рассчитывать на проверку `tls-alpn-01`, и ему нужен статический или wildcard-сертификат. Можно перейти позже, если понадобится защита Cloudflare.
-- Wildcard-сертификат `*.x.mess.systems` через DNS-01 вне прокси и режим `NB_PROXY_WILDCARD_CERT_DIR`. Не зависит от входящих проверок ACME и не требует сертификата на каждый продукт, но добавляет отдельный процесс выпуска и хранения ключа.
-- Типовой базовый домен прокси (`proxy.mess.systems`, адреса `<name>.proxy.mess.systems`). Работает без собственного домена в NetBird, но адреса продуктов не совпадают с платформой X.
-- NetBird Cloud, в том числе общие кластеры прокси. Не нужно разворачивать и обслуживать сервер управления и прокси, сертификаты выпускает ZeroSSL. Отклонено решением от 27.10.2026: NetBird-Only Access на общих кластерах сейчас недоступен, а трафик продуктов и данные сети проходили бы через стороннюю инфраструктуру.
-- Cloudflare Tunnel. Тоже не требует открытых портов на машине экземпляра, но добавляет второй способ доступа рядом с NetBird. Total TLS не выпускает сертификаты для имён, используемых с Cloudflare Tunnel.
-- Один экземпляр с многоарендностью. Может понадобиться для облачной версии, решается отдельным ADR.
+- TLS termination and cache/WAF on the DNS provider (CDN). Adds extra protection, but needs a separate certificate for several subdomain levels and can interfere with the ACME check. This can be adopted later if needed.
+- A `*.x.mess.systems` wildcard certificate issued outside the proxy through a DNS check. Independent of inbound ACME checks, but adds a separate process for issuing and storing the key.
+- The proxy's default base domain (`proxy.mess.systems`, addresses `<name>.proxy.mess.systems`). Works without a custom domain, but product addresses would not match platform X.
+- A shared third-party cloud proxy. No need to deploy and operate a proxy, but product traffic and network data would pass through someone else's infrastructure. Rejected by the decision of 2026-10-27.
+- One instance with multi-tenancy. May be needed for a cloud version; decided in a separate ADR.
 
-## Дополнение 2026-11-27
+## Update 2026-11-27
 
-Первая публичная версия — репозиторий и код, без публичного экземпляра и без публикации через NetBird Reverse Proxy. Решение о контурах и способ публикации из этого ADR сохраняются на будущее: они понадобятся, если появится публичное демо или рабочий экземпляр. До тех пор разворачивать NetBird и заводить адреса продуктов не требуется.
+The first public version is the repository and the code, with no public instance and no publishing through a reverse proxy. The decision on contours and the publishing method from this ADR is kept for later: it will be needed if a public demo or a working instance appears. Until then there is no need to deploy a proxy or to create product addresses.
 
-Примеры адресов приведены к naming-standard v2.7:
+Example addresses are aligned to naming-standard v2.7:
 
-- публичное демо, если его когда-нибудь откроют: `linked-workspace.x.mess.systems` (только демо-модель mess.systems, только чтение);
-- рабочий экземпляр контура mess.systems: `app.linked-workspace.x.mess.systems`, доступ по группе доступа, заданной naming-standard;
-- имя `linked-workspace-internal.x.mess.systems` не используется.
+- public demo, if it is ever opened: `linked-workspace.x.mess.systems` (mess.systems demo model only, read-only);
+- working instance of the mess.systems contour: `app.linked-workspace.x.mess.systems`, access by the access group set in the naming-standard;
+- the name `linked-workspace-internal.x.mess.systems` is not used.
 
-Пример AI-шлюза в соседних ADR: `https://gateway.ai.corp.svc.mess.systems/v1`, а не `https://llm.mess.systems/v1`.
+The AI gateway example in neighbouring ADRs is `https://gateway.ai.corp.svc.mess.systems/v1`, not `https://llm.mess.systems/v1`.

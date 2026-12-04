@@ -1,16 +1,16 @@
 {
-  "version": 2,
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
   "name": "demo",
   "elements": [
     {
       "id": "api",
-      "type": "SERVICE",
+      "type": "APPLICATION_SERVICE",
       "name": "Core API",
       "description": "Kotlin / Ktor"
     },
     {
       "id": "db_main",
-      "type": "DATABASE",
+      "type": "SYSTEM_SOFTWARE",
       "name": "Main DB",
       "description": "PostgreSQL"
     }

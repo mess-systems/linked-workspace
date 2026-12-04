@@ -3,6 +3,7 @@ FROM oven/bun:1.4.4
 WORKDIR /app
 
 COPY package.json bun.lock ./
+COPY packages/arch-access/package.json packages/arch-access/
 COPY packages/arch-agent/package.json packages/arch-agent/
 COPY packages/arch-cli/package.json packages/arch-cli/
 COPY packages/arch-collab/package.json packages/arch-collab/
@@ -17,13 +18,16 @@ COPY . .
 RUN bun run build
 
 # Seed default workspace data into the image (overridden by volume in compose).
-RUN mkdir -p /data/workspace && \
-    if [ -d tools/fixtures/workspace ]; then cp -a tools/fixtures/workspace/. /data/workspace/; fi
+RUN mkdir -p /data/workspace /data/yjs && \
+    if [ -d tools/fixtures/workspace ]; then cp -a tools/fixtures/workspace/. /data/workspace/; fi && \
+    chown -R bun:bun /data
 
 ENV PORT=8080
 ENV DATA_DIR=/data/workspace
 ENV PERSISTENCE_DIR=/data/yjs
 ENV LINKED_WORKSPACE_REPO_ROOT=/app
 
+# Run as the unprivileged bun user shipped with the base image (LW-NFR-SEC-007).
+USER bun
 EXPOSE 8080
 CMD ["bun", "run", "start"]

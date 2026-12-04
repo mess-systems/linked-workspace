@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { NodeKind } from '../../schema/arch-types.js';
+import type { NodeKind } from '@linked-workspace/arch-core';
 
 import * as cylinder from './cylinder.js';
 import * as document from './document.js';

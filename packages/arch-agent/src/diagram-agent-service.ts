@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { loadArchProjectValue, type ArchProject } from './schema/index.js';
+import { loadArchProjectValue, type ArchProject } from '@linked-workspace/arch-core';
 import {
   runDiagramAgent,
   runDiagramAgentStream,
@@ -19,6 +19,9 @@ export type DiagramAgentServiceOptions = {
   repoRoot: string;
   modelId: string;
   timeoutMs: number;
+  baseURL: string;
+  apiKey: string;
+  userId?: string;
 };
 
 export type DiagramAgentServiceResponse = {
@@ -50,6 +53,9 @@ export class DiagramAgentService {
         cwd: this.options.repoRoot,
         prompt,
         modelId: this.options.modelId,
+        baseURL: this.options.baseURL,
+        apiKey: this.options.apiKey,
+        userId: this.options.userId,
         abortSignal: AbortSignal.timeout(this.options.timeoutMs),
         currentRoomProject,
         context: input.context,
@@ -86,6 +92,9 @@ export class DiagramAgentService {
           cwd: this.options.repoRoot,
           prompt,
           modelId: this.options.modelId,
+          baseURL: this.options.baseURL,
+          apiKey: this.options.apiKey,
+          userId: this.options.userId,
           abortSignal: signal,
           currentRoomProject,
           context: input.context,

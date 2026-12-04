@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramNode } from '../schema/diagram-spec.js';
+import type { RenderNode } from '@linked-workspace/arch-core';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 import type { ResizeCorner } from './selection-chrome.js';
 
@@ -10,7 +10,7 @@ export const SNAP_MIN_H = 48;
 
 export type AlignmentGuides = { v: number[]; h: number[] };
 
-export type SnapAlignNode = Pick<DiagramNode, 'id' | 'x' | 'y'> & {
+export type SnapAlignNode = Pick<RenderNode, 'id' | 'x' | 'y'> & {
   width?: number;
   height?: number;
 };

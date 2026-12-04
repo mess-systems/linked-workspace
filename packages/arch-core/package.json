@@ -2,7 +2,12 @@
   "name": "@linked-workspace/arch-core",
   "private": true,
   "type": "module",
+  "sideEffects": false,
+  "devDependencies": {
+    "@linked-workspace/arch-render": "workspace:*"
+  },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
   }
 }

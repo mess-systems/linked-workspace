@@ -25,206 +25,417 @@
   </script>
 </head>
 <body>
-  <nav id="workspace-nav" aria-label="Workspace">
-    <header>
-      <a class="brand-lockup" href="/" title="linked-workspace from mess.systems" aria-label="linked-workspace from mess.systems">
-        <img class="lockup-light" src="/brand/logo/lockup-light.svg" alt="mess.systems" height="28" width="160">
-        <img class="lockup-dark" src="/brand/logo/lockup-dark.svg" alt="mess.systems" height="28" width="160">
-        <img class="mark-default" src="/brand/logo/mark-default.svg" alt="" height="24" width="24">
-        <img class="mark-inverse" src="/brand/logo/mark-inverse.svg" alt="" height="24" width="24">
-      </a>
-      <span class="product-name">linked-workspace</span>
-      <span class="ws-name" id="workspace-name">workspace</span>
-      <div class="theme-switcher" role="group" aria-label="Theme">
-        <button type="button" data-theme-choice="system" aria-pressed="true" title="System theme" aria-label="System theme">
-          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-          <span>Sys</span>
-        </button>
-        <button type="button" data-theme-choice="light" aria-pressed="false" title="Light theme" aria-label="Light theme">
-          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-          <span>Light</span>
-        </button>
-        <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark theme" aria-label="Dark theme">
-          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 1 1 9.5 3 7 7 0 0 0 21 14.5z"/></svg>
-          <span>Dark</span>
-        </button>
+  <!-- ======================= Top bar (48px) ======================= -->
+  <header id="topbar" data-i18n-aria-label="topbar.aria" aria-label="Workspace actions">
+    <a class="brand-lockup" href="/" data-i18n-title="brand.title" data-i18n-aria-label="brand.title" title="linked-workspace from mess.systems" aria-label="linked-workspace from mess.systems">
+      <img class="lockup-light" src="/brand/logo/lockup-light.svg" alt="mess.systems" height="28" width="160">
+      <img class="lockup-dark" src="/brand/logo/lockup-dark.svg" alt="mess.systems" height="28" width="160">
+      <img class="mark-default" src="/brand/logo/mark-default.svg" alt="" height="24" width="24">
+      <img class="mark-inverse" src="/brand/logo/mark-inverse.svg" alt="" height="24" width="24">
+    </a>
+    <span class="product-name">linked-workspace</span>
+    <span class="crumb-sep" aria-hidden="true">/</span>
+    <span class="ws-name" id="workspace-name" data-i18n="crumb.workspace">workspace</span>
+    <span class="crumb-sep">/</span>
+    <span class="badge clickable" id="project-badge" data-i18n="app.untitled" data-i18n-title="project.rename" title="Click to rename project">untitled</span>
+    <span class="crumb-sep">/</span>
+    <select id="view-select" class="crumb-view" data-i18n-title="view.selectTitle" data-i18n-aria-label="view.selectAria" title="Active view" aria-label="Active view"></select>
+    <div class="menu-wrap">
+      <button class="btn btn-icon crumb-menu" id="btn-view-menu" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-title="view.menu" title="View menu">⋯</button>
+      <div class="dropdown menu" id="view-menu" role="menu" hidden>
+        <button class="dropdown-item" id="btn-view-new" type="button" role="menuitem" data-i18n="view.new">New view…</button>
+        <button class="dropdown-item" id="btn-view-rename" type="button" role="menuitem" data-i18n="view.rename">Rename</button>
+        <div class="dropdown-sep"></div>
+        <button class="dropdown-item" id="btn-history" type="button" role="menuitem" data-i18n="history.title">History</button>
+        <div class="dropdown-sep" role="separator"></div>
+        <button class="dropdown-item danger" id="btn-clear" type="button" role="menuitem" data-i18n="view.clear">Clear</button>
+        <button class="dropdown-item danger" id="btn-view-delete" type="button" role="menuitem" data-i18n="view.delete">Delete</button>
       </div>
+    </div>
+    <span class="topbar-spacer"></span>
+    <input type="file" id="import-file" accept=".archjson,application/json" hidden>
+    <button class="btn" id="btn-save" type="button" title="Save model to workspace disk (Ctrl+S)" data-i18n-title="save.title">
+      <span class="save-dot" id="save-dot" hidden></span><span id="save-label">Save</span>
+    </button>
+    <button class="btn" id="btn-import" type="button" data-i18n-title="import.title" title="Import an .archjson model" data-i18n="menu.import">Import</button>
+    <div class="menu-wrap">
+      <button class="btn" id="btn-export-menu" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-title="export.menuTitle2" title="Export the diagram (Ctrl+E)" data-i18n="menu.export">Export ▾</button>
+      <div class="dropdown menu" id="export-menu" role="menu" hidden>
+        <div class="menu-title label" data-i18n="export.title">Export active view</div>
+        <button class="dropdown-item" id="btn-export" type="button" role="menuitem"><span data-i18n="export.png">PNG image</span> <kbd>Ctrl+E</kbd></button>
+        <button class="dropdown-item" id="btn-export-svg" type="button" role="menuitem" data-i18n="export.svg">SVG vector</button>
+        <button class="dropdown-item" id="btn-export-mermaid" type="button" role="menuitem" data-i18n="export.mermaid">Mermaid (.mmd)</button>
+        <button class="dropdown-item" id="btn-export-markdown" type="button" role="menuitem" data-i18n="export.markdown">Markdown (.md)</button>
+        <div class="dropdown-sep"></div>
+        <button class="dropdown-item" id="btn-export-archjson" type="button" role="menuitem" data-i18n="export.archjson">Whole model (.archjson)</button>
+        <button class="dropdown-item" id="btn-export-markdown-all" type="button" role="menuitem" data-i18n="export.markdownAll">All views (.md)</button>
+      </div>
+    </div>
+    <button class="btn btn-accent" id="btn-agent" type="button" data-i18n-title="agent.title" title="Ask the diagram agent (A)" data-i18n="menu.agent">Agent</button>
+    <span class="topbar-sep"></span>
+    <button class="btn btn-icon" id="btn-palette" type="button" data-i18n-title="palette.title" data-i18n-aria-label="palette.aria" title="Command palette (Ctrl+K)" aria-label="Command palette" aria-haspopup="dialog">
+      <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+    </button>
+    <div class="menu-wrap">
+      <button class="btn btn-icon" id="btn-theme-menu" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-title="theme.menu" data-i18n-aria-label="theme.menu" title="Theme" aria-label="Theme">
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+      <div class="dropdown menu" id="theme-menu" role="menu" hidden>
+        <button class="dropdown-item" type="button" role="menuitem" data-theme-choice="system" aria-pressed="true" data-i18n="theme.system">System</button>
+        <button class="dropdown-item" type="button" role="menuitem" data-theme-choice="light" aria-pressed="false" data-i18n="theme.light">Light</button>
+        <button class="dropdown-item" type="button" role="menuitem" data-theme-choice="dark" aria-pressed="false" data-i18n="theme.dark">Dark</button>
+      </div>
+    </div>
+    <select class="btn btn-sm lang-select" data-lang-choice data-i18n-aria-label="lang.aria" aria-label="Interface language" data-i18n-title="lang.title" title="Interface language">
+      <option value="en">EN</option>
+      <option value="ru">RU</option>
+      <option value="zh-CN">中文</option>
+    </select>
+    <button class="btn btn-icon" id="btn-settings" type="button" data-i18n-title="menu.settings" data-i18n-aria-label="menu.settings" title="Settings" aria-label="Settings">⚙</button>
+    <button class="btn btn-icon" id="btn-help" type="button" data-i18n-title="help.title" data-i18n-aria-label="help.aria" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+  </header>
+
+  <!-- ======================= Sidebar (240px) ======================= -->
+  <nav id="workspace-nav" data-i18n-aria-label="nav.aria" aria-label="Workspace">
+    <header class="nav-header">
+      <button class="btn btn-icon btn-sm" type="button" id="btn-toggle-nav" aria-expanded="true" aria-controls="workspace-nav" data-i18n-title="nav.toggle" title="Collapse sidebar (Ctrl+B)">«</button>
     </header>
     <div class="nav-section">
-      <h3>Pages</h3>
+      <div class="nav-section-head">
+        <h3 class="label" data-i18n="nav.pages">Pages</h3>
+        <button class="btn btn-icon btn-sm" type="button" id="btn-new-page" data-i18n-title="page.new" data-i18n-aria-label="page.newAria" title="New wiki page" aria-label="New page">+</button>
+      </div>
       <div id="nav-pages"></div>
-      <h3>Models</h3>
+      <div class="nav-section-head">
+        <h3 class="label" data-i18n="nav.models">Models</h3>
+        <span class="nav-head-actions">
+          <button class="btn btn-icon btn-sm" type="button" id="btn-refresh-nav" data-i18n-title="nav.refresh" data-i18n-aria-label="nav.refresh" title="Refresh navigation" aria-label="Refresh navigation">↻</button>
+          <span class="menu-wrap">
+            <button class="btn btn-icon btn-sm" type="button" id="btn-models-menu" aria-haspopup="true" aria-expanded="false" data-i18n-title="menu.models" title="Models menu">⋯</button>
+            <div class="dropdown menu" id="models-menu" role="menu" hidden></div>
+          </span>
+        </span>
+      </div>
       <div id="nav-models"></div>
     </div>
-    <div class="nav-actions">
-      <button class="btn btn-sm" type="button" id="btn-new-page" title="New wiki page">+ PAGE</button>
-      <button class="btn btn-sm" type="button" id="btn-refresh-nav" title="Refresh nav">↻</button>
+    <div class="nav-open-by-id">
+      <h3 class="label" data-i18n="nav.openById">Open by id</h3>
+      <div class="room-row">
+        <input id="room-input" type="text" value="sample" data-i18n-placeholder="room.placeholder" data-i18n-title="room.title" placeholder="room id" title="Room id">
+        <button class="btn" id="btn-join" type="button" data-i18n="nav.open">Open</button>
+      </div>
     </div>
   </nav>
 
-  <div id="page-pane" aria-label="Wiki page">
+  <div id="page-pane" data-i18n-aria-label="page.aria" aria-label="Wiki page">
     <header>
       <h2 id="page-title">index</h2>
-      <button class="btn btn-sm" type="button" id="btn-page-save">SAVE PAGE</button>
-      <button class="btn btn-sm btn-danger" type="button" id="btn-page-delete" title="Delete this wiki page">DELETE</button>
-      <span id="page-save-status" class="badge" style="display:none;"></span>
+      <button class="btn btn-sm" type="button" id="btn-page-save" data-i18n="page.save">Save page</button>
+      <button class="btn btn-sm btn-danger" type="button" id="btn-page-delete" data-i18n="page.delete" data-i18n-title="page.deleteTitle" title="Delete this wiki page">Delete</button>
+      <span id="page-save-status" class="badge" hidden></span>
     </header>
     <div id="page-editor-wrap">
-      <textarea id="page-markdown" spellcheck="false" aria-label="Page markdown"></textarea>
-      <div id="page-preview" aria-label="Page preview"></div>
+      <textarea id="page-markdown" data-i18n-aria-label="page.markdownAria" spellcheck="false" aria-label="Page markdown"></textarea>
+      <div id="page-preview" data-i18n-aria-label="page.previewAria" aria-label="Page preview"></div>
     </div>
   </div>
 
+  <!-- ======================= Diagram pane ======================= -->
   <div id="diagram-pane" class="hidden">
-  <div id="toolbar">
-    <div class="toolbar-row" id="toolbar-row-1">
-      <div class="toolbar-left">
-        <span class="logo">DIAGRAM</span>
-        <span class="badge clickable" id="project-badge" title="Click to rename project">untitled</span>
-        <span class="badge" id="badge">0 nodes · 0 edges</span>
+    <div id="canvas-container">
+      <canvas id="canvas"></canvas>
+
+      <div id="draft-banner" hidden>
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12h6M12 9v6"/></svg>
+        <span id="draft-banner-text">Draft from agent: 0 changes, not applied</span>
+        <span class="draft-banner-sep"></span>
+        <span class="seg" role="group" data-i18n-aria-label="draft.filterAria" aria-label="Draft filter">
+          <button type="button" id="draft-filter-all" data-i18n="draft.all" class="seg-btn active">All</button>
+          <button type="button" id="draft-filter-changes" data-i18n="draft.changesOnly" class="seg-btn">Changes only</button>
+        </span>
       </div>
-      <div class="toolbar-center">
-        <button class="btn active" id="btn-select">SELECT</button>
-        <button class="btn" id="btn-connect">CONNECT</button>
-        <button class="btn btn-accent" id="btn-agent" type="button" title="Ask the diagram agent (chat panel)">AGENT</button>
-        <button class="btn btn-sm" id="btn-create-group" type="button" title="Wrap selection in a frame group (Ctrl+G). Ctrl+Shift+G ungroups a selected frame.">GROUP</button>
-        <button class="btn btn-sm" id="btn-promote-grouping" type="button" title="Collapse selected grouping to a domain aggregate (time layer)">PROMOTE</button>
-        <button class="btn btn-sm" id="btn-undo" type="button" title="Undo (Ctrl+Z)" disabled>UNDO</button>
-        <button class="btn btn-sm" id="btn-redo" type="button" title="Redo (Ctrl+Shift+Z)" disabled>REDO</button>
-      </div>
-      <div class="toolbar-right">
-        <div style="position: relative;">
-          <button class="btn" id="btn-add-node">+ NODE</button>
-          <div class="dropdown" id="node-type-dropdown" style="display: none;"></div>
-        </div>
-        <input type="file" id="import-file" accept=".archjson,application/json" style="display:none;">
-        <button class="btn" id="btn-import">IMPORT</button>
-        <button class="btn" id="btn-save" type="button" title="Save model to workspace disk">SAVE</button>
-        <button class="btn" id="btn-export">PNG</button>
-        <button class="btn" id="btn-export-svg" title="Export active view as SVG (same renderer as PNG)">SVG</button>
-        <button class="btn" id="btn-export-archjson">.archjson</button>
-        <button class="btn" id="btn-export-markdown" title="Click: active view. Shift-click: all views.">.md</button>
-        <button class="btn" id="btn-export-mermaid" title="Export active view as a Mermaid flowchart (.mmd)">.mmd</button>
-        <button class="btn" id="btn-library" title="Browse and reuse project elements across views">LIBRARY</button>
-        <button class="btn" id="btn-fit">FIT</button>
-        <button class="btn" id="btn-clear">CLEAR</button>
-      </div>
-    </div>
-    <div class="toolbar-row" id="toolbar-row-2">
-      <div class="toolbar-left">
-        <span class="view-bar-label">VIEW</span>
-        <select id="view-select"></select>
-        <button class="btn btn-sm" id="btn-view-new">+ VIEW</button>
-        <button class="btn btn-sm" id="btn-view-rename">RENAME</button>
-        <button class="btn btn-sm" id="btn-view-delete">DELETE</button>
-        <button class="btn btn-sm" id="btn-library-viewbar" title="Browse and reuse project elements in this view">LIBRARY</button>
-        <button class="btn btn-sm" id="btn-routing" type="button" title="Edge routing for this view: CURVE (bezier) or ELBOW (orthogonal). Shared with everyone and with PNG export.">CURVE</button>
-        <button class="btn btn-sm" id="btn-auto-layout" type="button" title="Auto-layout the view (layered left-to-right); undo with Ctrl+Z">LAYOUT</button>
-        <button class="btn btn-sm active" id="btn-minimap" type="button" title="Toggle minimap">MAP</button>
-      </div>
-      <div class="toolbar-right">
-        <button class="btn btn-sm" id="btn-legend" type="button" title="Auto-generated legend (element types + relation flows in use); included in PNG export when on">LEGEND</button>
-        <button class="btn btn-sm active" id="btn-snap" type="button" title="Snap to grid and other nodes while dragging or resizing (hold Alt to bypass)">SNAP</button>
-        <button class="btn btn-sm active" id="btn-grid" type="button" title="Toggle dot grid">GRID</button>
-        <button class="btn btn-sm" id="btn-zoom-out" type="button" title="Zoom out">&minus;</button>
-        <button class="btn btn-sm" id="zoom-label" type="button" title="Reset zoom to 100%">100%</button>
-        <button class="btn btn-sm" id="btn-zoom-in" type="button" title="Zoom in">+</button>
-        <span class="view-bar-label" id="view-summary"></span>
-      </div>
-    </div>
-    <div class="toolbar-row" id="toolbar-row-3">
-      <div class="toolbar-left" style="flex-wrap: wrap; gap: 8px;">
-        <span class="view-bar-label">TIME</span>
-        <div id="time-layer-buttons" style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center;"></div>
-        <button class="btn btn-sm" type="button" id="btn-time-layer-new">+ LAYER</button>
-        <span class="view-bar-label" style="margin-left: 8px;">COMPARE</span>
-        <select id="compare-mode-select" title="Faint ghost underlay: baseline project (vs Base) or the previous time slice (vs Previous). Active slice stays solid on top." style="border-radius: 4px; padding: 2px 6px; font-size: 12px; font-family: inherit;">
-          <option value="none">Off</option>
-          <option value="base">vs Base</option>
-          <option value="previous">vs Previous</option>
+
+      <div id="selection-toolbar" data-i18n-aria-label="sel.aria" aria-label="Selection style">
+        <select id="sel-type" data-i18n-title="sel.type" title="Element type"></select>
+        <select id="sel-kind" data-i18n-title="sel.shape" title="Shape">
+          <option value="">shape</option>
+          <option value="rect">rect</option>
+          <option value="cylinder">cylinder</option>
+          <option value="hexagon">hexagon</option>
+          <option value="document">document</option>
+          <option value="user_avatar">user</option>
+          <option value="pipe">pipe</option>
         </select>
+        <button type="button" id="sel-fill" data-i18n-title="sel.fill" data-i18n-aria-label="sel.fill" title="Fill color" aria-label="Fill color">●</button>
+        <button type="button" id="sel-stroke" data-i18n-title="sel.stroke" data-i18n-aria-label="sel.stroke" title="Stroke color" aria-label="Stroke color">○</button>
+        <select id="sel-font" data-i18n-title="sel.fontSize" title="Label size">
+          <option value="">Aa</option>
+          <option value="11">S</option>
+          <option value="13">M</option>
+          <option value="16">L</option>
+        </select>
+        <select id="sel-flow" data-i18n-title="sel.flow" title="Edge flow" hidden>
+          <option value="">flow auto</option>
+          <option value="read">read</option>
+          <option value="write">write</option>
+          <option value="control">control</option>
+          <option value="data">data</option>
+          <option value="async">async</option>
+          <option value="feedback">feedback</option>
+        </select>
+        <button type="button" id="sel-route-auto" data-i18n="route.auto" data-i18n-title="route.autoTitle" title="Auto-route this connector" hidden>Auto</button>
+        <button type="button" id="sel-route-manual" data-i18n="route.manual" data-i18n-title="route.manualTitle" title="Edit path (drag waypoints)" hidden>Edit path</button>
+        <span class="toolbar-sep"></span>
+        <button type="button" class="btn btn-icon" id="btn-sel-group" data-i18n-title="sel.groupTitle" data-i18n-aria-label="sel.groupAria" title="Group (Ctrl+G)" aria-label="Group">⬚</button>
+        <button type="button" class="btn btn-icon" id="btn-sel-promote" data-i18n-title="sel.promoteTitle" data-i18n-aria-label="sel.promoteAria" title="Promote" aria-label="Promote" disabled>⇪</button>
+        <button type="button" class="btn btn-icon" id="btn-sel-duplicate" data-i18n-title="sel.duplicateTitle" data-i18n-aria-label="sel.duplicateAria" title="Duplicate (Ctrl+D)" aria-label="Duplicate">⧉</button>
+        <button type="button" class="btn btn-icon" id="btn-sel-edit" data-i18n-title="sel.editTitle" data-i18n-aria-label="sel.editAria" title="Edit" aria-label="Edit">✎</button>
+        <button type="button" class="btn btn-icon btn-danger" id="btn-sel-delete" data-i18n-title="sel.deleteTitle" data-i18n-aria-label="sel.deleteAria" title="Delete" aria-label="Delete">×</button>
       </div>
-      <div class="toolbar-right">
-        <span class="view-bar-label" id="time-layer-hint"></span>
+      <div id="sel-color-palette" hidden>
+        <div class="swatches" id="sel-color-swatches"></div>
+        <input type="color" id="sel-color-custom" data-i18n-title="user.customColor" value="#0B5CAD" title="Custom color">
+      </div>
+
+      <div id="zoom-block" data-i18n-aria-label="zoom.aria" aria-label="Zoom">
+        <button class="btn btn-icon" id="btn-zoom-out" data-i18n-title="zoom.outTitle" data-i18n-aria-label="zoom.outAria" type="button" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
+        <button class="btn mono" id="zoom-label" data-i18n-title="zoom.resetTitle" type="button" title="Reset zoom (0)">100%</button>
+        <button class="btn btn-icon" id="btn-zoom-in" data-i18n-title="zoom.inTitle" data-i18n-aria-label="zoom.inAria" type="button" title="Zoom in (+)" aria-label="Zoom in">+</button>
+        <span class="toolbar-sep"></span>
+        <button class="btn btn-icon" id="btn-fit" data-i18n-title="zoom.fitTitle" data-i18n-aria-label="zoom.fitAria" title="Fit view (F)" aria-label="Fit view">⤢</button>
+      </div>
+
+      <canvas id="minimap" width="180" height="120" data-i18n-title="minimap.title" title="Minimap — click or drag to move the viewport"></canvas>
+
+      <div id="tool-island" data-i18n-aria-label="island.aria" aria-label="Tools">
+        <button class="btn btn-icon active" id="btn-select" data-i18n-title="tool.selectTitle" data-i18n-aria-label="tool.selectAria" title="Select (V)" aria-label="Select">➤</button>
+        <button class="btn btn-icon" id="btn-connect" data-i18n-title="tool.connectTitle" data-i18n-aria-label="tool.connectAria" title="Connect (C)" aria-label="Connect">⇢</button>
+        <div class="menu-wrap">
+          <button class="btn" id="btn-add-node" data-i18n-title="tool.addNodeTitle" title="Add node (N)" data-i18n="island.node">Node ▾</button>
+          <div class="dropdown" id="node-type-dropdown" hidden></div>
+        </div>
+        <span class="toolbar-sep"></span>
+        <button class="btn btn-icon" id="btn-undo" data-i18n-title="tool.undoTitle" data-i18n-aria-label="tool.undoAria" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+        <button class="btn btn-icon" id="btn-redo" data-i18n-title="tool.redoTitle" data-i18n-aria-label="tool.redoAria" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
+        <span class="toolbar-sep"></span>
+        <button class="btn btn-icon" id="btn-create-group" data-i18n-title="island.groupTitle" data-i18n-aria-label="island.groupAria" type="button" title="Group (Ctrl+G)" aria-label="Group">⬚</button>
+        <button class="btn btn-icon" id="btn-promote-grouping" data-i18n-title="island.promoteTitle" data-i18n-aria-label="island.promoteAria" type="button" title="Promote (needs a group)" aria-label="Promote" disabled>⇪</button>
+        <span class="toolbar-sep"></span>
+        <button class="btn btn-icon" id="btn-auto-layout" data-i18n-title="island.layoutTitle" data-i18n-aria-label="island.layoutAria" type="button" title="Auto layout" aria-label="Auto layout">⋮⋯</button>
+        <span class="seg" role="group" data-i18n-aria-label="route.aria" aria-label="Edge routing">
+          <button class="seg-btn active" id="btn-routing-curve" data-i18n="route.curve" data-i18n-title="route.curveTitle" type="button" title="Curved edges">Curve</button>
+          <button class="seg-btn" id="btn-routing-elbow" data-i18n="route.elbow" data-i18n-title="route.elbowTitle" type="button" title="Elbow edges">Elbow</button>
+        </span>
+        <span class="toolbar-sep"></span>
+        <div class="menu-wrap">
+          <button class="btn" id="btn-layer-menu" data-i18n-title="layer.menuTitle" type="button" aria-haspopup="true" aria-expanded="false" title="Layer"><span data-i18n="layer.label">Layer:</span> <span id="layer-label">Base</span> ▾</button>
+          <div class="dropdown menu" id="layer-menu" role="menu" hidden>
+            <div id="time-layer-buttons"></div>
+            <button class="dropdown-item" type="button" id="btn-time-layer-new" role="menuitem" data-i18n="layer.new">+ Layer</button>
+            <div class="dropdown-sep"></div>
+            <div class="menu-title label" data-i18n="layer.compare">Compare</div>
+            <select id="compare-mode-select" data-i18n-title="compare.aria" title="Ghost underlay comparison">
+              <option value="none" data-i18n="compare.off">Compare off</option>
+              <option value="base" data-i18n="compare.base">vs Base</option>
+              <option value="previous" data-i18n="compare.previous">vs Previous</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-icon" id="btn-library" data-i18n-title="island.libraryTitle" data-i18n-aria-label="island.libraryAria" title="Library (L)" aria-label="Library">▤</button>
+        <div class="menu-wrap">
+          <button class="btn btn-icon" id="btn-display-menu" data-i18n-title="island.displayTitle" data-i18n-aria-label="island.displayAria" type="button" aria-haspopup="true" aria-expanded="false" title="Display: grid, snap, map, legend" aria-label="Display">👁</button>
+          <div class="dropdown menu" id="display-menu" role="menu" hidden>
+            <button class="dropdown-item" id="btn-grid" data-i18n="display.grid" type="button" role="menuitem">Grid <kbd>G</kbd></button>
+            <button class="dropdown-item" id="btn-snap" data-i18n="display.snap" type="button" role="menuitem">Snap <kbd>Alt</kbd></button>
+            <button class="dropdown-item" id="btn-minimap" data-i18n="display.map" type="button" role="menuitem">Map <kbd>M</kbd></button>
+            <button class="dropdown-item" id="btn-legend" data-i18n="display.legend" type="button" role="menuitem">Legend</button>
+          </div>
+        </div>
       </div>
     </div>
-    <pre id="compare-output" style="display: none; margin: 0; padding: 6px 16px 8px; font-size: 10px; color: var(--muted); white-space: pre-wrap; border-bottom: 1px solid var(--border); max-height: 80px; overflow: auto;"></pre>
-  </div>
 
-  <div id="canvas-container">
-    <canvas id="canvas"></canvas>
-    <div id="selection-toolbar" aria-label="Selection style">
-      <select id="sel-type" title="Element type"></select>
-      <select id="sel-kind" title="Shape">
-        <option value="">shape</option>
-        <option value="rect">rect</option>
-        <option value="cylinder">cylinder</option>
-        <option value="hexagon">hexagon</option>
-        <option value="document">document</option>
-        <option value="user_avatar">user</option>
-        <option value="pipe">pipe</option>
-      </select>
-      <button type="button" id="sel-fill" title="Fill color"><span class="sel-swatch" id="sel-fill-swatch"></span></button>
-      <button type="button" id="sel-stroke" title="Stroke color"><span class="sel-swatch" id="sel-stroke-swatch"></span></button>
-      <select id="sel-font" title="Label size">
-        <option value="">Aa</option>
-        <option value="11">S</option>
-        <option value="13">M</option>
-        <option value="16">L</option>
-      </select>
-      <select id="sel-flow" title="Edge flow" style="display:none">
-        <option value="">flow auto</option>
-        <option value="read">read</option>
-        <option value="write">write</option>
-        <option value="control">control</option>
-        <option value="data">data</option>
-        <option value="async">async</option>
-        <option value="feedback">feedback</option>
-      </select>
-      <button type="button" id="sel-route-auto" title="Auto-route this connector" style="display:none">AUTO</button>
-      <button type="button" id="sel-route-manual" title="Edit path (drag waypoints)" style="display:none">EDIT PATH</button>
+    <div id="context-menu" hidden role="menu" data-i18n-aria-label="ctx.aria" aria-label="Diagram context">
+      <button type="button" data-action="edit" data-i18n="ctx.edit">Edit…</button>
+      <button type="button" data-action="duplicate" data-i18n="ctx.duplicate">Duplicate (Ctrl+D)</button>
+      <button type="button" data-action="fit-frame" data-i18n="ctx.fitFrame">Fit frame to members</button>
+      <button type="button" data-action="remove-group" data-i18n="ctx.removeGroup">Remove from group</button>
+      <button type="button" data-action="collapse-frame" data-i18n="ctx.collapse">Collapse</button>
+      <button type="button" data-action="expand-frame" data-i18n="ctx.expand">Expand</button>
+      <div class="dropdown-sep" role="separator"></div>
+      <button type="button" class="danger" data-action="delete" data-i18n="ctx.delete">Delete</button>
     </div>
-    <div id="sel-color-palette" hidden>
-      <div class="swatches" id="sel-color-swatches"></div>
-      <input type="color" id="sel-color-custom" value="#0B5CAD" title="Custom color">
+
+    <!-- ======================= Right dock (320px, tabs) ======================= -->
+    <aside id="right-dock" data-i18n-aria-label="dock.aria" aria-label="Side dock">
+      <header id="dock-header">
+        <div id="dock-tabs" role="tablist">
+          <button type="button" class="dock-tab" role="tab" data-dock-tab="agent" data-i18n="menu.agent">Agent</button>
+          <button type="button" class="dock-tab" role="tab" data-dock-tab="library" data-i18n="dock.library">Library</button>
+          <button type="button" class="dock-tab" role="tab" data-dock-tab="inspector" data-i18n="dock.inspector">Inspector</button>
+          <button type="button" class="dock-tab" role="tab" data-dock-tab="history" data-i18n="history.title">History</button>
+        </div>
+        <button id="dock-close" data-i18n-aria-label="dock.close" aria-label="Close dock">&times;</button>
+      </header>
+
+      <section id="agent-panel" class="dock-pane" role="tabpanel" data-i18n-aria-label="dock.agentAria" aria-label="Diagram agent" data-agent-state="unconfigured">
+        <p id="agent-admin-note" hidden></p>
+        <div id="agent-disabled" data-testid="agent-unconfigured">
+          <p data-i18n="agent.unconfigured">The diagram agent is not configured on this server yet.</p>
+          <button class="btn btn-sm" id="agent-open-settings" type="button" data-i18n="agent.openSettings" hidden>Open settings</button>
+        </div>
+        <div id="agent-error" data-testid="agent-error" hidden>
+          <p id="agent-error-text"></p>
+          <details id="agent-error-details"><summary data-i18n="agent.errorDetails">Technical details</summary><pre id="agent-error-detail-text"></pre></details>
+          <div class="inspector-row">
+            <button class="btn btn-sm" id="agent-retry" type="button" data-testid="agent-retry" data-i18n="agent.retry">Retry</button>
+            <button class="btn btn-sm" id="agent-error-settings" type="button" data-i18n="agent.openSettings" hidden>Open settings</button>
+          </div>
+        </div>
+        <div id="agent-suggest" data-testid="agent-chips">
+          <button class="agent-chip" type="button" data-prompt-key="agent.chip.explain" data-i18n="agent.chip.explain">Explain this view</button>
+          <button class="agent-chip" type="button" data-prompt-key="agent.chip.tidy" data-i18n="agent.chip.tidy">Tidy layout</button>
+          <button class="agent-chip" type="button" data-prompt-key="agent.chip.datastore" data-i18n="agent.chip.datastore">Add a datastore</button>
+        </div>
+        <div id="agent-log" data-testid="agent-log"></div>
+        <div class="agent-status" id="agent-status" data-testid="agent-status"></div>
+        <div id="agent-proposal-bar" data-testid="agent-proposal-bar">
+          <div id="agent-proposal-summary" data-testid="agent-proposal-summary"></div>
+          <div id="agent-proposal-actions">
+            <button class="btn btn-sm" id="agent-apply" type="button" data-testid="agent-apply" data-i18n="apply.button">Apply</button>
+            <button class="btn btn-sm" id="agent-discard" type="button" data-testid="agent-discard" data-i18n="reject.button">Discard</button>
+            <button class="btn btn-sm" id="agent-preview-toggle" data-i18n-title="agent.previewTitle" type="button" data-testid="agent-preview-toggle" title="Toggle ghost preview on the canvas">Preview on</button>
+          </div>
+        </div>
+        <div id="agent-composer">
+          <textarea id="agent-input" data-testid="agent-input" data-i18n-placeholder="agent.inputPlaceholder" placeholder="Ask the agent to change the diagram… (Enter to send, Shift+Enter for newline)"></textarea>
+          <div id="agent-composer-row">
+            <span class="spacer"></span>
+            <button class="btn btn-sm" id="agent-stop" type="button" data-testid="agent-stop" data-i18n="agent.stop">Stop</button>
+            <button class="btn" id="agent-send" type="button" data-testid="agent-send" data-i18n="agent.send">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="history-panel" class="dock-pane" role="tabpanel" data-i18n-aria-label="dock.historyAria" aria-label="Save history">
+        <h3 class="dock-pane-title" data-i18n="history.title">Save history</h3>
+        <p class="history-explain" data-i18n="history.explain"></p>
+        <div id="history-list"></div>
+      </section>
+
+      <section id="library-panel" class="dock-pane" role="tabpanel" data-i18n-aria-label="dock.libraryAria" aria-label="Element Library">
+        <input id="library-search" type="text" data-i18n-placeholder="library.search" placeholder="Search elements...">
+        <div id="library-list"></div>
+        <div id="library-empty" hidden></div>
+      </section>
+
+      <section id="inspector-panel" class="dock-pane" role="tabpanel" data-i18n-aria-label="dock.inspectorAria" aria-label="Inspector">
+        <div id="inspector-body">
+          <p class="inspector-empty" id="inspector-empty" data-i18n="inspector.empty">Nothing selected.</p>
+          <div id="inspector-fields" hidden>
+            <p class="inspector-mixed" id="inspector-mixed" data-i18n="inspector.mixed" hidden>Mixed values</p>
+            <label class="inspector-label" data-i18n="inspector.type" for="insp-type">Type</label>
+            <select id="insp-type"></select>
+            <label class="inspector-label" data-i18n="inspector.shape" for="insp-kind">Shape</label>
+            <select id="insp-kind">
+              <option value="">auto</option>
+              <option value="rect">rect</option>
+              <option value="cylinder">cylinder</option>
+              <option value="hexagon">hexagon</option>
+              <option value="document">document</option>
+              <option value="user_avatar">user</option>
+              <option value="pipe">pipe</option>
+            </select>
+            <div class="inspector-row">
+              <button type="button" id="insp-fill" class="btn" data-i18n="inspector.fill">Fill</button>
+              <button type="button" id="insp-stroke" class="btn" data-i18n="inspector.stroke">Stroke</button>
+            </div>
+            <label class="inspector-label" data-i18n="inspector.font" for="insp-font">Label size</label>
+            <select id="insp-font">
+              <option value="">auto</option>
+              <option value="11">S</option>
+              <option value="13">M</option>
+              <option value="16">L</option>
+            </select>
+            <div id="inspector-single" hidden>
+              <label class="inspector-label" data-i18n="inspector.title" for="insp-title">Title</label>
+              <input type="text" id="insp-title" readonly>
+              <label class="inspector-label" data-i18n="inspector.description" for="insp-desc">Description</label>
+              <textarea id="insp-desc" rows="2" readonly></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- ======================= Status bar (28px) ======================= -->
+    <footer id="statusbar">
+      <span id="collab-status" data-i18n-title="status.aria" title="WebSocket status"></span>
+      <span id="collab-label">offline</span>
+      <span class="sep">|</span>
+      <span id="collab-role" data-i18n-title="status.role" title="Role">unknown</span>
+      <span class="sep">|</span>
+      <span id="collab-mode" data-i18n-title="status.mode" title="Access mode">unknown</span>
+      <span class="sep">|</span>
+      <span id="agent-model-label" data-i18n-title="agent.modelTitle" title="Diagram agent LLM">llm: off</span>
+      <span class="sep">|</span>
+      <div id="collab-identity">
+        <button type="button" id="btn-display-color" class="user-dot self" data-i18n-title="user.colorTitle" data-i18n-aria-label="user.colorAria" title="Change your color" aria-label="Change your color"></button>
+        <button type="button" id="btn-display-name" data-i18n-title="user.nameTitle2" data-i18n-aria-label="user.nameTitle2" class="collab-display-name" title="Change your name">You</button>
+        <input id="input-display-name" data-i18n-aria-label="user.nameAria" class="collab-display-name-input" type="text" maxlength="32" autocomplete="nickname" hidden aria-label="Display name">
+        <div id="color-palette" hidden>
+          <div id="color-swatches"></div>
+          <label class="color-custom" data-i18n-title="user.customColorLabel" title="Custom color">
+            <input type="color" id="input-display-color" data-i18n-aria-label="user.customColorLabel" aria-label="Custom color">
+          </label>
+        </div>
+      </div>
+      <div id="collab-users"></div>
+      <span class="statusbar-spacer"></span>
+      <span id="time-layer-hint" class="view-bar-label">baseline: edits change the current architecture</span>
+      <span id="badge">0 nodes · 0 edges</span>
+      <span id="view-summary"></span>
+    </footer>
+    <pre id="compare-output" hidden></pre>
+  </div><!-- #diagram-pane -->
+
+  <!-- ======================= Command palette (Ctrl+K) ======================= -->
+  <div class="modal-overlay" id="palette-overlay" hidden>
+    <div id="command-palette" role="dialog" data-i18n-aria-label="palette.aria" aria-label="Command palette">
+      <div id="palette-search-row">
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+        <input id="palette-search" type="text" placeholder="Type a command…" data-i18n-placeholder="palette.placeholder" autocomplete="off">
+        <kbd>Esc</kbd>
+      </div>
+      <div id="palette-list" role="listbox"></div>
+      <div id="palette-footer">
+        <span data-i18n="palette.toMove"><kbd>↑↓</kbd> to move</span>
+        <span data-i18n="palette.toRun"><kbd>Enter</kbd> to run</span>
+        <span data-i18n="palette.toClose"><kbd>Esc</kbd> to close</span>
+        <span class="statusbar-spacer"></span>
+        <kbd>Ctrl+K</kbd>
+      </div>
     </div>
-    <button class="btn btn-accent" id="btn-agent-fab" type="button" title="Ask the diagram agent">AGENT</button>
-    <canvas id="minimap" width="208" height="140" title="Minimap — click or drag to move the viewport"></canvas>
   </div>
-
-  <div id="context-menu" style="display: none" role="menu" aria-label="Diagram context">
-    <button type="button" data-action="edit">Edit…</button>
-    <button type="button" data-action="duplicate">Duplicate (Ctrl+D)</button>
-    <button type="button" data-action="fit-frame">Fit frame to members</button>
-    <button type="button" data-action="remove-group">Remove from group</button>
-    <button type="button" data-action="collapse-frame">Collapse</button>
-    <button type="button" data-action="expand-frame">Expand</button>
-    <button type="button" data-action="delete">Delete</button>
-  </div>
-
-  <aside id="library-panel" aria-label="Element Library">
-    <header>
-      <span>ELEMENT LIBRARY</span>
-      <button id="library-close" aria-label="Close library">&times;</button>
-    </header>
-    <input id="library-search" type="text" placeholder="Search elements...">
-    <div id="library-list"></div>
-    <div id="library-empty" hidden></div>
-  </aside>
 
   <div class="popup" id="edit-popup">
-    <div id="edit-origin" style="font-size: 10px; color: var(--muted); margin-bottom: 8px;"></div>
-    <label for="edit-title">Title</label>
+    <div class="popup-head">
+      <span class="popup-title" data-i18n="popup.node.title">Node</span>
+      <span class="popup-head-spacer"></span>
+      <span class="kbd">Esc</span>
+      <button type="button" class="popup-close" id="edit-close" data-i18n-aria-label="dialog.close" aria-label="Close">×</button>
+    </div>
+    <div id="edit-origin" class="popup-origin"></div>
+    <label for="edit-title" data-i18n="edit.title">Title</label>
     <input type="text" id="edit-title">
-    <label for="edit-description">Description</label>
+    <label for="edit-description" data-i18n="edit.description">Description</label>
     <textarea id="edit-description" rows="2"></textarea>
-    <label for="edit-tags">Tags (comma-separated)</label>
+    <label for="edit-tags" data-i18n="edit.tags">Tags (comma-separated)</label>
     <input type="text" id="edit-tags">
-    <label for="edit-type">Type</label>
+    <label for="edit-type" data-i18n="edit.type">Type</label>
     <select id="edit-type"></select>
-    <label for="edit-kind">Shape</label>
+    <label for="edit-kind" data-i18n="edit.shape">Shape</label>
     <select id="edit-kind">
-      <option value="">auto (from type)</option>
+      <option value="" data-i18n="inspector.autoType">auto (from type)</option>
       <option value="rect">rect</option>
       <option value="cylinder">cylinder</option>
       <option value="hexagon">hexagon</option>
@@ -232,10 +443,10 @@
       <option value="user_avatar">user_avatar</option>
       <option value="pipe">pipe</option>
     </select>
-    <label for="edit-fill">Fill (CSS color; empty = auto from aspect)</label>
-    <input type="text" id="edit-fill" list="palette-colors" placeholder="auto">
-    <label for="edit-stroke">Stroke (CSS color; empty = auto from aspect)</label>
-    <input type="text" id="edit-stroke" list="palette-colors" placeholder="auto">
+    <label for="edit-fill" data-i18n="edit.fill">Fill (CSS color; empty = auto from aspect)</label>
+    <input type="text" id="edit-fill" list="palette-colors" data-i18n-placeholder="inspector.auto" placeholder="auto">
+    <label for="edit-stroke" data-i18n="edit.stroke">Stroke (CSS color; empty = auto from aspect)</label>
+    <input type="text" id="edit-stroke" list="palette-colors" data-i18n-placeholder="inspector.auto" placeholder="auto">
     <datalist id="palette-colors">
       <option value="#8A5A12" label="business"></option>
       <option value="#0B5CAD" label="application"></option>
@@ -246,21 +457,21 @@
       <option value="#FFFFFF" label="paper"></option>
       <option value="#1A1E24" label="ink-850"></option>
     </datalist>
-    <label for="edit-properties">Properties (JSON object, string values only)</label>
+    <label for="edit-properties" data-i18n="edit.properties">Properties (JSON object, string values only)</label>
     <textarea id="edit-properties" rows="3"></textarea>
     <div class="popup-row">
-      <button class="btn" id="edit-save">SAVE</button>
-      <button class="btn btn-danger" id="edit-delete">DELETE</button>
-      <button class="btn" id="edit-cancel">CANCEL</button>
+      <button class="btn" id="edit-save" data-i18n="edit.save">Save</button>
+      <button class="btn btn-danger" id="edit-delete" data-i18n="edit.delete">Delete</button>
+      <button class="btn" id="edit-cancel" data-i18n="dialog.cancel">Cancel</button>
     </div>
   </div>
 
   <div class="popup" id="connect-popup">
-    <label for="connect-relation-type">Relation type</label>
+    <label for="connect-relation-type" data-i18n="edge.relationType">Relation type</label>
     <select id="connect-relation-type"></select>
-    <label for="connect-flow">Flow override</label>
+    <label for="connect-flow" data-i18n="edge.flowOverride">Flow override</label>
     <select id="connect-flow">
-      <option value="">auto (from relation type)</option>
+      <option value="" data-i18n="edge.autoFromRelation">auto (from relation type)</option>
       <option value="read">read</option>
       <option value="write">write</option>
       <option value="control">control</option>
@@ -275,23 +486,29 @@
       </svg>
       <span class="flow-preview-label" id="connect-flow-preview-label">data</span>
     </div>
-    <label for="connect-label">Label (optional)</label>
-    <input type="text" id="connect-label" placeholder="HTTPS, gRPC, …">
-    <label for="connect-properties">Properties (JSON object, string values only)</label>
+    <label for="connect-label" data-i18n="edge.label">Label (optional)</label>
+    <input type="text" id="connect-label" data-i18n-placeholder="edge.labelPlaceholder" placeholder="HTTPS, gRPC, …">
+    <label for="connect-properties" data-i18n="edit.propertiesShort">Properties (JSON object, string values only)</label>
     <textarea id="connect-properties" rows="2">{}</textarea>
     <div class="popup-row">
-      <button class="btn" id="connect-confirm">CONFIRM</button>
-      <button class="btn" id="connect-cancel">CANCEL</button>
+      <button class="btn" id="connect-confirm" data-i18n="dialog.confirm">Confirm</button>
+      <button class="btn" id="connect-cancel" data-i18n="dialog.cancel">Cancel</button>
     </div>
   </div>
 
   <div class="popup" id="edge-popup">
-    <div id="edge-origin" style="font-size: 10px; color: var(--muted); margin-bottom: 8px;"></div>
-    <label for="edge-relation-type">Relation type</label>
+    <div class="popup-head">
+      <span class="popup-title" data-i18n="popup.edge.title">Edge</span>
+      <span class="popup-head-spacer"></span>
+      <span class="kbd">Esc</span>
+      <button type="button" class="popup-close" id="edge-close" data-i18n-aria-label="dialog.close" aria-label="Close">×</button>
+    </div>
+    <div id="edge-origin" class="popup-origin"></div>
+    <label for="edge-relation-type" data-i18n="edge.relationType">Relation type</label>
     <select id="edge-relation-type"></select>
-    <label for="edge-flow">Flow override</label>
+    <label for="edge-flow" data-i18n="edge.flowOverride">Flow override</label>
     <select id="edge-flow">
-      <option value="">auto (from relation type)</option>
+      <option value="" data-i18n="edge.autoFromRelation">auto (from relation type)</option>
       <option value="read">read</option>
       <option value="write">write</option>
       <option value="control">control</option>
@@ -306,113 +523,87 @@
       </svg>
       <span class="flow-preview-label" id="edge-flow-preview-label">data</span>
     </div>
-    <label for="edge-label">Label (optional)</label>
-    <input type="text" id="edge-label" placeholder="HTTPS, gRPC, …">
-    <label for="edge-properties">Properties (JSON object, string values only)</label>
+    <label for="edge-label" data-i18n="edge.label">Label (optional)</label>
+    <input type="text" id="edge-label" data-i18n-placeholder="edge.labelPlaceholder" placeholder="HTTPS, gRPC, …">
+    <label for="edge-properties" data-i18n="edit.propertiesShort">Properties (JSON object, string values only)</label>
     <textarea id="edge-properties" rows="2">{}</textarea>
     <div class="popup-row">
-      <button class="btn" id="edge-save">SAVE</button>
-      <button class="btn btn-danger" id="edge-delete">DELETE</button>
-      <button class="btn" id="edge-cancel">CANCEL</button>
+      <button class="btn" id="edge-save" data-i18n="edit.save">Save</button>
+      <button class="btn btn-danger" id="edge-delete" data-i18n="edit.delete">Delete</button>
+      <button class="btn" id="edge-cancel" data-i18n="dialog.cancel">Cancel</button>
     </div>
   </div>
 
-  <div class="modal-overlay" id="clear-modal">
-    <div class="modal">
-      <h3>Clear active view?</h3>
-      <p>Removes every viewNode and viewEdge from the current view for everyone in this room. Underlying elements, relations, and other views are kept.</p>
-      <div class="btn-group">
-        <button class="btn" id="clear-confirm">CLEAR VIEW</button>
-        <button class="btn" id="clear-cancel">CANCEL</button>
-      </div>
-    </div>
-  </div>
 
   <div class="modal-overlay" id="text-modal">
     <div class="modal">
-      <h3 id="text-modal-title">Rename</h3>
-      <p id="text-modal-hint" style="display:none;"></p>
+      <h3 id="text-modal-title" data-i18n="dialog.rename">Rename</h3>
+      <p id="text-modal-hint" hidden></p>
       <input type="text" id="text-modal-input">
       <div class="btn-group">
-        <button class="btn" id="text-modal-confirm">OK</button>
-        <button class="btn" id="text-modal-cancel">CANCEL</button>
+        <button class="btn" id="text-modal-confirm" data-i18n="dialog.ok">OK</button>
+        <button class="btn" id="text-modal-cancel" data-i18n="dialog.cancel">Cancel</button>
       </div>
     </div>
   </div>
 
-  <aside id="agent-panel" aria-label="Diagram agent">
-    <header>
-      <span>DIAGRAM AGENT</span>
-      <span id="agent-panel-model" style="margin-left: auto; margin-right: 8px; font-size: 10px; color: var(--muted); font-weight: 400; letter-spacing: 0;"></span>
-      <button id="agent-close" aria-label="Close agent panel">&times;</button>
-    </header>
-    <div id="agent-disabled">
-      Agent is not configured on this server. Set <code>AGENT_MODEL</code> and an OpenAI-compatible
-      <code>OPENAI_BASE_URL</code>, then restart.
-    </div>
-    <div id="agent-suggest">
-      <button class="agent-chip" type="button" data-prompt="Explain what this view shows and suggest one improvement.">Explain this view</button>
-      <button class="agent-chip" type="button" data-prompt="Tidy the layout of the current view and keep the same elements.">Tidy layout</button>
-      <button class="agent-chip" type="button" data-prompt="Add a datastore to this architecture where it makes sense, and connect it.">Add a datastore</button>
-    </div>
-    <div id="agent-log"></div>
-    <div class="agent-status" id="agent-status"></div>
-    <div id="agent-proposal-bar">
-      <div id="agent-proposal-summary"></div>
-      <div id="agent-proposal-actions">
-        <button class="btn btn-sm" id="agent-apply" type="button">APPLY</button>
-        <button class="btn btn-sm" id="agent-discard" type="button">DISCARD</button>
-        <button class="btn btn-sm" id="agent-preview-toggle" type="button" title="Toggle ghost preview on the canvas">PREVIEW ON</button>
+  <div class="modal-overlay" id="shortcuts-modal">
+    <div class="modal modal-wide">
+      <h3 data-i18n="help.heading">Keyboard shortcuts</h3>
+      <div id="shortcuts-body"></div>
+      <div class="btn-group">
+        <button class="btn" id="shortcuts-close" data-i18n="dialog.close">Close</button>
       </div>
     </div>
-    <div id="agent-composer">
-      <textarea id="agent-input" placeholder="Ask the agent to change the diagram… (Enter to send, Shift+Enter for newline)"></textarea>
-      <div id="agent-composer-row">
-        <span class="spacer"></span>
-        <button class="btn btn-sm" id="agent-stop" type="button">STOP</button>
-        <button class="btn" id="agent-send" type="button">SEND</button>
-      </div>
-    </div>
-  </aside>
-
-  <div id="collab-bar">
-    <div id="collab-identity">
-      <button type="button" id="btn-display-color" class="user-dot self" title="Change your color" aria-label="Change your color"></button>
-      <button type="button" id="btn-display-name" class="collab-display-name" title="Change your name">You</button>
-      <input id="input-display-name" class="collab-display-name-input" type="text" maxlength="32" autocomplete="nickname" hidden aria-label="Display name">
-      <div id="color-palette" hidden>
-        <div id="color-swatches"></div>
-        <label class="color-custom" title="Custom color">
-          <input type="color" id="input-display-color" aria-label="Custom color">
-        </label>
-      </div>
-    </div>
-    <span class="sep">|</span>
-    <div id="collab-status" title="WebSocket status"></div>
-    <span id="collab-label" style="color:var(--muted)">offline</span>
-    <span class="sep">|</span>
-    <span id="collab-role" title="Role" style="color:var(--text)">unknown</span>
-    <span class="sep">|</span>
-    <span id="collab-mode" title="Access mode" style="color:var(--text)">unknown</span>
-    <span class="sep">|</span>
-    <span id="agent-model-label" title="Diagram agent LLM">llm: off</span>
-    <span class="sep">|</span>
-    <input id="room-input" type="text" value="sample" placeholder="archjson" title="Architecture model id">
-    <button class="btn btn-sm" id="btn-join">OPEN</button>
-    <div id="collab-users"></div>
   </div>
-  </div><!-- #diagram-pane -->
 
   <div class="modal-overlay" id="confirm-modal">
     <div class="modal">
-      <h3 id="confirm-modal-title">Are you sure?</h3>
+      <h3 id="confirm-modal-title" data-i18n="confirm.title">Are you sure?</h3>
       <p id="confirm-modal-body"></p>
       <div class="btn-group">
-        <button class="btn btn-danger" id="confirm-modal-confirm">CONFIRM</button>
-        <button class="btn" id="confirm-modal-cancel">CANCEL</button>
+        <button class="btn btn-danger" id="confirm-modal-confirm" data-i18n="dialog.confirm">Confirm</button>
+        <button class="btn" id="confirm-modal-cancel" data-i18n="dialog.cancel">Cancel</button>
       </div>
     </div>
   </div>
+
+
+  <div class="modal-overlay" id="settings-modal" hidden>
+    <div class="modal" style="min-width:440px">
+      <h3 data-i18n="settings.title">Settings</h3>
+      <p id="settings-admin-note" hidden></p>
+      <nav id="settings-nav" data-i18n-aria-label="settings.navAria" aria-label="Settings sections">
+        <button type="button" class="settings-nav-item" data-i18n="settings.navGeneral">General</button>
+        <button type="button" class="settings-nav-item active" data-i18n="settings.agentTab">Agent</button>
+        <button type="button" class="settings-nav-item" data-i18n="settings.navShortcuts">Hotkeys</button>
+        <button type="button" class="settings-nav-item" data-i18n="settings.navAbout">About</button>
+      </nav>
+      <div id="settings-agent-tab">
+        <h4 class="label" data-i18n="settings.agentTab">Agent</h4>
+        <label class="inspector-label" data-i18n="settings.baseUrl" for="set-base-url">Base URL</label>
+        <input type="url" id="set-base-url" data-i18n-placeholder="settings.baseUrlPh" placeholder="https://llm.example.com/v1">
+        <p class="settings-env-note" id="set-env-base-url" data-i18n="settings.envLocked" hidden>Set by the server environment</p>
+        <label class="inspector-label" data-i18n="settings.model" for="set-model">Model</label>
+        <input type="text" id="set-model" data-i18n-placeholder="settings.modelPh" placeholder="model-id">
+        <p class="settings-env-note" id="set-env-model" data-i18n="settings.envLocked" hidden>Set by the server environment</p>
+        <label class="inspector-label" data-i18n="settings.apiKey" for="set-apikey">API key</label>
+        <input type="password" id="set-apikey" autocomplete="off">
+        <p class="settings-env-note" id="set-env-key" data-i18n="settings.envLocked" hidden>Set by the server environment</p>
+        <div class="inspector-row" style="margin:8px 0">
+          <button class="btn" id="set-test" type="button" data-i18n="settings.test">Test connection</button>
+          <button class="btn btn-danger" id="set-delete-key" type="button" data-i18n="settings.deleteKey">Delete key</button>
+        </div>
+        <p id="set-test-result" class="settings-test-result"></p>
+        <div class="btn-group">
+          <button class="btn btn-accent" id="set-save" type="button" data-i18n="settings.save">Save</button>
+          <button class="btn" id="settings-modal-close" type="button" data-i18n="dialog.cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-region" aria-live="polite"></div>
 
   <script src="/dist/arch-diagram-workspace.iife.js"></script>
 </body>

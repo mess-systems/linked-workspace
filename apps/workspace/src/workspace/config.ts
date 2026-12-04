@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadTargetConfig, type ResolvedTarget } from '@linked-workspace/arch-core';
+import { loadTargetConfig, type ResolvedTarget } from '@linked-workspace/arch-core/node';
 
 export type WorkspacePaths = {
   /** Human-readable name (target name or "workspace"). */

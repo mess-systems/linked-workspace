@@ -1,0 +1,3 @@
+# Test marker 'bad-key-12345' in the L-08 settings e2e (mock LLM returns 401 for it).
+# Not a credential. The line carries gitleaks:allow; this entry covers the earlier commit.
+7d24dc6a4afd8be3a1557777cec13352122e427b:apps/workspace/tests/e2e/settings-agent.spec.ts:generic-api-key:68

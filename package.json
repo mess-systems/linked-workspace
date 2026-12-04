@@ -14,7 +14,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && bun ./scripts/bundle-headless.mjs && bun ./scripts/bundle-collab.mjs",
     "start": "bun apps/workspace/src/main.ts",
-    "stack:up": "bun scripts/stack-up.ts",
+    "dev": "bun scripts/dev.ts",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",
     "collab:test:persona": "bun scripts/collab-persona-proxy.ts",
@@ -34,7 +34,8 @@
     "mess-arch": "bun packages/arch-cli/src/cli.ts",
     "sync:brand-tokens": "bun scripts/sync-brand-tokens.ts",
     "sync:brand-fonts": "bun scripts/sync-brand-fonts.ts",
-    "check:brand-tokens": "bun scripts/sync-brand-tokens.ts --check"
+    "check:brand-tokens": "bun scripts/sync-brand-tokens.ts --check",
+    "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.58",
@@ -55,6 +56,7 @@
     "yjs": "13.6.30"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/bun": "^1.2.16",
     "@types/node": "^22.14.1",
     "@types/ws": "^8.18.1",

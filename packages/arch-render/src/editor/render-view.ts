@@ -6,8 +6,8 @@ import type {
   ViewCompositeSymbol,
   ViewEdge,
   ViewNode,
-} from '../schema/arch-project.js';
-import { findView } from '../schema/arch-project.js';
+} from '@linked-workspace/arch-core';
+import { findView } from '@linked-workspace/arch-core';
 import {
   DEFAULT_ASPECT_PRESENTATION,
   type ArchAspect,
@@ -16,8 +16,8 @@ import {
   type NodeKind,
   aspectForElementType,
   resolveFlowFromRelationType,
-} from '../schema/arch-types.js';
-import type { DiagramEdge, DiagramNode, DiagramSpec } from '../schema/diagram-spec.js';
+} from '@linked-workspace/arch-core';
+import type { RenderEdge, RenderNode, RenderView } from '@linked-workspace/arch-core';
 import {
   compositeDiagramId,
   groupFrameDiagramId,
@@ -92,7 +92,7 @@ function mergedCompositePresentation(
 }
 
 /**
- * Project + view → flat `DiagramSpec` for {@link import('./canvas.js').renderDiagram}.
+ * Project + view → flat `RenderView` for {@link import('./canvas.js').renderDiagram}.
  *
  * Semantic fields come from {@link ArchElement}; canvas presentation comes from the
  * view (`viewNodes`, `presentationDefaults`, composites) and project-level defaults.
@@ -182,7 +182,7 @@ export function resolveRenderModel(
   project: ArchProject,
   viewId?: string,
   opts?: ResolveRenderModelForViewOptions,
-): DiagramSpec {
+): RenderView {
   const view = findView(project, viewId);
   return resolveRenderModelForView(project, view, opts);
 }
@@ -191,7 +191,7 @@ export function resolveRenderModelForView(
   project: ArchProject,
   view: ArchView,
   opts?: ResolveRenderModelForViewOptions,
-): DiagramSpec {
+): RenderView {
   const elementById = new Map(project.elements.map((e) => [e.id, e]));
   const relationById = new Map(project.relations.map((r) => [r.id, r]));
 
@@ -225,7 +225,7 @@ export function resolveRenderModelForView(
         b.width * b.height - a.width * a.height,
     );
 
-  const nodes: DiagramNode[] = [];
+  const nodes: RenderNode[] = [];
   const viewNodeIdToLocalId = new Map<string, string>();
   const elementIdToDiagramId = new Map<string, string>();
 
@@ -233,7 +233,7 @@ export function resolveRenderModelForView(
     const syntheticId = groupFrameDiagramId(view.id, cs.id);
     const aspect: ArchAspect = 'application';
     const pres = mergedCompositePresentation(aspect, project, view, cs);
-    const node: DiagramNode = {
+    const node: RenderNode = {
       id: syntheticId,
       type: 'GROUPING',
       title: cs.domainLabel,
@@ -282,7 +282,7 @@ export function resolveRenderModelForView(
     const syntheticId = compositeDiagramId(view.id, cs.id);
     const aspect: ArchAspect = 'application';
     const pres = mergedCompositePresentation(aspect, project, view, cs);
-    const node: DiagramNode = {
+    const node: RenderNode = {
       id: syntheticId,
       type: 'DOMAIN_AGGREGATE',
       title: cs.domainLabel,
@@ -313,7 +313,7 @@ export function resolveRenderModelForView(
     }
   }
 
-  const edges: DiagramEdge[] = [];
+  const edges: RenderEdge[] = [];
   for (const ve of view.viewEdges) {
     const relation = relationById.get(ve.relationId);
     if (!relation) continue;
@@ -333,7 +333,7 @@ export function resolveRenderModelForView(
     // hiding two distinct elements — keep legitimate self-loops (same element).
     if (source === target && srcEl !== tgtEl) continue;
 
-    const edge: DiagramEdge = {
+    const edge: RenderEdge = {
       id: ve.id ?? relation.id,
       source,
       target,
@@ -363,8 +363,8 @@ function buildDiagramNodeFromElement(
   vn: ViewNode,
   localId: string,
   pres: ReturnType<typeof mergedNodePresentation>,
-): DiagramNode {
-  const node: DiagramNode = {
+): RenderNode {
+  const node: RenderNode = {
     id: localId,
     type: element.type,
     title: vnTitle(element.name, vn),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramEdge, DiagramNode } from '../schema/diagram-spec.js';
+import type { RenderEdge, RenderNode } from '@linked-workspace/arch-core';
 import { DEFAULT_FONT } from './constants.js';
 import { computeEdgePath, edgePathEnd, edgePathEndAngle } from './edge-geometry.js';
 import { isRouteStale } from './edge-route.js';
@@ -24,8 +24,8 @@ function measureLabel(
 
 export function drawEdge(
   ctx: CanvasRenderingContext2D,
-  edge: DiagramEdge,
-  nodeById: Map<string, DiagramNode>,
+  edge: RenderEdge,
+  nodeById: Map<string, RenderNode>,
   viewport: Viewport,
   isSelected: boolean,
   lod: DrawLod = 'full',

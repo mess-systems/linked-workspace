@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { syncCanvasThemeFromDocument } from '../../../../packages/arch-render/src/editor/theme.js';
+import { syncCanvasThemeFromDocument } from '@linked-workspace/arch-render';
 
 export const THEME_STORAGE_KEY = 'linked-workspace.theme';
 export type ThemeChoice = 'system' | 'light' | 'dark';

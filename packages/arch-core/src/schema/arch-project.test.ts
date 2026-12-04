@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH_PROJECT_VERSION,
+  ARCHJSON_SCHEMA_URI,
   DEFAULT_VIEW_ID,
   archProjectSchema,
   findView,
@@ -12,17 +12,15 @@ import {
   parseArchProjectValue,
   stringifyArchProject,
 } from './arch-project.js';
-import { ARCH_ELEMENT_TYPES, ARCH_RELATION_TYPES } from './arch-types.js';
-import { diagramSpecToArchProject, parseArchJsonValue } from './diagram-spec.js';
-import { detectArchJsonVersion, loadArchProject } from './load.js';
+import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES } from './arch-types.js';
+import { loadArchProject } from './load.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '../../../..');
-const v2Fixture = join(repoRoot, 'tools/fixtures/arch-diagram/sample.archjson');
+const sampleFixture = join(repoRoot, 'tools/fixtures/arch-diagram/sample.archjson');
 
-function minimalV2Project(): unknown {
+function minimalProject(): unknown {
   return {
-    version: 2,
     name: 'demo',
     elements: [
       { id: 'a', type: 'APPLICATION_COMPONENT', name: 'A' },
@@ -44,9 +42,8 @@ function minimalV2Project(): unknown {
 }
 
 describe('arch-project schema', () => {
-  it('parses a minimal valid v2 project', () => {
-    const project = parseArchProjectValue(minimalV2Project());
-    expect(project.version).toBe(ARCH_PROJECT_VERSION);
+  it('parses a minimal valid project', () => {
+    const project = parseArchProjectValue(minimalProject());
     expect(project.elements).toHaveLength(2);
     expect(project.views[0]!.viewNodes).toHaveLength(2);
   });
@@ -54,7 +51,6 @@ describe('arch-project schema', () => {
   it('rejects relation referencing missing element', () => {
     expect(() =>
       parseArchProjectValue({
-        version: 2,
         name: 'x',
         elements: [{ id: 'a', type: 'NODE', name: 'A' }],
         relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'ghost' }],
@@ -68,13 +64,12 @@ describe('arch-project schema', () => {
   it('rejects duplicate view ids', () => {
     expect(() =>
       parseArchProjectValue({
-        version: 2,
         name: 'x',
         elements: [{ id: 'a', type: 'NODE', name: 'A' }],
         relations: [],
         views: [
-          { id: 'dupe', name: 'V1', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] },
-          { id: 'dupe', name: 'V2', viewNodes: [{ elementId: 'a', x: 10, y: 10 }], viewEdges: [] },
+          { id: 'dupe', name: 'First', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] },
+          { id: 'dupe', name: 'Second', viewNodes: [{ elementId: 'a', x: 10, y: 10 }], viewEdges: [] },
         ],
       }),
     ).toThrow(/Duplicate view id/);
@@ -83,7 +78,6 @@ describe('arch-project schema', () => {
   it('rejects viewEdge referencing missing relation', () => {
     expect(() =>
       parseArchProjectValue({
-        version: 2,
         name: 'x',
         elements: [{ id: 'a', type: 'NODE', name: 'A' }],
         relations: [],
@@ -102,7 +96,6 @@ describe('arch-project schema', () => {
   it('rejects viewEdge whose endpoints do not match the relation element ids', () => {
     expect(() =>
       parseArchProjectValue({
-        version: 2,
         name: 'x',
         elements: [
           { id: 'a', type: 'NODE', name: 'A' },
@@ -130,7 +123,6 @@ describe('arch-project schema', () => {
     for (let i = 0; i < 101; i++) properties[`k${i}`] = 'v';
     expect(() =>
       parseArchProjectValue({
-        version: 2,
         name: 'x',
         elements: [{ id: 'a', type: 'NODE', name: 'A', properties }],
         relations: [],
@@ -142,15 +134,20 @@ describe('arch-project schema', () => {
   });
 
   it('round-trips through stringifyArchProject + parseArchProject', () => {
-    const project = parseArchProjectValue(minimalV2Project());
+    const project = parseArchProjectValue(minimalProject());
     const text = stringifyArchProject(project);
     const back = parseArchProject(text);
-    expect(back).toEqual(project);
+    expect(back.$schema).toBe(ARCHJSON_SCHEMA_URI);
+    expect(back).toEqual({ ...project, $schema: ARCHJSON_SCHEMA_URI });
+  });
+
+  it('rejects a different $schema URI without rewriting it', () => {
+    const raw = JSON.stringify({ ...minimalProject(), $schema: 'https://example.com/other.json' });
+    expect(() => parseArchProject(raw)).toThrow(/\$schema/);
   });
 
   it('accepts viewEdge handles, manual waypoints, and routingMode', () => {
     const project = parseArchProjectValue({
-      version: 2,
       name: 'demo',
       elements: [
         { id: 'a', type: 'APPLICATION_COMPONENT', name: 'A' },
@@ -184,34 +181,10 @@ describe('arch-project schema', () => {
     expect(ve.targetHandle).toBe('w');
     expect(ve.routingMode).toBe('manual');
     expect(ve.waypoints).toEqual([{ x: 100, y: -20 }]);
-    const spec = diagramSpecToArchProject(
-      {
-        nodes: [
-          { id: 'a', type: 'SERVICE', title: 'A', subtitle: '', x: 0, y: 0 },
-          { id: 'b', type: 'SERVICE', title: 'B', subtitle: '', x: 200, y: 0 },
-        ],
-        edges: [
-          {
-            id: 'e1',
-            source: 'a',
-            target: 'b',
-            label: 'HTTP',
-            sourceHandle: 'e',
-            targetHandle: 'data',
-            routingMode: 'manual',
-            waypoints: [{ x: 90, y: 10 }],
-          },
-        ],
-      },
-      'flat',
-    );
-    expect(spec.views[0]!.viewEdges[0]!.sourceHandle).toBe('e');
-    expect(spec.views[0]!.viewEdges[0]!.waypoints).toEqual([{ x: 90, y: 10 }]);
   });
 
   it('findView returns named view when present, default when omitted, throws otherwise', () => {
     const project = parseArchProjectValue({
-      version: 2,
       name: 'x',
       elements: [{ id: 'a', type: 'NODE', name: 'A' }],
       relations: [],
@@ -227,11 +200,10 @@ describe('arch-project schema', () => {
 
   it('accepts viewEdge endpoints as element ids when viewNodes use local ids', () => {
     const project = parseArchProjectValue({
-      version: 2,
       name: 'x',
       elements: [
-        { id: 'el-a', type: 'SERVICE', name: 'Svc A' },
-        { id: 'el-b', type: 'SERVICE', name: 'Svc B' },
+        { id: 'el-a', type: 'APPLICATION_SERVICE', name: 'Svc A' },
+        { id: 'el-b', type: 'APPLICATION_SERVICE', name: 'Svc B' },
       ],
       relations: [{ id: 'rel1', type: 'FLOW', source: 'el-a', target: 'el-b' }],
       views: [
@@ -250,8 +222,8 @@ describe('arch-project schema', () => {
   });
 
   it('exposes the documented type tables', () => {
-    expect(Object.keys(ARCH_ELEMENT_TYPES)).toContain('BUSINESS_ACTOR');
-    expect(Object.keys(ARCH_ELEMENT_TYPES)).toContain('SERVICE');
+    expect(Object.keys(ARCH_ELEMENT_SEMANTICS)).toContain('BUSINESS_ACTOR');
+    expect(Object.keys(ARCH_ELEMENT_SEMANTICS)).toContain('APPLICATION_SERVICE');
     expect(Object.keys(ARCH_RELATION_TYPES)).toEqual(
       expect.arrayContaining([
         'SERVING',
@@ -276,7 +248,6 @@ describe('arch-project schema', () => {
 
   it('archProjectSchema enforces non-empty views array', () => {
     const r = archProjectSchema.safeParse({
-      version: 2,
       name: 'x',
       elements: [],
       relations: [],
@@ -286,45 +257,20 @@ describe('arch-project schema', () => {
   });
 });
 
-describe('diagramSpecToArchProject (flat → v2)', () => {
-  it('maps a flat diagram into a single-default-view ArchProject', () => {
-    const v1 = parseArchJsonValue({
-      nodes: [
-        {
-          id: 'a',
-          type: 'SERVICE',
-          title: 'A',
-          subtitle: 's',
-          x: 1,
-          y: 2,
-          properties: { team: 'core' },
-        },
-      ],
-      edges: [{ id: 'e1', source: 'a', target: 'a', label: 'loop', properties: { secure: 'yes' } }],
-    });
-    const project = diagramSpecToArchProject(v1, 'demo');
-    expect(project.elements[0]!.properties).toEqual({ team: 'core' });
-    expect(project.relations[0]!.properties).toEqual({ secure: 'yes' });
-    expect(project.elements[0]!.description).toBe('s');
-  });
-});
-
-describe('loadArchProject (v2 only)', () => {
-  it('loads the v2 sample fixture', async () => {
-    const raw = await readFile(v2Fixture, 'utf8');
+describe('loadArchProject', () => {
+  it('loads the sample fixture', async () => {
+    const raw = await readFile(sampleFixture, 'utf8');
     const project = loadArchProject(raw, 'sample');
-    expect(project.version).toBe(2);
     expect(project.views.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('loads a v2 project value directly', () => {
-    const project = loadArchProject(JSON.stringify(minimalV2Project()));
+  it('loads a project value directly', () => {
+    const project = loadArchProject(JSON.stringify(minimalProject()));
     expect(project.elements).toHaveLength(2);
   });
 
   it('allows viewEdges for relations introduced only in a time-layer add delta', () => {
     const project = parseArchProjectValue({
-      version: 2,
       name: 'demo',
       elements: [
         { id: 'a', type: 'APPLICATION_COMPONENT', name: 'A' },
@@ -362,7 +308,6 @@ describe('loadArchProject (v2 only)', () => {
 
   it('allows viewEdges whose endpoints are only placed via time-layer viewPatches', () => {
     const project = parseArchProjectValue({
-      version: 2,
       name: 'demo',
       elements: [],
       relations: [],
@@ -403,19 +348,12 @@ describe('loadArchProject (v2 only)', () => {
     expect(project.views[0]!.viewEdges[0]!.relationId).toBe('r_new');
   });
 
-  it('rejects unknown versions', () => {
-    expect(() => loadArchProject('{"version":7}')).toThrow(/Unsupported .archjson version/);
-  });
-
-  it('detectArchJsonVersion accepts v2 only', () => {
-    expect(detectArchJsonVersion(minimalV2Project())).toBe(2);
-    expect(() => detectArchJsonVersion({ version: 1, nodes: [], edges: [] })).toThrow(/Expected .archjson version 2/);
-    expect(() => detectArchJsonVersion({})).toThrow(/missing version/);
+  it('rejects an invalid project', () => {
+    expect(() => loadArchProject('{"version":7}')).toThrow(/Invalid arch project/);
   });
 
   it('accepts nested frame composites and collapsed flag', () => {
     const project = parseArchProjectValue({
-      version: 2,
       name: 'nested',
       elements: [
         { id: 'a', type: 'APPLICATION_COMPONENT', name: 'A' },
@@ -466,7 +404,6 @@ describe('loadArchProject (v2 only)', () => {
   it('rejects composite with cyclic nested frames', () => {
     expect(() =>
       parseArchProjectValue({
-        version: 2,
         name: 'cycle',
         elements: [{ id: 'a', type: 'NODE', name: 'A' }],
         relations: [],
@@ -509,7 +446,6 @@ describe('loadArchProject (v2 only)', () => {
   it('rejects composite nested in two parent frames', () => {
     expect(() =>
       parseArchProjectValue({
-        version: 2,
         name: 'double',
         elements: [
           { id: 'a', type: 'NODE', name: 'A' },
@@ -565,5 +501,27 @@ describe('loadArchProject (v2 only)', () => {
         ],
       }),
     ).toThrow(/cannot appear in two parent frames/);
+  });
+});
+
+// LW-NFR-TST-002: three fixtures — minimal valid, broken link, foreign form.
+describe('LW-NFR-TST-002 fixtures', () => {
+  const fixturesDir = join(repoRoot, 'tools/fixtures/arch-diagram');
+
+  it('minimal.archjson passes validation', async () => {
+    const raw = await readFile(join(fixturesDir, 'minimal.archjson'), 'utf8');
+    const project = loadArchProject(raw);
+    expect(project.elements).toHaveLength(1);
+    expect(project.views).toHaveLength(1);
+  });
+
+  it('broken-link.archjson fails with a message naming the missing target', async () => {
+    const raw = await readFile(join(fixturesDir, 'broken-link.archjson'), 'utf8');
+    expect(() => loadArchProject(raw)).toThrow(/nonexistent/);
+  });
+
+  it('foreign-form.archjson is rejected as a non-archjson document', async () => {
+    const raw = await readFile(join(fixturesDir, 'foreign-form.archjson'), 'utf8');
+    expect(() => loadArchProject(raw)).toThrow(/Invalid arch project/);
   });
 });

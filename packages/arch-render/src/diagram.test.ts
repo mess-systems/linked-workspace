@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { parseArchJsonValue } from './schema/diagram-spec.js';
-import { loadArchProject } from './schema/load.js';
+import { validateRenderView } from '@linked-workspace/arch-core';
+import { loadArchProject } from '@linked-workspace/arch-core';
 import { resolveRenderModel } from './editor/render-view.js';
 import { addEdge, addNode, removeNode } from './editor/state.js';
 import { screenToWorld, worldToScreen } from './editor/viewport.js';
@@ -82,8 +82,8 @@ describe('diagram schema', () => {
   });
 
   it('assigns edge ids when missing', () => {
-    const spec = parseArchJsonValue({
-      nodes: [{ id: 'a', type: 'SERVICE', title: 't', subtitle: 's', x: 0, y: 0 }],
+    const spec = validateRenderView({
+      nodes: [{ id: 'a', type: 'APPLICATION_SERVICE', title: 't', subtitle: 's', x: 0, y: 0 }],
       edges: [{ source: 'a', target: 'a', label: 'loop' }],
     });
     expect(spec.edges[0].id).toMatch(/^e_import_/);
@@ -91,8 +91,8 @@ describe('diagram schema', () => {
 
   it('rejects missing edge endpoint', () => {
     expect(() =>
-      parseArchJsonValue({
-        nodes: [{ id: 'a', type: 'SERVICE', title: 't', subtitle: 's', x: 0, y: 0 }],
+      validateRenderView({
+        nodes: [{ id: 'a', type: 'APPLICATION_SERVICE', title: 't', subtitle: 's', x: 0, y: 0 }],
         edges: [{ id: 'e1', source: 'a', target: 'missing', label: 'x' }],
       }),
     ).toThrow(/missing target node/);
@@ -101,11 +101,11 @@ describe('diagram schema', () => {
 
 describe('state reducers', () => {
   it('addNode and removeNode', () => {
-    let spec = parseArchJsonValue({
+    let spec = validateRenderView({
       nodes: [],
       edges: [],
     });
-    spec = addNode(spec, 'SERVICE', 100, 100);
+    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
     expect(spec.nodes).toHaveLength(1);
     const id = spec.nodes[0].id;
     spec = removeNode(spec, id);
@@ -113,10 +113,10 @@ describe('state reducers', () => {
   });
 
   it('addEdge', () => {
-    let spec = parseArchJsonValue({
+    let spec = validateRenderView({
       nodes: [
-        { id: 'a', type: 'SERVICE', title: 'A', subtitle: '', x: 0, y: 0 },
-        { id: 'b', type: 'SERVICE', title: 'B', subtitle: '', x: 200, y: 0 },
+        { id: 'a', type: 'APPLICATION_SERVICE', title: 'A', subtitle: '', x: 0, y: 0 },
+        { id: 'b', type: 'APPLICATION_SERVICE', title: 'B', subtitle: '', x: 200, y: 0 },
       ],
       edges: [],
     });
@@ -127,8 +127,8 @@ describe('state reducers', () => {
   });
 
   it('addEdge throws when source or target node is missing', () => {
-    const spec = parseArchJsonValue({
-      nodes: [{ id: 'a', type: 'SERVICE', title: 'A', subtitle: '', x: 0, y: 0 }],
+    const spec = validateRenderView({
+      nodes: [{ id: 'a', type: 'APPLICATION_SERVICE', title: 'A', subtitle: '', x: 0, y: 0 }],
       edges: [],
     });
     expect(() => addEdge(spec, 'a', 'ghost', 'x')).toThrow(/target node/);
@@ -149,9 +149,9 @@ describe('viewport', () => {
 
 describe('diagram properties', () => {
   it('parses nodes and edges with string map properties', () => {
-    const spec = parseArchJsonValue({
+    const spec = validateRenderView({
       nodes: [
-        { id: 'n1', type: 'SERVICE', title: 'A', subtitle: '', x: 0, y: 0, properties: { k: 'v', x: 'y' } },
+        { id: 'n1', type: 'APPLICATION_SERVICE', title: 'A', subtitle: '', x: 0, y: 0, properties: { k: 'v', x: 'y' } },
       ],
       edges: [{ id: 'e1', source: 'n1', target: 'n1', label: 'loop', properties: { proto: 'gRPC' } }],
     });
@@ -163,8 +163,8 @@ describe('diagram properties', () => {
     const props: Record<string, string> = {};
     for (let i = 0; i < 101; i++) props[`k${i}`] = 'v';
     expect(() =>
-      parseArchJsonValue({
-        nodes: [{ id: 'a', type: 'SERVICE', title: 't', subtitle: 's', x: 0, y: 0, properties: props }],
+      validateRenderView({
+        nodes: [{ id: 'a', type: 'APPLICATION_SERVICE', title: 't', subtitle: 's', x: 0, y: 0, properties: props }],
         edges: [],
       }),
     ).toThrow(/100/);
@@ -172,8 +172,8 @@ describe('diagram properties', () => {
 
   it('rejects empty property key', () => {
     expect(() =>
-      parseArchJsonValue({
-        nodes: [{ id: 'a', type: 'SERVICE', title: 't', subtitle: 's', x: 0, y: 0, properties: { '': 'bad' } }],
+      validateRenderView({
+        nodes: [{ id: 'a', type: 'APPLICATION_SERVICE', title: 't', subtitle: 's', x: 0, y: 0, properties: { '': 'bad' } }],
         edges: [],
       }),
     ).toThrow();
@@ -181,8 +181,8 @@ describe('diagram properties', () => {
 
   it('rejects edge id colliding with node id', () => {
     expect(() =>
-      parseArchJsonValue({
-        nodes: [{ id: 'e1', type: 'SERVICE', title: 'a', subtitle: '', x: 0, y: 0 }],
+      validateRenderView({
+        nodes: [{ id: 'e1', type: 'APPLICATION_SERVICE', title: 'a', subtitle: '', x: 0, y: 0 }],
         edges: [{ id: 'e1', source: 'e1', target: 'e1', label: 'loop' }],
       }),
     ).toThrow(/collides/);

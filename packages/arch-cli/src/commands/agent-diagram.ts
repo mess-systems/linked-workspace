@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { resolve } from 'node:path';
-import { runDiagramAgent } from '@linked-workspace/arch-agent';
+import { runDiagramAgent } from '@linked-workspace/arch-agent/node';
 import { extractTarget } from '../target.js';
-
-const DEFAULT_BASE_URL = 'http://127.0.0.1:1234/v1';
 
 const USAGE = `Diagram agent (OpenAI-compatible API + tools)
 
@@ -12,17 +10,16 @@ Usage:
   bun packages/arch-cli/src/commands/agent-diagram.ts [--target <name>] [--cwd <dir>] [--system <file>] [--model <id>] -- <prompt...>
 
 Environment:
-  OPENAI_API_KEY          API key (LM Studio often accepts any non-empty string)
-  OPENAI_BASE_URL         Override API base (default ${DEFAULT_BASE_URL})
-  AGENT_OPENAI_BASE_URL   Same as OPENAI_BASE_URL if set
+  AGENT_BASE_URL          OpenAI-compatible API base (required; OPENAI_BASE_URL also accepted)
+  AGENT_API_KEY           API key (required; OPENAI_API_KEY also accepted)
   AGENT_MODEL             Model id (required unless --model is passed)
+  AGENT_USER_ID           Optional x-user-id for gateway traffic attribution
 
 Working directory (--cwd) scopes read_text_file, validate_archjson_file, write_archjson_file, and render_diagram_png.
 Use --cwd <repo-root> so paths like tools/fixtures/arch-diagram/sample.archjson resolve.
 With --target <name> (targets/<name>.json), --cwd defaults to the target's projectRoot and --system to its systemPromptFile.
 
-Default system prompt is tool-first (see packages/arch-agent/prompts/default-system.md).
-Pass --system ideas/system-prompt.md only for raw JSON generation workflows (conflicts with tool use).`;
+Default system prompt is tool-first (see packages/arch-agent/prompts/default-system.md).`;
 
 function parseArgs(argv: string[]): {
   cwd: string;
@@ -109,12 +106,12 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const baseURL =
-    process.env.AGENT_OPENAI_BASE_URL ??
-    process.env.OPENAI_BASE_URL ??
-    DEFAULT_BASE_URL;
-  const apiKey =
-    process.env.OPENAI_API_KEY ?? process.env.AGENT_OPENAI_API_KEY ?? 'lm-studio';
+  const baseURL = process.env.AGENT_BASE_URL ?? process.env.OPENAI_BASE_URL;
+  const apiKey = process.env.AGENT_API_KEY ?? process.env.OPENAI_API_KEY;
+  if (!baseURL || !apiKey) {
+    console.error('Error: set AGENT_BASE_URL and AGENT_API_KEY (OpenAI-compatible endpoint).\n');
+    process.exit(1);
+  }
 
   const result = await runDiagramAgent({
     cwd: parsed.cwd,
@@ -123,6 +120,7 @@ async function main(): Promise<void> {
     modelId,
     baseURL,
     apiKey,
+    userId: process.env.AGENT_USER_ID,
   });
 
   console.log(result.text);

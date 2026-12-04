@@ -8,22 +8,17 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateText, stepCountIs, streamText, type TextStreamPart, type ToolSet } from 'ai';
-import { loadArchProject } from './schema/load.js';
-import type { ArchProject } from './schema/arch-project.js';
+import { loadArchProject } from '@linked-workspace/arch-core';
+import type { ArchProject } from '@linked-workspace/arch-core';
 import { createDiagramAgentTools, type DiagramAgentCapture } from './arch-tools.js';
-
-const DEFAULT_BASE_URL = 'http://127.0.0.1:1234/v1';
 
 /**
  * Optional gateway identity headers for OpenAI-compatible endpoints that
- * attribute traffic per user and session when the gateway supports it.
- * All absent by default so plain LM Studio / dev setups send nothing extra.
+ * attribute traffic per user and session. Absent unless the caller passes them.
  */
-function gatewayIdentityHeaders(sessionId?: string): Record<string, string> {
+function gatewayIdentityHeaders(sessionId?: string, userId?: string): Record<string, string> {
   const headers: Record<string, string> = {};
-  const userId = process.env.AGENTGATEWAY_USER_ID ?? process.env.AGENT_USER_ID;
-  const sid =
-    sessionId?.trim() || process.env.AGENTGATEWAY_SESSION_ID || process.env.AGENT_SESSION_ID;
+  const sid = sessionId?.trim();
   if (userId) headers['x-user-id'] = userId;
   if (sid) headers['x-session-id'] = sid;
   return headers;
@@ -47,11 +42,10 @@ export type RunDiagramAgentOptions = {
   currentRoomProject?: ArchProject;
   /** Editor context — tells the model which view/slice/selection the user is looking at. */
   context?: DiagramAgentContext;
-  /**
-   * Per-run `x-session-id` (e.g. `room:panelUuid`). Falls back to
-   * `AGENTGATEWAY_SESSION_ID` / `AGENT_SESSION_ID` when omitted.
-   */
+  /** Per-run `x-session-id` (e.g. `room:panelUuid`). */
   sessionId?: string;
+  /** Optional `x-user-id` for gateway traffic attribution. */
+  userId?: string;
 };
 
 export type DiagramAgentContext = {
@@ -70,7 +64,7 @@ export function composeDiagramAgentUserPrompt(
   const parts: string[] = [];
   if (currentRoomProject) {
     const json = JSON.stringify(currentRoomProject, null, 2);
-    parts.push(`## Current room diagram (v2 ArchProject)\n\`\`\`json\n${json}\n\`\`\``);
+    parts.push(`## Current room diagram (ArchProject)\n\`\`\`json\n${json}\n\`\`\``);
   }
   if (context) {
     const lines: string[] = [];
@@ -89,11 +83,13 @@ export function composeDiagramAgentUserPrompt(
   return `${parts.join('\n\n')}\n\n## User request\n\n${userPrompt}`;
 }
 
-function buildProvider(options: Pick<RunDiagramAgentOptions, 'baseURL' | 'apiKey' | 'sessionId'>) {
-  const url =
-    options.baseURL ?? process.env.AGENT_OPENAI_BASE_URL ?? process.env.OPENAI_BASE_URL ?? DEFAULT_BASE_URL;
-  const key = options.apiKey ?? process.env.OPENAI_API_KEY ?? process.env.AGENT_OPENAI_API_KEY ?? 'lm-studio';
-  const headers = gatewayIdentityHeaders(options.sessionId);
+function buildProvider(options: Pick<RunDiagramAgentOptions, 'baseURL' | 'apiKey' | 'sessionId' | 'userId'>) {
+  const url = options.baseURL;
+  const key = options.apiKey;
+  if (!url || !key) {
+    throw new Error('Diagram agent requires baseURL and apiKey (set AGENT_BASE_URL and AGENT_API_KEY).');
+  }
+  const headers = gatewayIdentityHeaders(options.sessionId, options.userId);
   return createOpenAI({
     baseURL: url,
     apiKey: key,

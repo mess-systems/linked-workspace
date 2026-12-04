@@ -108,3 +108,22 @@
   --status-warning: var(--ms-amber-300);
   --status-danger: var(--ms-signal-300);
 }
+
+/* Product layout dimensions (built from brand primitives; no raw px in app.css). */
+:root {
+  --topbar-height: 48px;
+  --nav-width: 260px;
+  --toolbar-height: 70px;
+  --statusbar-height: 36px;
+  --dock-width: 360px; /* B-07: Figma dock width */
+  --control-height: 28px;
+  --control-height-sm: 24px;
+  --icon-size: 16px;
+  --swatch-size: 14px;
+  --minimap-width: 208px;
+  --minimap-height: 140px;
+  --popup-min-width: 320px;
+  --popup-max-width: 420px;
+  --modal-max-width: 28rem;
+  --nav-breakpoint: 720px;
+}

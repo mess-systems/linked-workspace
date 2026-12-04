@@ -4,7 +4,9 @@
 #               → http://localhost:8080/
 #
 # One process: static UI + Yjs sync + wiki/model APIs.
-# Optional gateway/OPAL overlay: docker compose -f docker-compose.yml -f docker-compose.gateway.yml up --build
+# Local defaults: AUTH_MODE=no-auth, POLICY_MODE=allow-all, agent off.
+# For the contour with Keycloak / Apache APISIX / agentgateway / OPA see
+# deploy/compose.example.yml and docs/deployment.md.
 
 services:
   linked-workspace:
@@ -17,11 +19,11 @@ services:
       DATA_DIR: /data/workspace
       PERSISTENCE_DIR: /data/yjs
       LINKED_WORKSPACE_REPO_ROOT: /app
-      # Leave OPA_ALLOW_URL unset to skip OPA (anonymous read/write).
-      # OPA_ALLOW_URL: http://opal-client:8181/v1/data/arch/diagram/allow
+      AUTH_MODE: "${AUTH_MODE:-no-auth}"
+      POLICY_MODE: "${POLICY_MODE:-allow-all}"
       AGENT_MODEL: "${AGENT_MODEL:-}"
-      OPENAI_BASE_URL: "${OPENAI_BASE_URL:-}"
-      OPENAI_API_KEY: "${OPENAI_API_KEY:-lm-studio}"
+      AGENT_BASE_URL: "${AGENT_BASE_URL:-}"
+      AGENT_API_KEY: "${AGENT_API_KEY:-}"
       AGENT_HTTP_TIMEOUT_MS: "${AGENT_HTTP_TIMEOUT_MS:-600000}"
     volumes:
       - workspace-data:/data/workspace

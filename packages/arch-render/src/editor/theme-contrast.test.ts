@@ -9,7 +9,7 @@ import {
   useDarkCanvasTheme,
   useLightCanvasTheme,
 } from './theme.js';
-import type { DiagramNode } from '../schema/diagram-spec.js';
+import type { RenderNode } from '@linked-workspace/arch-core';
 import type { Viewport } from './viewport.js';
 
 const AA_NORMAL = 4.5;
@@ -47,7 +47,7 @@ describe('drawNode dark theme', () => {
     ctx.fillStyle = DARK_CANVAS_THEME.bgCanvas;
     ctx.fillRect(0, 0, 240, 140);
 
-    const node: DiagramNode = {
+    const node: RenderNode = {
       id: 'n1',
       type: 'APPLICATION_COMPONENT',
       title: 'linked-workspace',

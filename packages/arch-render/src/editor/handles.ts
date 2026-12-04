@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramNode } from '../schema/diagram-spec.js';
+import type { RenderNode } from '@linked-workspace/arch-core';
 import type { ConnectPortSide } from './selection-chrome.js';
 import { nodeWorldRect } from './selection-chrome.js';
 
@@ -34,22 +34,21 @@ function hitRadiusWorld(viewportScale: number, screenPx: number, maxWorld: numbe
   return Math.min(screenPx / Math.max(viewportScale, 0.001), maxWorld);
 }
 
-export function isDatastoreLike(node: DiagramNode): boolean {
-  if (node.kind === 'cylinder') return true;
-  return node.type === 'DATABASE' || node.type === 'CACHE';
+export function isDatastoreLike(node: RenderNode): boolean {
+  return node.kind === 'cylinder';
 }
 
 /** Named connection points for a node (cardinal midpoints plus type-specific extras). */
-export function handlesForNode(node: DiagramNode): HandleDef[] {
+export function handlesForNode(node: RenderNode): HandleDef[] {
   return isDatastoreLike(node) ? [...CARDINAL, ...DATASTORE_EXTRA] : CARDINAL;
 }
 
-export function handleDefFor(node: DiagramNode, handleId: string | undefined): HandleDef | null {
+export function handleDefFor(node: RenderNode, handleId: string | undefined): HandleDef | null {
   if (!handleId) return null;
   return handlesForNode(node).find((h) => h.id === handleId) ?? null;
 }
 
-export function handleWorldPoint(node: DiagramNode, handleId: string): { x: number; y: number } {
+export function handleWorldPoint(node: RenderNode, handleId: string): { x: number; y: number } {
   const def = handleDefFor(node, handleId);
   if (def) return handleWorldPointFromDef(node, def);
   const cardinal: HandleDef | undefined = CARDINAL.find((h) => h.id === handleId);
@@ -57,7 +56,7 @@ export function handleWorldPoint(node: DiagramNode, handleId: string): { x: numb
   return handleWorldPointFromDef(node, CARDINAL[1]!);
 }
 
-export function handleWorldPointFromDef(node: DiagramNode, def: HandleDef): { x: number; y: number } {
+export function handleWorldPointFromDef(node: RenderNode, def: HandleDef): { x: number; y: number } {
   const { x, y, w, h } = nodeWorldRect(node);
   const t = Math.min(1, Math.max(0, def.t));
   switch (def.side) {
@@ -72,15 +71,15 @@ export function handleWorldPointFromDef(node: DiagramNode, def: HandleDef): { x:
   }
 }
 
-function nodeCenter(node: DiagramNode): { x: number; y: number } {
+function nodeCenter(node: RenderNode): { x: number; y: number } {
   const { x, y, w, h } = nodeWorldRect(node);
   return { x: x + w / 2, y: y + h / 2 };
 }
 
 /** Cardinal handle pair for the dominant axis between two nodes. */
 export function facingHandleIds(
-  source: DiagramNode,
-  target: DiagramNode,
+  source: RenderNode,
+  target: RenderNode,
 ): { sourceHandle: HandleSide; targetHandle: HandleSide } {
   const sc = nodeCenter(source);
   const tc = nodeCenter(target);
@@ -97,7 +96,7 @@ export function facingHandleIds(
 }
 
 export function resolvedHandleId(
-  node: DiagramNode,
+  node: RenderNode,
   handleId: string | undefined,
   fallback: HandleSide,
 ): string {
@@ -106,7 +105,7 @@ export function resolvedHandleId(
 }
 
 export function hitTestHandleAtWorld(
-  node: DiagramNode,
+  node: RenderNode,
   worldX: number,
   worldY: number,
   viewportScale: number,
@@ -132,7 +131,7 @@ export function hitTestHandleAtWorld(
 }
 
 /** Side of a handle id, or null if unknown. */
-export function handleSideOf(node: DiagramNode, handleId: string | undefined): HandleSide | null {
+export function handleSideOf(node: RenderNode, handleId: string | undefined): HandleSide | null {
   const def = handleDefFor(node, handleId);
   return def?.side ?? null;
 }

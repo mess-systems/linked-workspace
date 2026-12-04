@@ -5,8 +5,8 @@ import { renderDiagram } from '../editor/canvas.js';
 import { computeDiagramExportLayout } from '../editor/export.js';
 import { resolveRenderModel } from '../editor/render-view.js';
 import { resolveRenderModelWithTimeLayers } from '../editor/time-layer-resolve.js';
-import type { DiagramSpec } from '../schema/diagram-spec.js';
-import { loadArchProject } from '../schema/load.js';
+import type { RenderView } from '@linked-workspace/arch-core';
+import { loadArchProject } from '@linked-workspace/arch-core';
 
 /** Optional render-time selectors. `viewId` chooses one view of an `ArchProject`. */
 export type HeadlessRenderOptions = {
@@ -18,7 +18,7 @@ export type HeadlessRenderOptions = {
 };
 
 /**
- * Renders an `.archjson` v2 string to PNG bytes using **@napi-rs/canvas**,
+ * Renders an `.archjson` string to PNG bytes using **@napi-rs/canvas**,
  * resolving the requested `viewId` (defaulting to `'default'` or the first view)
  * and optional **`timeLayerId`** when the project defines **`timeLayers`**.
  */
@@ -28,7 +28,7 @@ export async function renderArchJsonToPngBuffer(
 ): Promise<Buffer> {
   const project = loadArchProject(archJson);
   const tl = options?.timeLayerId;
-  const spec: DiagramSpec =
+  const spec: RenderView =
     tl !== undefined &&
     tl !== 'base' &&
     project.timeLayers &&

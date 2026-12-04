@@ -12,45 +12,49 @@ import type {
   ViewCompositeSymbol,
   ViewEdge,
   ViewNode,
-} from './schema/arch-project.js';
+} from '@linked-workspace/arch-core';
 import {
   DEFAULT_VIEW_ID,
   archTimeLayerSchema,
   parseArchProjectValue,
   timeLayerDeltasBlobSchema,
   viewCompositeSymbolSchema,
-} from './schema/arch-project.js';
-import type { DiagramEdge, DiagramNode, DiagramSpec } from './schema/diagram-spec.js';
-import { diagramSpecToArchProject, parseArchJsonValue } from './schema/diagram-spec.js';
-import { revalidateSpec } from './document/diagram-document.js';
-import { NODE_HEIGHT, NODE_WIDTH } from './editor/constants.js';
-import { composeTimeLayeredProject } from './schema/compose-time-layers.js';
-import { parseSyntheticCompositeDiagramId, resolveRenderModel } from './editor/render-view.js';
+} from '@linked-workspace/arch-core';
+import type { RenderEdge, RenderNode, RenderView } from '@linked-workspace/arch-core';
+import { revalidateSpec } from '@linked-workspace/arch-core';
+import { NODE_HEIGHT, NODE_WIDTH } from '@linked-workspace/arch-render';
+import { composeTimeLayeredProject } from '@linked-workspace/arch-core';
+import { parseSyntheticCompositeDiagramId, resolveRenderModel } from '@linked-workspace/arch-render';
 import {
-  computeCompareGhostDiagramSpec,
+  computeCompareGhostRenderView,
   computePositionGhostNodes,
   resolveRenderModelWithTimeLayers,
-} from './editor/time-layer-resolve.js';
+} from '@linked-workspace/arch-render';
 import {
+  VIEW_EDGE_PREFIX,
   VIEW_KEY_COMPOSITES,
   VIEW_KEY_EDGE_ROUTING,
-  VIEW_KEY_EDGES,
   VIEW_KEY_NAME,
-  VIEW_KEY_NODES,
+  VIEW_NODE_PREFIX,
   createSiblingMap,
-  edgesMap,
   elementsMap,
+  isViewEdgeKey,
+  isViewNodeKey,
+  deleteMeta,
   isYMapLike,
   metaMap,
-  nodesMap,
+  migrateViewWire,
+  setMeta,
   relationsMap,
   timeLayersMap,
+  viewEdgeKey,
+  viewNodeKey,
   viewsRoot,
 } from './y-arch-keys.js';
 
 const compositesArraySchema = z.array(viewCompositeSymbolSchema);
 
-function readCompositesFromView(vm: YMap<unknown>): ViewCompositeSymbol[] {
+function readCompositesFromView(vm: ViewMap): ViewCompositeSymbol[] {
   const raw = vm.get(VIEW_KEY_COMPOSITES);
   if (typeof raw !== 'string' || raw.trim().length === 0) return [];
   try {
@@ -62,7 +66,7 @@ function readCompositesFromView(vm: YMap<unknown>): ViewCompositeSymbol[] {
   }
 }
 
-function writeCompositesToView(vm: YMap<unknown>, list: ViewCompositeSymbol[]): void {
+function writeCompositesToView(vm: ViewMap, list: ViewCompositeSymbol[]): void {
   if (list.length === 0) vm.delete(VIEW_KEY_COMPOSITES);
   else vm.set(VIEW_KEY_COMPOSITES, JSON.stringify(list));
 }
@@ -137,17 +141,11 @@ function writeTimeLayersToYDoc(ydoc: YDoc, layers: ArchTimeLayer[] | undefined):
   }
 }
 
-/** Empty docs may have meta version 2 without any view maps; collab assumes at least `default`. */
+/** Empty docs may have no view maps yet; collab assumes at least `default`. */
 function ensureDefaultViewSkeleton(ydoc: YDoc): void {
   const root = viewsRoot(ydoc);
   if (root.size > 0) return;
-  const vm = createSiblingMap<unknown>(root);
-  root.set(DEFAULT_VIEW_ID, vm);
-  vm.set(VIEW_KEY_NAME, 'Default View');
-  const vn = createSiblingMap<unknown>(vm);
-  vm.set(VIEW_KEY_NODES, vn);
-  const ve = createSiblingMap<unknown>(vm);
-  vm.set(VIEW_KEY_EDGES, ve);
+  viewMapFor(ydoc, DEFAULT_VIEW_ID).set(VIEW_KEY_NAME, 'Default View');
 }
 
 function activeViewId(ydoc: YDoc): string {
@@ -156,49 +154,18 @@ function activeViewId(ydoc: YDoc): string {
   return DEFAULT_VIEW_ID;
 }
 
-function isWireV2(ydoc: YDoc): boolean {
-  const v = metaMap(ydoc).get('version');
-  return v === 2;
-}
-
-function hasLegacyFlatContent(ydoc: YDoc): boolean {
-  return nodesMap(ydoc).size > 0 || edgesMap(ydoc).size > 0;
-}
-
-function readFlatDiagramSpecFromYMaps(ydoc: YDoc): DiagramSpec {
-  const nodesRoot = nodesMap(ydoc);
-  const edgesRoot = edgesMap(ydoc);
-  const nodes: DiagramNode[] = [];
-  nodesRoot.forEach((val, id) => {
-    if (isYMapLike(val)) nodes.push(readNodeFromY(id, val as YMap<unknown>));
-  });
-
-  const edges: DiagramEdge[] = [];
-  edgesRoot.forEach((val, id) => {
-    if (isYMapLike(val)) edges.push(readEdgeFromY(id, val as YMap<unknown>));
-  });
-
-  return parseArchJsonValue({ nodes, edges });
-}
-
 const DEFAULT_COLLAB_PROJECT_NAME = 'Untitled project';
 
-/** Ensure meta fields exist; optionally promote legacy flat maps to v2 ArchProject wire shape. */
+/** Ensure meta fields and the default view skeleton exist. */
 export function ensureDocShape(ydoc: YDoc): void {
   ydoc.transact(() => {
     const m = metaMap(ydoc);
     if (m.get('activeViewId') === undefined) {
-      m.set('activeViewId', DEFAULT_VIEW_ID);
+      setMeta(ydoc, 'activeViewId', DEFAULT_VIEW_ID);
     }
     if (m.get('activeTimeLayerId') === undefined) {
-      m.set('activeTimeLayerId', 'base');
+      setMeta(ydoc, 'activeTimeLayerId', 'base');
     }
-    if (m.get('version') === 1 && hasLegacyFlatContent(ydoc)) {
-      const spec = readFlatDiagramSpecFromYMaps(ydoc);
-      const project = diagramSpecToArchProject(spec, projectNameFromMeta(ydoc));
-      writeArchProjectToYDoc(ydoc, project);
-    }
-    m.set('version', 2);
     ensureDefaultViewSkeleton(ydoc);
   });
 }
@@ -209,8 +176,6 @@ function projectNameFromMeta(ydoc: YDoc): string {
 }
 
 function writeArchProjectToYDoc(ydoc: YDoc, project: ArchProject): void {
-  nodesMap(ydoc).clear();
-  edgesMap(ydoc).clear();
   elementsMap(ydoc).clear();
   relationsMap(ydoc).clear();
   viewsRoot(ydoc).clear();
@@ -232,23 +197,16 @@ function writeArchProjectToYDoc(ydoc: YDoc, project: ArchProject): void {
 
   const vRoot = viewsRoot(ydoc);
   for (const view of project.views) {
-    const vm = createSiblingMap<unknown>(vRoot);
-    vRoot.set(view.id, vm);
+    const vm = viewMapFor(ydoc, view.id);
     vm.set(VIEW_KEY_NAME, view.name);
-    const vnMap = createSiblingMap<unknown>(vm);
-    vm.set(VIEW_KEY_NODES, vnMap);
     for (const vn of view.viewNodes) {
-      const key = vn.elementId;
-      const inner = createSiblingMap<unknown>(vnMap);
-      vnMap.set(key, inner);
+      const inner = createSiblingMap<unknown>(vRoot);
+      vm.set(viewNodeKey(vn.elementId), inner);
       writeViewNodeFields(inner, vn);
     }
-    const veMap = createSiblingMap<unknown>(vm);
-    vm.set(VIEW_KEY_EDGES, veMap);
     for (const ve of view.viewEdges) {
-      const key = ve.relationId;
-      const inner = createSiblingMap<unknown>(veMap);
-      veMap.set(key, inner);
+      const inner = createSiblingMap<unknown>(vRoot);
+      vm.set(viewEdgeKey(ve.relationId), inner);
       writeViewEdgeFields(inner, ve);
     }
     if (view.compositeSymbols && view.compositeSymbols.length > 0) {
@@ -263,7 +221,7 @@ function writeArchProjectToYDoc(ydoc: YDoc, project: ArchProject): void {
     }
   }
 
-  metaMap(ydoc).set('name', project.name);
+  setMeta(ydoc, 'name', project.name);
   writeTimeLayersToYDoc(ydoc, project.timeLayers);
 }
 
@@ -593,24 +551,17 @@ export function archProjectFromYDoc(ydoc: YDoc): ArchProject {
     if (isYMapLike(val)) relations.push(readRelationFromY(id, val as YMap<unknown>));
   });
   const views: ArchView[] = [];
-  viewsRoot(ydoc).forEach((val, viewId) => {
-    if (!isYMapLike(val)) return;
-    const vm = val as YMap<unknown>;
+  for (const viewId of listViewIds(viewsRoot(ydoc))) {
+    const vm = viewMapFor(ydoc, viewId);
     const viewName = String(vm.get(VIEW_KEY_NAME) ?? viewId);
     const viewNodes: ViewNode[] = [];
-    const vnRoot = vm.get(VIEW_KEY_NODES);
-    if (isYMapLike(vnRoot)) {
-      vnRoot.forEach((inner) => {
-        if (isYMapLike(inner)) viewNodes.push(readViewNodeFromY(inner as YMap<unknown>));
-      });
-    }
+    vm.forEach((val, key) => {
+      if (isViewNodeKey(key) && isYMapLike(val)) viewNodes.push(readViewNodeFromY(val as YMap<unknown>));
+    });
     const viewEdges: ViewEdge[] = [];
-    const veRoot = vm.get(VIEW_KEY_EDGES);
-    if (isYMapLike(veRoot)) {
-      veRoot.forEach((inner) => {
-        if (isYMapLike(inner)) viewEdges.push(readViewEdgeFromY(inner as YMap<unknown>));
-      });
-    }
+    vm.forEach((val, key) => {
+      if (isViewEdgeKey(key) && isYMapLike(val)) viewEdges.push(readViewEdgeFromY(val as YMap<unknown>));
+    });
     const compositeSymbols = readCompositesFromView(vm);
     const view: ArchView = {
       id: viewId,
@@ -622,7 +573,7 @@ export function archProjectFromYDoc(ydoc: YDoc): ArchProject {
     const routing = vm.get(VIEW_KEY_EDGE_ROUTING);
     if (routing === 'curved' || routing === 'orthogonal') view.edgeRouting = routing;
     views.push(view);
-  });
+  }
 
   const tl = readTimeLayersFromYDoc(ydoc);
   const knownRelationIds = new Set(relations.map((r) => r.id));
@@ -646,10 +597,7 @@ export function archProjectFromYDoc(ydoc: YDoc): ArchProject {
   if (orphanKeys.length > 0) {
     ydoc.transact(() => {
       for (const { viewId, relationId } of orphanKeys) {
-        const vm = viewsRoot(ydoc).get(viewId);
-        if (!isYMapLike(vm)) continue;
-        const veRoot = vm.get(VIEW_KEY_EDGES);
-        if (isYMapLike(veRoot)) veRoot.delete(relationId);
+        viewMapFor(ydoc, viewId).delete(viewEdgeKey(relationId));
       }
     });
   }
@@ -668,16 +616,12 @@ export function archProjectFromYDoc(ydoc: YDoc): ArchProject {
   if (badEndpointKeys.length > 0) {
     ydoc.transact(() => {
       for (const { viewId, relationId } of badEndpointKeys) {
-        const vm = viewsRoot(ydoc).get(viewId);
-        if (!isYMapLike(vm)) continue;
-        const veRoot = vm.get(VIEW_KEY_EDGES);
-        if (isYMapLike(veRoot)) veRoot.delete(relationId);
+        viewMapFor(ydoc, viewId).delete(viewEdgeKey(relationId));
       }
     });
   }
 
   const raw = {
-    version: 2 as const,
     name: projectNameFromMeta(ydoc),
     elements,
     relations,
@@ -692,13 +636,13 @@ export function archProjectFromYDoc(ydoc: YDoc): ArchProject {
  * Existing composites in Yjs are kept; symbols present only on disk are added (e.g. after restart before LevelDB catches up).
  */
 export function mergeCompositesFromArchProject(ydoc: YDoc, source: ArchProject): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   let anyChanged = false;
   ydoc.transact(() => {
     for (const sv of source.views) {
       if (!sv.compositeSymbols?.length) continue;
-      const vm = viewsRoot(ydoc).get(sv.id);
-      if (!isYMapLike(vm)) continue;
+      if (!hasView(ydoc, sv.id)) continue;
+      const vm = viewMapFor(ydoc, sv.id);
       const current = readCompositesFromView(vm);
       const byId = new Map(current.map((c) => [c.id, c]));
       let viewChanged = false;
@@ -717,171 +661,170 @@ export function mergeCompositesFromArchProject(ydoc: YDoc, source: ArchProject):
   if (anyChanged) archProjectFromYDoc(ydoc);
 }
 
-function writeNodeFields(inner: YMap<unknown>, node: DiagramNode): void {
-  inner.set('type', node.type);
-  const archType = node.type;
-  inner.set('archType', archType);
-  inner.set('title', node.title);
-  inner.set('subtitle', node.subtitle);
-  inner.set('x', node.x);
-  inner.set('y', node.y);
-  if (node.kind !== undefined) inner.set('kind', node.kind);
-  else inner.delete('kind');
-  if (node.properties && Object.keys(node.properties).length > 0) {
-    let p = inner.get('properties');
-    if (!isYMapLike(p)) {
-      p = createSiblingMap<string>(inner);
-      inner.set('properties', p);
-    }
-    const pm = p as YMap<string>;
-    const keys = new Set<string>();
-    for (const [k, v] of Object.entries(node.properties)) {
-      pm.set(k, v);
-      keys.add(k);
-    }
-    pm.forEach((_v, k) => {
-      if (!keys.has(k)) pm.delete(k);
+/** Flat views-root key: view:<viewId>:<field> — no nested Y.Map per view (avoids view-level LWW). */
+function vkey(viewId: string, field: string): string {
+  return `view:${viewId}:${field}`;
+}
+
+/** Parse a flat views-root key `view:<viewId>:<field>` (view ids contain no ':'). */
+function parseViewRootKey(key: string): { viewId: string; field: string } | null {
+  if (!key.startsWith('view:')) return null;
+  const rest = key.slice('view:'.length);
+  const idx = rest.indexOf(':');
+  if (idx <= 0) return null;
+  return { viewId: rest.slice(0, idx), field: rest.slice(idx + 1) };
+}
+
+/** All view ids present in the flat views root. */
+function listViewIds(root: YMap<unknown>): string[] {
+  const ids = new Set<string>();
+  root.forEach((_v, key) => {
+    const parsed = parseViewRootKey(key);
+    if (parsed) ids.add(parsed.viewId);
+  });
+  return [...ids];
+}
+
+function hasView(ydoc: YDoc, viewId: string): boolean {
+  return listViewIds(viewsRoot(ydoc)).includes(viewId);
+}
+
+/**
+ * View-scoped accessor over the flat views root (`view:<viewId>:<field>` keys).
+ * Presents the same get/set/delete/has/forEach surface as the old per-view Y.Map,
+ * so a whole view is never a single Yjs value — two clients creating/populating
+ * the same view in parallel merge field-by-field instead of last-writer-wins.
+ */
+class ViewMap {
+  constructor(
+    readonly yroot: YMap<unknown>,
+    readonly viewId: string,
+  ) {}
+  private prefix(): string {
+    return `view:${this.viewId}:`;
+  }
+  get(field: string): unknown {
+    return this.yroot.get(vkey(this.viewId, field));
+  }
+  set(field: string, val: unknown): void {
+    this.yroot.set(vkey(this.viewId, field), val);
+  }
+  delete(field: string): void {
+    this.yroot.delete(vkey(this.viewId, field));
+  }
+  has(field: string): boolean {
+    return this.yroot.has(vkey(this.viewId, field));
+  }
+  forEach(fn: (value: unknown, field: string) => void): void {
+    const prefix = this.prefix();
+    this.yroot.forEach((val, key) => {
+      if (key.startsWith(prefix)) fn(val, key.slice(prefix.length));
     });
-  } else {
-    inner.delete('properties');
+  }
+  /** Fresh Y.Map to store as a value under a flat view key. */
+  newMap<T>(): YMap<T> {
+    return createSiblingMap<T>(this.yroot);
+  }
+  /** Remove every `view:<viewId>:*` key from the root. */
+  deleteAll(): void {
+    const prefix = this.prefix();
+    const keys: string[] = [];
+    this.yroot.forEach((_v, key) => {
+      if (key.startsWith(prefix)) keys.push(key);
+    });
+    for (const k of keys) this.yroot.delete(k);
   }
 }
 
-function readNodeFromY(id: string, inner: YMap<unknown>): DiagramNode {
-  const archRaw = inner.get('archType');
-  const typeRaw = inner.get('type');
-  const type = (typeof archRaw === 'string' && archRaw.length > 0 ? archRaw : typeRaw) as DiagramNode['type'];
-  const title = String(inner.get('title') ?? '');
-  const subtitle = String(inner.get('subtitle') ?? '');
-  const x = Number(inner.get('x'));
-  const y = Number(inner.get('y'));
-  const propsMap = inner.get('properties');
-  let properties: Record<string, string> | undefined;
-  if (isYMapLike(propsMap)) {
-    properties = {};
-    propsMap.forEach((v, k) => {
-      properties![k] = String(v);
-    });
-  }
-  const kindRaw = inner.get('kind');
-  const base: DiagramNode = {
-    id,
-    type,
-    title,
-    subtitle,
-    x: Number.isFinite(x) ? x : 0,
-    y: Number.isFinite(y) ? y : 0,
-  };
-  if (typeof kindRaw === 'string' && kindRaw.length > 0) {
-    return { ...base, kind: kindRaw as DiagramNode['kind'], ...(properties && Object.keys(properties).length > 0 ? { properties } : {}) };
-  }
-  if (properties && Object.keys(properties).length > 0) {
-    return { ...base, properties };
-  }
-  return base;
-}
-
-function readEdgeFromY(id: string, inner: YMap<unknown>): DiagramEdge {
-  const source = String(inner.get('source') ?? '');
-  const target = String(inner.get('target') ?? '');
-  const label = String(inner.get('label') ?? '');
-  const propsMap = inner.get('properties');
-  let properties: Record<string, string> | undefined;
-  if (isYMapLike(propsMap)) {
-    properties = {};
-    propsMap.forEach((v, k) => {
-      properties![k] = String(v);
-    });
-  }
-  const rt = inner.get('relationType');
-  const flow = inner.get('flow');
-  const base: DiagramEdge = { id, source, target, label };
-  if (properties && Object.keys(properties).length > 0) base.properties = properties;
-  if (typeof rt === 'string' && rt.length > 0) base.relationType = rt as DiagramEdge['relationType'];
-  if (typeof flow === 'string' && flow.length > 0) base.flow = flow as DiagramEdge['flow'];
-  return base;
-}
-
-function writeEdgeFields(inner: YMap<unknown>, edge: DiagramEdge): void {
-  inner.set('source', edge.source);
-  inner.set('target', edge.target);
-  inner.set('label', edge.label);
-  if (edge.relationType !== undefined) inner.set('relationType', edge.relationType);
-  else inner.delete('relationType');
-  if (edge.flow !== undefined) inner.set('flow', edge.flow);
-  else inner.delete('flow');
-  if (edge.properties && Object.keys(edge.properties).length > 0) {
-    let p = inner.get('properties');
-    if (!isYMapLike(p)) {
-      p = createSiblingMap<string>(inner);
-      inner.set('properties', p);
-    }
-    const pm = p as YMap<string>;
-    const keys = new Set<string>();
-    for (const [k, v] of Object.entries(edge.properties)) {
-      pm.set(k, v);
-      keys.add(k);
-    }
-    pm.forEach((_v, k) => {
-      if (!keys.has(k)) pm.delete(k);
-    });
-  } else {
-    inner.delete('properties');
-  }
-}
-
-function viewMapFor(ydoc: YDoc, viewId: string): YMap<unknown> {
+/** View accessor over the flat views root; legacy nested per-view maps migrated on access. */
+function viewMapFor(ydoc: YDoc, viewId: string): ViewMap {
   const root = viewsRoot(ydoc);
-  let vm = root.get(viewId);
-  if (!isYMapLike(vm)) {
-    vm = createSiblingMap<unknown>(root);
-    root.set(viewId, vm);
-    vm.set(VIEW_KEY_NAME, viewId === DEFAULT_VIEW_ID ? 'Default View' : viewId);
-    const vn = createSiblingMap<unknown>(vm);
-    vm.set(VIEW_KEY_NODES, vn);
-    const ve = createSiblingMap<unknown>(vm);
-    vm.set(VIEW_KEY_EDGES, ve);
+  migrateViewsRoot(root);
+  return new ViewMap(root, viewId);
+}
+
+/** Migrate legacy nested per-view Y.Maps into flat view:<id>: keys. Idempotent. */
+function migrateViewsRoot(root: YMap<unknown>): boolean {
+  let migrated = false;
+  const legacy: { viewId: string; vm: YMap<unknown> }[] = [];
+  root.forEach((val, key) => {
+    if (key.startsWith('view:')) return;
+    if (isYMapLike(val)) legacy.push({ viewId: key, vm: val as YMap<unknown> });
+  });
+  for (const { viewId, vm } of legacy) {
+    const name = vm.get(VIEW_KEY_NAME);
+    if (typeof name === 'string') root.set(vkey(viewId, VIEW_KEY_NAME), name);
+    migrateViewWire(vm);
+    vm.forEach((val, field) => {
+      if (field === VIEW_KEY_NAME) return;
+      if (isYMapLike(val)) {
+        // Yjs forbids re-integrating an already-integrated Y.Map under a new
+        // key — copy the fields into a fresh sibling map instead.
+        const copy = createSiblingMap<unknown>(root);
+        val.forEach((v, k) => copy.set(k, v));
+        root.set(vkey(viewId, field), copy);
+      } else {
+        root.set(vkey(viewId, field), val);
+      }
+    });
+    root.delete(viewId);
+    migrated = true;
   }
-  return vm as YMap<unknown>;
+  return migrated;
 }
 
 function viewNodesMapFor(ydoc: YDoc, viewId: string): YMap<YMap<unknown>> {
   const vm = viewMapFor(ydoc, viewId);
-  let vn = vm.get(VIEW_KEY_NODES);
-  if (!isYMapLike(vn)) {
-    vn = createSiblingMap<unknown>(vm);
-    vm.set(VIEW_KEY_NODES, vn);
-  }
-  return vn as YMap<YMap<unknown>>;
+  const snap = vm.newMap<YMap<unknown>>();
+  vm.forEach((val, key) => {
+    if (isViewNodeKey(key) && isYMapLike(val)) snap.set(key.slice(VIEW_NODE_PREFIX.length), val as YMap<unknown>);
+  });
+  return snap;
 }
 
 /** View-node Y.Map is keyed by `elementId`; diagram `node.id` may be a separate local vn id. */
 function viewNodeInnerByDiagramOrElementId(
-  vnRoot: YMap<YMap<unknown>>,
+  vm: ViewMap,
   diagramOrElementId: string,
 ): YMap<unknown> | null {
-  const direct = vnRoot.get(diagramOrElementId);
-  if (isYMapLike(direct)) return direct;
+  const direct = vm.get(viewNodeKey(diagramOrElementId));
+  if (isYMapLike(direct)) return direct as YMap<unknown>;
   let found: YMap<unknown> | null = null;
-  vnRoot.forEach((val, key) => {
-    if (found || !isYMapLike(val)) return;
-    const el = val.get('elementId');
-    if (el === diagramOrElementId || key === diagramOrElementId) found = val;
+  vm.forEach((val, key) => {
+    if (found || !isViewNodeKey(key) || !isYMapLike(val)) return;
+    const el = (val as YMap<unknown>).get('elementId');
+    const k = key.slice(VIEW_NODE_PREFIX.length);
+    if (el === diagramOrElementId || k === diagramOrElementId) found = val as YMap<unknown>;
+  });
+  return found;
+}
+
+function viewEdgeInnerById(
+  vm: ViewMap,
+  relationId: string,
+): YMap<unknown> | null {
+  const direct = vm.get(viewEdgeKey(relationId));
+  if (isYMapLike(direct)) return direct as YMap<unknown>;
+  let found: YMap<unknown> | null = null;
+  vm.forEach((val, key) => {
+    if (found || !isViewEdgeKey(key) || !isYMapLike(val)) return;
+    const rel = (val as YMap<unknown>).get('relationId');
+    const k = key.slice(VIEW_EDGE_PREFIX.length);
+    if (rel === relationId || k === relationId) found = val as YMap<unknown>;
   });
   return found;
 }
 
 function viewEdgesMapFor(ydoc: YDoc, viewId: string): YMap<YMap<unknown>> {
   const vm = viewMapFor(ydoc, viewId);
-  let ve = vm.get(VIEW_KEY_EDGES);
-  if (!isYMapLike(ve)) {
-    ve = createSiblingMap<unknown>(vm);
-    vm.set(VIEW_KEY_EDGES, ve);
-  }
-  return ve as YMap<YMap<unknown>>;
+  const snap = vm.newMap<YMap<unknown>>();
+  vm.forEach((val, key) => {
+    if (isViewEdgeKey(key) && isYMapLike(val)) snap.set(key.slice(VIEW_EDGE_PREFIX.length), val as YMap<unknown>);
+  });
+  return snap;
 }
 
-function diagramNodeToElement(node: DiagramNode): ArchElement {
+function diagramNodeToElement(node: RenderNode): ArchElement {
   const el: ArchElement = {
     id: node.id,
     type: node.type,
@@ -892,7 +835,7 @@ function diagramNodeToElement(node: DiagramNode): ArchElement {
   return el;
 }
 
-function diagramEdgeToRelation(edge: DiagramEdge): ArchRelation {
+function diagramEdgeToRelation(edge: RenderEdge): ArchRelation {
   const rel: ArchRelation = {
     id: edge.id,
     type: edge.relationType ?? 'SERVING',
@@ -905,16 +848,16 @@ function diagramEdgeToRelation(edge: DiagramEdge): ArchRelation {
 }
 
 /**
- * Build a validated DiagramSpec from the Y.Map tree (insertion order preserved
+ * Build a validated RenderView from the Y.Map tree (insertion order preserved
  * for nodes — matches z-order / hit-testing semantics of the array editor).
  */
-function diagramWireV2Payload(ydoc: YDoc): {
-  spec: DiagramSpec;
-  ghostUnderlay: DiagramSpec | null;
-  positionGhosts: DiagramNode[];
+function diagramWireV2Payload(ydoc: YDoc, viewId?: string): {
+  spec: RenderView;
+  ghostUnderlay: RenderView | null;
+  positionGhosts: RenderNode[];
 } {
   const project = archProjectFromYDoc(ydoc);
-  const view = activeViewId(ydoc);
+  const view = viewId ?? activeViewId(ydoc);
   const rawActive = metaMap(ydoc).get('activeTimeLayerId');
   const activeTl =
     typeof rawActive === 'string' && rawActive.length > 0 ? rawActive : 'base';
@@ -923,7 +866,7 @@ function diagramWireV2Payload(ydoc: YDoc): {
     if (tl.visible === false) skip.add(tl.id);
   }
   const skipOpt = { skipLayerIds: skip };
-  let spec: DiagramSpec;
+  let spec: RenderView;
   if (activeTl !== 'base' && project.timeLayers && project.timeLayers.length > 0) {
     try {
       spec = resolveRenderModelWithTimeLayers(project, view, activeTl, skipOpt);
@@ -942,9 +885,9 @@ function diagramWireV2Payload(ydoc: YDoc): {
     );
   }
   const compare = getCompareMode(ydoc);
-  let ghostUnderlay: DiagramSpec | null = null;
+  let ghostUnderlay: RenderView | null = null;
   if (activeTl !== 'base' && compare !== 'none') {
-    ghostUnderlay = computeCompareGhostDiagramSpec(project, view, activeTl, compare, skipOpt);
+    ghostUnderlay = computeCompareGhostRenderView(project, view, activeTl, compare, skipOpt);
   }
   const positionGhosts =
     activeTl !== 'base' &&
@@ -957,36 +900,59 @@ function diagramWireV2Payload(ydoc: YDoc): {
 }
 
 /** Main diagram plus optional compare underlay (base or previous slice), for canvas stacking. */
-export function diagramRenderPayloadFromYDoc(ydoc: YDoc): {
-  spec: DiagramSpec;
-  ghostUnderlay: DiagramSpec | null;
-  positionGhosts: DiagramNode[];
+export function diagramRenderPayloadFromYDoc(
+  ydoc: YDoc,
+  viewId?: string,
+): {
+  spec: RenderView;
+  ghostUnderlay: RenderView | null;
+  positionGhosts: RenderNode[];
 } {
-  if (isWireV2(ydoc)) {
-    return diagramWireV2Payload(ydoc);
-  }
-  return { spec: readFlatDiagramSpecFromYMaps(ydoc), ghostUnderlay: null, positionGhosts: [] };
+  return diagramWireV2Payload(ydoc, viewId);
 }
 
-export function diagramSpecFromYDoc(ydoc: YDoc): DiagramSpec {
-  if (isWireV2(ydoc)) {
-    return diagramWireV2Payload(ydoc).spec;
-  }
-  return readFlatDiagramSpecFromYMaps(ydoc);
+export function renderViewFromYDoc(ydoc: YDoc, viewId?: string): RenderView {
+  return diagramWireV2Payload(ydoc, viewId).spec;
 }
 
-/** Replace all shared content with a validated spec (clear + rewrite as v2 wire). */
-export function replaceDiagramInYDoc(ydoc: YDoc, spec: DiagramSpec): void {
+/** Replace all shared content with a validated render model (clear + rewrite). */
+export function replaceDiagramInYDoc(ydoc: YDoc, spec: RenderView): void {
   const validated = revalidateSpec(spec);
-  const project = diagramSpecToArchProject(validated, projectNameFromMeta(ydoc));
+  const viewNodes: ViewNode[] = validated.nodes.map((n) => {
+    const vn: ViewNode = { elementId: n.id, x: n.x, y: n.y };
+    if (n.kind !== undefined) vn.kind = n.kind;
+    if (n.bodyFill !== undefined) vn.fill = n.bodyFill;
+    if (n.strokeColor !== undefined) vn.stroke = n.strokeColor;
+    if (n.decorativeIcon !== undefined) vn.icon = n.decorativeIcon;
+    if (n.width !== undefined) vn.width = n.width;
+    if (n.height !== undefined) vn.height = n.height;
+    if (n.fontSize !== undefined) vn.fontSize = n.fontSize;
+    return vn;
+  });
+  const viewEdges: ViewEdge[] = validated.edges.map((e) => {
+    const ve: ViewEdge = { relationId: e.id };
+    if (e.flow !== undefined) ve.flow = e.flow;
+    if (e.routing !== undefined) ve.routing = e.routing;
+    if (e.sourceHandle !== undefined) ve.sourceHandle = e.sourceHandle;
+    if (e.targetHandle !== undefined) ve.targetHandle = e.targetHandle;
+    if (e.routingMode !== undefined) ve.routingMode = e.routingMode;
+    if (e.waypoints !== undefined) ve.waypoints = e.waypoints;
+    if (e.routeAnchors !== undefined) ve.routeAnchors = e.routeAnchors;
+    return ve;
+  });
+  const project = parseArchProjectValue({
+    name: projectNameFromMeta(ydoc),
+    elements: validated.nodes.map(diagramNodeToElement),
+    relations: validated.edges.map(diagramEdgeToRelation),
+    views: [{ id: DEFAULT_VIEW_ID, name: 'Default', viewNodes, viewEdges }],
+  });
   ydoc.transact(() => {
-    metaMap(ydoc).set('version', 2);
-    metaMap(ydoc).set('activeViewId', DEFAULT_VIEW_ID);
+    setMeta(ydoc, 'activeViewId', DEFAULT_VIEW_ID);
     writeArchProjectToYDoc(ydoc, project);
   });
 }
 
-function writeNodeV2(ydoc: YDoc, node: DiagramNode): void {
+function writeNodeV2(ydoc: YDoc, node: RenderNode, viewId?: string): void {
   const elRoot = elementsMap(ydoc);
   let inner = elRoot.get(node.id);
   if (!isYMapLike(inner)) {
@@ -995,11 +961,11 @@ function writeNodeV2(ydoc: YDoc, node: DiagramNode): void {
   }
   writeElementFields(inner, diagramNodeToElement(node));
 
-  const vnRoot = viewNodesMapFor(ydoc, activeViewId(ydoc));
-  let vnInner = vnRoot.get(node.id);
+  const vm = viewMapFor(ydoc, viewId ?? activeViewId(ydoc));
+  let vnInner = viewNodeInnerByDiagramOrElementId(vm, node.id);
   if (!isYMapLike(vnInner)) {
-    vnInner = createSiblingMap<unknown>(vnRoot);
-    vnRoot.set(node.id, vnInner);
+    vnInner = vm.newMap<unknown>();
+    vm.set(viewNodeKey(node.id), vnInner);
   }
   vnInner.set('elementId', node.id);
   vnInner.set('x', node.x);
@@ -1019,7 +985,7 @@ function writeNodeV2(ydoc: YDoc, node: DiagramNode): void {
   vnInner.delete('localId');
 }
 
-function writeEdgeV2(ydoc: YDoc, edge: DiagramEdge): void {
+function writeEdgeV2(ydoc: YDoc, edge: RenderEdge, viewId?: string): void {
   const relRoot = relationsMap(ydoc);
   let inner = relRoot.get(edge.id);
   if (!isYMapLike(inner)) {
@@ -1028,11 +994,11 @@ function writeEdgeV2(ydoc: YDoc, edge: DiagramEdge): void {
   }
   writeRelationFields(inner, diagramEdgeToRelation(edge));
 
-  const veRoot = viewEdgesMapFor(ydoc, activeViewId(ydoc));
-  let veInner = veRoot.get(edge.id);
+  const vmE = viewMapFor(ydoc, viewId ?? activeViewId(ydoc));
+  let veInner = viewEdgeInnerById(vmE, edge.id);
   if (!isYMapLike(veInner)) {
-    veInner = createSiblingMap<unknown>(veRoot);
-    veRoot.set(edge.id, veInner);
+    veInner = vmE.newMap<unknown>();
+    vmE.set(viewEdgeKey(edge.id), veInner);
   }
   veInner.set('relationId', edge.id);
   if (edge.flow !== undefined) veInner.set('flow', edge.flow);
@@ -1050,18 +1016,18 @@ function writeEdgeV2(ydoc: YDoc, edge: DiagramEdge): void {
   if (edge.routeAnchors !== undefined) {
     veInner.set('routeAnchorsJson', JSON.stringify(edge.routeAnchors));
   } else veInner.delete('routeAnchorsJson');
-  // Do not clear source/target/label/localId: diagramSpecFromYDoc flattens
-  // view-edge overrides into DiagramEdge; deleting here would wipe per-view data.
+  // Do not clear source/target/label/localId: renderViewFromYDoc flattens
+  // view-edge overrides into RenderEdge; deleting here would wipe per-view data.
 }
 
 /**
  * Write semantic element fields (`name`, `type`, `description`, `tags`,
  * `properties`) for `element.id`. Creates the element if missing. Used by
  * the edit popup so view-side data (positions, drag updates from peers) is
- * never clobbered. Always lands on wire v2.
+ * never clobbered. Always lands on shared wire.
  */
 export function yWriteElement(ydoc: YDoc, element: ArchElement): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   ydoc.transact(() => {
     const root = elementsMap(ydoc);
     let inner = root.get(element.id);
@@ -1079,14 +1045,14 @@ export function yWriteElement(ydoc: YDoc, element: ArchElement): void {
  * Creates the view-node entry if missing.
  */
 export function yWriteViewNode(ydoc: YDoc, viewNode: ViewNode, viewId?: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const targetView = viewId ?? activeViewId(ydoc);
   ydoc.transact(() => {
-    const vnRoot = viewNodesMapFor(ydoc, targetView);
-    let inner = vnRoot.get(viewNode.elementId);
+    const vm = viewMapFor(ydoc, targetView);
+    let inner = viewNodeInnerByDiagramOrElementId(vm, viewNode.elementId);
     if (!isYMapLike(inner)) {
-      inner = createSiblingMap<unknown>(vnRoot);
-      vnRoot.set(viewNode.elementId, inner);
+      inner = vm.newMap<unknown>();
+      vm.set(viewNodeKey(viewNode.elementId), inner);
     }
     writeViewNodeFields(inner, viewNode);
   });
@@ -1101,9 +1067,9 @@ export function yPatchViewNodeDimensions(
   height: number,
   origin?: { x: number; y: number },
 ): void {
-  upgradeWireToV2(ydoc);
-  const vnRoot = viewNodesMapFor(ydoc, viewId);
-  const inner = viewNodeInnerByDiagramOrElementId(vnRoot, elementId);
+  ensureDefaultViewSkeleton(ydoc);
+  const vm = viewMapFor(ydoc, viewId);
+  const inner = viewNodeInnerByDiagramOrElementId(vm, elementId);
   if (!isYMapLike(inner)) return;
   ydoc.transact(() => {
     if (origin) {
@@ -1123,22 +1089,24 @@ export function yPatchViewNodeDimensions(
  * from this view only" path used by canvas Delete and the edit popup.
  */
 export function yDeleteViewNode(ydoc: YDoc, elementId: string, viewId?: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const targetView = viewId ?? activeViewId(ydoc);
   ydoc.transact(() => {
-    const vnRoot = viewNodesMapFor(ydoc, targetView);
-    vnRoot.delete(elementId);
-    const veRoot = viewEdgesMapFor(ydoc, targetView);
+    const vm = viewMapFor(ydoc, targetView);
+    vm.delete(viewNodeKey(elementId));
+    const vmE = viewMapFor(ydoc, targetView);
     const relRoot = relationsMap(ydoc);
     const toDrop: string[] = [];
-    veRoot.forEach((_inner, relationId) => {
+    vmE.forEach((val, key) => {
+      if (!isViewEdgeKey(key)) return;
+      const relationId = key.slice(VIEW_EDGE_PREFIX.length);
       const rel = relRoot.get(relationId);
       if (!isYMapLike(rel)) return;
       const s = rel.get('source');
       const t = rel.get('target');
       if (s === elementId || t === elementId) toDrop.push(relationId);
     });
-    for (const rid of toDrop) veRoot.delete(rid);
+    for (const rid of toDrop) vmE.delete(viewEdgeKey(rid));
   });
 }
 
@@ -1147,22 +1115,20 @@ export function yDeleteViewNode(ydoc: YDoc, elementId: string, viewId?: string):
  * underlying `ArchRelation` and other views' view-edges are left intact.
  */
 export function yDeleteViewEdge(ydoc: YDoc, relationId: string, viewId?: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const targetView = viewId ?? activeViewId(ydoc);
   ydoc.transact(() => {
-    viewEdgesMapFor(ydoc, targetView).delete(relationId);
+    viewMapFor(ydoc, targetView).delete(viewEdgeKey(relationId));
   });
 }
 
 /** Drop viewEdge rows for `relationId` from every view (used when a slice-only relation is removed). */
 export function yDeleteViewEdgesAcrossViews(ydoc: YDoc, relationId: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   ydoc.transact(() => {
-    viewsRoot(ydoc).forEach((vm) => {
-      if (!isYMapLike(vm)) return;
-      const veRoot = vm.get(VIEW_KEY_EDGES);
-      if (isYMapLike(veRoot)) veRoot.delete(relationId);
-    });
+    for (const vid of listViewIds(viewsRoot(ydoc))) {
+      viewMapFor(ydoc, vid).delete(viewEdgeKey(relationId));
+    }
   });
 }
 
@@ -1172,100 +1138,62 @@ export function yDeleteViewEdgesAcrossViews(ydoc: YDoc, relationId: string): voi
  * Used by the toolbar CLEAR button.
  */
 export function clearActiveView(ydoc: YDoc, viewId?: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const targetView = viewId ?? activeViewId(ydoc);
   ydoc.transact(() => {
-    const vnRoot = viewNodesMapFor(ydoc, targetView);
-    const veRoot = viewEdgesMapFor(ydoc, targetView);
+    const vm = viewMapFor(ydoc, targetView);
+    const vmE = viewMapFor(ydoc, targetView);
     const nodeKeys: string[] = [];
-    vnRoot.forEach((_v, k) => nodeKeys.push(k));
-    for (const k of nodeKeys) vnRoot.delete(k);
+    vm.forEach((_v, k) => { if (isViewNodeKey(k)) nodeKeys.push(k.slice(VIEW_NODE_PREFIX.length)); });
+    for (const k of nodeKeys) vm.delete(viewNodeKey(k));
     const edgeKeys: string[] = [];
-    veRoot.forEach((_v, k) => edgeKeys.push(k));
-    for (const k of edgeKeys) veRoot.delete(k);
+    vmE.forEach((_v, k) => { if (isViewEdgeKey(k)) edgeKeys.push(k.slice(VIEW_EDGE_PREFIX.length)); });
+    for (const k of edgeKeys) vmE.delete(viewEdgeKey(k));
   });
 }
 
-export function yWriteNode(ydoc: YDoc, node: DiagramNode): void {
+export function yWriteNode(ydoc: YDoc, node: RenderNode, viewId?: string): void {
   ydoc.transact(() => {
-    if (isWireV2(ydoc)) {
-      writeNodeV2(ydoc, node);
-      return;
-    }
-    const root = nodesMap(ydoc);
-    let inner = root.get(node.id);
-    if (!isYMapLike(inner)) {
-      inner = createSiblingMap<unknown>(root);
-      root.set(node.id, inner);
-    }
-    writeNodeFields(inner, node);
+    writeNodeV2(ydoc, node, viewId);
   });
 }
 
 export function yDeleteNode(ydoc: YDoc, nodeId: string): void {
   ydoc.transact(() => {
-    if (isWireV2(ydoc)) {
-      elementsMap(ydoc).delete(nodeId);
-      viewsRoot(ydoc).forEach((vm) => {
-        if (!isYMapLike(vm)) return;
-        const vnRoot = vm.get(VIEW_KEY_NODES);
-        if (isYMapLike(vnRoot)) vnRoot.delete(nodeId);
-      });
-      const relIds: string[] = [];
-      relationsMap(ydoc).forEach((inner, rid) => {
-        if (!isYMapLike(inner)) return;
-        const s = inner.get('source');
-        const t = inner.get('target');
-        if (s === nodeId || t === nodeId) relIds.push(rid);
-      });
-      for (const rid of relIds) {
-        relationsMap(ydoc).delete(rid);
-        viewsRoot(ydoc).forEach((vm) => {
-          if (!isYMapLike(vm)) return;
-          const veRoot = vm.get(VIEW_KEY_EDGES);
-          if (isYMapLike(veRoot)) veRoot.delete(rid);
-        });
-      }
-      return;
+    elementsMap(ydoc).delete(nodeId);
+    for (const vid of listViewIds(viewsRoot(ydoc))) {
+      viewMapFor(ydoc, vid).delete(viewNodeKey(nodeId));
     }
-    const roots = nodesMap(ydoc);
-    const eroot = edgesMap(ydoc);
-    roots.delete(nodeId);
-    const toDel: string[] = [];
-    eroot.forEach((inner, eid) => {
+    const relIds: string[] = [];
+    relationsMap(ydoc).forEach((inner, rid) => {
       if (!isYMapLike(inner)) return;
       const s = inner.get('source');
       const t = inner.get('target');
-      if (s === nodeId || t === nodeId) toDel.push(eid);
+      if (s === nodeId || t === nodeId) relIds.push(rid);
     });
-    for (const id of toDel) eroot.delete(id);
+    for (const rid of relIds) {
+      relationsMap(ydoc).delete(rid);
+      for (const vid of listViewIds(viewsRoot(ydoc))) {
+        viewMapFor(ydoc, vid).delete(viewEdgeKey(rid));
+      }
+    }
   });
 }
 
-export function yWriteEdge(ydoc: YDoc, edge: DiagramEdge): void {
+export function yWriteEdge(ydoc: YDoc, edge: RenderEdge, viewId?: string): void {
   ydoc.transact(() => {
-    if (isWireV2(ydoc)) {
-      writeEdgeV2(ydoc, edge);
-      return;
-    }
-    const root = edgesMap(ydoc);
-    let inner = root.get(edge.id);
-    if (!isYMapLike(inner)) {
-      inner = createSiblingMap<unknown>(root);
-      root.set(edge.id, inner);
-    }
-    writeEdgeFields(inner, edge);
+    writeEdgeV2(ydoc, edge, viewId);
   });
 }
 
 export type ViewEdgeRoutePatch = {
   sourceHandle?: string | null;
   targetHandle?: string | null;
-  routing?: DiagramEdge['routing'] | null;
-  routingMode?: DiagramEdge['routingMode'] | null;
-  waypoints?: DiagramEdge['waypoints'] | null;
-  routeAnchors?: DiagramEdge['routeAnchors'] | null;
-  flow?: DiagramEdge['flow'] | null;
+  routing?: RenderEdge['routing'] | null;
+  routingMode?: RenderEdge['routingMode'] | null;
+  waypoints?: RenderEdge['waypoints'] | null;
+  routeAnchors?: RenderEdge['routeAnchors'] | null;
+  flow?: RenderEdge['flow'] | null;
 };
 
 /** Patch view-edge layout fields (handles, manual route) on the active view. */
@@ -1275,14 +1203,14 @@ export function yPatchViewEdgeRoute(
   patch: ViewEdgeRoutePatch,
   viewId?: string,
 ): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const targetView = viewId ?? activeViewId(ydoc);
   ydoc.transact(() => {
-    const veRoot = viewEdgesMapFor(ydoc, targetView);
-    let inner = veRoot.get(relationId);
+    const vmE = viewMapFor(ydoc, targetView);
+    let inner = viewEdgeInnerById(vmE, relationId);
     if (!isYMapLike(inner)) {
-      inner = createSiblingMap<unknown>(veRoot);
-      veRoot.set(relationId, inner);
+      inner = vmE.newMap<unknown>();
+      vmE.set(viewEdgeKey(relationId), inner);
       inner.set('relationId', relationId);
     }
     if (patch.sourceHandle === null) inner.delete('sourceHandle');
@@ -1309,16 +1237,10 @@ export function yPatchViewEdgeRoute(
 
 export function yDeleteEdge(ydoc: YDoc, edgeId: string): void {
   ydoc.transact(() => {
-    if (isWireV2(ydoc)) {
-      relationsMap(ydoc).delete(edgeId);
-      viewsRoot(ydoc).forEach((vm) => {
-        if (!isYMapLike(vm)) return;
-        const veRoot = vm.get(VIEW_KEY_EDGES);
-        if (isYMapLike(veRoot)) veRoot.delete(edgeId);
-      });
-      return;
+    relationsMap(ydoc).delete(edgeId);
+    for (const vid of listViewIds(viewsRoot(ydoc))) {
+      viewMapFor(ydoc, vid).delete(viewEdgeKey(edgeId));
     }
-    edgesMap(ydoc).delete(edgeId);
   });
 }
 
@@ -1330,7 +1252,7 @@ export type RelationPatch = {
 
 /** Patch semantic fields of a baseline relation in the Y.Doc relations map. */
 export function yPatchRelation(ydoc: YDoc, relationId: string, patch: RelationPatch): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   ydoc.transact(() => {
     const root = relationsMap(ydoc);
     const inner = root.get(relationId);
@@ -1372,7 +1294,7 @@ export function patchRelationAddInTimeLayer(
   relationId: string,
   patch: RelationPatch,
 ): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
   if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
@@ -1446,7 +1368,7 @@ function translateFrameSubtreeInList(
   compositeId: string,
   dx: number,
   dy: number,
-  vnRoot: YMap<YMap<unknown>> | null,
+  vm: ViewMap | null,
 ): ViewCompositeSymbol[] {
   const byId = new Map(list.map((c) => [c.id, c]));
   const root = byId.get(compositeId);
@@ -1456,9 +1378,9 @@ function translateFrameSubtreeInList(
     const c = byId.get(id);
     if (!c) return;
     byId.set(id, { ...c, x: c.x + dx, y: c.y + dy });
-    if (vnRoot) {
+    if (vm) {
       for (const mid of c.memberElementIds) {
-        const inner = viewNodeInnerByDiagramOrElementId(vnRoot, mid);
+        const inner = viewNodeInnerByDiagramOrElementId(vm, mid);
         if (isYMapLike(inner)) {
           inner.set('x', Number(inner.get('x')) + dx);
           inner.set('y', Number(inner.get('y')) + dy);
@@ -1477,9 +1399,7 @@ function applySyntheticCompositeMove(
   x: number,
   y: number,
 ): void {
-  const root = viewsRoot(ydoc);
-  const vm = root.get(parsed.viewId);
-  if (!isYMapLike(vm)) return;
+  const vm = viewMapFor(ydoc, parsed.viewId);
   const list = readCompositesFromView(vm);
   const idx = list.findIndex((c) => c.id === parsed.compositeId);
   if (idx < 0) return;
@@ -1491,13 +1411,12 @@ function applySyntheticCompositeMove(
   if (dx === 0 && dy === 0) return;
   let next = [...list];
   if (parsed.mode === 'frame') {
-    const vnRoot = vm.get(VIEW_KEY_NODES);
     next = translateFrameSubtreeInList(
       next,
       parsed.compositeId,
       dx,
       dy,
-      isYMapLike(vnRoot) ? (vnRoot as YMap<YMap<unknown>>) : null,
+      vm,
     );
   } else {
     next[idx] = { ...prev, x, y };
@@ -1519,10 +1438,9 @@ export function applyFrameCompositeMoveInTimeLayer(
   y: number,
 ): void {
   if (parsed.mode !== 'frame' || parsed.viewId !== viewId) return;
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const project = archProjectFromYDoc(ydoc);
-  const vm = viewsRoot(ydoc).get(viewId);
-  if (!isYMapLike(vm)) return;
+  const vm = viewMapFor(ydoc, viewId);
   const list = readCompositesFromView(vm);
   const idx = list.findIndex((c) => c.id === parsed.compositeId);
   if (idx < 0) return;
@@ -1566,18 +1484,9 @@ export function applyFrameCompositeMoveInTimeLayer(
   }
 }
 
-export function yPatchNodePosition(ydoc: YDoc, nodeId: string, x: number, y: number): void {
-  if (isWireV2(ydoc)) {
-    const vnRoot = viewNodesMapFor(ydoc, activeViewId(ydoc));
-    const inner = viewNodeInnerByDiagramOrElementId(vnRoot, nodeId);
-    if (!isYMapLike(inner)) return;
-    ydoc.transact(() => {
-      inner.set('x', x);
-      inner.set('y', y);
-    });
-    return;
-  }
-  const inner = nodesMap(ydoc).get(nodeId);
+export function yPatchNodePosition(ydoc: YDoc, nodeId: string, x: number, y: number, viewId?: string): void {
+  const vm = viewMapFor(ydoc, viewId ?? activeViewId(ydoc));
+  const inner = viewNodeInnerByDiagramOrElementId(vm, nodeId);
   if (!isYMapLike(inner)) return;
   ydoc.transact(() => {
     inner.set('x', x);
@@ -1588,32 +1497,22 @@ export function yPatchNodePosition(ydoc: YDoc, nodeId: string, x: number, y: num
 export function yBatchPatchNodePositions(
   ydoc: YDoc,
   moves: readonly { id: string; x: number; y: number }[],
+  viewId?: string,
 ): void {
   if (moves.length === 0) return;
   ydoc.transact(() => {
-    if (isWireV2(ydoc)) {
-      const viewId = activeViewId(ydoc);
-      const vnRoot = viewNodesMapFor(ydoc, viewId);
-      for (const { id, x, y } of moves) {
-        const inner = viewNodeInnerByDiagramOrElementId(vnRoot, id);
-        if (isYMapLike(inner)) {
-          inner.set('x', x);
-          inner.set('y', y);
-          continue;
-        }
-        const parsed = parseSyntheticCompositeDiagramId(id);
-        if (!parsed || parsed.viewId !== viewId) continue;
-        applySyntheticCompositeMove(ydoc, parsed, x, y);
-      }
-      return;
-    }
-    const root = nodesMap(ydoc);
+    const vid = viewId ?? activeViewId(ydoc);
+    const vm = viewMapFor(ydoc, vid);
     for (const { id, x, y } of moves) {
-      const inner = root.get(id);
+      const inner = viewNodeInnerByDiagramOrElementId(vm, id);
       if (isYMapLike(inner)) {
         inner.set('x', x);
         inner.set('y', y);
+        continue;
       }
+      const parsed = parseSyntheticCompositeDiagramId(id);
+      if (!parsed || parsed.viewId !== vid) continue;
+      applySyntheticCompositeMove(ydoc, parsed, x, y);
     }
   });
 }
@@ -1636,7 +1535,7 @@ export function createFrameCompositeFromSelection(
     frameRect?: { x: number; y: number; width: number; height: number };
   },
 ): string {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const uniq = [...new Set(memberElementIds)].filter((id) => id.length > 0);
   const compUniq = [...new Set(opts?.memberCompositeIds ?? [])].filter((id) => id.length > 0);
   if (uniq.length === 0 && compUniq.length === 0) {
@@ -1706,8 +1605,8 @@ export function createFrameCompositeFromSelection(
     fill: 'rgba(30,41,59,0.45)',
     ...(opts?.timeLayerScopeId ? { timeLayerScopeId: opts.timeLayerScopeId } : {}),
   };
-  const vm = viewsRoot(ydoc).get(viewId);
-  if (!isYMapLike(vm)) throw new Error(`View map missing: ${viewId}`);
+  if (!hasView(ydoc, viewId)) throw new Error(`View map missing: ${viewId}`);
+  const vm = viewMapFor(ydoc, viewId);
   let list = readCompositesFromView(vm);
   if (compUniq.length > 0) {
     list = list.map((c) => ({
@@ -1723,9 +1622,9 @@ export function createFrameCompositeFromSelection(
 
 /** Collapse a frame grouping to a bundled domain aggregate (removes member view placements). */
 export function promoteFrameCompositeToDomainBundle(ydoc: YDoc, viewId: string, compositeId: string): void {
-  upgradeWireToV2(ydoc);
-  const vm = viewsRoot(ydoc).get(viewId);
-  if (!isYMapLike(vm)) throw new Error(`View not found: ${viewId}`);
+  ensureDefaultViewSkeleton(ydoc);
+  if (!hasView(ydoc, viewId)) throw new Error(`View not found: ${viewId}`);
+  const vm = viewMapFor(ydoc, viewId);
   const list = readCompositesFromView(vm);
   const idx = list.findIndex((c) => c.id === compositeId);
   if (idx < 0) throw new Error(`Composite not found: ${compositeId}`);
@@ -1733,12 +1632,9 @@ export function promoteFrameCompositeToDomainBundle(ydoc: YDoc, viewId: string, 
   if ((cs.layoutMode ?? 'bundle') !== 'frame') {
     throw new Error('Only frame groupings can be collapsed into a domain bundle');
   }
-  const vnRoot = vm.get(VIEW_KEY_NODES);
   ydoc.transact(() => {
-    if (isYMapLike(vnRoot)) {
-      for (const mid of cs.memberElementIds) {
-        vnRoot.delete(mid);
-      }
+    for (const mid of cs.memberElementIds) {
+      vm.delete(viewNodeKey(mid));
     }
     const next = [...list];
     next[idx] = { ...cs, layoutMode: 'bundle' };
@@ -1769,9 +1665,9 @@ export function patchViewCompositeSymbol(
     >
   >,
 ): void {
-  upgradeWireToV2(ydoc);
-  const vm = viewsRoot(ydoc).get(viewId);
-  if (!isYMapLike(vm)) throw new Error(`View not found: ${viewId}`);
+  ensureDefaultViewSkeleton(ydoc);
+  if (!hasView(ydoc, viewId)) throw new Error(`View not found: ${viewId}`);
+  const vm = viewMapFor(ydoc, viewId);
   const list = readCompositesFromView(vm);
   const idx = list.findIndex((c) => c.id === compositeId);
   if (idx < 0) throw new Error(`Composite not found: ${compositeId}`);
@@ -1791,9 +1687,9 @@ export function setCompositeCollapsed(
 }
 
 export function deleteViewCompositeSymbol(ydoc: YDoc, viewId: string, compositeId: string): void {
-  upgradeWireToV2(ydoc);
-  const vm = viewsRoot(ydoc).get(viewId);
-  if (!isYMapLike(vm)) throw new Error(`View not found: ${viewId}`);
+  ensureDefaultViewSkeleton(ydoc);
+  if (!hasView(ydoc, viewId)) throw new Error(`View not found: ${viewId}`);
+  const vm = viewMapFor(ydoc, viewId);
   const prev = readCompositesFromView(vm);
   if (!prev.some((c) => c.id === compositeId)) throw new Error(`Composite not found: ${compositeId}`);
   const list = prev
@@ -1817,11 +1713,10 @@ function centerInsideFrame(cx: number, cy: number, cs: ViewCompositeSymbol): boo
 export function syncFrameCompositeMembershipFromRenderedSpec(
   ydoc: YDoc,
   viewId: string,
-  spec: DiagramSpec,
+  spec: RenderView,
 ): void {
-  upgradeWireToV2(ydoc);
-  const vm = viewsRoot(ydoc).get(viewId);
-  if (!isYMapLike(vm)) return;
+  ensureDefaultViewSkeleton(ydoc);
+  const vm = viewMapFor(ydoc, viewId);
   let listMut = readCompositesFromView(vm);
   if (!listMut.some((c) => (c.layoutMode ?? 'bundle') === 'frame')) return;
 
@@ -1924,9 +1819,9 @@ export function syncFrameCompositeMembershipFromRenderedSpec(
 
 /** Remove an element id from every frame composite in the view (does not move the node). */
 export function removeElementFromAllFrameComposites(ydoc: YDoc, viewId: string, elementId: string): void {
-  upgradeWireToV2(ydoc);
-  const vm = viewsRoot(ydoc).get(viewId);
-  if (!isYMapLike(vm)) throw new Error(`View not found: ${viewId}`);
+  ensureDefaultViewSkeleton(ydoc);
+  if (!hasView(ydoc, viewId)) throw new Error(`View not found: ${viewId}`);
+  const vm = viewMapFor(ydoc, viewId);
   const prev = readCompositesFromView(vm);
   const had = prev.some(
     (c) => (c.layoutMode ?? 'bundle') === 'frame' && c.memberElementIds.includes(elementId),
@@ -1943,21 +1838,22 @@ export function removeElementFromAllFrameComposites(ydoc: YDoc, viewId: string, 
   archProjectFromYDoc(ydoc);
 }
 
-export function yUpdateNodeFromDiagram(ydoc: YDoc, node: DiagramNode): void {
+export function yUpdateNodeFromDiagram(ydoc: YDoc, node: RenderNode): void {
   yWriteNode(ydoc, node);
 }
 
 export function subscribeDiagram(
   ydoc: YDoc,
   fn: (payload: {
-    spec: DiagramSpec;
-    ghostUnderlay: DiagramSpec | null;
-    positionGhosts: DiagramNode[];
+    spec: RenderView;
+    ghostUnderlay: RenderView | null;
+    positionGhosts: RenderNode[];
   }) => void,
+  getViewId?: () => string,
 ): () => void {
   const run = (): void => {
     try {
-      fn(diagramRenderPayloadFromYDoc(ydoc));
+      fn(diagramRenderPayloadFromYDoc(ydoc, getViewId?.()));
     } catch {
       /* transient invalid state during multi-step remote transactions */
     }
@@ -1969,35 +1865,6 @@ export function subscribeDiagram(
   };
 }
 
-/**
- * Force the wire shape to v2. Migrates any legacy flat v1 content; for empty
- * docs writes an empty ArchProject with a single `default` view. Idempotent.
- *
- * Called from every v2-only mutator (view CRUD, project rename, project
- * replace) so the UI never has to track wire version itself. Use
- * `ensureDocShape` when opening documents to normalize legacy flat Y.Map
- * layouts and enforce wire v2 meta.
- */
-function upgradeWireToV2(ydoc: YDoc): void {
-  ydoc.transact(() => {
-    const m = metaMap(ydoc);
-    if (m.get('version') !== 2) {
-      const projectName = projectNameFromMeta(ydoc);
-      const spec: DiagramSpec = hasLegacyFlatContent(ydoc)
-        ? readFlatDiagramSpecFromYMaps(ydoc)
-        : { nodes: [], edges: [] };
-      const project = diagramSpecToArchProject(spec, projectName);
-      writeArchProjectToYDoc(ydoc, project);
-      m.set('version', 2);
-      const active = m.get('activeViewId');
-      if (typeof active !== 'string' || active.length === 0) {
-        m.set('activeViewId', project.views[0]!.id);
-      }
-    }
-    ensureDefaultViewSkeleton(ydoc);
-  });
-}
-
 /** Read the active view id (defaults to `'default'` if unset). */
 export function getActiveViewId(ydoc: YDoc): string {
   return activeViewId(ydoc);
@@ -2005,24 +1872,22 @@ export function getActiveViewId(ydoc: YDoc): string {
 
 /** Promote the named view to active. Throws if the view does not exist. */
 export function setActiveViewId(ydoc: YDoc, viewId: string): void {
-  upgradeWireToV2(ydoc);
-  const root = viewsRoot(ydoc);
-  if (!isYMapLike(root.get(viewId))) {
-    const ids: string[] = [];
-    root.forEach((_v, id) => ids.push(id));
+  ensureDefaultViewSkeleton(ydoc);
+  const ids = listViewIds(viewsRoot(ydoc));
+  if (!ids.includes(viewId)) {
     throw new Error(`View not found: ${viewId}. Available views: ${ids.join(', ')}`);
   }
-  metaMap(ydoc).set('activeViewId', viewId);
+  setMeta(ydoc, 'activeViewId', viewId);
 }
 
 /** Return the list of `{id,name}` views in insertion order. */
 export function listViews(ydoc: YDoc): { id: string; name: string }[] {
   const out: { id: string; name: string }[] = [];
-  viewsRoot(ydoc).forEach((vm, id) => {
-    if (!isYMapLike(vm)) return;
+  for (const id of listViewIds(viewsRoot(ydoc))) {
+    const vm = viewMapFor(ydoc, id);
     const name = String(vm.get(VIEW_KEY_NAME) ?? id);
     out.push({ id, name });
-  });
+  }
   if (out.length === 0) {
     out.push({ id: DEFAULT_VIEW_ID, name: 'Default View' });
   }
@@ -2049,27 +1914,19 @@ function slugifyViewId(name: string, existing: ReadonlySet<string>): string {
 export function createView(ydoc: YDoc, name: string): string {
   const trimmed = (name ?? '').trim();
   if (trimmed.length === 0) throw new Error('View name cannot be empty');
-  upgradeWireToV2(ydoc);
-  const root = viewsRoot(ydoc);
-  const existing = new Set<string>();
-  root.forEach((_v, id) => existing.add(id));
+  ensureDefaultViewSkeleton(ydoc);
+  const existing = new Set(listViewIds(viewsRoot(ydoc)));
   const id = slugifyViewId(trimmed, existing);
   ydoc.transact(() => {
-    const vm = createSiblingMap<unknown>(root);
-    root.set(id, vm);
-    vm.set(VIEW_KEY_NAME, trimmed);
-    const vn = createSiblingMap<unknown>(vm);
-    vm.set(VIEW_KEY_NODES, vn);
-    const ve = createSiblingMap<unknown>(vm);
-    vm.set(VIEW_KEY_EDGES, ve);
+    viewMapFor(ydoc, id).set(VIEW_KEY_NAME, trimmed);
   });
   return id;
 }
 
 /** Edge path style for one view (presentation; not time-layered). */
 export function getViewEdgeRouting(ydoc: YDoc, viewId: string): 'curved' | 'orthogonal' {
-  const vm = viewsRoot(ydoc).get(viewId);
-  if (!isYMapLike(vm)) return 'curved';
+  const vm = viewMapFor(ydoc, viewId);
+  if (!vm.has(VIEW_KEY_NAME)) return 'curved';
   const v = vm.get(VIEW_KEY_EDGE_ROUTING);
   return v === 'orthogonal' ? 'orthogonal' : 'curved';
 }
@@ -2080,9 +1937,9 @@ export function setViewEdgeRouting(
   viewId: string,
   routing: 'curved' | 'orthogonal',
 ): void {
-  upgradeWireToV2(ydoc);
-  const vm = viewsRoot(ydoc).get(viewId);
-  if (!isYMapLike(vm)) throw new Error(`View not found: ${viewId}`);
+  ensureDefaultViewSkeleton(ydoc);
+  if (!hasView(ydoc, viewId)) throw new Error(`View not found: ${viewId}`);
+  const vm = viewMapFor(ydoc, viewId);
   ydoc.transact(() => {
     if (routing === 'curved') vm.delete(VIEW_KEY_EDGE_ROUTING);
     else vm.set(VIEW_KEY_EDGE_ROUTING, routing);
@@ -2093,9 +1950,9 @@ export function setViewEdgeRouting(
 export function renameView(ydoc: YDoc, viewId: string, name: string): void {
   const trimmed = (name ?? '').trim();
   if (trimmed.length === 0) throw new Error('View name cannot be empty');
-  upgradeWireToV2(ydoc);
-  const vm = viewsRoot(ydoc).get(viewId);
-  if (!isYMapLike(vm)) throw new Error(`View not found: ${viewId}`);
+  ensureDefaultViewSkeleton(ydoc);
+  if (!hasView(ydoc, viewId)) throw new Error(`View not found: ${viewId}`);
+  const vm = viewMapFor(ydoc, viewId);
   vm.set(VIEW_KEY_NAME, trimmed);
 }
 
@@ -2104,20 +1961,21 @@ export function renameView(ydoc: YDoc, viewId: string, name: string): void {
  * view was active, the active view rebases to the first remaining view.
  */
 export function deleteView(ydoc: YDoc, viewId: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const root = viewsRoot(ydoc);
-  if (!isYMapLike(root.get(viewId))) throw new Error(`View not found: ${viewId}`);
-  if (root.size <= 1) throw new Error('Cannot delete the last remaining view');
+  const ids = listViewIds(root);
+  if (!ids.includes(viewId)) throw new Error(`View not found: ${viewId}`);
+  if (ids.length <= 1) throw new Error('Cannot delete the last remaining view');
   ydoc.transact(() => {
-    root.delete(viewId);
+    viewMapFor(ydoc, viewId).deleteAll();
     if (activeViewId(ydoc) === viewId) {
       const first = listViews(ydoc)[0];
-      if (first) metaMap(ydoc).set('activeViewId', first.id);
+      if (first) setMeta(ydoc, 'activeViewId', first.id);
     }
   });
 }
 
-/** Read the project name from `meta.name` (defaults to the legacy fallback). */
+/** Read the project name from `meta.name` (defaults to the fallback). */
 export function getProjectName(ydoc: YDoc): string {
   return projectNameFromMeta(ydoc);
 }
@@ -2126,22 +1984,21 @@ export function getProjectName(ydoc: YDoc): string {
 export function setProjectName(ydoc: YDoc, name: string): void {
   const trimmed = (name ?? '').trim();
   if (trimmed.length === 0) throw new Error('Project name cannot be empty');
-  metaMap(ydoc).set('name', trimmed);
+  setMeta(ydoc, 'name', trimmed);
 }
 
 /**
  * Replace the entire ArchProject (all elements/relations/views). Used when
- * importing a `.archjson`. Always lands on wire v2 with the project's first
+ * importing a `.archjson`. Always lands on shared wire with the project's first
  * view set as active.
  */
 export function replaceProjectInYDoc(ydoc: YDoc, project: ArchProject): void {
   const validated = parseArchProjectValue(project);
   ydoc.transact(() => {
-    metaMap(ydoc).set('version', 2);
     const firstView = validated.views[0]!;
-    metaMap(ydoc).set('activeViewId', firstView.id);
-    metaMap(ydoc).set('activeTimeLayerId', 'base');
-    metaMap(ydoc).delete('compareMode');
+    setMeta(ydoc, 'activeViewId', firstView.id);
+    setMeta(ydoc, 'activeTimeLayerId', 'base');
+    deleteMeta(ydoc, 'compareMode');
     writeArchProjectToYDoc(ydoc, validated);
   });
 }
@@ -2195,8 +2052,8 @@ export function getActiveTimeLayerId(ydoc: YDoc): string {
 }
 
 export function setActiveTimeLayerId(ydoc: YDoc, id: 'base' | string): void {
-  upgradeWireToV2(ydoc);
-  metaMap(ydoc).set('activeTimeLayerId', id);
+  ensureDefaultViewSkeleton(ydoc);
+  setMeta(ydoc, 'activeTimeLayerId', id);
 }
 
 export function getCompareMode(ydoc: YDoc): 'none' | 'base' | 'previous' {
@@ -2206,10 +2063,10 @@ export function getCompareMode(ydoc: YDoc): 'none' | 'base' | 'previous' {
 }
 
 export function setCompareMode(ydoc: YDoc, mode: 'none' | 'base' | 'previous'): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const m = metaMap(ydoc);
-  if (mode === 'none') m.delete('compareMode');
-  else m.set('compareMode', mode);
+  if (mode === 'none') deleteMeta(ydoc, 'compareMode');
+  else setMeta(ydoc, 'compareMode', mode);
 }
 
 export type TimeLayerListEntry = {
@@ -2257,7 +2114,7 @@ export function subscribeTimeLayers(ydoc: YDoc, fn: (state: TimeLayersUiState) =
 
 /** Append a new ordered time slice with empty deltas. */
 export function createTimeLayerInYDoc(ydoc: YDoc, id: string, label: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const nextId = id.trim();
   if (nextId.length === 0) throw new Error('Time layer id cannot be empty');
   if (nextId === 'base') throw new Error('"base" is reserved for the canonical graph');
@@ -2276,13 +2133,13 @@ export function createTimeLayerInYDoc(ydoc: YDoc, id: string, label: string): vo
   });
   ydoc.transact(() => {
     writeTimeLayersToYDoc(ydoc, layers);
-    metaMap(ydoc).set('activeTimeLayerId', nextId);
+    setMeta(ydoc, 'activeTimeLayerId', nextId);
   });
 }
 
 /** Remove this slice’s patches / deprecations for a baseline element (undo edits; element stays on canvas as inherited). */
 export function revertBaselineElementOverridesInTimeLayer(ydoc: YDoc, layerId: string, elementId: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
   if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
@@ -2308,7 +2165,7 @@ export function revertBaselineElementOverridesInTimeLayer(ydoc: YDoc, layerId: s
 }
 
 export function setTimeLayerVisibleInYDoc(ydoc: YDoc, layerId: string, visible: boolean): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = readTimeLayersFromYDoc(ydoc);
   if (!layers) return;
   const next = layers.map((l) => {
@@ -2329,7 +2186,7 @@ export function upsertElementPatchInTimeLayer(
   elementId: string,
   patch: Partial<ArchElement>,
 ): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
   if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
@@ -2358,10 +2215,26 @@ export function upsertViewNodePatchInTimeLayer(
   elementId: string,
   patch: Partial<ViewNode>,
 ): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
-  if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
+  if (idx < 0) {
+    if (layerId === 'base') {
+      // A7: with no time layers, 'base' is the implicit baseline — apply the
+      // patch straight onto the baseline view node instead of throwing.
+      const vm = viewMapFor(ydoc, viewId);
+      const inner = viewNodeInnerByDiagramOrElementId(vm, elementId);
+      if (!isYMapLike(inner)) return;
+      ydoc.transact(() => {
+        for (const [k, v] of Object.entries(patch)) {
+          if (v === undefined) inner.delete(k);
+          else inner.set(k, v);
+        }
+      });
+      return;
+    }
+    throw new Error(`Time layer not found: ${layerId}`);
+  }
   const layer = layers[idx]!;
   const vp = { ...(layer.viewPatches ?? {}) };
   const curPatch = vp[viewId] ?? { viewNodePatches: [] };
@@ -2385,7 +2258,7 @@ export function appendElementAddInTimeLayer(
   viewId: string,
   viewNodePatch: Partial<ViewNode> & { x: number; y: number },
 ): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
   if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
@@ -2400,7 +2273,7 @@ export function appendElementAddInTimeLayer(
 }
 
 export function appendElementDeprecateInTimeLayer(ydoc: YDoc, layerId: string, elementId: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
   if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
@@ -2412,7 +2285,7 @@ export function appendElementDeprecateInTimeLayer(ydoc: YDoc, layerId: string, e
 
 /** Remove an element that was introduced only via `{ op: 'add' }` in this slice. */
 export function removeSliceOnlyElementFromTimeLayer(ydoc: YDoc, layerId: string, elementId: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
   if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
@@ -2436,7 +2309,7 @@ export function removeSliceOnlyElementFromTimeLayer(ydoc: YDoc, layerId: string,
 }
 
 export function appendRelationAddInTimeLayer(ydoc: YDoc, layerId: string, relation: ArchRelation): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
   if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
@@ -2447,7 +2320,7 @@ export function appendRelationAddInTimeLayer(ydoc: YDoc, layerId: string, relati
 }
 
 export function appendRelationDeprecateInTimeLayer(ydoc: YDoc, layerId: string, relationId: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
   if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
@@ -2459,7 +2332,7 @@ export function appendRelationDeprecateInTimeLayer(ydoc: YDoc, layerId: string, 
 
 /** Remove a relation that was introduced only via `{ op: 'add' }` in this slice. */
 export function removeSliceOnlyRelationFromTimeLayer(ydoc: YDoc, layerId: string, relationId: string): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
   if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
@@ -2473,11 +2346,9 @@ export function removeSliceOnlyRelationFromTimeLayer(ydoc: YDoc, layerId: string
   ydoc.transact(() => {
     writeTimeLayersToYDoc(ydoc, layers);
     // Route/flow patches may have created a real viewEdge for this slice-only relation.
-    viewsRoot(ydoc).forEach((vm) => {
-      if (!isYMapLike(vm)) return;
-      const veRoot = vm.get(VIEW_KEY_EDGES);
-      if (isYMapLike(veRoot)) veRoot.delete(relationId);
-    });
+    for (const vid of listViewIds(viewsRoot(ydoc))) {
+      viewMapFor(ydoc, vid).delete(viewEdgeKey(relationId));
+    }
   });
 }
 
@@ -2493,7 +2364,7 @@ export function forkInheritedElementInTimeLayer(
   viewId: string,
   viewNodeSeed: Partial<ViewNode> & { x: number; y: number },
 ): void {
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const idx = layers.findIndex((l) => l.id === layerId);
   if (idx < 0) throw new Error(`Time layer not found: ${layerId}`);
@@ -2520,14 +2391,14 @@ export function forkInheritedElementInTimeLayer(
 
 export function deleteTimeLayerFromYDoc(ydoc: YDoc, layerId: string): void {
   if (layerId === 'base') throw new Error('Cannot delete the base layer');
-  upgradeWireToV2(ydoc);
+  ensureDefaultViewSkeleton(ydoc);
   const layers = cloneTimeLayers(readTimeLayersFromYDoc(ydoc) ?? []);
   const next = layers.filter((l) => l.id !== layerId);
   if (next.length === layers.length) throw new Error(`Time layer not found: ${layerId}`);
   ydoc.transact(() => {
     writeTimeLayersToYDoc(ydoc, next);
     if (getActiveTimeLayerId(ydoc) === layerId) {
-      metaMap(ydoc).set('activeTimeLayerId', 'base');
+      setMeta(ydoc, 'activeTimeLayerId', 'base');
     }
   });
 }

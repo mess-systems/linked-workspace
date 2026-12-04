@@ -2,6 +2,7 @@
   "name": "@linked-workspace/arch-collab",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "dependencies": {
     "@linked-workspace/arch-core": "workspace:*",
     "@linked-workspace/arch-render": "workspace:*"

@@ -2,6 +2,7 @@
 import { mountCollabFromDocument } from './collab-app.js';
 import { mountWorkspaceShell } from './shell.js';
 import { initThemeControls } from './theme.js';
+import { initI18n } from './i18n.js';
 
 const g = globalThis as unknown as {
   ArchDiagramWorkspace?: { mount: () => void };
@@ -13,6 +14,11 @@ function mount(): void {
     initThemeControls();
   } catch (err) {
     console.error('[arch] theme controls failed to mount:', err);
+  }
+  try {
+    void initI18n();
+  } catch (err) {
+    console.error('[arch] i18n failed to mount:', err);
   }
   // Mount independently so a failure in one surface (e.g. canvas) does not
   // blank the other (nav/wiki), and vice versa.

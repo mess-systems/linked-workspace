@@ -15,6 +15,12 @@ export type WikiToken =
 
 const WIKI_RE = /(!)?\[\[([^\]]+)\]\]/g;
 
+// Code fences and inline code spans are masked before tokenizing so that
+// `[[...]]` inside them stays literal text (A3).
+const CODE_FENCE_RE = /```[\s\S]*?(?:```|$)/g;
+const CODE_SPAN_RE = /`[^`\n]*`/g;
+const PLACEHOLDER_RE = /\u0000(\d+)\u0000/g;
+
 export function slugifyPageRef(ref: string): string {
   return ref
     .trim()
@@ -27,13 +33,18 @@ export function slugifyPageRef(ref: string): string {
 }
 
 export function parseWikiTokens(markdown: string): WikiToken[] {
+  const masked: string[] = [];
+  const mask = (m: string): string => `\u0000${masked.push(m) - 1}\u0000`;
+  const work = markdown.replace(CODE_FENCE_RE, mask).replace(CODE_SPAN_RE, mask);
+  const unmask = (s: string): string =>
+    s.replace(PLACEHOLDER_RE, (_m, i: string) => masked[Number(i)] ?? '');
   const tokens: WikiToken[] = [];
   let last = 0;
   WIKI_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
-  while ((m = WIKI_RE.exec(markdown)) !== null) {
+  while ((m = WIKI_RE.exec(work)) !== null) {
     if (m.index > last) {
-      tokens.push({ kind: 'text', text: markdown.slice(last, m.index) });
+      tokens.push({ kind: 'text', text: unmask(work.slice(last, m.index)) });
     }
     const embed = m[1] === '!';
     const inner = (m[2] ?? '').trim();
@@ -59,8 +70,8 @@ export function parseWikiTokens(markdown: string): WikiToken[] {
     }
     last = m.index + m[0]!.length;
   }
-  if (last < markdown.length) {
-    tokens.push({ kind: 'text', text: markdown.slice(last) });
+  if (last < work.length) {
+    tokens.push({ kind: 'text', text: unmask(work.slice(last)) });
   }
   return tokens;
 }

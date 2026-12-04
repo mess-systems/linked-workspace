@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramEdge, DiagramNode } from '../schema/diagram-spec.js';
+import type { RenderEdge, RenderNode } from '@linked-workspace/arch-core';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 import {
   facingHandleIds,
@@ -31,7 +31,7 @@ export type EdgePath =
     };
 
 export type EdgePathInput = Pick<
-  DiagramEdge,
+  RenderEdge,
   'routing' | 'sourceHandle' | 'targetHandle' | 'routingMode' | 'waypoints'
 >;
 
@@ -45,7 +45,7 @@ export function duplicateOffsetPx(index: number, count: number): number {
 }
 
 function corridorKey(
-  e: Pick<DiagramEdge, 'source' | 'target' | 'sourceHandle' | 'targetHandle' | 'routingMode'>,
+  e: Pick<RenderEdge, 'source' | 'target' | 'sourceHandle' | 'targetHandle' | 'routingMode'>,
 ): string {
   return `${e.source}\0${e.target}\0${e.sourceHandle ?? ''}\0${e.targetHandle ?? ''}`;
 }
@@ -53,7 +53,7 @@ function corridorKey(
 /** World-px perpendicular/side offset for a duplicate auto-route edge (0 if unique). */
 export function duplicateOffsetMap(
   edges: readonly Pick<
-    DiagramEdge,
+    RenderEdge,
     'id' | 'source' | 'target' | 'sourceHandle' | 'targetHandle' | 'routingMode'
   >[],
 ): Map<string, number> {
@@ -83,8 +83,8 @@ export function duplicateOffsetMap(
  */
 export function computeEdgePath(
   edge: EdgePathInput,
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   viewport: Viewport,
   offsetPx = 0,
 ): EdgePath | null {
@@ -98,7 +98,7 @@ export function computeEdgePath(
 }
 
 function attachWorld(
-  node: DiagramNode,
+  node: RenderNode,
   handleId: string | undefined,
   fallback: HandleSide,
 ): { x: number; y: number; side: HandleSide } {
@@ -114,8 +114,8 @@ function sideShift(side: HandleSide, offsetWorld: number): { dx: number; dy: num
 
 function computeQuadraticPath(
   edge: EdgePathInput,
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   viewport: Viewport,
   offsetPx: number,
 ): EdgePath | null {
@@ -182,8 +182,8 @@ function computeQuadraticPath(
  * World-space Manhattan vertices including attach points (for seeding manual routes).
  */
 export function orthogonalWorldPoints(
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   sourceHandle?: string,
   targetHandle?: string,
   offsetWorld = 0,
@@ -224,8 +224,8 @@ export function orthogonalWorldPoints(
 
 function computeOrthogonalPath(
   edge: EdgePathInput,
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   viewport: Viewport,
   offsetPx: number,
 ): EdgePath | null {
@@ -302,8 +302,8 @@ function computeOrthogonalPath(
 
 function computeWaypointPath(
   edge: EdgePathInput,
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   viewport: Viewport,
 ): EdgePath | null {
   const facing = facingHandleIds(sourceNode, targetNode);

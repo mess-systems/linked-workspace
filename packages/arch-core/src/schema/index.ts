@@ -1,21 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export {
   archPropertiesSchema,
-  diagramSpecSchema,
-  diagramSpecToArchProject,
+  renderViewSchema,
   edgeSchema,
   nodeSchema,
   nodeTypeSchema,
-  parseArchJson,
-  parseArchJsonValue,
-  stringifyArchJson,
-} from './diagram-spec.js';
-export type { DiagramEdge, DiagramNode, DiagramSpec } from './diagram-spec.js';
+  validateRenderView,
+} from './render-model.js';
+export type { RenderEdge, RenderNode, RenderView } from './render-model.js';
 
 export {
   ARCH_ASPECTS,
   ARCH_ELEMENT_SEMANTICS,
-  ARCH_ELEMENT_TYPES,
   ARCH_RELATION_TYPES,
   DEFAULT_ASPECT_PRESENTATION,
   EDGE_FLOWS,
@@ -32,7 +28,6 @@ export {
   edgeWaypointSchema,
   nodeKindSchema,
   resolveFlowFromRelationType,
-  resolveKindFromElementType,
 } from './arch-types.js';
 export type {
   ArchAspect,
@@ -48,7 +43,7 @@ export type {
 } from './arch-types.js';
 
 export {
-  ARCH_PROJECT_VERSION,
+  ARCHJSON_SCHEMA_URI,
   DEFAULT_VIEW_ID,
   archElementSchema,
   archProjectSchema,
@@ -90,9 +85,10 @@ export type {
 
 export {
   composeTimeLayeredProject,
+  sortTimeLayers,
   type ComposeTimeLayersOptions,
   type TimeLayerLineageEntry,
   type TimeLayerLineageKind,
 } from './compose-time-layers.js';
 
-export { detectArchJsonVersion, loadArchProject, loadArchProjectValue } from './load.js';
+export { loadArchProject, loadArchProjectValue } from './load.js';

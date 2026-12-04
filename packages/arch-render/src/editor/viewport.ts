@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
-import type { DiagramNode } from '../schema/diagram-spec.js';
+import type { RenderNode } from '@linked-workspace/arch-core';
 
 export type Viewport = {
   offsetX: number;
@@ -30,7 +30,7 @@ export function screenToWorld(
   };
 }
 
-export function getNodeCenter(node: DiagramNode): { x: number; y: number } {
+export function getNodeCenter(node: RenderNode): { x: number; y: number } {
   const w = node.width ?? NODE_WIDTH;
   const h = node.height ?? NODE_HEIGHT;
   return { x: node.x + w / 2, y: node.y + h / 2 };

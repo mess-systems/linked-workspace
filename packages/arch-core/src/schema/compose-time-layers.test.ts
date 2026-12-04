@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { composeTimeLayeredProject } from './compose-time-layers.js';
 import { parseArchProject } from './arch-project.js';
 import {
-  computeCompareGhostDiagramSpec,
+  computeCompareGhostRenderView,
   computePositionGhostNodes,
   resolveRenderModelWithTimeLayers,
-} from '../../../arch-render/src/editor/time-layer-resolve.js';
+} from '@linked-workspace/arch-render';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturePath = join(here, '../../../../tools/fixtures/arch-diagram/time-layers.archjson');
@@ -18,11 +18,10 @@ describe('time layers', () => {
   it('compose applies patches and view layout in order', () => {
     const project = parseArchProject(
       JSON.stringify({
-        version: 2,
         name: 't',
         elements: [
-          { id: 'a', type: 'SERVICE', name: 'A' },
-          { id: 'b', type: 'DATABASE', name: 'B' },
+          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'b', type: 'SYSTEM_SOFTWARE', name: 'B' },
         ],
         relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
         views: [
@@ -71,11 +70,10 @@ describe('time layers', () => {
   it('computePositionGhostNodes adds baseline anchor when a slice moves a baseline node', () => {
     const project = parseArchProject(
       JSON.stringify({
-        version: 2,
         name: 't',
         elements: [
-          { id: 'a', type: 'SERVICE', name: 'A' },
-          { id: 'b', type: 'DATABASE', name: 'B' },
+          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'b', type: 'SYSTEM_SOFTWARE', name: 'B' },
         ],
         relations: [],
         views: [
@@ -110,14 +108,13 @@ describe('time layers', () => {
     expect(g?.y).toBe(0);
   });
 
-  it('computeCompareGhostDiagramSpec vs Base shows baseline layout under active slice', () => {
+  it('computeCompareGhostRenderView vs Base shows baseline layout under active slice', () => {
     const project = parseArchProject(
       JSON.stringify({
-        version: 2,
         name: 't',
         elements: [
-          { id: 'a', type: 'SERVICE', name: 'A' },
-          { id: 'b', type: 'DATABASE', name: 'B' },
+          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'b', type: 'SYSTEM_SOFTWARE', name: 'B' },
         ],
         relations: [],
         views: [
@@ -145,7 +142,7 @@ describe('time layers', () => {
         ],
       }),
     );
-    const ghost = computeCompareGhostDiagramSpec(project, 'default', 'L1', 'base');
+    const ghost = computeCompareGhostRenderView(project, 'default', 'L1', 'base');
     expect(ghost).not.toBeNull();
     const bGhost = ghost!.nodes.find((n) => n.archElementId === 'b');
     expect(bGhost?.x).toBe(100);
@@ -169,9 +166,8 @@ describe('time layers', () => {
   it('visible:false excludes a slice from compose stack', () => {
     const project = parseArchProject(
       JSON.stringify({
-        version: 2,
         name: 't',
-        elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
+        elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
         relations: [],
         views: [
           {
@@ -207,9 +203,8 @@ describe('time layers', () => {
   it('skipLayerIds excludes a slice from the stack', () => {
     const project = parseArchProject(
       JSON.stringify({
-        version: 2,
         name: 't',
-        elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
+        elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
         relations: [],
         views: [
           {

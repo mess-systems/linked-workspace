@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramNode } from '../schema/diagram-spec.js';
+import type { RenderNode } from '@linked-workspace/arch-core';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 
 export type ConnectPortSide = 'n' | 's' | 'e' | 'w';
@@ -12,7 +12,7 @@ export const QUICK_ADD_GAP = 30;
 /** World gap from the east edge to the ghost/new-node origin. */
 export const QUICK_ADD_NODE_GAP = 48;
 
-export function nodeWorldRect(node: DiagramNode): NodeWorldRect {
+export function nodeWorldRect(node: RenderNode): NodeWorldRect {
   return {
     x: node.x,
     y: node.y,
@@ -32,7 +32,7 @@ function dist2(ax: number, ay: number, bx: number, by: number): number {
 }
 
 export function connectPortCentersWorld(
-  node: DiagramNode,
+  node: RenderNode,
 ): Record<ConnectPortSide, { x: number; y: number }> {
   const { x, y, w, h } = nodeWorldRect(node);
   return {
@@ -44,7 +44,7 @@ export function connectPortCentersWorld(
 }
 
 export function resizeCornerCentersWorld(
-  node: DiagramNode,
+  node: RenderNode,
 ): Record<ResizeCorner, { x: number; y: number }> {
   const { x, y, w, h } = nodeWorldRect(node);
   return {
@@ -55,18 +55,18 @@ export function resizeCornerCentersWorld(
   };
 }
 
-export function quickAddCenterWorld(node: DiagramNode): { x: number; y: number } {
+export function quickAddCenterWorld(node: RenderNode): { x: number; y: number } {
   const { x, y, w, h } = nodeWorldRect(node);
   return { x: x + w + QUICK_ADD_GAP, y: y + h / 2 };
 }
 
-export function quickAddNodeOriginWorld(node: DiagramNode): { x: number; y: number } {
+export function quickAddNodeOriginWorld(node: RenderNode): { x: number; y: number } {
   const { x, y, w } = nodeWorldRect(node);
   return { x: x + w + QUICK_ADD_NODE_GAP, y };
 }
 
 export function hitTestConnectPortAtWorld(
-  node: DiagramNode,
+  node: RenderNode,
   worldX: number,
   worldY: number,
   viewportScale: number,
@@ -88,7 +88,7 @@ export function hitTestConnectPortAtWorld(
 }
 
 export function hitTestQuickAddAtWorld(
-  node: DiagramNode,
+  node: RenderNode,
   worldX: number,
   worldY: number,
   viewportScale: number,
@@ -99,7 +99,7 @@ export function hitTestQuickAddAtWorld(
 }
 
 export function hitTestResizeCornerAtWorld(
-  node: DiagramNode,
+  node: RenderNode,
   worldX: number,
   worldY: number,
   viewportScale: number,

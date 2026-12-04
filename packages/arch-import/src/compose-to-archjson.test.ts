@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadArchProject, stringifyArchProject } from '@linked-workspace/arch-core';
-import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render';
+import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
 import { composeToArchProject, elementTypeForService, slugId } from './compose-to-archjson.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -16,10 +16,9 @@ async function fixtureYaml(): Promise<string> {
 }
 
 describe('composeToArchProject', () => {
-  it('produces a valid v2 ArchProject that round-trips through loadArchProject', async () => {
+  it('produces a valid ArchProject that round-trips through loadArchProject', async () => {
     const project = composeToArchProject(await fixtureYaml());
     const reloaded = loadArchProject(stringifyArchProject(project));
-    expect(reloaded.version).toBe(2);
     expect(reloaded.name).toBe('sample-stack');
     expect(reloaded.views).toHaveLength(1);
   });
@@ -27,12 +26,12 @@ describe('composeToArchProject', () => {
   it('maps services with image-name heuristics', async () => {
     const project = composeToArchProject(await fixtureYaml());
     const typeById = new Map(project.elements.map((el) => [el.id, el.type]));
-    expect(typeById.get('svc-gateway')).toBe('GATEWAY');
-    expect(typeById.get('svc-api')).toBe('SERVICE');
-    expect(typeById.get('svc-worker')).toBe('SERVICE');
-    expect(typeById.get('svc-db')).toBe('DATABASE');
-    expect(typeById.get('svc-cache')).toBe('CACHE');
-    expect(typeById.get('svc-queue')).toBe('QUEUE');
+    expect(typeById.get('svc-gateway')).toBe('APPLICATION_COMPONENT');
+    expect(typeById.get('svc-api')).toBe('APPLICATION_SERVICE');
+    expect(typeById.get('svc-worker')).toBe('APPLICATION_SERVICE');
+    expect(typeById.get('svc-db')).toBe('SYSTEM_SOFTWARE');
+    expect(typeById.get('svc-cache')).toBe('SYSTEM_SOFTWARE');
+    expect(typeById.get('svc-queue')).toBe('SYSTEM_SOFTWARE');
   });
 
   it('creates ASSOCIATION relations for depends_on with condition labels', async () => {
@@ -103,8 +102,8 @@ describe('composeToArchProject', () => {
 describe('elementTypeForService', () => {
   it('matches on service name when image is generic', () => {
     expect(elementTypeForService('surrealdb', { image: 'surrealdb/surrealdb:latest' })).toBe(
-      'DATABASE',
+      'SYSTEM_SOFTWARE',
     );
-    expect(elementTypeForService('agentgateway', { build: '.' })).toBe('GATEWAY');
+    expect(elementTypeForService('agentgateway', { build: '.' })).toBe('APPLICATION_COMPONENT');
   });
 });

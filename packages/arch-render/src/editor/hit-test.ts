@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramEdge, DiagramNode, DiagramSpec } from '../schema/diagram-spec.js';
+import type { RenderEdge, RenderNode, RenderView } from '@linked-workspace/arch-core';
 import { computeEdgePath, duplicateOffsetMap, edgePathDistance } from './edge-geometry.js';
 import { hitTestResizeCornerAtWorld, nodeWorldRect } from './selection-chrome.js';
 import type { Viewport } from './viewport.js';
 import { worldToScreen } from './viewport.js';
 
-function pointInNodeWorld(node: DiagramNode, worldX: number, worldY: number): boolean {
+function pointInNodeWorld(node: RenderNode, worldX: number, worldY: number): boolean {
   const { x, y, w, h } = nodeWorldRect(node);
   return worldX >= x && worldX <= x + w && worldY >= y && worldY <= y + h;
 }
 
-/** SE-corner resize grip (legacy). Prefer {@link hitTestResizeCornerAtWorld}. */
+/** SE-corner resize grip. Prefer {@link hitTestResizeCornerAtWorld}. */
 export function hitTestResizeHandleAtWorld(
-  node: DiagramNode,
+  node: RenderNode,
   worldX: number,
   worldY: number,
   viewportScale: number,
@@ -25,8 +25,8 @@ export function hitTestResizeHandleAtWorld(
  * member and its frame underlay (so members stay selectable; empty frame padding still picks the frame).
  * Among overlapping `GROUPING` frames, prefer the smallest (innermost) frame.
  */
-export function hitTestNodeAtWorld(spec: DiagramSpec, worldX: number, worldY: number): DiagramNode | null {
-  const hits: DiagramNode[] = [];
+export function hitTestNodeAtWorld(spec: RenderView, worldX: number, worldY: number): RenderNode | null {
+  const hits: RenderNode[] = [];
   for (let i = spec.nodes.length - 1; i >= 0; i--) {
     const node = spec.nodes[i]!;
     if (pointInNodeWorld(node, worldX, worldY)) hits.push(node);
@@ -46,12 +46,12 @@ export function hitTestNodeAtWorld(spec: DiagramSpec, worldX: number, worldY: nu
 }
 
 export function hitTestEdgeAtWorld(
-  spec: DiagramSpec,
+  spec: RenderView,
   viewport: Viewport,
   worldX: number,
   worldY: number,
   thresholdPx = 8,
-): DiagramEdge | null {
+): RenderEdge | null {
   const screenPt = worldToScreen(viewport, worldX, worldY);
   const nodeById = new Map(spec.nodes.map((n) => [n.id, n]));
   const offsets = duplicateOffsetMap(spec.edges);

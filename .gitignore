@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.idea/
 coverage/
 *.log
 .DS_Store
@@ -12,3 +13,10 @@ ideas/
 
 # Default UI room id ("sample") autosaved when start uses the shipped demo workspace
 tools/fixtures/workspace/archjson/sample.archjson
+.history/
+.audit/
+apps/workspace/tests/e2e/artifacts/
+tools/fixtures/workspace/pages/
+
+# L-08: agent settings hold a secret — never commit them
+settings/agent.json

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ArchAspect, ArchElementType, EdgeFlow } from '../schema/arch-types.js';
-import { ARCH_ELEMENT_TYPES } from '../schema/arch-types.js';
-import type { DiagramSpec } from '../schema/diagram-spec.js';
+import type { ArchAspect, ArchElementType, EdgeFlow } from '@linked-workspace/arch-core';
+import { ARCH_ELEMENT_SEMANTICS } from '@linked-workspace/arch-core';
+import type { RenderView } from '@linked-workspace/arch-core';
 import { DEFAULT_FONT } from './constants.js';
 import { FLOW_ARROW_STYLES, resolveFlow } from './flow.js';
 import { getCanvasTheme } from './theme.js';
@@ -23,18 +23,18 @@ function aspectStroke(aspect: ArchAspect): string {
  * element type present (GROUPING frames are structural, not legend-worthy)
  * and one line sample per edge flow class present.
  */
-export function computeLegendModel(spec: DiagramSpec): LegendModel {
+export function computeLegendModel(spec: RenderView): LegendModel {
   const typeColors = new Map<string, string>();
   for (const node of spec.nodes ?? []) {
     if (node.type === 'GROUPING') continue;
     if (typeColors.has(node.type)) continue;
-    const def = ARCH_ELEMENT_TYPES[node.type as ArchElementType];
+    const def = ARCH_ELEMENT_SEMANTICS[node.type as ArchElementType];
     const fallback = def ? aspectStroke(def.aspect) : getCanvasTheme().borderStrong;
     typeColors.set(node.type, node.strokeColor ?? fallback);
   }
   const types: LegendTypeEntry[] = [...typeColors.entries()]
     .map(([type, color]) => ({
-      label: ARCH_ELEMENT_TYPES[type as ArchElementType]?.label ?? type,
+      label: ARCH_ELEMENT_SEMANTICS[type as ArchElementType]?.label ?? type,
       color,
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
@@ -68,7 +68,7 @@ export function drawLegend(
   ctx: CanvasRenderingContext2D,
   canvasWidth: number,
   canvasHeight: number,
-  spec: DiagramSpec,
+  spec: RenderView,
 ): void {
   const theme = getCanvasTheme();
   const model = computeLegendModel(spec);

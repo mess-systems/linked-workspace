@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
+  "title": "linked-workspace ArchProject",
+  "description": "Single .archjson format. No version field; the revision is declared by $schema. Referential-integrity rules beyond this structural schema are enforced by the product validator (mess-arch validate:archjson).",
+  "type": "object",
+  "required": ["name", "elements", "relations", "views"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "const": "https://mess.systems/schemas/linked-workspace/archjson/1.json" },
+    "name": { "type": "string", "minLength": 1 },
+    "presentationDefaults": { "$ref": "#/$defs/presentationLayer" },
+    "aspectPresentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "technology": { "$ref": "#/$defs/presentationLayer" },
+        "application": { "$ref": "#/$defs/presentationLayer" },
+        "business": { "$ref": "#/$defs/presentationLayer" },
+        "motivation": { "$ref": "#/$defs/presentationLayer" }
+      }
+    },
+    "elements": { "type": "array", "items": { "$ref": "#/$defs/element" } },
+    "relations": { "type": "array", "items": { "$ref": "#/$defs/relation" } },
+    "views": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/view" } },
+    "timeLayers": { "type": "array", "items": { "$ref": "#/$defs/timeLayer" } }
+  },
+  "$defs": {
+    "properties": {
+      "type": "object",
+      "maxProperties": 100,
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": { "type": "string" }
+    },
+    "presentationLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["rect", "cylinder", "hexagon", "document", "user_avatar", "pipe"] },
+        "stroke": { "type": "string" },
+        "fill": { "type": "string" },
+        "icon": { "type": ["string", "null"] }
+      }
+    },
+    "element": {
+      "type": "object",
+      "required": ["id", "type", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "documentation": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "properties": { "$ref": "#/$defs/properties" }
+      }
+    },
+    "relation": {
+      "type": "object",
+      "required": ["id", "type", "source", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "target": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "properties": { "$ref": "#/$defs/properties" }
+      }
+    },
+    "viewNode": {
+      "type": "object",
+      "required": ["elementId", "x", "y"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "elementId": { "type": "string", "minLength": 1 },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "kind": { "enum": ["rect", "cylinder", "hexagon", "document", "user_avatar", "pipe"] },
+        "fill": { "type": "string" },
+        "stroke": { "type": "string" },
+        "icon": { "type": ["string", "null"] },
+        "sublabel": { "type": "string" },
+        "fontSize": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "viewEdge": {
+      "type": "object",
+      "required": ["relationId"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "relationId": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "target": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "flow": { "enum": ["read", "write", "control", "data", "async", "feedback"] },
+        "dashed": { "type": "boolean" },
+        "sourceHandle": { "type": "string", "minLength": 1 },
+        "targetHandle": { "type": "string", "minLength": 1 },
+        "routing": { "enum": ["curved", "orthogonal"] },
+        "routingMode": { "enum": ["auto", "manual"] },
+        "waypoints": { "type": "array", "items": { "type": "object", "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" } } } },
+        "routeAnchors": { "type": "object", "required": ["sx", "sy", "tx", "ty"], "properties": { "sx": { "type": "number" }, "sy": { "type": "number" }, "tx": { "type": "number" }, "ty": { "type": "number" } } }
+      }
+    },
+    "view": {
+      "type": "object",
+      "required": ["id", "name", "viewNodes", "viewEdges"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "style": { "type": "integer", "minimum": 1, "maximum": 7 },
+        "edgeRouting": { "enum": ["curved", "orthogonal"] },
+        "presentationDefaults": { "$ref": "#/$defs/presentationLayer" },
+        "containers": { "type": "array" },
+        "compositeSymbols": { "type": "array" },
+        "viewNodes": { "type": "array", "items": { "$ref": "#/$defs/viewNode" } },
+        "viewEdges": { "type": "array", "items": { "$ref": "#/$defs/viewEdge" } }
+      }
+    },
+    "timeLayer": {
+      "type": "object",
+      "required": ["id", "label", "orderIndex"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "orderIndex": { "type": "integer" },
+        "visible": { "type": "boolean" },
+        "elementDeltas": { "type": "array" },
+        "relationDeltas": { "type": "array" },
+        "viewPatches": { "type": "object" }
+      }
+    }
+  }
+}

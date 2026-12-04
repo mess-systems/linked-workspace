@@ -2,6 +2,7 @@
   "name": "@linked-workspace/arch-cli",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "dependencies": {
     "@linked-workspace/arch-agent": "workspace:*",
     "@linked-workspace/arch-core": "workspace:*",

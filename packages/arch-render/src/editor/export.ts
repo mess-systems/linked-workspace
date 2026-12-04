@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramSpec } from '../schema/diagram-spec.js';
+import type { RenderView } from '@linked-workspace/arch-core';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 import { renderDiagram } from './canvas.js';
 import { useLightCanvasTheme } from './theme.js';
@@ -18,7 +18,7 @@ export type DiagramExportLayout = {
 };
 
 /** Bounds + padding for off-screen export (scale 1, top-left fit, matches arch-editor export style). */
-export function computeDiagramExportLayout(spec: DiagramSpec): DiagramExportLayout {
+export function computeDiagramExportLayout(spec: RenderView): DiagramExportLayout {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -44,7 +44,7 @@ export function computeDiagramExportLayout(spec: DiagramSpec): DiagramExportLayo
 
 /** Off-screen export: scale 1, top-left fit, no grid (matches arch-editor export style). */
 export function renderDiagramExport(
-  spec: DiagramSpec,
+  spec: RenderView,
   options?: { showLegend?: boolean },
 ): ExportResult {
   const layout = computeDiagramExportLayout(spec);

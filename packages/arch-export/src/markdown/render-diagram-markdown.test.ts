@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
-import { parseArchJsonValue } from '../schema/diagram-spec.js';
+import { validateRenderView } from '@linked-workspace/arch-core';
 import { renderDiagramMarkdown } from './render-diagram-markdown.js';
 
 describe('renderDiagramMarkdown', () => {
   it('matches snapshot for a small diagram with properties', () => {
-    const spec = parseArchJsonValue({
+    const spec = validateRenderView({
       nodes: [
         {
           id: 'a',
-          type: 'SERVICE',
+          type: 'APPLICATION_SERVICE',
           title: 'Alpha & Co',
           subtitle: 'Test <service>',
           x: 0,
@@ -18,7 +18,7 @@ describe('renderDiagramMarkdown', () => {
         },
         {
           id: 'b',
-          type: 'DATABASE',
+          type: 'SYSTEM_SOFTWARE',
           title: 'Beta DB',
           subtitle: 'store',
           x: 200,

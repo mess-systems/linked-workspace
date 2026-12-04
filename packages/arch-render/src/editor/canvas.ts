@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ArchProject } from '../schema/arch-project.js';
-import type { DiagramSpec } from '../schema/diagram-spec.js';
+import type { ArchProject } from '@linked-workspace/arch-core';
+import type { RenderView } from '@linked-workspace/arch-core';
 import { drawEdge } from './edges.js';
 import { drawGrid } from './grid.js';
 import { drawLegend } from './legend.js';
@@ -13,7 +13,7 @@ import { duplicateOffsetMap } from './edge-geometry.js';
 import { getCanvasTheme } from './theme.js';
 
 /**
- * Convenience wrapper: resolve `project + viewId` to a `DiagramSpec` and
+ * Convenience wrapper: resolve `project + viewId` to a `RenderView` and
  * forward to {@link renderDiagram}. The `viewId` defaults to `'default'`.
  */
 export function renderProjectView(
@@ -55,16 +55,16 @@ export function renderDiagram(
   ctx: CanvasRenderingContext2D,
   canvasWidth: number,
   canvasHeight: number,
-  spec: DiagramSpec,
+  spec: RenderView,
   viewport: Viewport,
   selectedIds: ReadonlySet<string>,
   options?: {
     showGrid?: boolean;
     /** Auto-generated legend panel (element types + edge flows in use). */
     showLegend?: boolean;
-    ghostUnderlay?: DiagramSpec | null;
+    ghostUnderlay?: RenderView | null;
     /** Baseline-layout ghosts for moved/resized baseline elements (compare off). */
-    positionGhosts?: DiagramSpec['nodes'] | null;
+    positionGhosts?: RenderView['nodes'] | null;
     /** Override auto LOD (export always wants `'full'`). */
     lod?: DrawLod;
   },

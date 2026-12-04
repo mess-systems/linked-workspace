@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ArchRelationType, EdgeFlow } from '../schema/arch-types.js';
-import { resolveFlowFromRelationType as resolveFlowFromRelationTypeImpl } from '../schema/arch-types.js';
+import type { ArchRelationType, EdgeFlow } from '@linked-workspace/arch-core';
+import { resolveFlowFromRelationType as resolveFlowFromRelationTypeImpl } from '@linked-workspace/arch-core';
 import { getCanvasTheme, type CanvasTheme } from './theme.js';
 
 /** Visual flow style for an edge: line color, dash pattern, and stroke width multiplier. */

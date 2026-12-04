@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramSpec } from './schema/diagram-spec.js';
-import { parseArchJsonValue } from './schema/diagram-spec.js';
+import type { RenderView } from './schema/render-model.js';
+import { validateRenderView } from './schema/render-model.js';
 
-export function emptyDiagramSpec(): DiagramSpec {
+export function emptyRenderView(): RenderView {
   return { nodes: [], edges: [] };
 }
 
-/** Parse and validate unknown JSON as a diagram (throws on Zod errors). */
-export function parseDiagramSpec(value: unknown): DiagramSpec {
-  return parseArchJsonValue(value);
+/** Validate unknown JSON as an in-memory render model (throws on Zod errors). */
+export function parseRenderView(value: unknown): RenderView {
+  return validateRenderView(value);
 }
 
 /**
- * Re-validate an in-memory spec (duplicate ids, dangling edges, etc.).
+ * Re-validate an in-memory render model (duplicate ids, dangling edges, etc.).
  * Use after applying incremental patches before persisting or syncing.
  */
-export function revalidateSpec(spec: DiagramSpec): DiagramSpec {
-  return parseArchJsonValue({
+export function revalidateSpec(spec: RenderView): RenderView {
+  return validateRenderView({
     nodes: spec.nodes,
     edges: spec.edges,
   });

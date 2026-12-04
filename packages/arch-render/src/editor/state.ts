@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramEdge, DiagramNode, DiagramSpec } from '../schema/diagram-spec.js';
+import type { RenderEdge, RenderNode, RenderView } from '@linked-workspace/arch-core';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 
 function randomId(prefix: string): string {
@@ -7,12 +7,12 @@ function randomId(prefix: string): string {
 }
 
 export function addNode(
-  spec: DiagramSpec,
-  type: DiagramNode['type'],
+  spec: RenderView,
+  type: RenderNode['type'],
   worldX: number,
   worldY: number,
-): DiagramSpec {
-  const node: DiagramNode = {
+): RenderView {
+  const node: RenderNode = {
     id: randomId('n'),
     type,
     title: `New ${type}`,
@@ -26,7 +26,7 @@ export function addNode(
   };
 }
 
-export function removeNode(spec: DiagramSpec, nodeId: string): DiagramSpec {
+export function removeNode(spec: RenderView, nodeId: string): RenderView {
   return {
     ...spec,
     nodes: spec.nodes.filter((n) => n.id !== nodeId),
@@ -35,23 +35,23 @@ export function removeNode(spec: DiagramSpec, nodeId: string): DiagramSpec {
 }
 
 export function updateNode(
-  spec: DiagramSpec,
+  spec: RenderView,
   nodeId: string,
-  patch: Partial<Pick<DiagramNode, 'title' | 'subtitle' | 'type' | 'x' | 'y' | 'properties'>>,
-): DiagramSpec {
+  patch: Partial<Pick<RenderNode, 'title' | 'subtitle' | 'type' | 'x' | 'y' | 'properties'>>,
+): RenderView {
   const nodes = spec.nodes.map((n) => (n.id === nodeId ? { ...n, ...patch } : n));
   return { ...spec, nodes };
 }
 
-export function removeEdge(spec: DiagramSpec, edgeId: string): DiagramSpec {
+export function removeEdge(spec: RenderView, edgeId: string): RenderView {
   return { ...spec, edges: spec.edges.filter((e) => e.id !== edgeId) };
 }
 
-export function clearDiagram(spec: DiagramSpec): DiagramSpec {
+export function clearDiagram(spec: RenderView): RenderView {
   return { nodes: [], edges: [] };
 }
 
-export function bringNodeToFront(spec: DiagramSpec, nodeId: string): DiagramSpec {
+export function bringNodeToFront(spec: RenderView, nodeId: string): RenderView {
   const idx = spec.nodes.findIndex((n) => n.id === nodeId);
   if (idx < 0 || idx === spec.nodes.length - 1) return spec;
   const nodes = [...spec.nodes];
@@ -60,7 +60,7 @@ export function bringNodeToFront(spec: DiagramSpec, nodeId: string): DiagramSpec
   return { ...spec, nodes };
 }
 
-export function deleteSelectedShapes(spec: DiagramSpec, selected: ReadonlySet<string>): DiagramSpec {
+export function deleteSelectedShapes(spec: RenderView, selected: ReadonlySet<string>): RenderView {
   if (selected.size === 0) return spec;
   const nodeIds = spec.nodes.filter((n) => selected.has(n.id)).map((n) => n.id);
   const edgeIds = spec.edges.filter((e) => selected.has(e.id)).map((e) => e.id);
@@ -71,13 +71,13 @@ export function deleteSelectedShapes(spec: DiagramSpec, selected: ReadonlySet<st
 }
 
 export function addEdge(
-  spec: DiagramSpec,
+  spec: RenderView,
   sourceId: string,
   targetId: string,
   label: string,
   properties?: Record<string, string>,
   handles?: { sourceHandle?: string; targetHandle?: string },
-): DiagramSpec {
+): RenderView {
   const hasSource = spec.nodes.some((n) => n.id === sourceId);
   const hasTarget = spec.nodes.some((n) => n.id === targetId);
   if (!hasSource) {
@@ -86,7 +86,7 @@ export function addEdge(
   if (!hasTarget) {
     throw new Error(`Cannot add edge: target node "${targetId}" not found`);
   }
-  const edge: DiagramEdge = {
+  const edge: RenderEdge = {
     id: randomId('e'),
     source: sourceId,
     target: targetId,

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ArchProject } from '../schema/arch-project.js';
-import { findView } from '../schema/arch-project.js';
-import type { TimeLayerLineageEntry } from '../schema/compose-time-layers.js';
-import { composeTimeLayeredProject, sortTimeLayers } from '../schema/compose-time-layers.js';
-import type { DiagramEdge, DiagramNode, DiagramSpec } from '../schema/diagram-spec.js';
+import type { ArchProject } from '@linked-workspace/arch-core';
+import { findView } from '@linked-workspace/arch-core';
+import type { TimeLayerLineageEntry } from '@linked-workspace/arch-core';
+import { composeTimeLayeredProject, sortTimeLayers } from '@linked-workspace/arch-core';
+import type { RenderEdge, RenderNode, RenderView } from '@linked-workspace/arch-core';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 import { resolveRenderModel, resolveRenderModelForView } from './render-view.js';
 
-export type { ComposeTimeLayersOptions } from '../schema/compose-time-layers.js';
+export type { ComposeTimeLayersOptions } from '@linked-workspace/arch-core';
 
 function lineageToVisual(kind: TimeLayerLineageEntry['kind']): 'emphasis' | 'muted' | 'deprecated' {
   if (kind === 'deprecated') return 'deprecated';
@@ -15,19 +15,19 @@ function lineageToVisual(kind: TimeLayerLineageEntry['kind']): 'emphasis' | 'mut
   return 'emphasis';
 }
 
-function annotateDiagramSpecWithLineage(
-  spec: DiagramSpec,
+function annotateRenderViewWithLineage(
+  spec: RenderView,
   elementLineage: Map<string, TimeLayerLineageEntry>,
   relationLineage: Map<string, TimeLayerLineageEntry>,
-): DiagramSpec {
-  const nodes: DiagramNode[] = spec.nodes.map((n) => {
+): RenderView {
+  const nodes: RenderNode[] = spec.nodes.map((n) => {
     const elId = n.archElementId;
     if (!elId) return n;
     const lin = elementLineage.get(elId);
     if (!lin) return n;
     return { ...n, timeLayerVisual: lineageToVisual(lin.kind) };
   });
-  const edges: DiagramEdge[] = spec.edges.map((e) => {
+  const edges: RenderEdge[] = spec.edges.map((e) => {
     const relId = e.archRelationId;
     if (!relId) return e;
     const lin = relationLineage.get(relId);
@@ -38,15 +38,15 @@ function annotateDiagramSpecWithLineage(
 }
 
 /**
- * Resolves one view to a flat {@link DiagramSpec}, composing optional `timeLayers`
+ * Resolves one view to a flat {@link RenderView}, composing optional `timeLayers`
  * when `activeLayerId` is not `'base'`.
  */
 export function resolveRenderModelWithTimeLayers(
   project: ArchProject,
   viewId: string | undefined,
   activeLayerId: 'base' | string,
-  options?: import('../schema/compose-time-layers.js').ComposeTimeLayersOptions,
-): DiagramSpec {
+  options?: import('@linked-workspace/arch-core').ComposeTimeLayersOptions,
+): RenderView {
   if (activeLayerId === 'base' || !(project.timeLayers && project.timeLayers.length > 0)) {
     const view = findView(project, viewId);
     const baseFilter =
@@ -63,7 +63,7 @@ export function resolveRenderModelWithTimeLayers(
   );
   const view = findView(merged, viewId);
   const spec = resolveRenderModelForView(merged, view, { activeTimeLayerId: activeLayerId });
-  return annotateDiagramSpecWithLineage(spec, elementLineage, relationLineage);
+  return annotateRenderViewWithLineage(spec, elementLineage, relationLineage);
 }
 
 /**
@@ -85,17 +85,17 @@ function approxEq(a: number, b: number, eps = POS_EPS): boolean {
 export function computePositionGhostNodes(
   project: ArchProject,
   viewId: string | undefined,
-  activeSpec: DiagramSpec,
-): DiagramNode[] {
+  activeSpec: RenderView,
+): RenderNode[] {
   const baseOpts = project.timeLayers?.length ? { activeTimeLayerId: 'base' as const } : undefined;
   const baseSpec = resolveRenderModel(project, viewId, baseOpts);
-  const baseBySem = new Map<string, DiagramNode>();
+  const baseBySem = new Map<string, RenderNode>();
   for (const b of baseSpec.nodes) {
     const sem = b.archElementId ?? b.id;
     baseBySem.set(sem, b);
   }
   const baselineIds = new Set(project.elements.map((e) => e.id));
-  const out: DiagramNode[] = [];
+  const out: RenderNode[] = [];
   for (const n of activeSpec.nodes) {
     const sem = n.archElementId ?? n.id;
     if (!baselineIds.has(sem)) continue;
@@ -129,13 +129,13 @@ export function computePositionGhostNodes(
   return out;
 }
 
-export function computeCompareGhostDiagramSpec(
+export function computeCompareGhostRenderView(
   project: ArchProject,
   viewId: string | undefined,
   activeLayerId: 'base' | string,
   compareMode: 'none' | 'base' | 'previous',
-  options?: import('../schema/compose-time-layers.js').ComposeTimeLayersOptions,
-): DiagramSpec | null {
+  options?: import('@linked-workspace/arch-core').ComposeTimeLayersOptions,
+): RenderView | null {
   if (compareMode === 'none' || activeLayerId === 'base') return null;
   const tls = project.timeLayers;
   if (!tls?.length) return null;
@@ -158,7 +158,7 @@ export function computeCompareGhostDiagramSpec(
 export function lineageMapsForActiveLayer(
   project: ArchProject,
   activeLayerId: 'base' | string,
-  options?: import('../schema/compose-time-layers.js').ComposeTimeLayersOptions,
+  options?: import('@linked-workspace/arch-core').ComposeTimeLayersOptions,
 ): {
   elementLineage: Map<string, TimeLayerLineageEntry>;
   relationLineage: Map<string, TimeLayerLineageEntry>;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
-import type { DiagramNode } from '../schema/diagram-spec.js';
+import type { RenderNode } from '@linked-workspace/arch-core';
 import {
   currentRouteAnchors,
   fullRoutePoints,
@@ -15,19 +15,19 @@ import { SNAP_GRID, snapWaypoint } from './snap-align.js';
 import { handlesForNode, hitTestHandleAtWorld } from './handles.js';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 
-function node(id: string, x: number, y: number, extra: Partial<DiagramNode> = {}): DiagramNode {
-  return { id, type: 'SERVICE', title: id, subtitle: '', x, y, ...extra };
+function node(id: string, x: number, y: number, extra: Partial<RenderNode> = {}): RenderNode {
+  return { id, type: 'APPLICATION_SERVICE', title: id, subtitle: '', x, y, ...extra };
 }
 
 describe('handlesForNode', () => {
   it('adds data and control handles for datastore-like nodes', () => {
-    const ids = handlesForNode(node('db', 0, 0, { type: 'DATABASE', kind: 'cylinder' })).map((h) => h.id);
+    const ids = handlesForNode(node('db', 0, 0, { type: 'SYSTEM_SOFTWARE', kind: 'cylinder' })).map((h) => h.id);
     expect(ids).toEqual(['n', 'e', 's', 'w', 'control', 'data']);
     expect(handlesForNode(node('svc', 0, 0)).map((h) => h.id)).toEqual(['n', 'e', 's', 'w']);
   });
 
   it('hits the extra data handle on the south edge', () => {
-    const db = node('db', 100, 80, { type: 'DATABASE', width: NODE_WIDTH, height: NODE_HEIGHT });
+    const db = node('db', 100, 80, { type: 'SYSTEM_SOFTWARE', kind: 'cylinder', width: NODE_WIDTH, height: NODE_HEIGHT });
     const x = 100 + NODE_WIDTH * 0.72;
     const y = 80 + NODE_HEIGHT;
     expect(hitTestHandleAtWorld(db, x, y, 1)).toBe('data');

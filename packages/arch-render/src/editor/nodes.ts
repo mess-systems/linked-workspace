@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ArchElementType } from '../schema/arch-types.js';
+import type { ArchElementType } from '@linked-workspace/arch-core';
 import {
   ARCH_ELEMENT_SEMANTICS,
   DEFAULT_ASPECT_PRESENTATION,
   aspectForElementType,
-} from '../schema/arch-types.js';
-import type { DiagramNode } from '../schema/diagram-spec.js';
+} from '@linked-workspace/arch-core';
+import type { RenderNode } from '@linked-workspace/arch-core';
 import { DEFAULT_FONT, NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 import { drawIcon } from './icons.js';
 import { isOffscreen, type DrawLod } from './lod.js';
@@ -17,7 +17,7 @@ import { worldToScreen } from './viewport.js';
 
 const FALLBACK_TYPE: ArchElementType = 'APPLICATION_COMPONENT';
 
-function elementTypeOrFallback(node: DiagramNode): ArchElementType {
+function elementTypeOrFallback(node: RenderNode): ArchElementType {
   return ARCH_ELEMENT_SEMANTICS[node.type as ArchElementType]
     ? (node.type as ArchElementType)
     : FALLBACK_TYPE;
@@ -57,7 +57,7 @@ function resolveThemedStroke(
 
 function drawNodeText(
   ctx: CanvasRenderingContext2D,
-  node: DiagramNode,
+  node: RenderNode,
   pos: { x: number; y: number },
   w: number,
   h: number,
@@ -120,7 +120,7 @@ function drawNodeText(
 
 export function drawNode(
   ctx: CanvasRenderingContext2D,
-  node: DiagramNode,
+  node: RenderNode,
   viewport: Viewport,
   isSelected: boolean,
   lod: DrawLod = 'full',

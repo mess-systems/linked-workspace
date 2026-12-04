@@ -1,35 +1,35 @@
-# ADR-005. Политика AI-моделей
+# ADR-005. AI model policy
 
-Статус: Accepted
-Дата: 2026-10-27
-Дополнено: 2026-11-27, пример адреса шлюза по naming-standard v2.7
+Status: Accepted
+Date: 2026-10-27
+Updated: 2026-11-27, gateway address example per naming-standard v2.7
 
-## Контекст
+## Context
 
-Агент продукта создаёт и меняет диаграммы и страницы по запросу пользователя. Сейчас он работает через Vercel AI SDK с любым OpenAI-совместимым API: адрес, ключ и модель задаются при развёртывании. Изменения от агента показываются как предложение и применяются после подтверждения.
+The product agent creates and changes diagrams and pages at the user's request. It currently works through the Vercel AI SDK with any OpenAI-compatible API: address, key and model are set at deployment. Changes from the agent are shown as a proposal and applied after confirmation.
 
-Организации используют разные модели: внешние сервисы, AI-шлюзы, собственный инференс. Запросы к модели содержат фрагменты модели архитектуры и wiki, то есть данные организации.
+Organisations use different models: external services, AI gateways, their own inference. Requests to the model contain fragments of the architecture model and the wiki, that is, the organisation's data.
 
-## Решение
+## Decision
 
-- Продукт поддерживает любой OpenAI-совместимый API (Chat Completions). Адрес, модель и ключ задаются в конфигурации экземпляра. Пример: `https://gateway.ai.corp.svc.mess.systems/v1`.
-- Продукт не содержит адресов и ключей конкретных поставщиков по умолчанию. Без настройки AI-функции выключены, остальной продукт работает.
-- Рекомендуемый способ подключения: через AI-шлюз контура, который отвечает за ключи, учёт расходов и журналирование. Прямое подключение к поставщику допускается.
-- Агент не применяет изменения сам: каждое изменение показывается как предложение и применяется после подтверждения человеком. Режим автоматического применения не входит в первые фазы.
-- Агент получает только данные текущего рабочего пространства и только в объёме, нужном для запроса.
-- Ключи хранятся в переменных окружения или хранилище секретов контура, не в файлах проекта и не в браузере пользователя.
-- В журнале экземпляра фиксируется факт запроса к модели (кто, когда, модель, объём), без текста запроса по умолчанию.
-- Продукт не делает выводов о качестве конкретных моделей. Совместимость проверяется набором тестов агента на эталонных запросах.
+- The product supports any OpenAI-compatible API (Chat Completions). Address, model and key are set in the instance configuration. Example: `https://gateway.ai.corp.svc.mess.systems/v1`.
+- The product does not ship addresses or keys of specific providers by default. Without configuration, AI features are off and the rest of the product works.
+- The recommended way to connect is through the contour's AI gateway, which is responsible for keys, usage accounting and logging. A direct connection to a provider is allowed.
+- The agent does not apply changes itself: every change is shown as a proposal and applied after a person confirms it. An auto-apply mode is not in the first phases.
+- The agent receives only data from the current workspace, and only as much as the request needs.
+- Keys are stored in environment variables or in the contour's secret store, not in project files and not in the user's browser.
+- The instance log records the fact of a request to the model (who, when, model, volume), without the request text by default.
+- The product does not draw conclusions about the quality of specific models. Compatibility is checked by a set of agent tests on reference requests.
 
-## Последствия
+## Consequences
 
-- Одна интеграция покрывает внешние сервисы, AI-шлюзы и локальный инференс с OpenAI-совместимым API.
-- Функции, которые есть только у отдельных поставщиков, не используются, пока не появится отдельное решение.
-- Качество работы агента зависит от выбранной модели. Нужен набор эталонных запросов и ожидаемых изменений модели, чтобы организация могла проверить свою модель.
-- Для MCP-сервера (фаза 4) действует то же правило: внешний агент предлагает изменение, человек применяет.
+- One integration covers external services, AI gateways and local inference with an OpenAI-compatible API.
+- Features that exist only at certain providers are not used until there is a separate decision.
+- The quality of the agent's work depends on the chosen model. A set of reference requests and expected model changes is needed so an organisation can check its own model.
+- The same rule applies to the MCP server (phase 4): an external agent proposes a change, a person applies it.
 
-## Альтернативы
+## Alternatives
 
-- Фиксированный поставщик по умолчанию. Проще для первого запуска, но данные уходят к поставщику, которого организация не выбирала. Противоречит ADR-004.
-- Встроенная локальная модель. Не зависит от сети, но увеличивает размер и требования к ресурсам и всё равно ограничивает выбор модели.
-- Отдельные адаптеры под API каждого поставщика. Больше кода и тестов без выигрыша для большинства организаций. Можно добавить позже через AI SDK, если появится необходимость.
+- A fixed default provider. Simpler for the first launch, but the data goes to a provider the organisation did not choose. This conflicts with ADR-004.
+- A built-in local model. Independent of the network, but increases size and resource needs and still limits the choice of model.
+- Separate adapters for each provider's API. More code and tests without a gain for most organisations. This can be added later through the AI SDK if the need appears.

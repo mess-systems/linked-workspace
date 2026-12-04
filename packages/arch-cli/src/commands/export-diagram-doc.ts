@@ -2,14 +2,15 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { loadArchProject } from '@linked-workspace/arch-core';
-import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render';
-import { markdownRelativeImageHref, prependDiagramImageAfterTitle, renderArchProjectToMarkdown } from '@linked-workspace/arch-export';
+import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
+import { prependDiagramImageAfterTitle, renderArchProjectToMarkdown } from '@linked-workspace/arch-export';
+import { markdownRelativeImageHref } from '@linked-workspace/arch-export/node';
 import { extractTarget, resolveTargetInput, resolveTargetOut, type ResolvedTarget } from '../target.js';
 
 const USAGE =
   'Usage: bun run export:diagram-doc -- [--target <name>] --input <file.archjson> [--out <file.md>] [--png <file.png>] [--view <id>]\n' +
   'With --target, --out defaults to <outDir>/<input stem>.md and relative paths resolve against the target.\n' +
-  'Omitting --view on a multi-view v2 project uses the first view for both Markdown and the embedded PNG.';
+  'Omitting --view on a multi-view project uses the first view for both Markdown and the embedded PNG.';
 
 function parseArgs(argv: string[], target?: ResolvedTarget): { input: string; out: string; png: string; viewId?: string } {
   let input: string | undefined;

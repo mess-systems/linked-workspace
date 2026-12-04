@@ -10,7 +10,7 @@ import {
 } from '@linked-workspace/arch-core';
 
 /**
- * Docker Compose → v2 `ArchProject` importer.
+ * Docker Compose → `ArchProject` importer.
  *
  * Mapping:
  * - service            → element (type from image-name heuristics, default `SERVICE`)
@@ -43,16 +43,16 @@ const TYPE_HEURISTICS: Array<{ pattern: RegExp; type: ArchElementType }> = [
   {
     pattern:
       /postgres|pgvector|mysql|mariadb|mongo|couchdb|surrealdb|sqlite|qdrant|clickhouse|elasticsearch|opensearch|neo4j|influxdb|timescale|cockroach|minio|leveldb/,
-    type: 'DATABASE',
+    type: 'SYSTEM_SOFTWARE',
   },
-  { pattern: /redis|memcached|valkey|keydb/, type: 'CACHE' },
+  { pattern: /redis|memcached|valkey|keydb/, type: 'SYSTEM_SOFTWARE' },
   {
     pattern: /rabbitmq|kafka|redpanda|nats|mosquitto|activemq|pulsar|zeromq/,
-    type: 'QUEUE',
+    type: 'SYSTEM_SOFTWARE',
   },
   {
     pattern: /apisix|nginx|traefik|kong|haproxy|caddy|envoy|krakend|agentgateway|gateway/,
-    type: 'GATEWAY',
+    type: 'APPLICATION_COMPONENT',
   },
 ];
 
@@ -64,7 +64,7 @@ export function elementTypeForService(name: string, svc: ComposeService): ArchEl
   for (const { pattern, type } of TYPE_HEURISTICS) {
     if (pattern.test(haystack)) return type;
   }
-  return 'SERVICE';
+  return 'APPLICATION_SERVICE';
 }
 
 export function slugId(prefix: string, name: string): string {
@@ -121,7 +121,7 @@ export type ComposeImportOptions = {
   viewId?: string;
 };
 
-/** Convert raw docker-compose YAML text into a validated v2 `ArchProject`. */
+/** Convert raw docker-compose YAML text into a validated `ArchProject`. */
 export function composeToArchProject(yamlText: string, opts: ComposeImportOptions = {}): ArchProject {
   const compose = (parseYaml(yamlText) ?? {}) as ComposeFile;
   const services = compose.services ?? {};
