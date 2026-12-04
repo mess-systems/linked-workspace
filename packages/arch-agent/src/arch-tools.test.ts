@@ -15,7 +15,7 @@ describe('createDiagramAgentTools', () => {
     const tools = createDiagramAgentTools(tmpdir(), cap);
     const raw = await readFile(samplePath, 'utf8');
     await tools.validate_archjson.execute?.({ json: raw }, { toolCallId: 'x', messages: [] } as never);
-    expect(cap.lastValidJson).toContain('"version": 2');
+    expect(cap.lastValidJson).toContain('"name"');
   });
 
   it('archjson_schema_hints returns enums from schema', async () => {
@@ -25,12 +25,12 @@ describe('createDiagramAgentTools', () => {
       { toolCallId: 'x', messages: [] } as never,
     );
     expect(result).toMatchObject({
-      mappingHints: expect.stringContaining('GATEWAY'),
+      mappingHints: expect.stringContaining('APPLICATION_COMPONENT'),
     });
     expect(result?.elementTypes).toContain('DEVICE');
-    expect(result?.elementTypes).toContain('GATEWAY');
+    expect(result?.elementTypes).toContain('APPLICATION_COMPONENT');
     expect(result?.relationTypes).toContain('FLOW');
-    expect(result?.v2StructuralRules).toContain('viewNodes');
+    expect(result?.structuralRules).toContain('viewNodes');
     expect(result?.referenceArchjsonRelativePaths).toContain(
       'tools/fixtures/arch-diagram/minimal-smoke.archjson',
     );
@@ -49,7 +49,7 @@ describe('createDiagramAgentTools', () => {
       { toolCallId: 'x', messages: [] } as never,
     );
     expect(result).toMatchObject({ ok: true });
-    expect((result as { content?: string }).content).toContain('"version": 2');
+    expect((result as { content?: string }).content).toContain('"name"');
   });
 
   it('read_text_file rejects path outside cwd', async () => {
@@ -138,7 +138,29 @@ describe('createDiagramAgentTools', () => {
     );
     expect(out).toMatchObject({ ok: true });
     const round = await readFile(join(dir, 't/arch.archjson'), 'utf8');
-    expect(round).toContain('"version": 2');
+    expect(round).toContain('"name"');
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('L-08: read_text_file and write_archjson_file deny the settings/ segment', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'arch-agent-'));
+    const tools = createDiagramAgentTools(dir);
+    const read = await tools.read_text_file.execute?.(
+      { relativePath: 'settings/agent.json' },
+      { toolCallId: 'x', messages: [] } as never,
+    );
+    expect(read).toMatchObject({ ok: false, error: expect.stringMatching(/settings/) });
+    const readNested = await tools.read_text_file.execute?.(
+      { relativePath: 'archjson/../settings/agent.json' },
+      { toolCallId: 'x', messages: [] } as never,
+    );
+    expect(readNested).toMatchObject({ ok: false });
+    const raw = await readFile(samplePath, 'utf8');
+    const write = await tools.write_archjson_file.execute?.(
+      { relativePath: 'settings/agent.json', json: raw },
+      { toolCallId: 'x', messages: [] } as never,
+    );
+    expect(write).toMatchObject({ ok: false, error: expect.stringMatching(/settings/) });
     await rm(dir, { recursive: true, force: true });
   });
 

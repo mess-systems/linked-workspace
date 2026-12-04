@@ -172,34 +172,6 @@
     "GROUPING": {
       "aspect": "application",
       "label": "Grouping"
-    },
-    "SERVICE": {
-      "aspect": "application",
-      "label": "Service"
-    },
-    "DATABASE": {
-      "aspect": "technology",
-      "label": "Database"
-    },
-    "QUEUE": {
-      "aspect": "technology",
-      "label": "Queue"
-    },
-    "GATEWAY": {
-      "aspect": "application",
-      "label": "Gateway"
-    },
-    "CACHE": {
-      "aspect": "technology",
-      "label": "Cache"
-    },
-    "CLIENT": {
-      "aspect": "business",
-      "label": "Client"
-    },
-    "EXTERNAL": {
-      "aspect": "application",
-      "label": "External System"
     }
   },
   "relations": {

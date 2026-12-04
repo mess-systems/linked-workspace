@@ -1,6 +1,6 @@
 # ArchJSON LLM generation playbook
 
-How to capture infrastructure facts manually, prompt **LM Studio**, **ChatGPT**, or similar models to emit valid **v2 `.archjson`**, and verify output. For the full schema and terminology, use **[ARCH-DIAGRAM-MODEL-FOR-AI.md](ARCH-DIAGRAM-MODEL-FOR-AI.md)** (canonical contract). For a **base + time layer** example, see [`tools/fixtures/arch-diagram/time-layers.archjson`](../tools/fixtures/arch-diagram/time-layers.archjson).
+How to capture infrastructure facts manually, prompt **LM Studio**, **ChatGPT**, or similar models to emit valid **`.archjson`**, and verify output. For the full schema and terminology, use **[ARCH-DIAGRAM-MODEL-FOR-AI.md](ARCH-DIAGRAM-MODEL-FOR-AI.md)** (canonical contract). For a **base + time layer** example, see [`tools/fixtures/arch-diagram/time-layers.archjson`](../tools/fixtures/arch-diagram/time-layers.archjson).
 
 ---
 
@@ -29,10 +29,9 @@ Fill this in **before** you prompt an LLM. Plain prose is fine; the model maps i
 Paste or adapt the block below. Keep it alongside a **short example** `.archjson` (e.g. `demo.archjson` or `sample.archjson`) so the model sees valid JSON shape.
 
 ```
-You output exactly one valid JSON object: a v2 ArchProject saved as .archjson.
+You output exactly one valid JSON object: an ArchProject saved as .archjson.
 
 Top-level fields:
-- version: literal 2
 - name: non-empty string (project title)
 - elements: array of semantic nodes
 - relations: array of directed edges between elements
@@ -41,7 +40,7 @@ Top-level fields:
 
 ArchElement (elements[]):
 - id: unique string (stable slug, e.g. pc, router_home)
-- type: must be a key from ARCH_ELEMENT_SEMANTICS (see packages/arch-core/src/schema/arch-types.ts). Examples: NODE, DEVICE, APPLICATION_SERVICE, COMMUNICATION_NETWORK, GATEWAY, CLIENT, EXTERNAL, SERVICE, DATABASE, … When unsure, NODE or DEVICE is acceptable if it matches infrastructure.
+- type: must be a key from ARCH_ELEMENT_SEMANTICS (see packages/arch-core/src/schema/arch-types.ts). Examples: NODE, DEVICE, APPLICATION_SERVICE, COMMUNICATION_NETWORK, APPLICATION_COMPONENT, SYSTEM_SOFTWARE, … When unsure, NODE or DEVICE is acceptable if it matches infrastructure.
 - name: required human label
 - Optional: description, documentation, tags, properties
 
@@ -85,7 +84,7 @@ Here is my infrastructure inventory:
 [Paste section A notes: actors, connections, subnets/routes, as-is vs to-be]
 
 Requirements:
-- Produce one v2 ArchProject JSON (extension .archjson).
+- Produce one ArchProject JSON (extension .archjson).
 - Use view id "default" only unless I asked for multiple views.
 - Use stable snake_case or kebab-case ids for elements and relations (prefix relations with r_ if helpful).
 - [If as-is / to-be:] Put current state in base elements/relations/views; put future state in timeLayers with id "to-be", label "To-be", orderIndex 1. Patch or add elements/relations as needed; use viewPatches to position any new or moved nodes.

@@ -43,8 +43,9 @@ export async function saveRoomToDisk(
   ydoc: YDoc,
   archjsonDir: string,
   room: string,
+  principalId = 'local',
 ): Promise<void> {
   ensureDocShape(ydoc);
   const project = archProjectFromYDoc(ydoc);
-  await writeModel(archjsonDir, room, project);
+  await writeModel(archjsonDir, room, project, principalId);
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramEdge, DiagramNode } from '../schema/diagram-spec.js';
-import type { EdgeWaypoint } from '../schema/arch-types.js';
+import type { RenderEdge, RenderNode } from '@linked-workspace/arch-core';
+import type { EdgeWaypoint } from '@linked-workspace/arch-core';
 import {
   closestPointOnSegment,
   orthogonalWorldPoints,
@@ -12,8 +12,8 @@ export const ROUTE_STALE_THRESHOLD = 96;
 export type WorldPoint = { x: number; y: number };
 
 function attachPoints(
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   sourceHandle?: string,
   targetHandle?: string,
 ): { src: WorldPoint; tgt: WorldPoint } {
@@ -27,8 +27,8 @@ function attachPoints(
 }
 
 export function currentRouteAnchors(
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   sourceHandle?: string,
   targetHandle?: string,
 ): { sx: number; sy: number; tx: number; ty: number } {
@@ -37,9 +37,9 @@ export function currentRouteAnchors(
 }
 
 export function isRouteStale(
-  anchors: DiagramEdge['routeAnchors'],
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  anchors: RenderEdge['routeAnchors'],
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   sourceHandle?: string,
   targetHandle?: string,
   threshold = ROUTE_STALE_THRESHOLD,
@@ -53,8 +53,8 @@ export function isRouteStale(
 
 /** Interior waypoints from the current auto orthogonal path. */
 export function seedWaypointsFromOrthogonal(
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   sourceHandle?: string,
   targetHandle?: string,
 ): EdgeWaypoint[] {
@@ -68,8 +68,8 @@ export function seedWaypointsFromOrthogonal(
  * starts as a free diagonal (or straight) polyline, not forced elbows.
  */
 export function seedWaypointsFromStraight(
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   sourceHandle?: string,
   targetHandle?: string,
 ): EdgeWaypoint[] {
@@ -117,8 +117,8 @@ export function orthogonalizePoints(points: WorldPoint[]): WorldPoint[] {
 }
 
 export function fullRoutePoints(
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   waypoints: readonly EdgeWaypoint[],
   sourceHandle?: string,
   targetHandle?: string,
@@ -129,8 +129,8 @@ export function fullRoutePoints(
 
 /** Re-elbow a manual route so every segment is horizontal or vertical. */
 export function orthogonalizedInteriorWaypoints(
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   waypoints: readonly EdgeWaypoint[],
   sourceHandle?: string,
   targetHandle?: string,
@@ -196,8 +196,8 @@ export function hitTestSegmentMidIndex(
 }
 
 export function insertWaypointOnRoute(
-  sourceNode: DiagramNode,
-  targetNode: DiagramNode,
+  sourceNode: RenderNode,
+  targetNode: RenderNode,
   waypoints: readonly EdgeWaypoint[],
   worldX: number,
   worldY: number,

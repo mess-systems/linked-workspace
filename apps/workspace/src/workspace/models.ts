@@ -7,6 +7,7 @@ import {
   type ArchProject,
 } from '@linked-workspace/arch-core';
 import { modelFilePath } from './paths.js';
+import { appendHistory } from './history.js';
 
 export type ModelListItem = {
   id: string;
@@ -57,8 +58,10 @@ export async function writeModel(
   archjsonDir: string,
   modelId: string,
   project: ArchProject,
+  principalId = 'local',
 ): Promise<void> {
   const path = modelFilePath(archjsonDir, modelId);
   if (!path) throw new Error(`Invalid model id: ${modelId}`);
   await writeFile(path, stringifyArchProject(project), 'utf8');
+  await appendHistory(archjsonDir, modelId, project, principalId);
 }

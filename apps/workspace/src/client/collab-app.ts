@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/** Compile-time flag: true only in test builds (LW_TEST_HOOK=1). Defined by esbuild. */
+declare const __LW_TEST_HOOK__: boolean;
 import * as Y from 'yjs';
-import { WebsocketProvider } from 'y-websocket';
 import ELKModule from 'elkjs/lib/elk.bundled.js';
 import { Context as SvgContext } from 'svgcanvas';
 import {
@@ -13,6 +14,30 @@ import {
   setDisplayColor,
   setDisplayName,
 } from './display-name.js';
+import { shortcutHelpHtml } from './ui/shortcuts.js';
+import { createAgentState, createUiState, type CollabContext } from './context.js';
+import { reconcileLocalView, selectViewLocal } from './local-view.js';
+import { countProposalChanges, filterProposalToChanges, formatDraftBanner } from './draft-banner.js';
+import { tr } from './i18n.js';
+import { aspectLabel, relationLabel, typeLabel } from './type-labels.js';
+import { RoomConnection, clearLocalAwareness } from './safe-provider.js';
+import { installDock } from './dock.js';
+import { installInspectorPanel, renderInspectorPanel } from './ui/inspector-panel.js';
+import { installSettings } from './settings.js';
+import { installCommandPalette } from './ui/command-palette.js';
+import { matchShortcut } from './ui/shortcuts.js';
+import { applyPatchToSelection, type SelectionPatchTarget } from './ui/multi-edit.js';
+import { runCommand } from './ui/commands.js';
+import { installAgent } from './agent.js';
+import { ARCHIMATE_NEW_TYPES, ASPECT_LABELS, ASPECT_ORDER } from './aspects.js';
+import { installLibrary } from './library.js';
+import { installViewbar } from './viewbar.js';
+import { exportArchjson, exportMarkdown, exportMermaid, exportPng, exportSvg } from './export.js';
+import { installHistory } from './history.js';
+import { installInspector, isPopupDirty, requestClosePopup } from './inspector.js';
+import { openConfirmModal, openTextModal } from './modals.js';
+import { syncCanvasThemeFromDocument } from '@linked-workspace/arch-render';
+import { getCanvasTheme } from '@linked-workspace/arch-render';
 
 /** Minimal elkjs surface we use (the CJS bundle's own d.ts clashes with NodeNext default-import interop). */
 type ElkGraphNode = {
@@ -31,17 +56,17 @@ import type {
   ArchProject,
   ArchRelation,
   ViewNode,
-} from '../../../../packages/arch-core/src/schema/arch-project.js';
-import { composeTimeLayeredProject } from '../../../../packages/arch-core/src/schema/compose-time-layers.js';
-import { stringifyArchProject } from '../../../../packages/arch-core/src/schema/arch-project.js';
+} from '@linked-workspace/arch-core';
+import { composeTimeLayeredProject } from '@linked-workspace/arch-core';
+import { stringifyArchProject } from '@linked-workspace/arch-core';
 import type {
-  DiagramEdge,
-  DiagramNode,
-  DiagramSpec,
-} from '../../../../packages/arch-core/src/schema/diagram-spec.js';
+  RenderEdge,
+  RenderNode,
+  RenderView,
+} from '@linked-workspace/arch-core';
 import {
   ARCH_ASPECTS,
-  ARCH_ELEMENT_TYPES,
+  ARCH_ELEMENT_SEMANTICS,
   ARCH_RELATION_TYPES,
   DEFAULT_ASPECT_PRESENTATION,
   NODE_KINDS,
@@ -50,21 +75,21 @@ import {
   type ArchRelationType,
   type EdgeFlow,
   type NodeKind,
-} from '../../../../packages/arch-core/src/schema/arch-types.js';
-import { loadArchProject } from '../../../../packages/arch-core/src/schema/load.js';
-import { prependDiagramImageAfterTitle } from '../../../../packages/arch-export/src/combine-doc/assemble.js';
+} from '@linked-workspace/arch-core';
+import { loadArchProject } from '@linked-workspace/arch-core';
+import { prependDiagramImageAfterTitle } from '@linked-workspace/arch-export';
 import {
   renderArchProjectToMarkdown,
   renderDiagramMarkdown,
-} from '../../../../packages/arch-export/src/markdown/render-diagram-markdown.js';
-import { renderMermaidFlowchart } from '../../../../packages/arch-export/src/mermaid/render-mermaid.js';
-import { NODE_HEIGHT, NODE_WIDTH } from '../../../../packages/arch-render/src/editor/constants.js';
-import { renderDiagram } from '../../../../packages/arch-render/src/editor/canvas.js';
+} from '@linked-workspace/arch-export';
+import { renderMermaidFlowchart } from '@linked-workspace/arch-export';
+import { NODE_HEIGHT, NODE_WIDTH } from '@linked-workspace/arch-render';
+import { renderDiagram } from '@linked-workspace/arch-render';
 import {
   computeDiagramExportLayout,
   renderDiagramExport,
-} from '../../../../packages/arch-render/src/editor/export.js';
-import { FLOW_ARROW_STYLES, resolveFlow } from '../../../../packages/arch-render/src/editor/flow.js';
+} from '@linked-workspace/arch-render';
+import { FLOW_ARROW_STYLES, resolveFlow } from '@linked-workspace/arch-render';
 import {
   addEdge,
   computeEdgePath,
@@ -90,11 +115,11 @@ import {
   snapWaypoint,
   updateNode,
   worldToScreen,
-} from '../../../../packages/arch-render/src/editor/index.js';
+} from '@linked-workspace/arch-render';
 import {
   hitTestEdgeAtWorld,
   hitTestNodeAtWorld,
-} from '../../../../packages/arch-render/src/editor/hit-test.js';
+} from '@linked-workspace/arch-render';
 import {
   hitTestQuickAddAtWorld,
   hitTestResizeCornerAtWorld,
@@ -102,8 +127,8 @@ import {
   quickAddNodeOriginWorld,
   resizeCornerCentersWorld,
   type ResizeCorner,
-} from '../../../../packages/arch-render/src/editor/selection-chrome.js';
-import { emptyDiagramSpec, revalidateSpec } from '../../../../packages/arch-core/src/diagram-document.js';
+} from '@linked-workspace/arch-render';
+import { emptyRenderView, revalidateSpec } from '@linked-workspace/arch-core';
 import {
   appendElementAddInTimeLayer,
   appendElementDeprecateInTimeLayer,
@@ -118,17 +143,19 @@ import {
   deleteTimeLayerFromYDoc,
   deleteView,
   deleteViewCompositeSymbol,
-  diagramSpecFromYDoc,
+  diagramRenderPayloadFromYDoc,
+  renderViewFromYDoc,
   removeElementFromAllFrameComposites,
   ensureDocShape,
   forkInheritedElementInTimeLayer,
   getActiveTimeLayerId,
-  getActiveViewId,
   getProjectName,
   getViewEdgeRouting,
   setViewEdgeRouting,
   isSliceOnlyRelation,
   listViews,
+  META_ORIGIN,
+  metaMap,
   patchRelationAddInTimeLayer,
   patchViewCompositeSymbol,
   promoteFrameCompositeToDomainBundle,
@@ -141,7 +168,6 @@ import {
   replaceProjectInYDoc,
   revertBaselineElementOverridesInTimeLayer,
   setActiveTimeLayerId,
-  setActiveViewId,
   setCompareMode,
   setProjectName,
   setTimeLayerVisibleInYDoc,
@@ -152,6 +178,8 @@ import {
   upsertElementPatchInTimeLayer,
   upsertViewNodePatchInTimeLayer,
   yBatchPatchNodePositions,
+  yDeleteEdge,
+  yDeleteNode,
   yDeleteViewEdge,
   yDeleteViewEdgesAcrossViews,
   yDeleteViewNode,
@@ -159,23 +187,26 @@ import {
   yPatchViewEdgeRoute,
   yWriteEdge,
   yWriteElement,
-} from '../../../../packages/arch-collab/src/y-arch-sync.js';
-import { parseSyntheticCompositeDiagramId, resolveRenderModel } from '../../../../packages/arch-render/src/editor/render-view.js';
-import { summarizeTimeLayerCompare } from '../../../../packages/arch-collab/src/time-layer-compare.js';
-import { lineageMapsForActiveLayer } from '../../../../packages/arch-render/src/editor/time-layer-resolve.js';
-import { defaultCollabWsBaseUrl } from '../../../../packages/arch-collab/src/collab-config.js';
-import { parsePropertiesObject, parseTags } from '../../../../packages/arch-collab/src/collab-parse.js';
+  yWriteViewNode,
+} from '@linked-workspace/arch-collab';
+import { parseSyntheticCompositeDiagramId, resolveRenderModel } from '@linked-workspace/arch-render';
+import { summarizeTimeLayerCompare } from '@linked-workspace/arch-collab';
+import { lineageMapsForActiveLayer } from '@linked-workspace/arch-render';
+import { defaultCollabWsBaseUrl } from '@linked-workspace/arch-collab';
+import { parsePropertiesObject, parseTags } from '@linked-workspace/arch-collab';
 import {
   elementsMap,
   relationsMap,
   timeLayersMap,
   viewsRoot,
-} from '../../../../packages/arch-collab/src/y-arch-keys.js';
-import { parseAgentSseLine } from '../../../../packages/arch-agent/src/agent-sse.js';
+} from '@linked-workspace/arch-collab';
+import { parseAgentSseLine } from '@linked-workspace/arch-agent';
+import { toastApi } from './ui/toast.js';
+import { confirmDialog, humanizeError } from './ui/dialogs.js';
 
 /** Bbox for a new frame group from the **current** rendered spec (time-slice positions), not Base viewNodes. */
-function frameRectForGroupFromDiagramSpec(
-  spec: DiagramSpec,
+function frameRectForGroupFromRenderView(
+  spec: RenderView,
   memberElementIds: readonly string[],
   padding: number,
   memberCompositeIds?: readonly string[],
@@ -218,7 +249,7 @@ function frameRectForGroupFromDiagramSpec(
 
 /** Hit the collapse/expand chevron on a GROUPING frame title strip. */
 function hitTestFrameCollapseChevron(
-  node: DiagramNode,
+  node: RenderNode,
   worldX: number,
   worldY: number,
   viewportScale: number,
@@ -234,7 +265,7 @@ function hitTestFrameCollapseChevron(
 function collectGroupSelectionMembers(
   project: ArchProject,
   viewId: string,
-  spec: DiagramSpec,
+  spec: RenderView,
   selectedIds: Iterable<string>,
 ): { memberIds: string[]; memberCompositeIds: string[] } {
   const composites = project.views.find((v) => v.id === viewId)?.compositeSymbols ?? [];
@@ -281,47 +312,33 @@ type WhoAmIResponse = {
   };
 };
 
-const ASPECT_LABELS: Record<ArchAspect, string> = {
-  business: 'Business',
-  application: 'Application',
-  technology: 'Technology',
-  motivation: 'Motivation',
-};
-
-const LEGACY_ALIAS_TYPES = new Set<ArchElementType>([
-  'SERVICE',
-  'DATABASE',
-  'QUEUE',
-  'GATEWAY',
-  'CACHE',
-  'CLIENT',
-  'EXTERNAL',
-]);
-
-/** ArchiMate canonical types (excluding legacy alias names), grouped by aspect in the dropdown. */
-const ARCHIMATE_NEW_TYPES: ArchElementType[] = (Object.keys(ARCH_ELEMENT_TYPES) as ArchElementType[])
-  .filter((t) => !LEGACY_ALIAS_TYPES.has(t));
-
-const ASPECT_ORDER: ArchAspect[] = ['business', 'application', 'technology', 'motivation'];
-
-const STYLE_SWATCHES = [
-  '#fbbf24',
-  '#00d9ff',
-  '#34d399',
-  '#a78bfa',
-  '#f472b6',
-  '#f87171',
-  '#94a3b8',
-];
+// A8: preset swatches come from theme tokens (fall back to the raw hex if a
+// token is missing or not a plain hex).
+function styleSwatches(): string[] {
+  const cs = getComputedStyle(document.documentElement);
+  const tok = (name: string, fallback: string): string => {
+    const v = cs.getPropertyValue(name).trim();
+    return /^#[0-9a-fA-F]{6}$/.test(v) ? v : fallback;
+  };
+  return [
+    tok('--ms-amber-700', '#8A5A12'),
+    tok('--ms-link-600', '#0B5CAD'),
+    tok('--ms-green-600', '#2E7D5B'),
+    tok('--ms-ink-600', '#424A53'),
+    tok('--ms-signal-500', '#E5482D'),
+    tok('--ms-ink-400', '#818B98'),
+    tok('--ms-ink-500', '#59636E'),
+  ];
+}
 
 function drawHandleDots(
   c2: CanvasRenderingContext2D,
-  node: DiagramNode,
+  node: RenderNode,
   viewport: { offsetX: number; offsetY: number; scale: number },
 ): void {
   const ps = 4 * viewport.scale;
-  c2.fillStyle = '#00d9ff';
-  c2.strokeStyle = '#0f172a';
+  c2.fillStyle = getCanvasTheme().handle;
+  c2.strokeStyle = getCanvasTheme().bgSurface;
   c2.lineWidth = Math.max(1, 1 * viewport.scale);
   for (const def of handlesForNode(node)) {
     const p = handleWorldPoint(node, def.id);
@@ -355,7 +372,7 @@ export function mountCollabFromDocument(): void {
   }
 
   function collectNodesInMarquee(
-    spec: DiagramSpec,
+    spec: RenderView,
     x0: number,
     y0: number,
     x1: number,
@@ -394,87 +411,47 @@ export function mountCollabFromDocument(): void {
   const params = new URLSearchParams(location.search);
   const wsOverride = params.get('ws')?.trim() ?? '';
   const wsUrl = wsOverride || defaultCollabWsBaseUrl();
-  let provider: WebsocketProvider | null = null;
+  const conn = new RoomConnection(wsUrl, ydoc);
 
-  const ui = {
-    selected: new Set<string>(),
-    mode: 'select' as 'select' | 'connect',
-    offsetX: 0,
-    offsetY: 0,
-    scale: 1,
-    dragging: false,
-    draggingNode: null as DiagramNode | null,
-    dragOffsetX: 0,
-    dragOffsetY: 0,
-    panning: false,
-    spaceDown: false,
-    connectSource: null as string | null,
-    connectSourceHandle: null as string | null,
-    connectPreview: null as { startNodeId: string; endX: number; endY: number } | null,
-    editingNodeId: null as string | null,
-    hoverNode: null as string | null,
-    dirty: true,
-    lastMx: 0,
-    lastMy: 0,
-    pendingConnectSrc: null as string | null,
-    pendingConnectTgt: null as string | null,
-    pendingConnectSrcHandle: null as string | null,
-    pendingConnectTgtHandle: null as string | null,
-    canWrite: false,
-    spec: emptyDiagramSpec(),
-    activeViewId: 'default',
-    viewList: [] as { id: string; name: string }[],
-    projectName: 'untitled',
-    libraryOpen: false,
-    librarySearch: '',
-    timeLayers: [] as { id: string; label: string; orderIndex: number; visible: boolean }[],
-    activeTimeLayerId: 'base',
-    compareMode: 'none' as 'none' | 'base' | 'previous',
-    ghostUnderlay: null as DiagramSpec | null,
-    positionGhosts: [] as DiagramNode[],
-    resizing: false,
-    resizeNodeId: null as string | null,
-    resizeStart: null as {
-      x0: number;
-      y0: number;
-      w0: number;
-      h0: number;
-      wx0: number;
-      wy0: number;
-      corner: ResizeCorner;
-    } | null,
-    portDrag: false,
-    portDragHandle: null as string | null,
-    portDragStart: null as { sx: number; sy: number } | null,
-    routeEdit: null as { edgeId: string; dragWaypoint: number | null } | null,
-    /** Pending drag-to-bend on an edge body (converts to manual after a small move). */
-    edgeBendPending: null as {
-      edgeId: string;
-      sx: number;
-      sy: number;
-      wx: number;
-      wy: number;
-    } | null,
-    editingEdgeId: null as string | null,
-    quickAddArmed: false,
-    quickAddHover: false,
-    /** Screen-space pointer start when clicking empty canvas (marquee vs click-clear). */
-    emptyPointerDown: null as { sx: number; sy: number; wx: number; wy: number; shift: boolean } | null,
-    marqueeWorld: null as { x0: number; y0: number; x1: number; y1: number } | null,
-    /** When dragging a GROUPING frame, only patch the synthetic node (members follow in Yjs). */
-    dragFrameNodeId: null as string | null,
-    /** Edit popup for `ViewCompositeSymbol` instead of `ArchElement`. */
-    editingCompositeContext: null as { viewId: string; compositeId: string } | null,
-    /** Right-click menu target (screen px + diagram id). */
-    contextMenu: null as { screenX: number; screenY: number; kind: 'node' | 'edge'; id: string } | null,
-    /** Snap dragged nodes to grid and to other nodes' edges/centers (Alt bypasses). */
-    snapEnabled: true,
-    showGrid: true,
-    showLegend: false,
-    showMinimap: true,
-    /** Smart alignment guide lines (world coords) shown while a snap is active. */
-    guides: null as { v: number[]; h: number[] } | null,
-  };
+  const ui = createUiState();
+
+  /** Shared context handed to client modules; `provider` is read live via getter. */
+  const collab = {
+    canvas,
+    ydoc,
+    undoManager,
+    ui,
+    wsUrl,
+    get provider() {
+      return conn.provider;
+    },
+    clipboard: null,
+    pasteGeneration: 0,
+    getRoomName,
+    requestPersistToDisk,
+    applySelectionPatch,
+    applySelectionTypeForSelection,
+    openColorPalette,
+    viewport,
+    requireWriteAccess,
+    canEditCanvas,
+    prepareEditTypeSelectForCurrent,
+    exitRouteEdit,
+    fitView,
+    selectView,
+    applyWriteAccessUi,
+    syncCanvasTopToToolbar,
+    agent: createAgentState(),
+  } as CollabContext;
+  installHistory(collab);
+  installInspector(collab);
+  installAgent(collab);
+  installLibrary(collab);
+  installViewbar(collab);
+  installDock(collab);
+  installInspectorPanel(collab);
+  installSettings(collab);
+  const palette = installCommandPalette();
 
   function viewport() {
     return { offsetX: ui.offsetX, offsetY: ui.offsetY, scale: ui.scale };
@@ -502,15 +479,49 @@ export function mountCollabFromDocument(): void {
   }
 
   function syncCanvasTopToToolbar(): void {
-    const toolbar = document.getElementById('toolbar');
+    // Variant B has no toolbar row — the tool island floats on the canvas.
     const canvasCont = document.getElementById('canvas-container');
-    const lib = document.getElementById('library-panel');
-    if (!toolbar || !canvasCont) return;
-    const h = Math.ceil(toolbar.getBoundingClientRect().height);
-    canvasCont.style.top = `${h}px`;
-    if (lib) lib.style.top = `${h}px`;
+    if (canvasCont) canvasCont.style.top = '0px';
   }
 
+  document.addEventListener('linked-workspace:theme-changed', () => {
+    syncCanvasThemeFromDocument();
+    ui.dirty = true;
+  });
+  // LW-FR-WIK-002: wiki `[[el:id]]` deep-link selects the element on the canvas.
+  window.addEventListener('lw:select-element', (ev) => {
+    const detail = (ev as CustomEvent<{ elementId: string }>).detail;
+    if (!detail?.elementId) return;
+    ui.selected.clear();
+    ui.selected.add(detail.elementId);
+    ui.dirty = true;
+    // Flash the library so the user sees where the element lives.
+    ui.libraryOpen = true;
+    ui.librarySearch = detail.elementId;
+  });
+  // Local view switch from a `#model/<room>/<view>` link — no shared-doc write.
+  window.addEventListener('lw:select-view', (ev) => {
+    const detail = (ev as CustomEvent<{ viewId: string; modelId?: string }>).detail;
+    if (!detail?.viewId) return;
+    if (detail.modelId && detail.modelId !== getRoomName()) return;
+    selectView(detail.viewId);
+  });
+  // LW-FR-DAT-002/REV-004: after a rollback the canvas re-reads the model from
+  // disk without a page reload.
+  window.addEventListener('lw:model-restored', () => {
+    void (async () => {
+      try {
+        const room = getRoomName();
+        const res = await fetch(`/api/models/${encodeURIComponent(room)}`);
+        if (!res.ok) return;
+        const project = (await res.json()) as ArchProject;
+        replaceProjectInYDoc(ydoc, project);
+        ui.dirty = true;
+      } catch (err) {
+        console.error('[arch] model restore reload failed', err);
+      }
+    })();
+  });
   window.addEventListener('resize', () => {
     resizeCanvas();
     syncCanvasTopToToolbar();
@@ -529,15 +540,106 @@ export function mountCollabFromDocument(): void {
   resizeCanvas();
   syncCanvasTopToToolbar();
 
+  // The saved/dirty flag lives in the shared Yjs meta map, so every client in
+  // the room shows the same Save state (A4). Absent key means "saved".
+  // Writes to the flag itself use the SAVE_FLAG_ORIGIN transaction origin so
+  // the local-edit handler below does not immediately flip them back.
+  const SAVE_FLAG_ORIGIN = 'lw:save-flag';
+  const meta = metaMap(ydoc) as Y.Map<unknown>;
+  let modelSaved = meta.get('modelSaved') !== false;
+  const setSavedFlag = (saved: boolean): void => {
+    ydoc.transact(() => {
+      meta.set('modelSaved', saved);
+    }, SAVE_FLAG_ORIGIN);
+  };
+  meta.observe(() => {
+    modelSaved = meta.get('modelSaved') !== false;
+    updateSaveUi();
+  });
+  // The shell's Save button persists to disk itself; on success it fires this
+  // event so the shared flag (and thus every client's Save UI) turns Saved.
+  window.addEventListener('lw:model-saved', () => {
+    setSavedFlag(true);
+  });
+
+  // Local edits (plain transact / undo manager) mark the model unsaved;
+  // remote sync from the provider and our own flag writes do not. Writes that
+  // happen before the first sync (housekeeping/skeleton) do not count either.
+  let syncedOnce = false;
+  ydoc.on('update', (_u, origin) => {
+    if (origin === SAVE_FLAG_ORIGIN || origin === META_ORIGIN || !syncedOnce) return;
+    if (origin === null || origin === undoManager) {
+      if (meta.get('modelSaved') !== false) setSavedFlag(false);
+    }
+  });
+
+  // Re-localize the Save label when the UI language changes.
+  document.addEventListener('linked-workspace:lang-changed', () => {
+    updateSaveUi();
+    updateBadge();
+    // L-12: dropdowns/selects render labels via tr() — rebuild them when the
+    // catalog (re)loads, otherwise they keep pre-catalog fallback text.
+    buildAddNodeDropdown();
+    buildEditTypeSelect();
+    buildConnectRelationSelect();
+    buildEdgeRelationSelect();
+    buildSelTypeSelect();
+  });
+
+  function updateSaveUi(): void {
+    const label = document.getElementById('save-label');
+    const dot = document.getElementById('save-dot');
+    if (label) label.textContent = modelSaved ? tr('status.saved') : tr('save.button');
+    if (dot) dot.hidden = modelSaved;
+  }
+
+  /** Group/Promote are always visible; disabled when the action does not apply. */
+  function updateGroupPromoteUi(): void {
+    const canEdit = canEditCanvas();
+    const hasSelection = ui.selected.size > 0;
+    let isGroup = false;
+    if (ui.selected.size === 1) {
+      const only = [...ui.selected][0]!;
+      const n = ui.spec.nodes.find((x) => x.id === only);
+      isGroup = n?.type === 'GROUPING' || parseSyntheticCompositeDiagramId(only) !== null;
+    }
+    for (const id of ['btn-create-group', 'btn-sel-group']) {
+      const b = document.getElementById(id) as HTMLButtonElement | null;
+      if (b) b.disabled = !canEdit || !hasSelection;
+    }
+    for (const id of ['btn-promote-grouping', 'btn-sel-promote']) {
+      const b = document.getElementById(id) as HTMLButtonElement | null;
+      if (b) b.disabled = !canEdit || !isGroup;
+    }
+  }
+
+  /** Draft banner: visible while an agent proposal is not applied. */
+  function updateDraftBanner(): void {
+    const banner = document.getElementById('draft-banner');
+    const text = document.getElementById('draft-banner-text');
+    if (!banner || !text) return;
+    const proposal = collab.agent.proposalSpec;
+    if (!proposal) {
+      banner.hidden = true;
+      return;
+    }
+    const n = countProposalChanges(ui.spec, proposal);
+    banner.hidden = false;
+    text.textContent = formatDraftBanner(n, tr('draft.banner'));
+  }
+
   function updateBadge(): void {
     const el = document.getElementById('badge');
     if (el) {
-      el.textContent = `${ui.spec.nodes.length} nodes · ${ui.spec.edges.length} edges`;
+      el.textContent = tr('badge.counts', { nodes: ui.spec.nodes.length, edges: ui.spec.edges.length, views: ui.viewList.length });
     }
     const summary = document.getElementById('view-summary');
     if (summary) {
-      summary.textContent = `${ui.viewList.length} view${ui.viewList.length === 1 ? '' : 's'}`;
+      summary.textContent = '';
     }
+    updateSaveUi();
+    updateGroupPromoteUi();
+    updateDraftBanner();
   }
 
   function getRoomName(): string {
@@ -547,6 +649,7 @@ export function mountCollabFromDocument(): void {
 
   /** Flush Yjs room state to `.archjson` immediately (composites are not always in LevelDB yet). */
   function requestPersistToDisk(): void {
+    setSavedFlag(false);
     const room = getRoomName();
     let project: ArchProject;
     try {
@@ -564,6 +667,8 @@ export function mountCollabFromDocument(): void {
         if (!res.ok) {
           const detail = await res.text().catch(() => '');
           console.error('[collab] persist failed', res.status, detail);
+        } else {
+          setSavedFlag(true);
         }
       })
       .catch((err) => {
@@ -571,34 +676,10 @@ export function mountCollabFromDocument(): void {
       });
   }
 
-  function exportBasenameStem(): string {
-    const fromProject = (ui.projectName || '')
-      .replace(/[^a-zA-Z0-9._-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 80);
-    if (fromProject.length > 0 && fromProject !== 'untitled') {
-      return fromProject.replace(/\.(archjson|md)$/i, '');
-    }
-    const room = getRoomName()
-      .replace(/[^a-zA-Z0-9._-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 80);
-    const base = room || 'diagram';
-    return base.replace(/\.(archjson|md)$/i, '');
-  }
-
-  function archjsonDownloadFilename(): string {
-    return `${exportBasenameStem()}.archjson`;
-  }
-
-  function markdownDownloadFilename(): string {
-    return `${exportBasenameStem()}.md`;
-  }
-
   function forEachAwarenessState(fn: (raw: unknown, clientId: number) => void): void {
-    if (!provider) return;
+    if (!conn.provider) return;
     try {
-      const states = provider.awareness.getStates() as Map<number, unknown> | null | undefined;
+      const states = conn.provider.awareness.getStates() as Map<number, unknown> | null | undefined;
       if (states && typeof states.forEach === 'function') {
         states.forEach(fn);
       }
@@ -608,33 +689,45 @@ export function mountCollabFromDocument(): void {
   }
 
   function connectCollab(room: string): void {
-    if (provider) {
-      provider.destroy();
-      provider = null;
+    const prev = conn.provider;
+    // Switching models in one session: the Y.Doc is per-client and shared by
+    // all rooms, so an in-place switch would merge two rooms into one doc
+    // (map-key deletes would also corrupt the new room). Reload instead —
+    // after reload the mount connects straight to the room in the hash.
+    if (prev !== null && conn.room !== room) {
+      // B-04: always point the hash at the new room before reloading,
+      // otherwise the reload reconnects to the room in the old hash.
+      const hash = `#model/${encodeURIComponent(room)}`;
+      if (location.hash !== hash) history.replaceState(null, '', hash);
+      const input = document.getElementById('room-input') as HTMLInputElement | null;
+      if (input) input.value = room;
+      location.reload();
+      return;
     }
+    const p = conn.connect(room);
+    // Same room already connected — no-op: no second provider, no second Awareness.
+    if (!p || p === prev) return;
     undoManager.clear();
-    provider = new WebsocketProvider(wsUrl, room, ydoc);
-    provider.awareness.setLocalState({
+    p.awareness.setLocalState({
       user: { name: getDisplayName(), color: getDisplayColor() },
       cursor: null,
     });
 
-    provider.on('status', (payload: unknown) => {
-      const { status } = payload as { status: string };
-      const dot = document.getElementById('collab-status');
-      const lbl = document.getElementById('collab-label');
-      if (dot && lbl) {
-        if (status === 'connected') {
-          dot.classList.add('connected');
-          lbl.textContent = 'connected';
-        } else {
-          dot.classList.remove('connected');
-          lbl.textContent = status;
-        }
-      }
+    p.on('synced', () => {
+      syncedOnce = true;
+      // LW-FR-WIK-002: canvas finished initial sync — deep-links can select now.
+      (window as unknown as { __lwCanvasSynced?: boolean }).__lwCanvasSynced = true;
+      window.dispatchEvent(new CustomEvent('lw:canvas-synced'));
+      // The room's shared meta carries the saved/dirty flag (A4); the meta
+      // observer above already refreshed the Save UI from the synced state.
     });
 
-    provider.on('connection-close', (payload: unknown) => {
+    p.on('status', (payload: unknown) => {
+      lastConnStatus = (payload as { status: string }).status;
+      renderConnStatus();
+    });
+
+    p.on('connection-close', (payload: unknown) => {
       const closeEvent = Array.isArray(payload) ? payload[0] : payload;
       const code =
         closeEvent && typeof closeEvent === 'object' && 'code' in closeEvent
@@ -646,8 +739,8 @@ export function mountCollabFromDocument(): void {
           : '';
 
       // Prevent infinite reconnect loops for explicit authz rejections.
-      if (Number.isFinite(code) && code === 4403 && provider) {
-        (provider as unknown as { shouldConnect: boolean }).shouldConnect = false;
+      if (Number.isFinite(code) && code === 4403) {
+        (p as unknown as { shouldConnect: boolean }).shouldConnect = false;
         const dot = document.getElementById('collab-status');
         const lbl = document.getElementById('collab-label');
         if (dot && lbl) {
@@ -657,7 +750,7 @@ export function mountCollabFromDocument(): void {
       }
     });
 
-    provider.awareness.on('change', (): void => {
+    p.awareness.on('change', (): void => {
       ui.dirty = true;
       renderAwarenessUsers();
     });
@@ -669,23 +762,23 @@ export function mountCollabFromDocument(): void {
     return getActiveTimeLayerId(ydoc) === 'base';
   }
 
-  /** Canvas mutations (drag, delete, add, connect, slice deltas) — not allowed on the read-only base layer. */
+  /** Canvas mutations (drag, delete, add, connect). Baseline is editable; slices write deltas. */
   function canEditCanvas(): boolean {
-    return ui.canWrite && !isDiagramBaseLayer();
+    return ui.canWrite;
   }
 
-  function singleSelectedNode(): DiagramNode | null {
+  function singleSelectedNode(): RenderNode | null {
     if (ui.selected.size !== 1) return null;
     const id = ui.selected.values().next().value as string | undefined;
     if (!id) return null;
     return ui.spec.nodes.find((n) => n.id === id) ?? null;
   }
 
-  function isSemanticElementNode(node: DiagramNode): boolean {
+  function isSemanticElementNode(node: RenderNode): boolean {
     return node.type !== 'GROUPING' && parseSyntheticCompositeDiagramId(node.id) === null;
   }
 
-  function selectionChromeNode(): DiagramNode | null {
+  function selectionChromeNode(): RenderNode | null {
     if (ui.mode !== 'select' || !ui.canWrite) return null;
     const n = singleSelectedNode();
     if (!n || n.timeLayerVisual === 'deprecated') return null;
@@ -695,14 +788,14 @@ export function mountCollabFromDocument(): void {
     return n;
   }
 
-  function singleSelectedEdge(): DiagramEdge | null {
+  function singleSelectedEdge(): RenderEdge | null {
     if (ui.selected.size !== 1) return null;
     const id = [...ui.selected][0];
     if (!id) return null;
     return ui.spec.edges.find((e) => e.id === id) ?? null;
   }
 
-  function edgeEndpoints(edge: DiagramEdge): { src: DiagramNode; tgt: DiagramNode } | null {
+  function edgeEndpoints(edge: RenderEdge): { src: RenderNode; tgt: RenderNode } | null {
     const src = ui.spec.nodes.find((n) => n.id === edge.source);
     const tgt = ui.spec.nodes.find((n) => n.id === edge.target);
     if (!src || !tgt) return null;
@@ -710,14 +803,14 @@ export function mountCollabFromDocument(): void {
   }
 
   function persistEdgeRoute(
-    edge: DiagramEdge,
+    edge: RenderEdge,
     patch: {
-      routingMode?: DiagramEdge['routingMode'] | null;
-      waypoints?: DiagramEdge['waypoints'] | null;
-      routeAnchors?: DiagramEdge['routeAnchors'] | null;
+      routingMode?: RenderEdge['routingMode'] | null;
+      waypoints?: RenderEdge['waypoints'] | null;
+      routeAnchors?: RenderEdge['routeAnchors'] | null;
       sourceHandle?: string | null;
       targetHandle?: string | null;
-      flow?: DiagramEdge['flow'] | null;
+      flow?: RenderEdge['flow'] | null;
     },
   ): void {
     if (!canEditCanvas()) return;
@@ -728,7 +821,7 @@ export function mountCollabFromDocument(): void {
     }
   }
 
-  function enterRouteEdit(edge: DiagramEdge): void {
+  function enterRouteEdit(edge: RenderEdge): void {
     if (!canEditCanvas()) return;
     const ends = edgeEndpoints(edge);
     if (!ends) return;
@@ -773,15 +866,16 @@ export function mountCollabFromDocument(): void {
     const pts = fullRoutePoints(ends.src, ends.tgt, wps, edge.sourceHandle, edge.targetHandle);
     const mids = segmentMidpoints(pts);
     const wr = Math.max(5, 5 * vp.scale);
+    const theme = getCanvasTheme();
     ctx.save();
-    ctx.strokeStyle = '#38bdf8';
-    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = theme.handle;
+    ctx.fillStyle = theme.bgSurface;
     ctx.lineWidth = Math.max(1.25, 1.25 * vp.scale);
     for (const p of wps) {
       const s = worldToScreen(vp, p.x, p.y);
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = theme.handle;
       ctx.fillRect(s.x - wr, s.y - wr, wr * 2, wr * 2);
-      ctx.strokeStyle = '#e0f2fe';
+      ctx.strokeStyle = theme.bgSurface;
       ctx.strokeRect(s.x - wr, s.y - wr, wr * 2, wr * 2);
     }
     for (const m of mids) {
@@ -789,12 +883,12 @@ export function mountCollabFromDocument(): void {
       const r = Math.max(6, 6 * vp.scale);
       ctx.beginPath();
       ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = theme.handle;
       ctx.fill();
-      ctx.strokeStyle = '#e0f2fe';
+      ctx.strokeStyle = theme.bgSurface;
       ctx.lineWidth = Math.max(1.5, 1.5 * vp.scale);
       ctx.stroke();
-      ctx.strokeStyle = '#0f172a';
+      ctx.strokeStyle = theme.textPrimary;
       ctx.lineWidth = Math.max(1.75, 1.75 * vp.scale);
       ctx.lineCap = 'round';
       const arm = r * 0.45;
@@ -814,21 +908,18 @@ export function mountCollabFromDocument(): void {
       'btn-clear',
       'btn-import',
       'btn-agent',
-      'btn-agent-fab',
       'btn-view-new',
       'btn-view-rename',
       'btn-view-delete',
-      'btn-create-group',
-      'btn-promote-grouping',
       'project-badge',
     ];
-    const onBase = isDiagramBaseLayer();
+    // Group/Promote have their own selection-aware disabled state.
+    updateGroupPromoteUi();
     for (const id of toggles) {
       const el = document.getElementById(id);
       if (!el) continue;
-      const baseBlocked = onBase && (id === 'btn-add-node' || id === 'btn-clear');
-      const disabled = !ui.canWrite || baseBlocked;
-      const importOrAgent = id === 'btn-import' || id === 'btn-agent' || id === 'btn-agent-fab';
+      const disabled = !ui.canWrite;
+      const importOrAgent = id === 'btn-import' || id === 'btn-agent';
       if (el instanceof HTMLButtonElement) {
         el.disabled = importOrAgent ? !ui.canWrite : disabled;
       }
@@ -848,13 +939,12 @@ export function mountCollabFromDocument(): void {
       }
     }
 
-    // View dropdown stays interactive even read-only (so peers can change view
-    // for their local browsing) — but we route the selection event through
-    // requireWriteAccess() because the active view is shared.
+    // View dropdown is always interactive: the active view is per-client
+    // local state, so read-only sessions can still browse views locally.
     const viewSelect = document.getElementById('view-select') as HTMLSelectElement | null;
     if (viewSelect) {
-      viewSelect.disabled = !ui.canWrite;
-      viewSelect.style.opacity = ui.canWrite ? '1' : '0.55';
+      viewSelect.disabled = false;
+      viewSelect.style.opacity = '1';
     }
 
     // Disable the DELETE view button when there's only one view.
@@ -876,11 +966,7 @@ export function mountCollabFromDocument(): void {
       connectBtn.disabled = !canEditCanvas();
       connectBtn.style.opacity = connectBtn.disabled ? '0.55' : '1';
       connectBtn.style.cursor = connectBtn.disabled ? 'not-allowed' : 'pointer';
-      connectBtn.title = isDiagramBaseLayer()
-        ? 'Relations: open a time layer (baseline is read-only)'
-        : !ui.canWrite
-          ? 'Read-only session'
-          : '';
+      connectBtn.title = !ui.canWrite ? 'Read-only session' : '';
     }
 
     const tlNew = document.getElementById('btn-time-layer-new') as HTMLButtonElement | null;
@@ -938,12 +1024,36 @@ export function mountCollabFromDocument(): void {
     return false;
   }
 
+  let lastRoleBadge: { type: string; role: string; mode: string } | null = null;
+  let lastConnStatus: string | null = null;
+
+  function renderConnStatus(): void {
+    const dot = document.getElementById('collab-status');
+    const lbl = document.getElementById('collab-label');
+    if (!dot || !lbl || lastConnStatus === null) return;
+    if (lastConnStatus === 'connected') {
+      dot.classList.add('connected');
+      lbl.textContent = tr('status.connected');
+    } else {
+      dot.classList.remove('connected');
+      lbl.textContent = lastConnStatus === 'offline' ? tr('status.offline') : lastConnStatus;
+    }
+  }
+
   function updateRoleBadge(type: string, role: string, mode: string): void {
+    lastRoleBadge = { type, role, mode };
     const roleEl = document.getElementById('collab-role');
     const modeEl = document.getElementById('collab-mode');
-    if (roleEl) roleEl.textContent = `${type}:${role}`;
-    if (modeEl) modeEl.textContent = mode;
+    if (roleEl) roleEl.textContent = `${type === 'unknown' ? tr('status.unknown') : type}:${role === 'unknown' ? tr('status.unknown') : role}`;
+    if (modeEl) modeEl.textContent = mode === 'unknown' ? tr('status.unknown') : mode;
   }
+
+  // L-12: WS/whoami events can fire before the i18n catalog loads — re-render
+  // the localized status strings once the catalog is ready / language changes.
+  document.addEventListener('linked-workspace:lang-changed', () => {
+    renderConnStatus();
+    if (lastRoleBadge) updateRoleBadge(lastRoleBadge.type, lastRoleBadge.role, lastRoleBadge.mode);
+  });
 
   async function refreshWhoAmI(room: string): Promise<void> {
     const target = `/whoami/${encodeURIComponent(room)}`;
@@ -967,7 +1077,7 @@ export function mountCollabFromDocument(): void {
   }
 
   function publishIdentity(): void {
-    provider?.awareness.setLocalStateField('user', {
+    conn.provider?.awareness.setLocalStateField('user', {
       name: getDisplayName(),
       color: getDisplayColor(),
     });
@@ -987,7 +1097,7 @@ export function mountCollabFromDocument(): void {
 
   function renderAwarenessUsers(): void {
     const container = document.getElementById('collab-users');
-    if (!container || !provider) return;
+    if (!container || !conn.provider) return;
     container.innerHTML = '';
     forEachAwarenessState((raw, clientId) => {
       const aState = raw as { user?: { name: string; color: string } };
@@ -1131,9 +1241,37 @@ export function mountCollabFromDocument(): void {
     const dd = document.getElementById('node-type-dropdown');
     if (!dd) return;
     dd.innerHTML = '';
+    // B-08 (Figma frame 13): search filter on top of the type list.
+    const search = document.createElement('input');
+    search.type = 'text';
+    search.id = 'node-type-search';
+    search.className = 'nodelist-search';
+    search.setAttribute('data-i18n-placeholder', 'nodelist.search');
+    search.placeholder = tr('nodelist.search');
+    search.addEventListener('input', () => {
+      const q = search.value.trim().toLowerCase();
+      // Filter items, then show a group label only if it has a visible item.
+      const sections: { label: HTMLElement; items: HTMLElement[] }[] = [];
+      let current: { label: HTMLElement; items: HTMLElement[] } | null = null;
+      for (const el of Array.from(dd.children)) {
+        const h = el as HTMLElement;
+        if (h.classList.contains('dropdown-group-label')) {
+          current = { label: h, items: [] };
+          sections.push(current);
+        } else if (h.classList.contains('dropdown-item') && current) {
+          const show = !q || (h.textContent?.toLowerCase() ?? '').includes(q);
+          h.style.display = show ? '' : 'none';
+          current.items.push(h);
+        }
+      }
+      for (const sec of sections) {
+        sec.label.style.display = sec.items.some((i) => i.style.display !== 'none') ? '' : 'none';
+      }
+    });
+    dd.appendChild(search);
     const grouped = new Map<ArchAspect, ArchElementType[]>();
     for (const t of ARCHIMATE_NEW_TYPES) {
-      const aspect = ARCH_ELEMENT_TYPES[t].aspect;
+      const aspect = ARCH_ELEMENT_SEMANTICS[t].aspect;
       const list = grouped.get(aspect) ?? [];
       list.push(t);
       grouped.set(aspect, list);
@@ -1143,10 +1281,10 @@ export function mountCollabFromDocument(): void {
       if (!items || items.length === 0) continue;
       const groupLabel = document.createElement('div');
       groupLabel.className = 'dropdown-group-label';
-      groupLabel.textContent = ASPECT_LABELS[aspect];
+      groupLabel.textContent = aspectLabel(aspect);
       dd.appendChild(groupLabel);
       for (const t of items) {
-        const def = ARCH_ELEMENT_TYPES[t];
+        const def = ARCH_ELEMENT_SEMANTICS[t];
         const stroke = DEFAULT_ASPECT_PRESENTATION[def.aspect].stroke;
         const kind = DEFAULT_ASPECT_PRESENTATION[def.aspect].kind;
         const item = document.createElement('div');
@@ -1156,7 +1294,7 @@ export function mountCollabFromDocument(): void {
         dot.className = 'dot';
         dot.style.background = stroke;
         const label = document.createElement('span');
-        label.textContent = def.label;
+        label.textContent = typeLabel(t);
         const tag = document.createElement('span');
         tag.className = 'kind-tag';
         tag.textContent = kind;
@@ -1178,14 +1316,14 @@ export function mountCollabFromDocument(): void {
     if (!sel) return;
     sel.innerHTML = '';
     for (const aspect of ASPECT_ORDER) {
-      const types = ARCHIMATE_NEW_TYPES.filter((t) => ARCH_ELEMENT_TYPES[t].aspect === aspect);
+      const types = ARCHIMATE_NEW_TYPES.filter((t) => ARCH_ELEMENT_SEMANTICS[t].aspect === aspect);
       if (types.length === 0) continue;
       const grp = document.createElement('optgroup');
-      grp.label = ASPECT_LABELS[aspect];
+      grp.label = aspectLabel(aspect);
       for (const t of types) {
         const opt = document.createElement('option');
         opt.value = t;
-        opt.textContent = ARCH_ELEMENT_TYPES[t].label;
+        opt.textContent = typeLabel(t);
         grp.appendChild(opt);
       }
       sel.appendChild(grp);
@@ -1199,7 +1337,7 @@ export function mountCollabFromDocument(): void {
     for (const t of Object.keys(ARCH_RELATION_TYPES) as ArchRelationType[]) {
       const opt = document.createElement('option');
       opt.value = t;
-      opt.textContent = `${t} — ${ARCH_RELATION_TYPES[t].label}`;
+      opt.textContent = `${t} — ${relationLabel(t)}`;
       sel.appendChild(opt);
     }
     sel.value = 'SERVING';
@@ -1212,7 +1350,7 @@ export function mountCollabFromDocument(): void {
     for (const t of Object.keys(ARCH_RELATION_TYPES) as ArchRelationType[]) {
       const opt = document.createElement('option');
       opt.value = t;
-      opt.textContent = `${t} — ${ARCH_RELATION_TYPES[t].label}`;
+      opt.textContent = `${t} — ${relationLabel(t)}`;
       sel.appendChild(opt);
     }
   }
@@ -1223,173 +1361,10 @@ export function mountCollabFromDocument(): void {
   buildEdgeRelationSelect();
   bindSelectionToolbar();
 
-  /* ------------------------------------------------------------------ */
-  /* Element Library side panel                                         */
-  /* ------------------------------------------------------------------ */
-
-  function aspectColor(aspect: ArchAspect): string {
-    return DEFAULT_ASPECT_PRESENTATION[aspect].stroke;
-  }
-
-  function elementTypeMeta(type: string): { label: string; color: string; aspect: ArchAspect | null } {
-    const def = (ARCH_ELEMENT_TYPES as Record<string, { label: string; aspect: ArchAspect } | undefined>)[type];
-    if (def)
-      return {
-        label: def.label,
-        color: DEFAULT_ASPECT_PRESENTATION[def.aspect].stroke,
-        aspect: def.aspect,
-      };
-    return { label: type, color: '#888', aspect: null };
-  }
-
-  function renderLibrary(): void {
-    const list = document.getElementById('library-list');
-    const empty = document.getElementById('library-empty');
-    if (!list || !empty) return;
-    list.classList.toggle('readonly', !ui.canWrite);
-
-    let project;
-    try {
-      project = archProjectFromYDoc(ydoc);
-    } catch {
-      list.innerHTML = '';
-      empty.hidden = false;
-      empty.textContent = 'Library unavailable (project state is transiently invalid).';
-      return;
-    }
-    const activeView = project.views.find((v) => v.id === ui.activeViewId);
-    const inViewIds = new Set<string>(activeView?.viewNodes.map((vn) => vn.elementId) ?? []);
-    const search = ui.librarySearch.trim().toLowerCase();
-
-    const grouped = new Map<ArchAspect | 'other', typeof project.elements>();
-    const matched: typeof project.elements = [];
-    for (const el of project.elements) {
-      if (search.length > 0 && !el.name.toLowerCase().includes(search) && !el.id.toLowerCase().includes(search)) continue;
-      matched.push(el);
-    }
-    matched.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
-    for (const el of matched) {
-      const meta = elementTypeMeta(el.type);
-      const key: ArchAspect | 'other' = meta.aspect ?? 'other';
-      const arr = grouped.get(key) ?? [];
-      arr.push(el);
-      grouped.set(key, arr);
-    }
-
-    list.innerHTML = '';
-    if (project.elements.length === 0) {
-      empty.hidden = false;
-      empty.textContent = 'No elements yet — use + NODE to create one.';
-      return;
-    }
-    if (matched.length === 0) {
-      empty.hidden = false;
-      empty.textContent = `No matches for "${ui.librarySearch}".`;
-      return;
-    }
-    empty.hidden = true;
-
-    const orderedGroups: (ArchAspect | 'other')[] = [...ASPECT_ORDER, 'other'];
-    for (const aspect of orderedGroups) {
-      const items = grouped.get(aspect);
-      if (!items || items.length === 0) continue;
-      const groupLabel = document.createElement('div');
-      groupLabel.className = 'library-group-label';
-      groupLabel.textContent = aspect === 'other' ? 'Other / Legacy' : ASPECT_LABELS[aspect];
-      list.appendChild(groupLabel);
-      for (const el of items) {
-        const meta = elementTypeMeta(el.type);
-        const item = document.createElement('button');
-        item.className = 'lib-item';
-        item.dataset.elementId = el.id;
-        item.title = el.id;
-        const dot = document.createElement('span');
-        dot.className = 'dot';
-        dot.style.background = meta.color || aspectColor(aspect === 'other' ? 'business' : aspect);
-        const nameEl = document.createElement('span');
-        nameEl.className = 'lib-name';
-        nameEl.textContent = el.name && el.name.length > 0 ? el.name : el.id;
-        const typeEl = document.createElement('span');
-        typeEl.className = 'lib-type';
-        typeEl.textContent = el.type;
-        item.appendChild(dot);
-        item.appendChild(nameEl);
-        item.appendChild(typeEl);
-        const inView = inViewIds.has(el.id);
-        if (inView) {
-          const tag = document.createElement('span');
-          tag.className = 'lib-in-view';
-          tag.textContent = 'in view';
-          item.appendChild(tag);
-          item.disabled = true;
-          item.title = `${el.id}\nAlready placed in this view`;
-        } else {
-          item.addEventListener('click', () => {
-            if (!requireWriteAccess() || !canEditCanvas()) return;
-            const w = screenToWorld(viewport(), canvas.width / 2, canvas.height / 2);
-            const activeTl = getActiveTimeLayerId(ydoc);
-            try {
-              upsertViewNodePatchInTimeLayer(ydoc, activeTl, ui.activeViewId, el.id, {
-                x: w.x,
-                y: w.y,
-              });
-            } catch (err) {
-              alert(err instanceof Error ? err.message : String(err));
-            }
-          });
-        }
-        list.appendChild(item);
-      }
-    }
-  }
-
-  function syncSidePanels(): void {
-    const container = document.getElementById('canvas-container');
-    if (!container) return;
-    container.classList.toggle('with-library', ui.libraryOpen && !agent.open);
-    container.classList.toggle('with-agent', agent.open);
-  }
-
-  function setLibraryOpen(open: boolean): void {
-    ui.libraryOpen = open;
-    const panel = document.getElementById('library-panel');
-    if (panel) panel.classList.toggle('open', open);
-    for (const id of ['btn-library', 'btn-library-viewbar']) {
-      const b = document.getElementById(id);
-      if (b) b.classList.toggle('active', open);
-    }
-    if (open) {
-      if (agent.open) setAgentPanelOpen(false);
-      renderLibrary();
-    }
-    syncSidePanels();
-    requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
-  }
-
-  /**
-   * If the edited node uses a v1 alias type (legacy doc), stash it as a leading
-   * disabled option in the type select so the user sees what they have today
-   * and can opt into a new ArchiMate type on save.
-   */
   function prepareEditTypeSelectForCurrent(currentType: ArchElementType): void {
     const sel = document.getElementById('edit-type') as HTMLSelectElement | null;
     if (!sel) return;
-    const isLegacy = LEGACY_ALIAS_TYPES.has(currentType);
-    const sentinelId = '__legacy-current-option';
-    const existingSentinel = sel.querySelector(`#${sentinelId}`);
-    if (existingSentinel) existingSentinel.remove();
-    if (isLegacy) {
-      const opt = document.createElement('option');
-      opt.id = sentinelId;
-      opt.value = currentType;
-      opt.textContent = `(legacy) ${ARCH_ELEMENT_TYPES[currentType].label}`;
-      sel.insertBefore(opt, sel.firstChild);
-      sel.value = currentType;
-    } else {
-      sel.value = currentType;
-    }
+    sel.value = currentType;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1399,49 +1374,46 @@ export function mountCollabFromDocument(): void {
   function createNodeOfType(type: ArchElementType): void {
     const w = screenToWorld(viewport(), canvas.width / 2, canvas.height / 2);
     const activeTl = getActiveTimeLayerId(ydoc);
-    if (activeTl === 'base') {
-      alert('The Base time layer is read-only. Create or select a time layer to add elements.');
-      return;
-    }
     const id = `el_${Math.random().toString(36).slice(2, 10)}`;
     const element: ArchElement = {
       id,
       type,
-      name: 'New',
+      name: tr('default.newNode'),
     };
     try {
-      appendElementAddInTimeLayer(ydoc, activeTl, element, ui.activeViewId, {
-        elementId: id,
-        x: w.x,
-        y: w.y,
-      });
+      if (activeTl === 'base') {
+        yWriteElement(ydoc, element);
+        yWriteViewNode(ydoc, { elementId: id, x: w.x, y: w.y }, ui.activeViewId);
+      } else {
+        appendElementAddInTimeLayer(ydoc, activeTl, element, ui.activeViewId, {
+          elementId: id,
+          x: w.x,
+          y: w.y,
+        });
+      }
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
       return;
     }
-    let spec: DiagramSpec;
+    let spec: RenderView;
     try {
-      spec = diagramSpecFromYDoc(ydoc);
+      spec = renderViewFromYDoc(ydoc, ui.activeViewId);
     } catch {
       return;
     }
     const node = spec.nodes.find((n) => (n.archElementId ?? n.id) === id);
     if (node) {
       ui.editingNodeId = node.id;
-      openEditPopup(node, canvas.width / 2, canvas.height / 2);
+      collab.openEditPopup(node, canvas.width / 2, canvas.height / 2);
     }
   }
 
-  function createConnectedNode(source: DiagramNode): void {
+  function createConnectedNode(source: RenderNode): void {
     const activeTl = getActiveTimeLayerId(ydoc);
-    if (activeTl === 'base') {
-      alert('The Base time layer is read-only. Create or select a time layer to add elements.');
-      return;
-    }
     const origin = quickAddNodeOriginWorld(source);
     const id = `el_${Math.random().toString(36).slice(2, 10)}`;
-    const type = (source.type in ARCH_ELEMENT_TYPES ? source.type : 'APPLICATION_COMPONENT') as ArchElementType;
-    const element: ArchElement = { id, type, name: 'New' };
+    const type = (source.type in ARCH_ELEMENT_SEMANTICS ? source.type : 'APPLICATION_COMPONENT') as ArchElementType;
+    const element: ArchElement = { id, type, name: tr('default.newNode') };
     const seed: Partial<ViewNode> & { x: number; y: number } = { x: origin.x, y: origin.y };
     if (source.kind !== undefined) seed.kind = source.kind;
     if (source.bodyFill !== undefined) seed.fill = source.bodyFill;
@@ -1450,21 +1422,28 @@ export function mountCollabFromDocument(): void {
     if (source.width !== undefined) seed.width = source.width;
     if (source.height !== undefined) seed.height = source.height;
     try {
-      appendElementAddInTimeLayer(ydoc, activeTl, element, ui.activeViewId, seed);
       const relId = `rel_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-      appendRelationAddInTimeLayer(ydoc, activeTl, {
-        id: relId,
-        type: 'SERVING',
-        source: source.archElementId ?? source.id,
-        target: id,
-      });
+      const sourceElementId = source.archElementId ?? source.id;
+      if (activeTl === 'base') {
+        yWriteElement(ydoc, element);
+        yWriteViewNode(ydoc, { elementId: id, ...seed }, ui.activeViewId);
+        yWriteEdge(ydoc, { id: relId, source: sourceElementId, target: id, label: '', relationType: 'SERVING' }, ui.activeViewId);
+      } else {
+        appendElementAddInTimeLayer(ydoc, activeTl, element, ui.activeViewId, seed);
+        appendRelationAddInTimeLayer(ydoc, activeTl, {
+          id: relId,
+          type: 'SERVING',
+          source: sourceElementId,
+          target: id,
+        });
+      }
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
       return;
     }
-    let spec: DiagramSpec;
+    let spec: RenderView;
     try {
-      spec = diagramSpecFromYDoc(ydoc);
+      spec = renderViewFromYDoc(ydoc, ui.activeViewId);
     } catch {
       return;
     }
@@ -1479,10 +1458,13 @@ export function mountCollabFromDocument(): void {
   /* ------------------------------------------------------------------ */
 
   let colorPaletteTarget: 'fill' | 'stroke' | null = null;
+  /** Value before the palette opened; null = "auto" (no explicit color). */
+  let colorPaletteOriginal: string | null | undefined;
   let toolbarSyncKey = '';
 
   function hideColorPalette(): void {
     colorPaletteTarget = null;
+    colorPaletteOriginal = undefined;
     const pal = document.getElementById('sel-color-palette');
     if (pal) {
       pal.classList.remove('visible');
@@ -1490,24 +1472,70 @@ export function mountCollabFromDocument(): void {
     }
   }
 
-  function applySelectionViewPatch(patch: Partial<ViewNode>): void {
+  /** A8: live preview — paint the color onto the local spec only (no Yjs write). */
+  function previewSelectionColor(v: string): void {
     const n = selectionChromeNode();
-    if (!n) return;
-    const syn = parseSyntheticCompositeDiagramId(n.id);
-    try {
+    if (!n || !colorPaletteTarget) return;
+    if (colorPaletteTarget === 'fill') n.bodyFill = v;
+    else n.strokeColor = v;
+  }
+
+  /** A8: apply the picked color in one Yjs transaction (one undo step) and close. */
+  function applySelectionColor(v: string): void {
+    if (colorPaletteTarget === 'fill') applySelectionPatch({ fill: v });
+    else if (colorPaletteTarget === 'stroke') applySelectionPatch({ stroke: v });
+    hideColorPalette();
+  }
+
+  /** A8: Escape cancels an unfinished pick — restore the pre-palette color locally. */
+  function cancelSelectionColor(): void {
+    const n = selectionChromeNode();
+    if (n && colorPaletteTarget && colorPaletteOriginal !== undefined) {
+      if (colorPaletteTarget === 'fill') n.bodyFill = colorPaletteOriginal ?? undefined;
+      else n.strokeColor = colorPaletteOriginal ?? undefined;
+    }
+    hideColorPalette();
+  }
+
+  /**
+   * L-06: one shared patch entry point for the selection toolbar AND the
+   * Inspector dock — applies to every selected object in ONE Yjs transaction
+   * (one undo step). Mixed selections show "mixed" in the UI; the field only
+   * changes when the user touches it.
+   */
+  function applySelectionPatch(patch: Partial<ViewNode>): void {
+    if (!canEditCanvas() && ui.selected.size === 0) return;
+    const targets: SelectionPatchTarget[] = [];
+    for (const id of ui.selected) {
+      const n = ui.spec.nodes.find((x) => x.id === id);
+      if (!n) continue;
+      const syn = parseSyntheticCompositeDiagramId(id);
       if (syn) {
-        patchViewCompositeSymbol(ydoc, ui.activeViewId, syn.compositeId, {
-          ...(patch.kind !== undefined ? { kind: patch.kind } : {}),
-          ...(patch.fill !== undefined ? { fill: patch.fill } : {}),
-          ...(patch.stroke !== undefined ? { stroke: patch.stroke } : {}),
-        });
-        return;
+        targets.push({ compositeId: syn.compositeId });
+      } else if (isSemanticElementNode(n)) {
+        targets.push({ elementId: n.archElementId ?? n.id });
       }
-      if (!canEditCanvas()) return;
-      const activeTl = getActiveTimeLayerId(ydoc);
-      upsertViewNodePatchInTimeLayer(ydoc, activeTl, ui.activeViewId, n.archElementId ?? n.id, patch);
+    }
+    if (targets.length === 0) return;
+    try {
+      applyPatchToSelection(ydoc, ui.activeViewId, getActiveTimeLayerId(ydoc), targets, patch);
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
+    }
+  }
+
+  /** L-06: type change for a multi-selection — per-element, same validation as single. */
+  function applySelectionTypeForSelection(type: ArchElementType): void {
+    if (!canEditCanvas()) return;
+    const tl = getActiveTimeLayerId(ydoc);
+    for (const id of ui.selected) {
+      const n = ui.spec.nodes.find((x) => x.id === id);
+      if (!n || !isSemanticElementNode(n)) continue;
+      try {
+        upsertElementPatchInTimeLayer(ydoc, tl, n.archElementId ?? n.id, { type });
+      } catch (err) {
+        toastApi.error(humanizeError(err));
+      }
     }
   }
 
@@ -1517,7 +1545,7 @@ export function mountCollabFromDocument(): void {
     try {
       upsertElementPatchInTimeLayer(ydoc, getActiveTimeLayerId(ydoc), n.archElementId ?? n.id, { type });
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
     }
   }
 
@@ -1526,14 +1554,14 @@ export function mountCollabFromDocument(): void {
     if (!sel) return;
     sel.innerHTML = '';
     for (const aspect of ASPECT_ORDER) {
-      const types = ARCHIMATE_NEW_TYPES.filter((t) => ARCH_ELEMENT_TYPES[t].aspect === aspect);
+      const types = ARCHIMATE_NEW_TYPES.filter((t) => ARCH_ELEMENT_SEMANTICS[t].aspect === aspect);
       if (types.length === 0) continue;
       const grp = document.createElement('optgroup');
-      grp.label = ASPECT_LABELS[aspect];
+      grp.label = aspectLabel(aspect);
       for (const t of types) {
         const opt = document.createElement('option');
         opt.value = t;
-        opt.textContent = ARCH_ELEMENT_TYPES[t].label;
+        opt.textContent = typeLabel(t);
         grp.appendChild(opt);
       }
       sel.appendChild(grp);
@@ -1547,7 +1575,7 @@ export function mountCollabFromDocument(): void {
     }
     for (const id of ['sel-flow', 'sel-route-auto', 'sel-route-manual']) {
       const el = document.getElementById(id);
-      if (el) el.style.display = on ? 'none' : '';
+      if (el) el.hidden = on;
     }
   }
 
@@ -1606,8 +1634,6 @@ export function mountCollabFromDocument(): void {
     const typeSel = document.getElementById('sel-type') as HTMLSelectElement | null;
     const kindSel = document.getElementById('sel-kind') as HTMLSelectElement | null;
     const fontSel = document.getElementById('sel-font') as HTMLSelectElement | null;
-    const fillSw = document.getElementById('sel-fill-swatch');
-    const strokeSw = document.getElementById('sel-stroke-swatch');
     const semantic = isSemanticElementNode(n);
     const editable = semantic ? canEditCanvas() : ui.canWrite;
     if (typeSel) {
@@ -1630,14 +1656,16 @@ export function mountCollabFromDocument(): void {
     if (typeSel && semantic) typeSel.value = n.type;
     if (kindSel) kindSel.value = n.kind && (NODE_KINDS as readonly string[]).includes(n.kind) ? n.kind : '';
     if (fontSel) fontSel.value = n.fontSize ? String(n.fontSize) : '';
-    if (fillSw instanceof HTMLElement) fillSw.style.background = n.bodyFill ?? '#64748b';
-    if (strokeSw instanceof HTMLElement) strokeSw.style.background = n.strokeColor ?? '#94a3b8';
   }
 
   function openColorPalette(target: 'fill' | 'stroke', anchor: HTMLElement): void {
     const pal = document.getElementById('sel-color-palette');
     if (!pal) return;
     colorPaletteTarget = target;
+    const curNode = selectionChromeNode();
+    colorPaletteOriginal = curNode
+      ? (target === 'fill' ? curNode.bodyFill : curNode.strokeColor) ?? null
+      : undefined;
     pal.hidden = false;
     pal.classList.add('visible');
     const host = document.getElementById('canvas-container');
@@ -1659,16 +1687,14 @@ export function mountCollabFromDocument(): void {
     buildSelTypeSelect();
     const swatches = document.getElementById('sel-color-swatches');
     if (swatches && swatches.childElementCount === 0) {
-      for (const color of STYLE_SWATCHES) {
+      for (const color of styleSwatches()) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'swatch-btn';
         b.style.background = color;
         b.title = color;
         b.addEventListener('click', () => {
-          if (colorPaletteTarget === 'fill') applySelectionViewPatch({ fill: color });
-          else if (colorPaletteTarget === 'stroke') applySelectionViewPatch({ stroke: color });
-          hideColorPalette();
+          applySelectionColor(color); // one Yjs transaction, then close (A8)
         });
         swatches.appendChild(b);
       }
@@ -1681,13 +1707,13 @@ export function mountCollabFromDocument(): void {
       const v = (ev.target as HTMLSelectElement).value;
       if (v === '') return;
       if ((NODE_KINDS as readonly string[]).includes(v)) {
-        applySelectionViewPatch({ kind: v as NodeKind });
+        applySelectionPatch({ kind: v as NodeKind });
       }
     });
     document.getElementById('sel-font')?.addEventListener('change', (ev) => {
       const raw = (ev.target as HTMLSelectElement).value;
       const fontSize = raw === '' ? 13 : Number(raw);
-      if (Number.isFinite(fontSize) && fontSize > 0) applySelectionViewPatch({ fontSize });
+      if (Number.isFinite(fontSize) && fontSize > 0) applySelectionPatch({ fontSize });
     });
     document.getElementById('sel-fill')?.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -1714,10 +1740,26 @@ export function mountCollabFromDocument(): void {
       if (!edge) return;
       enterRouteEdit(edge);
     });
-    document.getElementById('sel-color-custom')?.addEventListener('input', (ev) => {
-      const v = (ev.target as HTMLInputElement).value;
-      if (colorPaletteTarget === 'fill') applySelectionViewPatch({ fill: v });
-      else if (colorPaletteTarget === 'stroke') applySelectionViewPatch({ stroke: v });
+    const customColor = document.getElementById('sel-color-custom') as HTMLInputElement | null;
+    // A8: slider/input = live preview on the canvas (local only, no Yjs write);
+    // change/Enter = apply as a single Yjs transaction (one undo step) + close;
+    // Escape = cancel the unfinished pick and close.
+    customColor?.addEventListener('input', () => {
+      previewSelectionColor(customColor.value);
+    });
+    customColor?.addEventListener('change', () => {
+      applySelectionColor(customColor.value);
+    });
+    customColor?.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        applySelectionColor(customColor.value);
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        cancelSelectionColor();
+      }
     });
     document.addEventListener(
       'pointerdown',
@@ -1731,616 +1773,6 @@ export function mountCollabFromDocument(): void {
       },
       true,
     );
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Copy / paste / duplicate                                           */
-  /* ------------------------------------------------------------------ */
-
-  type CopiedNodeSeed = Partial<ViewNode> & { x: number; y: number };
-  type ClipboardPayload = {
-    elements: ArchElement[];
-    /** View placement seed by original element id. */
-    seeds: Map<string, CopiedNodeSeed>;
-    /** Relations whose both endpoints are inside the copied set. */
-    relations: ArchRelation[];
-  };
-  let clipboard: ClipboardPayload | null = null;
-  /** Consecutive pastes of the same clipboard cascade by +24px each. */
-  let pasteGeneration = 0;
-
-  function copySelection(): boolean {
-    const semIds: string[] = [];
-    for (const id of ui.selected) {
-      const n = ui.spec.nodes.find((x) => x.id === id);
-      if (!n || n.type === 'GROUPING' || parseSyntheticCompositeDiagramId(n.id) !== null) continue;
-      semIds.push(n.archElementId ?? n.id);
-    }
-    if (semIds.length === 0) return false;
-    let project: ArchProject;
-    try {
-      project = archProjectFromYDoc(ydoc);
-    } catch {
-      return false;
-    }
-    const activeTl = getActiveTimeLayerId(ydoc);
-    const merged =
-      activeTl !== 'base' && (project.timeLayers?.length ?? 0) > 0
-        ? composeTimeLayeredProject(project, activeTl).merged
-        : project;
-    const inSet = new Set(semIds);
-    const elements: ArchElement[] = [];
-    const seeds = new Map<string, CopiedNodeSeed>();
-    for (const semId of semIds) {
-      const el = merged.elements.find((e) => e.id === semId);
-      if (!el) continue;
-      elements.push(JSON.parse(JSON.stringify(el)) as ArchElement);
-      const specNode = ui.spec.nodes.find(
-        (n) => (n.archElementId ?? n.id) === semId && n.type !== 'GROUPING',
-      );
-      const vn = merged.views
-        .find((v) => v.id === ui.activeViewId)
-        ?.viewNodes.find((v) => v.elementId === semId);
-      const seed: CopiedNodeSeed = {
-        x: specNode?.x ?? vn?.x ?? 0,
-        y: specNode?.y ?? vn?.y ?? 0,
-      };
-      const width = specNode?.width ?? vn?.width;
-      const height = specNode?.height ?? vn?.height;
-      if (width !== undefined) seed.width = width;
-      if (height !== undefined) seed.height = height;
-      if (vn?.kind !== undefined) seed.kind = vn.kind;
-      if (vn?.fill !== undefined) seed.fill = vn.fill;
-      if (vn?.stroke !== undefined) seed.stroke = vn.stroke;
-      if (vn?.icon !== undefined) seed.icon = vn.icon;
-      if (vn?.fontSize !== undefined) seed.fontSize = vn.fontSize;
-      seeds.set(semId, seed);
-    }
-    if (elements.length === 0) return false;
-    const relations = merged.relations
-      .filter((r) => inSet.has(r.source) && inSet.has(r.target))
-      .map((r) => JSON.parse(JSON.stringify(r)) as ArchRelation);
-    clipboard = { elements, seeds, relations };
-    pasteGeneration = 0;
-    return true;
-  }
-
-  function freshId(prefix: 'el' | 'rel'): string {
-    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-  }
-
-  function pasteClipboard(): void {
-    if (!clipboard || clipboard.elements.length === 0) return;
-    if (!requireWriteAccess()) return;
-    if (!canEditCanvas()) {
-      alert('The Base time layer is read-only. Select a time layer to paste.');
-      return;
-    }
-    const activeTl = getActiveTimeLayerId(ydoc);
-    pasteGeneration += 1;
-    const offset = 24 * pasteGeneration;
-    const idMap = new Map<string, string>();
-    for (const el of clipboard.elements) idMap.set(el.id, freshId('el'));
-    try {
-      for (const el of clipboard.elements) {
-        const newId = idMap.get(el.id)!;
-        const seed = clipboard.seeds.get(el.id) ?? { x: 0, y: 0 };
-        appendElementAddInTimeLayer(ydoc, activeTl, { ...el, id: newId }, ui.activeViewId, {
-          ...seed,
-          x: seed.x + offset,
-          y: seed.y + offset,
-        });
-      }
-      for (const rel of clipboard.relations) {
-        appendRelationAddInTimeLayer(ydoc, activeTl, {
-          ...rel,
-          id: freshId('rel'),
-          source: idMap.get(rel.source)!,
-          target: idMap.get(rel.target)!,
-        });
-      }
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-      return;
-    }
-    try {
-      const spec = diagramSpecFromYDoc(ydoc);
-      const newIds = new Set(idMap.values());
-      ui.selected.clear();
-      for (const n of spec.nodes) {
-        if (n.archElementId && newIds.has(n.archElementId)) ui.selected.add(n.id);
-      }
-    } catch {
-      /* selection refresh is best-effort */
-    }
-    ui.dirty = true;
-  }
-
-  function duplicateSelection(): void {
-    const savedClipboard = clipboard;
-    const savedGeneration = pasteGeneration;
-    if (!copySelection()) return;
-    pasteClipboard();
-    clipboard = savedClipboard;
-    pasteGeneration = savedGeneration;
-  }
-
-  function applyEditPopupReadonlyState(): void {
-    const ro = ui.editingCompositeContext ? !ui.canWrite : !ui.canWrite || isDiagramBaseLayer();
-    for (const id of ['edit-title', 'edit-description', 'edit-tags', 'edit-properties', 'edit-fill', 'edit-stroke']) {
-      const el = document.getElementById(id);
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-        el.readOnly = ro;
-      }
-    }
-    const typ = document.getElementById('edit-type') as HTMLSelectElement | null;
-    const kind = document.getElementById('edit-kind') as HTMLSelectElement | null;
-    if (typ) typ.disabled = ro || !!ui.editingCompositeContext;
-    if (kind) kind.disabled = ro || !!ui.editingCompositeContext;
-    const save = document.getElementById('edit-save');
-    const del = document.getElementById('edit-delete');
-    if (save) save.style.display = ro ? 'none' : 'block';
-    if (del) del.style.display = ro ? 'none' : 'block';
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Edit popup                                                         */
-  /* ------------------------------------------------------------------ */
-
-  function openEditPopup(node: DiagramNode, screenX: number, screenY: number): void {
-    ui.editingCompositeContext = null;
-    const parsedGrouping =
-      node.type === 'GROUPING' ? parseSyntheticCompositeDiagramId(node.id) : null;
-    if (node.type === 'GROUPING' && parsedGrouping?.mode === 'frame') {
-      const project = archProjectFromYDoc(ydoc);
-      const view = project.views.find((v) => v.id === ui.activeViewId);
-      const cs = view?.compositeSymbols?.find((c) => c.id === parsedGrouping.compositeId);
-      ui.editingCompositeContext = {
-        viewId: parsedGrouping.viewId,
-        compositeId: parsedGrouping.compositeId,
-      };
-      ui.editingNodeId = node.id;
-      (document.getElementById('edit-title') as HTMLInputElement).value = cs?.domainLabel ?? node.title;
-      (document.getElementById('edit-description') as HTMLTextAreaElement).value =
-        cs?.documentation ?? '';
-      (document.getElementById('edit-tags') as HTMLInputElement).value = '';
-      prepareEditTypeSelectForCurrent('GROUPING');
-      const kindSel = document.getElementById('edit-kind') as HTMLSelectElement;
-      if (kindSel) kindSel.value = cs?.kind ?? '';
-      (document.getElementById('edit-fill') as HTMLInputElement).value = cs?.fill ?? '';
-      (document.getElementById('edit-stroke') as HTMLInputElement).value = cs?.stroke ?? '';
-      (document.getElementById('edit-properties') as HTMLTextAreaElement).value = JSON.stringify(
-        {
-          stroke: cs?.stroke ?? '#94a3b8',
-          fill: cs?.fill ?? 'rgba(30,41,59,0.45)',
-        },
-        null,
-        2,
-      );
-      const originEl = document.getElementById('edit-origin');
-      if (originEl) originEl.textContent = 'Grouping (view composite)';
-      const pop = document.getElementById('edit-popup');
-      if (pop) {
-        pop.style.display = 'block';
-        pop.style.left = screenX + 'px';
-        pop.style.top = screenY + 'px';
-      }
-      applyEditPopupReadonlyState();
-      return;
-    }
-
-    const project = archProjectFromYDoc(ydoc);
-    const activeTl = getActiveTimeLayerId(ydoc);
-    const merged =
-      activeTl !== 'base' && (project.timeLayers?.length ?? 0) > 0
-        ? composeTimeLayeredProject(project, activeTl).merged
-        : project;
-    const semId = node.archElementId ?? node.id;
-    const element = merged.elements.find((e) => e.id === semId);
-
-    (document.getElementById('edit-title') as HTMLInputElement).value = node.title;
-    (document.getElementById('edit-description') as HTMLTextAreaElement).value = node.subtitle;
-    (document.getElementById('edit-tags') as HTMLInputElement).value =
-      element?.tags?.join(', ') ?? '';
-    prepareEditTypeSelectForCurrent(node.type);
-    const kindSel = document.getElementById('edit-kind') as HTMLSelectElement;
-    const view = merged.views.find((v) => v.id === ui.activeViewId);
-    const vn = view?.viewNodes.find((n) => n.elementId === semId);
-    kindSel.value = vn?.kind ?? '';
-    (document.getElementById('edit-fill') as HTMLInputElement).value = vn?.fill ?? '';
-    (document.getElementById('edit-stroke') as HTMLInputElement).value = vn?.stroke ?? '';
-    (document.getElementById('edit-properties') as HTMLTextAreaElement).value = JSON.stringify(
-      node.properties ?? {},
-      null,
-      2,
-    );
-    const originEl = document.getElementById('edit-origin');
-    if (originEl) {
-      try {
-        const { elementLineage } = lineageMapsForActiveLayer(project, activeTl);
-        const lin = elementLineage.get(semId);
-        const kind = lin?.kind ?? 'unknown';
-        const src = lin?.sourceLayerId ?? '—';
-        originEl.textContent =
-          activeTl === 'base'
-            ? `Origin: base · ${kind}`
-            : `Origin: layer “${activeTl}” · ${kind} (sourceLayer: ${src})`;
-      } catch {
-        originEl.textContent = '';
-      }
-    }
-    const pop = document.getElementById('edit-popup');
-    if (pop) {
-      pop.style.display = 'block';
-      pop.style.left = screenX + 'px';
-      pop.style.top = screenY + 'px';
-    }
-    applyEditPopupReadonlyState();
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Connect popup with live SVG preview                                */
-  /* ------------------------------------------------------------------ */
-
-  function updateConnectFlowPreview(): void {
-    const relSel = document.getElementById('connect-relation-type') as HTMLSelectElement | null;
-    const flowSel = document.getElementById('connect-flow') as HTMLSelectElement | null;
-    const line = document.getElementById('connect-flow-preview-line');
-    const arrow = document.getElementById('connect-flow-preview-arrow');
-    const lbl = document.getElementById('connect-flow-preview-label');
-    if (!relSel || !flowSel || !line || !arrow || !lbl) return;
-    const rt = relSel.value as ArchRelationType;
-    const explicit = flowSel.value as EdgeFlow | '';
-    const flow: EdgeFlow = resolveFlow({
-      flow: explicit === '' ? undefined : (explicit as EdgeFlow),
-      relationType: rt,
-    });
-    const style = FLOW_ARROW_STYLES[flow];
-    line.setAttribute('stroke', style.color);
-    line.setAttribute('stroke-width', String(style.width * 1.5));
-    line.setAttribute('stroke-dasharray', style.dash.length ? style.dash.join(',') : '');
-    arrow.setAttribute('fill', style.color);
-    lbl.textContent = flow;
-  }
-
-  function openConnectPopup(screenX: number, screenY: number): void {
-    if (!canEditCanvas()) {
-      alert(
-        'Switch from Base to a time layer to add relations, or join with write access. The baseline layer is read-only.',
-      );
-      return;
-    }
-    const relSel = document.getElementById('connect-relation-type') as HTMLSelectElement;
-    const flowSel = document.getElementById('connect-flow') as HTMLSelectElement;
-    const labelInput = document.getElementById('connect-label') as HTMLInputElement;
-    const propsInput = document.getElementById('connect-properties') as HTMLTextAreaElement;
-    relSel.value = 'SERVING';
-    flowSel.value = '';
-    labelInput.value = '';
-    propsInput.value = '{}';
-    updateConnectFlowPreview();
-    const pop = document.getElementById('connect-popup');
-    if (pop) {
-      pop.style.display = 'block';
-      pop.style.left = screenX + 'px';
-      pop.style.top = screenY + 'px';
-    }
-  }
-
-  function updateEdgeFlowPreview(): void {
-    const relSel = document.getElementById('edge-relation-type') as HTMLSelectElement | null;
-    const flowSel = document.getElementById('edge-flow') as HTMLSelectElement | null;
-    const line = document.getElementById('edge-flow-preview-line');
-    const arrow = document.getElementById('edge-flow-preview-arrow');
-    const lbl = document.getElementById('edge-flow-preview-label');
-    if (!relSel || !flowSel || !line || !arrow || !lbl) return;
-    const rt = relSel.value as ArchRelationType;
-    const explicit = flowSel.value as EdgeFlow | '';
-    const flow: EdgeFlow = resolveFlow({
-      flow: explicit === '' ? undefined : (explicit as EdgeFlow),
-      relationType: rt,
-    });
-    const style = FLOW_ARROW_STYLES[flow];
-    line.setAttribute('stroke', style.color);
-    line.setAttribute('stroke-width', String(style.width * 1.5));
-    line.setAttribute('stroke-dasharray', style.dash.length ? style.dash.join(',') : '');
-    arrow.setAttribute('fill', style.color);
-    lbl.textContent = flow;
-  }
-
-  function applyEdgePopupReadonlyState(opts: {
-    baseReadonly: boolean;
-    inheritedReadonly: boolean;
-  }): void {
-    const semanticRo = opts.baseReadonly || opts.inheritedReadonly;
-    const flowRo = opts.baseReadonly || !ui.canWrite;
-    const relSel = document.getElementById('edge-relation-type') as HTMLSelectElement | null;
-    const flowSel = document.getElementById('edge-flow') as HTMLSelectElement | null;
-    const label = document.getElementById('edge-label') as HTMLInputElement | null;
-    const props = document.getElementById('edge-properties') as HTMLTextAreaElement | null;
-    if (relSel) relSel.disabled = semanticRo;
-    if (flowSel) flowSel.disabled = flowRo;
-    if (label) label.readOnly = semanticRo;
-    if (props) props.readOnly = semanticRo;
-    const save = document.getElementById('edge-save');
-    const del = document.getElementById('edge-delete');
-    const hideSave = opts.baseReadonly || (!canEditCanvas() && !ui.canWrite);
-    if (save) save.style.display = hideSave ? 'none' : 'block';
-    if (del) del.style.display = hideSave || !canEditCanvas() ? 'none' : 'block';
-  }
-
-  function openEdgePopup(edge: DiagramEdge, screenX: number, screenY: number): void {
-    ui.editingEdgeId = edge.id;
-    ui.selected.clear();
-    ui.selected.add(edge.id);
-    const relSel = document.getElementById('edge-relation-type') as HTMLSelectElement;
-    const flowSel = document.getElementById('edge-flow') as HTMLSelectElement;
-    const labelInput = document.getElementById('edge-label') as HTMLInputElement;
-    const propsInput = document.getElementById('edge-properties') as HTMLTextAreaElement;
-    relSel.value = edge.relationType ?? 'SERVING';
-    flowSel.value = edge.flow ?? '';
-    labelInput.value = edge.label ?? '';
-    propsInput.value = JSON.stringify(edge.properties ?? {}, null, 2);
-    updateEdgeFlowPreview();
-
-    const activeTl = getActiveTimeLayerId(ydoc);
-    const relId = edge.archRelationId ?? edge.id;
-    const baseReadonly = isDiagramBaseLayer() || !ui.canWrite;
-    const sliceOnly = !baseReadonly && isSliceOnlyRelation(ydoc, activeTl, relId);
-    const inheritedReadonly = !baseReadonly && !sliceOnly;
-
-    const originEl = document.getElementById('edge-origin');
-    if (originEl) {
-      if (baseReadonly) {
-        originEl.textContent = 'Base layer is read-only — switch to a time layer to edit.';
-      } else if (inheritedReadonly) {
-        originEl.textContent =
-          'Inherited baseline relation — type/label/properties are read-only; flow and path can still change.';
-      } else {
-        originEl.textContent = `Relation created in layer “${activeTl}”.`;
-      }
-    }
-
-    applyEdgePopupReadonlyState({ baseReadonly, inheritedReadonly });
-    const pop = document.getElementById('edge-popup');
-    if (pop) {
-      pop.style.display = 'block';
-      pop.style.left = screenX + 'px';
-      pop.style.top = screenY + 'px';
-    }
-  }
-
-  function closeEdgePopup(): void {
-    const pop = document.getElementById('edge-popup');
-    if (pop) pop.style.display = 'none';
-    ui.editingEdgeId = null;
-  }
-
-  function deleteEdgeById(edgeId: string): void {
-    if (!canEditCanvas()) return;
-    const ed = ui.spec.edges.find((x) => x.id === edgeId);
-    if (!ed) return;
-    const relId = ed.archRelationId ?? edgeId;
-    const activeTl = getActiveTimeLayerId(ydoc);
-    try {
-      if (isSliceOnlyRelation(ydoc, activeTl, relId)) {
-        removeSliceOnlyRelationFromTimeLayer(ydoc, activeTl, relId);
-      } else if (relationsMap(ydoc).has(relId)) {
-        appendRelationDeprecateInTimeLayer(ydoc, activeTl, relId);
-      } else {
-        // Orphaned viewEdge / stale selection — drop layout rows only.
-        yDeleteViewEdgesAcrossViews(ydoc, relId);
-      }
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-      return;
-    }
-    ui.selected.delete(edgeId);
-    if (ui.routeEdit?.edgeId === edgeId) exitRouteEdit();
-    closeEdgePopup();
-    ui.dirty = true;
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* View bar                                                           */
-  /* ------------------------------------------------------------------ */
-
-  function renderViewBar(): void {
-    const sel = document.getElementById('view-select') as HTMLSelectElement | null;
-    if (!sel) return;
-    sel.innerHTML = '';
-    for (const v of ui.viewList) {
-      const opt = document.createElement('option');
-      opt.value = v.id;
-      opt.textContent = `${v.name}  (${v.id})`;
-      sel.appendChild(opt);
-    }
-    sel.value = ui.activeViewId;
-    updateRoutingButton();
-    applyWriteAccessUi();
-  }
-
-  function updateRoutingButton(): void {
-    const btn = document.getElementById('btn-routing');
-    if (!btn) return;
-    const routing = getViewEdgeRouting(ydoc, ui.activeViewId);
-    btn.classList.toggle('active', routing === 'orthogonal');
-    btn.textContent = routing === 'orthogonal' ? 'ELBOW' : 'CURVE';
-  }
-
-  function renderTimeLayerBar(): void {
-    const host = document.getElementById('time-layer-buttons');
-    if (!host) return;
-    host.innerHTML = '';
-    const mkBtn = (id: string, label: string, active: boolean, onClick: () => void): void => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'btn btn-sm' + (active ? ' active' : '');
-      b.textContent = label;
-      b.addEventListener('click', onClick);
-      host.appendChild(b);
-    };
-    mkBtn('base', 'Base', ui.activeTimeLayerId === 'base', () => {
-      if (!requireWriteAccess()) return;
-      setActiveTimeLayerId(ydoc, 'base');
-    });
-    for (const tl of ui.timeLayers) {
-      const eye = document.createElement('button');
-      eye.type = 'button';
-      eye.className = 'btn btn-sm';
-      eye.textContent = tl.visible ? 'on' : 'off';
-      eye.title = tl.visible ? 'Click to hide slice from stack' : 'Click to show slice';
-      eye.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (!requireWriteAccess()) return;
-        setTimeLayerVisibleInYDoc(ydoc, tl.id, !tl.visible);
-      });
-      host.appendChild(eye);
-      mkBtn(tl.id, tl.label, ui.activeTimeLayerId === tl.id, () => {
-        if (!requireWriteAccess()) return;
-        setActiveTimeLayerId(ydoc, tl.id);
-      });
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'btn btn-sm';
-      del.textContent = '×';
-      del.title = `Delete time layer “${tl.label}”`;
-      del.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (!requireWriteAccess()) return;
-        if (
-          !window.confirm(
-            `Delete time layer "${tl.label}"?\n\nRemoves all deltas in this slice. The baseline project is unchanged.`,
-          )
-        ) {
-          return;
-        }
-        try {
-          deleteTimeLayerFromYDoc(ydoc, tl.id);
-        } catch (err) {
-          alert(err instanceof Error ? err.message : String(err));
-        }
-      });
-      host.appendChild(del);
-    }
-    const hint = document.getElementById('time-layer-hint');
-    if (hint) {
-      hint.textContent =
-        ui.activeTimeLayerId === 'base'
-          ? 'Baseline is read-only — select a time layer to edit'
-          : ui.compareMode !== 'none'
-            ? `Layer “${ui.activeTimeLayerId}” · faint ghost = ${ui.compareMode === 'base' ? 'baseline' : 'previous slice'}`
-            : `Overrides go to “${ui.activeTimeLayerId}”`;
-    }
-    const cmp = document.getElementById('compare-mode-select') as HTMLSelectElement | null;
-    if (cmp) cmp.value = ui.compareMode;
-    applyWriteAccessUi();
-    renderCompareOutput();
-    syncCanvasTopToToolbar();
-  }
-
-  function renderCompareOutput(): void {
-    const out = document.getElementById('compare-output');
-    if (!out) return;
-    if (ui.compareMode === 'none' || ui.activeTimeLayerId === 'base') {
-      out.style.display = 'none';
-      out.textContent = '';
-      syncCanvasTopToToolbar();
-      return;
-    }
-    try {
-      const project = archProjectFromYDoc(ydoc);
-      const lines = summarizeTimeLayerCompare(project, ui.activeTimeLayerId, ui.compareMode);
-      out.style.display = 'block';
-      out.textContent = lines.join('\n');
-    } catch {
-      out.style.display = 'none';
-    }
-    syncCanvasTopToToolbar();
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Generic modal helpers                                              */
-  /* ------------------------------------------------------------------ */
-
-  function openTextModal(opts: {
-    title: string;
-    initial?: string;
-    hint?: string;
-    onConfirm: (value: string) => void;
-  }): void {
-    const overlay = document.getElementById('text-modal');
-    if (!overlay) return;
-    const titleEl = document.getElementById('text-modal-title');
-    const hintEl = document.getElementById('text-modal-hint');
-    const input = document.getElementById('text-modal-input') as HTMLInputElement;
-    const confirmBtn = document.getElementById('text-modal-confirm');
-    const cancelBtn = document.getElementById('text-modal-cancel');
-    if (titleEl) titleEl.textContent = opts.title;
-    if (hintEl) {
-      if (opts.hint) {
-        hintEl.textContent = opts.hint;
-        hintEl.style.display = 'block';
-      } else {
-        hintEl.style.display = 'none';
-      }
-    }
-    input.value = opts.initial ?? '';
-    overlay.style.display = 'flex';
-    setTimeout(() => input.focus(), 0);
-
-    function close(): void {
-      overlay!.style.display = 'none';
-      confirmBtn?.removeEventListener('click', onConfirm);
-      cancelBtn?.removeEventListener('click', onCancel);
-      input.removeEventListener('keydown', onKey);
-    }
-    function onConfirm(): void {
-      const value = input.value.trim();
-      if (value.length === 0) return;
-      close();
-      opts.onConfirm(value);
-    }
-    function onCancel(): void {
-      close();
-    }
-    function onKey(e: KeyboardEvent): void {
-      if (e.key === 'Enter') onConfirm();
-      else if (e.key === 'Escape') onCancel();
-    }
-    confirmBtn?.addEventListener('click', onConfirm);
-    cancelBtn?.addEventListener('click', onCancel);
-    input.addEventListener('keydown', onKey);
-  }
-
-  function openConfirmModal(opts: {
-    title: string;
-    body: string;
-    onConfirm: () => void;
-  }): void {
-    const overlay = document.getElementById('confirm-modal');
-    if (!overlay) return;
-    const titleEl = document.getElementById('confirm-modal-title');
-    const bodyEl = document.getElementById('confirm-modal-body');
-    const confirmBtn = document.getElementById('confirm-modal-confirm');
-    const cancelBtn = document.getElementById('confirm-modal-cancel');
-    if (titleEl) titleEl.textContent = opts.title;
-    if (bodyEl) bodyEl.textContent = opts.body;
-    overlay.style.display = 'flex';
-    function close(): void {
-      overlay!.style.display = 'none';
-      confirmBtn?.removeEventListener('click', onOk);
-      cancelBtn?.removeEventListener('click', onCancel);
-    }
-    function onOk(): void {
-      close();
-      opts.onConfirm();
-    }
-    function onCancel(): void {
-      close();
-    }
-    confirmBtn?.addEventListener('click', onOk);
-    cancelBtn?.addEventListener('click', onCancel);
   }
 
   /* ------------------------------------------------------------------ */
@@ -2366,15 +1798,17 @@ export function mountCollabFromDocument(): void {
     ui.positionGhosts = Array.isArray(positionGhosts) ? positionGhosts : [];
     ui.dirty = true;
     updateBadge();
-    if (ui.libraryOpen) renderLibrary();
-  });
+    if (ui.libraryOpen) collab.renderLibrary();
+  }, () => ui.activeViewId);
 
-  const unsubViews = subscribeViews(ydoc, (views, activeId) => {
+  const unsubViews = subscribeViews(ydoc, (views) => {
     ui.viewList = views;
-    ui.activeViewId = activeId;
-    renderViewBar();
+    // activeViewId is per-client local state — reconcile only if the current
+    // view disappeared (e.g. deleted), never adopt the shared meta value.
+    reconcileLocalView(ui, views.map((v) => v.id));
+    collab.renderViewBar();
     updateBadge();
-    if (ui.libraryOpen) renderLibrary();
+    if (ui.libraryOpen) collab.renderLibrary();
   });
 
   const unsubProjectName = subscribeProjectName(ydoc, (name) => {
@@ -2387,7 +1821,7 @@ export function mountCollabFromDocument(): void {
     ui.timeLayers = state.layers;
     ui.activeTimeLayerId = state.activeTimeLayerId;
     ui.compareMode = state.compareMode;
-    renderTimeLayerBar();
+    collab.renderTimeLayerBar();
   });
 
   document.getElementById('btn-time-layer-new')?.addEventListener('click', () => {
@@ -2405,7 +1839,7 @@ export function mountCollabFromDocument(): void {
             try {
               createTimeLayerInYDoc(ydoc, id, label.trim() || id);
             } catch (err) {
-              alert(err instanceof Error ? err.message : String(err));
+              toastApi.error(humanizeError(err));
             }
           },
         });
@@ -2425,7 +1859,7 @@ export function mountCollabFromDocument(): void {
   /* ------------------------------------------------------------------ */
 
   function drawRemoteCursors(): void {
-    if (!provider) return;
+    if (!conn.provider) return;
     const vp = viewport();
     forEachAwarenessState((raw, clientId) => {
       const aState = raw as {
@@ -2435,12 +1869,12 @@ export function mountCollabFromDocument(): void {
       if (clientId === ydoc.clientID) return;
       if (!aState.cursor || !aState.user) return;
       const sc = worldToScreen(vp, aState.cursor.x, aState.cursor.y);
-      c.fillStyle = aState.user.color ?? '#fff';
+      c.fillStyle = aState.user.color ?? getCanvasTheme().textPrimary;
       c.beginPath();
       c.arc(sc.x, sc.y, 5, 0, Math.PI * 2);
       c.fill();
-      c.font = `bold ${11 * vp.scale}px "JetBrains Mono", monospace`;
-      c.fillStyle = aState.user.color ?? '#fff';
+      c.font = `bold ${11 * vp.scale}px "IBM Plex Mono", monospace`;
+      c.fillStyle = aState.user.color ?? getCanvasTheme().textPrimary;
       c.fillText(aState.user.name, sc.x + 10, sc.y - 6);
     });
   }
@@ -2451,7 +1885,7 @@ export function mountCollabFromDocument(): void {
     if (!src) return;
     const vp = viewport();
     const source = worldToScreen(vp, getNodeCenter(src).x, getNodeCenter(src).y);
-    c.strokeStyle = '#00d9ff';
+    c.strokeStyle = getCanvasTheme().selection;
     c.lineWidth = 2 * vp.scale;
     c.setLineDash([6 * vp.scale, 4 * vp.scale]);
     c.beginPath();
@@ -2464,7 +1898,7 @@ export function mountCollabFromDocument(): void {
   function drawAlignmentGuides(vp: ReturnType<typeof viewport>): void {
     if (!ui.guides) return;
     c.save();
-    c.strokeStyle = '#f472b6';
+    c.strokeStyle = getCanvasTheme().brandSignal;
     c.lineWidth = 1;
     c.setLineDash([4, 4]);
     for (const gx of ui.guides.v) {
@@ -2495,21 +1929,6 @@ export function mountCollabFromDocument(): void {
   const minimapEl = document.getElementById('minimap') as HTMLCanvasElement | null;
   let minimapVp: { offsetX: number; offsetY: number; scale: number } | null = null;
 
-  /** Agent panel state used by loop()'s proposal preview; full wiring lives below. */
-  const agent = {
-    open: false,
-    enabled: true,
-    running: false,
-    abort: null as AbortController | null,
-    proposal: null as ArchProject | null,
-    proposalSpec: null as DiagramSpec | null,
-    previewOn: true,
-    assistantEl: null as HTMLElement | null,
-    assistantText: '',
-    sessionId: crypto.randomUUID(),
-    modelId: null as string | null,
-  };
-
   function loop(): void {
     if (ui.dirty) {
       const vp = viewport();
@@ -2517,7 +1936,11 @@ export function mountCollabFromDocument(): void {
         showGrid: ui.showGrid,
         showLegend: ui.showLegend,
         ghostUnderlay:
-          agent.previewOn && agent.proposalSpec ? agent.proposalSpec : ui.ghostUnderlay,
+          collab.agent.previewOn && collab.agent.proposalSpec
+            ? ui.draftFilter === 'changes'
+              ? filterProposalToChanges(ui.spec, collab.agent.proposalSpec)
+              : collab.agent.proposalSpec
+            : ui.ghostUnderlay,
         positionGhosts: ui.positionGhosts.length ? ui.positionGhosts : null,
       });
       drawAlignmentGuides(vp);
@@ -2531,7 +1954,7 @@ export function mountCollabFromDocument(): void {
         const a = worldToScreen(vp, mx0, my0);
         const b = worldToScreen(vp, mx1, my1);
         c.save();
-        c.strokeStyle = '#00d9ff99';
+        c.strokeStyle = getCanvasTheme().selection;
         c.setLineDash([4, 4]);
         c.lineWidth = 1;
         c.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
@@ -2560,6 +1983,9 @@ export function mountCollabFromDocument(): void {
       }
       drawRemoteCursors();
       renderMinimap();
+      updateGroupPromoteUi();
+      renderInspectorPanel(collab);
+      updateDraftBanner();
       ui.dirty = false;
     }
     requestAnimationFrame(loop);
@@ -2576,12 +2002,12 @@ export function mountCollabFromDocument(): void {
     const h = nh * vp.scale;
     const handle = Math.max(5, 5 * vp.scale);
     ctx.save();
-    ctx.strokeStyle = '#60a5fa';
+    ctx.strokeStyle = getCanvasTheme().handle;
     ctx.lineWidth = Math.max(1.5, 1.5 * vp.scale);
     ctx.strokeRect(origin.x, origin.y, w, h);
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.strokeStyle = '#3b82f6';
+    ctx.fillStyle = getCanvasTheme().bgSurface;
+    ctx.strokeStyle = getCanvasTheme().handle;
     ctx.lineWidth = 1;
     for (const p of Object.values(resizeCornerCentersWorld(n))) {
       const s = worldToScreen(vp, p.x, p.y);
@@ -2598,9 +2024,9 @@ export function mountCollabFromDocument(): void {
       const r = Math.max(9, 11 * vp.scale);
       ctx.beginPath();
       ctx.arc(as.x, as.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = ui.quickAddHover ? '#2563eb' : '#3b82f6';
+      ctx.fillStyle = getCanvasTheme().handle;
       ctx.fill();
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = getCanvasTheme().bgSurface;
       ctx.lineWidth = Math.max(1.5, 1.6 * vp.scale);
       ctx.beginPath();
       ctx.moveTo(as.x - r * 0.28, as.y - r * 0.22);
@@ -2622,8 +2048,8 @@ export function mountCollabFromDocument(): void {
     const b = worldToScreen(vp, origin.x, origin.y + nh / 2);
     const g = worldToScreen(vp, origin.x, origin.y);
     ctx.save();
-    ctx.strokeStyle = '#60a5fa88';
-    ctx.fillStyle = '#60a5fa22';
+    ctx.strokeStyle = getCanvasTheme().handle;
+    ctx.fillStyle = getCanvasTheme().bgSubtle;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
@@ -2678,7 +2104,7 @@ export function mountCollabFromDocument(): void {
     const a = worldToScreen(minimapVp, tl.x, tl.y);
     const b = worldToScreen(minimapVp, br.x, br.y);
     mctx.save();
-    mctx.strokeStyle = '#00d9ff';
+    mctx.strokeStyle = getCanvasTheme().selection;
     mctx.lineWidth = 1.5;
     mctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     mctx.restore();
@@ -2707,6 +2133,50 @@ export function mountCollabFromDocument(): void {
   window.addEventListener('mouseup', () => {
     minimapDragging = false;
   });
+
+  /**
+   * Switch the active view for THIS client only. Never writes `activeViewId`
+   * to the shared Y.Doc — peers keep their own view and viewport.
+   */
+  function selectView(viewId: string): void {
+    const known = ui.viewList.map((v) => v.id);
+    if (!selectViewLocal(ui, viewId, known)) {
+      collab.renderViewBar();
+      return;
+    }
+    const room = getRoomName();
+    const hash = `#model/${room}/${ui.activeViewId}`;
+    if (location.hash !== hash) history.replaceState(null, '', hash);
+    collab.renderViewBar();
+    updateBadge();
+    // Non-empty view: fit it into the viewport. Empty view: reset the viewport
+    // instead of leaving the previous view's zoom on an empty canvas.
+    let hasContent = true;
+    try {
+      const proj = archProjectFromYDoc(ydoc);
+      const v = proj.views.find((x) => x.id === ui.activeViewId);
+      hasContent = !!v && (v.viewNodes.length > 0 || v.viewEdges.length > 0);
+    } catch {
+      hasContent = true;
+    }
+    try {
+      const payload = diagramRenderPayloadFromYDoc(ydoc, ui.activeViewId);
+      ui.spec = payload.spec;
+      ui.ghostUnderlay = payload.ghostUnderlay;
+      ui.positionGhosts = payload.positionGhosts;
+    } catch {
+      /* transient invalid state — next doc update re-renders */
+    }
+    ui.dirty = true;
+    updateBadge();
+    if (hasContent) fitView();
+    else {
+      ui.scale = 1;
+      ui.offsetX = 0;
+      ui.offsetY = 0;
+      ui.dirty = true;
+    }
+  }
 
   function fitView(): void {
     const arr = ui.spec.nodes;
@@ -2774,10 +2244,10 @@ export function mountCollabFromDocument(): void {
       const activeTl = getActiveTimeLayerId(ydoc);
       if (activeTl === 'base') {
         // Single transaction → single undo step.
-        yBatchPatchNodePositions(ydoc, moves);
+        yBatchPatchNodePositions(ydoc, moves, ui.activeViewId);
       } else {
         const syntheticMoves = moves.filter((m) => parseSyntheticCompositeDiagramId(m.id) !== null);
-        if (syntheticMoves.length > 0) yBatchPatchNodePositions(ydoc, syntheticMoves);
+        if (syntheticMoves.length > 0) yBatchPatchNodePositions(ydoc, syntheticMoves, ui.activeViewId);
         for (const m of moves) {
           if (parseSyntheticCompositeDiagramId(m.id) !== null) continue;
           const n = ui.spec.nodes.find((x) => x.id === m.id);
@@ -2791,12 +2261,12 @@ export function mountCollabFromDocument(): void {
       // Refit frame rects around their (moved) members after the batch settles.
       queueMicrotask(() => {
         try {
-          const spec = diagramSpecFromYDoc(ydoc);
+          const spec = renderViewFromYDoc(ydoc, ui.activeViewId);
           const proj = archProjectFromYDoc(ydoc);
           const v = proj.views.find((x) => x.id === ui.activeViewId);
           for (const cs of v?.compositeSymbols ?? []) {
             if ((cs.layoutMode ?? 'bundle') !== 'frame') continue;
-            const rect = frameRectForGroupFromDiagramSpec(spec, cs.memberElementIds, 24);
+            const rect = frameRectForGroupFromRenderView(spec, cs.memberElementIds, 24);
             if (rect) patchViewCompositeSymbol(ydoc, ui.activeViewId, cs.id, rect);
           }
         } catch {
@@ -2805,7 +2275,7 @@ export function mountCollabFromDocument(): void {
         fitView();
       });
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
     } finally {
       layoutRunning = false;
       if (btn) btn.disabled = false;
@@ -2823,10 +2293,15 @@ export function mountCollabFromDocument(): void {
   });
 
   {
-    const room = getRoomName();
+    // On load, a #model/<room> hash wins over the input default so a reload
+    // after an in-app model switch reconnects to the right room directly.
+    const m = location.hash.startsWith('#model/') ? location.hash.slice('#model/'.length).split('/')[0] : null;
+    const room = m ? decodeURIComponent(m) : getRoomName();
+    const input = document.getElementById('room-input') as HTMLInputElement | null;
+    if (input && m) input.value = room;
     void refreshWhoAmI(room);
     connectCollab(room);
-    void refreshAgentEnabled();
+    void collab.refreshAgentEnabled();
   }
 
   /* ------------------------------------------------------------------ */
@@ -2841,7 +2316,7 @@ export function mountCollabFromDocument(): void {
   function snapDragPosition(
     px: number,
     py: number,
-    dragNode: DiagramNode,
+    dragNode: RenderNode,
     movingIds: ReadonlySet<string>,
   ): { x: number; y: number; guides: { v: number[]; h: number[] } | null } {
     return snapNodePosition(px, py, dragNode, ui.spec.nodes, movingIds, ui.scale);
@@ -2879,7 +2354,7 @@ export function mountCollabFromDocument(): void {
           setCompositeCollapsed(ydoc, ui.activeViewId, syn.compositeId, !cs?.collapsed);
           ui.dirty = true;
         } catch (err) {
-          alert(err instanceof Error ? err.message : String(err));
+          toastApi.error(humanizeError(err));
         }
         return;
       }
@@ -2983,7 +2458,7 @@ export function mountCollabFromDocument(): void {
           ui.pendingConnectTgt = hitNode.id;
           ui.pendingConnectSrcHandle = ui.connectSourceHandle ?? facing.sourceHandle;
           ui.pendingConnectTgtHandle = hid ?? facing.targetHandle;
-          openConnectPopup(e.clientX, e.clientY);
+          collab.openConnectPopup(e.clientX, e.clientY);
         }
       } else {
         ui.connectSource = null;
@@ -3063,7 +2538,7 @@ export function mountCollabFromDocument(): void {
         ui.selected.add(hitNode.id);
       }
       const syn = parseSyntheticCompositeDiagramId(hitNode.id);
-      const allowDrag = ui.canWrite && (syn !== null || !isDiagramBaseLayer());
+      const allowDrag = ui.canWrite;
       if (allowDrag) {
         ui.dragging = true;
         ui.draggingNode = { ...hitNode };
@@ -3105,9 +2580,9 @@ export function mountCollabFromDocument(): void {
     const { sx, sy } = canvasPointerFromEvent(e);
     const w = screenToWorld(viewport(), sx, sy);
 
-    if (provider) {
+    if (conn.provider) {
       try {
-        provider.awareness.setLocalStateField('cursor', { x: w.x, y: w.y });
+        conn.provider.awareness.setLocalStateField('cursor', { x: w.x, y: w.y });
       } catch {
         /* disconnected / destroyed */
       }
@@ -3246,12 +2721,6 @@ export function mountCollabFromDocument(): void {
         return;
       }
       const activeTl = getActiveTimeLayerId(ydoc);
-      if (isDiagramBaseLayer() && !parseSyntheticCompositeDiagramId(ui.draggingNode.id)) {
-        ui.dragging = false;
-        ui.draggingNode = null;
-        ui.dragFrameNodeId = null;
-        return;
-      }
       const toMove =
         ui.dragFrameNodeId && ui.draggingNode.id === ui.dragFrameNodeId
           ? ui.spec.nodes.filter((n) => n.id === ui.dragFrameNodeId)
@@ -3276,7 +2745,7 @@ export function mountCollabFromDocument(): void {
       try {
         if (syntheticMoves.length > 0) {
           if (activeTl === 'base') {
-            yBatchPatchNodePositions(ydoc, syntheticMoves);
+            yBatchPatchNodePositions(ydoc, syntheticMoves, ui.activeViewId);
           } else {
             for (const m of syntheticMoves) {
               const synParsed = parseSyntheticCompositeDiagramId(m.id);
@@ -3284,13 +2753,13 @@ export function mountCollabFromDocument(): void {
               if (synParsed.mode === 'frame') {
                 applyFrameCompositeMoveInTimeLayer(ydoc, ui.activeViewId, activeTl, synParsed, m.x, m.y);
               } else {
-                yBatchPatchNodePositions(ydoc, [m]);
+                yBatchPatchNodePositions(ydoc, [m], ui.activeViewId);
               }
             }
           }
         }
         if (activeTl === 'base' && elementMoves.length > 0) {
-          yBatchPatchNodePositions(ydoc, elementMoves);
+          yBatchPatchNodePositions(ydoc, elementMoves, ui.activeViewId);
         } else if (activeTl !== 'base' && elementMoves.length > 0) {
           for (const m of elementMoves) {
             const n = ui.spec.nodes.find((x) => x.id === m.id);
@@ -3386,6 +2855,15 @@ export function mountCollabFromDocument(): void {
       ui.hoverNode = nextHoverNode;
       ui.dirty = true;
     }
+    {
+      const hover = nextHoverNode
+        ? ui.spec.nodes.find((x) => x.id === nextHoverNode)
+        : null;
+      const tip = hover?.subtitle?.trim() || hover?.title?.trim() || '';
+      if (canvasEl instanceof HTMLCanvasElement && canvasEl.title !== tip) {
+        canvasEl.title = tip;
+      }
+    }
 
     const chrome = selectionChromeNode();
     const sc = viewport().scale;
@@ -3480,7 +2958,7 @@ export function mountCollabFromDocument(): void {
         ui.pendingConnectTgt = hit.id;
         ui.pendingConnectSrcHandle = ui.connectSourceHandle ?? ui.portDragHandle ?? facing.sourceHandle;
         ui.pendingConnectTgtHandle = hid ?? facing.targetHandle;
-        openConnectPopup(e.clientX, e.clientY);
+        collab.openConnectPopup(e.clientX, e.clientY);
       } else if (!moved && ui.connectSource) {
         if (!e.shiftKey) ui.selected.clear();
         ui.selected.add(ui.connectSource);
@@ -3538,7 +3016,7 @@ export function mountCollabFromDocument(): void {
           syncFrameCompositeMembershipFromRenderedSpec(
             ydoc,
             ui.activeViewId,
-            diagramSpecFromYDoc(ydoc),
+            renderViewFromYDoc(ydoc, ui.activeViewId),
           );
         } catch (err) {
           console.error('[collab] frame membership sync', err);
@@ -3583,7 +3061,12 @@ export function mountCollabFromDocument(): void {
 
   function hideContextMenu(): void {
     const el = document.getElementById('context-menu');
-    if (el) el.style.display = 'none';
+    // L-11: the global [hidden]{display:none!important} rule wins over inline
+    // display, so the attribute must be toggled too.
+    if (el) {
+      el.hidden = true;
+      el.style.display = 'none';
+    }
     ui.contextMenu = null;
   }
 
@@ -3631,9 +3114,14 @@ export function mountCollabFromDocument(): void {
       }
       rm.hidden = kind !== 'node' || !inFrame;
     }
+    menu.hidden = false;
     menu.style.display = 'block';
+    // L-11: clamp the menu into the window (it is positioned at the click point).
     menu.style.left = `${screenX}px`;
     menu.style.top = `${screenY}px`;
+    const r = menu.getBoundingClientRect();
+    if (r.right > window.innerWidth) menu.style.left = `${Math.max(4, screenX - (r.right - window.innerWidth) - 8)}px`;
+    if (r.bottom > window.innerHeight) menu.style.top = `${Math.max(4, screenY - (r.bottom - window.innerHeight) - 8)}px`;
   }
 
   canvas.addEventListener('contextmenu', (e) => {
@@ -3687,13 +3175,13 @@ export function mountCollabFromDocument(): void {
       const n = ui.spec.nodes.find((x) => x.id === id);
       if (n) {
         ui.editingNodeId = id;
-        openEditPopup(n, screenX, screenY);
+        collab.openEditPopup(n, screenX, screenY);
       }
       return;
     }
     if (action === 'edit' && kind === 'edge') {
       const ed = ui.spec.edges.find((x) => x.id === id);
-      if (ed) openEdgePopup(ed, screenX, screenY);
+      if (ed) collab.openEdgePopup(ed, screenX, screenY);
       return;
     }
     if (action === 'duplicate' && kind === 'node') {
@@ -3701,7 +3189,7 @@ export function mountCollabFromDocument(): void {
         ui.selected.clear();
         ui.selected.add(id);
       }
-      duplicateSelection();
+      collab.duplicateSelection();
       return;
     }
     if (action === 'fit-frame' && kind === 'node') {
@@ -3713,12 +3201,12 @@ export function mountCollabFromDocument(): void {
         const v = proj.views.find((x) => x.id === ui.activeViewId);
         const cs = v?.compositeSymbols?.find((x) => x.id === syn.compositeId);
         if (!cs) return;
-        const rect = frameRectForGroupFromDiagramSpec(ui.spec, cs.memberElementIds, 24);
+        const rect = frameRectForGroupFromRenderView(ui.spec, cs.memberElementIds, 24);
         if (!rect) return;
         patchViewCompositeSymbol(ydoc, ui.activeViewId, syn.compositeId, rect);
         ui.dirty = true;
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
       }
       return;
     }
@@ -3729,7 +3217,7 @@ export function mountCollabFromDocument(): void {
         setCompositeCollapsed(ydoc, ui.activeViewId, syn.compositeId, action === 'collapse-frame');
         ui.dirty = true;
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
       }
       return;
     }
@@ -3741,7 +3229,7 @@ export function mountCollabFromDocument(): void {
         removeElementFromAllFrameComposites(ydoc, ui.activeViewId, sem);
         ui.dirty = true;
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
       }
       return;
     }
@@ -3753,7 +3241,7 @@ export function mountCollabFromDocument(): void {
           ui.selected.delete(id);
           ui.dirty = true;
         } catch (err) {
-          alert(err instanceof Error ? err.message : String(err));
+          toastApi.error(humanizeError(err));
         }
         return;
       }
@@ -3774,12 +3262,12 @@ export function mountCollabFromDocument(): void {
         ui.selected.delete(id);
         ui.dirty = true;
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
       }
       return;
     }
     if (action === 'delete' && kind === 'edge') {
-      deleteEdgeById(id);
+      collab.deleteEdgeById(id);
     }
   });
 
@@ -3813,137 +3301,207 @@ export function mountCollabFromDocument(): void {
     const hn = hitTestNodeAtWorld(ui.spec, w.x, w.y);
     if (hn) {
       ui.editingNodeId = hn.id;
-      openEditPopup(hn, e.clientX, e.clientY);
+      collab.openEditPopup(hn, e.clientX, e.clientY);
       return;
     }
     const he = hitTestEdgeAtWorld(ui.spec, viewport(), w.x, w.y);
-    if (he) openEdgePopup(he, e.clientX, e.clientY);
+    if (he) collab.openEdgePopup(he, e.clientX, e.clientY);
+  });
+
+  /** Close edit/connect/edge popups and any transient UI (A5). */
+  function closeAllPopups(): void {
+    ui.selected.clear();
+    ui.connectSource = null;
+    ui.connectSourceHandle = null;
+    ui.connectPreview = null;
+    ui.marqueeWorld = null;
+    ui.emptyPointerDown = null;
+    ui.edgeBendPending = null;
+    exitRouteEdit();
+    hideContextMenu();
+    collab.closeEdgePopup();
+    document.getElementById('edit-popup')!.style.display = 'none';
+    document.getElementById('connect-popup')!.style.display = 'none';
+    ui.editingCompositeContext = null;
+    ui.editingNodeId = null;
+    closeExportMenu();
+    closeShortcutsHelp();
+  }
+
+  // A5: click outside an open popup closes it. B-02: a dirty edit/edge form
+  // first asks via confirmDialog; confirming closes without applying.
+  document.addEventListener('mousedown', (e) => {
+    // While a confirm dialog is open its buttons are outside the popup;
+    // don't let that re-trigger the dirty-close dialog.
+    if (document.getElementById('confirm-modal')?.classList.contains('open')) return;
+    for (const id of ['edit-popup', 'connect-popup', 'edge-popup'] as const) {
+      const el = document.getElementById(id);
+      if (el && getComputedStyle(el).display !== 'none' && !el.contains(e.target as Node)) {
+        if (id === 'edit-popup' || id === 'edge-popup') {
+          requestClosePopup(collab, id);
+        } else {
+          el.style.display = 'none';
+        }
+      }
+    }
   });
 
   document.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.code === 'KeyZ') {
-      e.preventDefault();
-      if (e.shiftKey) runRedo();
-      else runUndo();
-      return;
-    }
-    if (mod && e.code === 'KeyY') {
-      e.preventDefault();
-      runRedo();
-      return;
-    }
-    if (mod && e.code === 'KeyC') {
-      if (copySelection()) e.preventDefault();
-      return;
-    }
-    if (mod && e.code === 'KeyV') {
-      if (clipboard) {
+    const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    // A5: while an inspector popup is open, Escape closes it (even with focus
+    // inside a popup field) and all other canvas shortcuts are blocked.
+    const popupOpen = (id: string): boolean => {
+      const el = document.getElementById(id);
+      return !!el && getComputedStyle(el).display !== 'none';
+    };
+    if (popupOpen('edit-popup') || popupOpen('connect-popup') || popupOpen('edge-popup')) {
+      if (e.code === 'Escape') {
         e.preventDefault();
-        pasteClipboard();
+        e.stopPropagation();
+        // B-02: a dirty edit/edge form asks before discarding changes.
+        const dirtyEdit = popupOpen('edit-popup') && isPopupDirty('edit-popup');
+        const dirtyEdge = popupOpen('edge-popup') && isPopupDirty('edge-popup');
+        const finishClose = (): void => {
+          closeAllPopups();
+          (document.activeElement as HTMLElement | null)?.blur();
+          (document.getElementById('canvas') as HTMLElement | null)?.focus();
+        };
+        if (dirtyEdit || dirtyEdge) {
+          void confirmDialog({
+            titleKey: 'popup.dirty.title',
+            bodyKey: 'popup.dirty.body',
+            confirmKey: 'popup.dirty.discard',
+            cancelKey: 'dialog.cancel',
+            danger: true,
+          }).then((ok) => {
+            if (ok) finishClose();
+          });
+        } else {
+          finishClose();
+        }
+        return;
       }
+      if (!inField) return; // block canvas keys while a popup is open
+    }
+    if (inField) return;
+    // A8: Escape cancels / Enter applies an open color palette even when focus
+    // is not inside the custom color input.
+    const colorPal = document.getElementById('sel-color-palette');
+    if (colorPal && !colorPal.hidden && (e.code === 'Escape' || e.code === 'Enter')) {
+      e.preventDefault();
+      const custom = document.getElementById('sel-color-custom') as HTMLInputElement | null;
+      if (e.code === 'Enter' && custom) applySelectionColor(custom.value);
+      else cancelSelectionColor();
       return;
     }
-    if (mod && e.code === 'KeyD') {
-      e.preventDefault();
-      duplicateSelection();
-      return;
-    }
-    if (mod && e.shiftKey && e.code === 'KeyG') {
-      e.preventDefault();
-      ungroupSelectedFrames();
-      return;
-    }
-    if (mod && e.code === 'KeyG') {
-      e.preventDefault();
-      createGroupFromSelection();
-      return;
-    }
-    if (e.code === 'Space') {
-      e.preventDefault();
-      ui.spaceDown = true;
-      canvas.style.cursor = 'grab';
-    }
-    if (e.code === 'Delete' || e.code === 'Backspace') {
-      if (!ui.canWrite) return;
-      if (ui.selected.size === 0) return;
-      const selIds = [...ui.selected];
-      /** View composites (`groupframe:` / `composite:`) are not ArchElements — never emit time-layer deprecate for them. */
-      const syntheticSelectionOnly =
-        selIds.length > 0 && selIds.every((id) => parseSyntheticCompositeDiagramId(id) !== null);
-      if (!canEditCanvas() && !syntheticSelectionOnly) return;
-      const nodeIds = new Set(ui.spec.nodes.map((n) => n.id));
-      const edgeIds = new Set(ui.spec.edges.map((ed) => ed.id));
-      const project = archProjectFromYDoc(ydoc);
-      const activeTl = getActiveTimeLayerId(ydoc);
-      for (const id of ui.selected) {
-        if (nodeIds.has(id)) {
-          const syn = parseSyntheticCompositeDiagramId(id);
-          if (syn) {
-            try {
-              deleteViewCompositeSymbol(ydoc, ui.activeViewId, syn.compositeId);
-            } catch (err) {
-              console.error('[collab] delete view composite', err);
-            }
-            continue;
-          }
-          const n = ui.spec.nodes.find((x) => x.id === id);
-          const semId = n?.archElementId ?? id;
-          const inBaseline = project.elements.some((e) => e.id === semId);
+  /** Delete current selection (all node/edge cases) — Delete/Backspace action. */
+  function deleteSelection(): void {
+    if (!ui.canWrite) return;
+    if (ui.selected.size === 0) return;
+    const selIds = [...ui.selected];
+    /** View composites (`groupframe:` / `composite:`) are not ArchElements — never emit time-layer deprecate for them. */
+    const syntheticSelectionOnly =
+      selIds.length > 0 && selIds.every((id) => parseSyntheticCompositeDiagramId(id) !== null);
+    if (!canEditCanvas() && !syntheticSelectionOnly) return;
+    const nodeIds = new Set(ui.spec.nodes.map((n) => n.id));
+    const edgeIds = new Set(ui.spec.edges.map((ed) => ed.id));
+    const project = archProjectFromYDoc(ydoc);
+    const activeTl = getActiveTimeLayerId(ydoc);
+    for (const id of ui.selected) {
+      if (nodeIds.has(id)) {
+        const syn = parseSyntheticCompositeDiagramId(id);
+        if (syn) {
           try {
-            if (!inBaseline) {
-              removeSliceOnlyElementFromTimeLayer(ydoc, activeTl, semId);
-            } else if (n?.timeLayerVisual === 'emphasis' || n?.timeLayerVisual === 'deprecated') {
-              revertBaselineElementOverridesInTimeLayer(ydoc, activeTl, semId);
-            } else {
-              appendElementDeprecateInTimeLayer(ydoc, activeTl, semId);
-            }
+            deleteViewCompositeSymbol(ydoc, ui.activeViewId, syn.compositeId);
           } catch (err) {
-            console.error('[collab] delete node', err);
+            console.error('[collab] delete view composite', err);
           }
-        } else if (edgeIds.has(id)) {
-          const ed = ui.spec.edges.find((x) => x.id === id);
-          const relId = ed?.archRelationId ?? id;
-          try {
-            if (isSliceOnlyRelation(ydoc, activeTl, relId)) {
-              removeSliceOnlyRelationFromTimeLayer(ydoc, activeTl, relId);
-            } else if (relationsMap(ydoc).has(relId)) {
-              appendRelationDeprecateInTimeLayer(ydoc, activeTl, relId);
-            } else {
-              yDeleteViewEdgesAcrossViews(ydoc, relId);
-            }
-          } catch (err) {
-            console.error('[collab] delete edge', err);
+          continue;
+        }
+        const n = ui.spec.nodes.find((x) => x.id === id);
+        const semId = n?.archElementId ?? id;
+        const inBaseline = project.elements.some((e) => e.id === semId);
+        try {
+          if (activeTl === 'base') {
+            yDeleteNode(ydoc, semId);
+          } else if (!inBaseline) {
+            removeSliceOnlyElementFromTimeLayer(ydoc, activeTl, semId);
+          } else if (n?.timeLayerVisual === 'emphasis' || n?.timeLayerVisual === 'deprecated') {
+            revertBaselineElementOverridesInTimeLayer(ydoc, activeTl, semId);
+          } else {
+            appendElementDeprecateInTimeLayer(ydoc, activeTl, semId);
           }
+        } catch (err) {
+          console.error('[collab] delete node', err);
+        }
+      } else if (edgeIds.has(id)) {
+        const ed = ui.spec.edges.find((x) => x.id === id);
+        const relId = ed?.archRelationId ?? id;
+        try {
+          if (activeTl === 'base') {
+            yDeleteEdge(ydoc, relId);
+          } else if (isSliceOnlyRelation(ydoc, activeTl, relId)) {
+            removeSliceOnlyRelationFromTimeLayer(ydoc, activeTl, relId);
+          } else if (relationsMap(ydoc).has(relId)) {
+            appendRelationDeprecateInTimeLayer(ydoc, activeTl, relId);
+          } else {
+            yDeleteViewEdgesAcrossViews(ydoc, relId);
+          }
+        } catch (err) {
+          console.error('[collab] delete edge', err);
         }
       }
-      ui.selected.clear();
-      ui.editingCompositeContext = null;
-      ui.editingNodeId = null;
-      ui.dragFrameNodeId = null;
-      const editPop = document.getElementById('edit-popup');
-      if (editPop) editPop.style.display = 'none';
     }
-    if (e.code === 'Escape') {
-      ui.selected.clear();
-      ui.connectSource = null;
-      ui.connectSourceHandle = null;
-      ui.connectPreview = null;
-      ui.marqueeWorld = null;
-      ui.emptyPointerDown = null;
-      ui.edgeBendPending = null;
-      exitRouteEdit();
-      hideContextMenu();
-      closeEdgePopup();
-      document.getElementById('edit-popup')!.style.display = 'none';
-      document.getElementById('connect-popup')!.style.display = 'none';
-      ui.editingCompositeContext = null;
-      ui.editingNodeId = null;
-      ui.dirty = true;
+    ui.selected.clear();
+    ui.editingCompositeContext = null;
+    ui.editingNodeId = null;
+    ui.dragFrameNodeId = null;
+    const editPop = document.getElementById('edit-popup');
+    if (editPop) editPop.style.display = 'none';
+  }
+
+  /** L-04: Ctrl+A selects every node and edge of the active view. */
+  function selectAllInActiveView(): void {
+    ui.selected = new Set([
+      ...ui.spec.nodes.map((n) => n.id),
+      ...ui.spec.edges.map((ed) => ed.id),
+    ]);
+  }
+
+    // L-04: single source of truth — matchShortcut decides, we dispatch by action id.
+    const action = matchShortcut(e);
+    if (!action) return;
+    switch (action) {
+      case 'command-palette': e.preventDefault(); palette.toggle(); return;
+      case 'undo': e.preventDefault(); runUndo(); return;
+      case 'redo': e.preventDefault(); runRedo(); return;
+      case 'copy': if (collab.copySelection()) e.preventDefault(); return;
+      case 'paste': if (collab.clipboard) { e.preventDefault(); collab.pasteClipboard(); } return;
+      case 'duplicate': e.preventDefault(); collab.duplicateSelection(); return;
+      case 'group': e.preventDefault(); createGroupFromSelection(); return;
+      case 'ungroup': e.preventDefault(); ungroupSelectedFrames(); return;
+      case 'save': e.preventDefault(); document.getElementById('btn-save')?.click(); return;
+      case 'export-menu': e.preventDefault(); toggleExportMenu(); return;
+      case 'select-all': e.preventDefault(); selectAllInActiveView(); return;
+      case 'toggle-sidebar': e.preventDefault(); window.dispatchEvent(new Event('lw:toggle-sidebar')); return;
+      case 'delete': deleteSelection(); return;
+      case 'tool-select': document.getElementById('btn-select')?.click(); return;
+      case 'tool-connect': document.getElementById('btn-connect')?.click(); return;
+      case 'add-node': document.getElementById('btn-add-node')?.click(); return;
+      case 'toggle-grid': document.getElementById('btn-grid')?.click(); return;
+      case 'toggle-minimap': document.getElementById('btn-minimap')?.click(); return;
+      case 'library': document.getElementById('btn-library')?.click(); return;
+      case 'agent': document.getElementById('btn-agent')?.click(); return;
+      case 'fit': fitView(); return;
+      case 'zoom-in': document.getElementById('btn-zoom-in')?.click(); return;
+      case 'zoom-out': document.getElementById('btn-zoom-out')?.click(); return;
+      case 'zoom-reset': document.getElementById('zoom-label')?.click(); return;
+      case 'pan': e.preventDefault(); ui.spaceDown = true; canvas.style.cursor = 'grab'; return;
+      case 'bypass-snap': return; // alt state is tracked on keydown/keyup below
+      case 'help': e.preventDefault(); openShortcutsHelp(); return;
+      case 'escape': closeAllPopups(); ui.dirty = true; return;
     }
-    if (e.code === 'KeyF') fitView();
   });
 
   document.addEventListener('keyup', (e) => {
@@ -3990,16 +3548,24 @@ export function mountCollabFromDocument(): void {
     document.getElementById('btn-snap')?.classList.toggle('active', ui.snapEnabled);
   });
 
-  document.getElementById('btn-routing')?.addEventListener('click', () => {
+  document.getElementById('btn-routing-curve')?.addEventListener('click', () => {
+    setViewEdgeRouting(ydoc, ui.activeViewId, 'curved');
+    collab.updateRoutingButton();
+  });
+  document.getElementById('btn-routing-elbow')?.addEventListener('click', () => {
+    setViewEdgeRouting(ydoc, ui.activeViewId, 'orthogonal');
+    collab.updateRoutingButton();
+  });
+  document.getElementById('btn-routing-legacy')?.addEventListener('click', () => {
     if (!requireWriteAccess()) return;
     const next = getViewEdgeRouting(ydoc, ui.activeViewId) === 'orthogonal' ? 'curved' : 'orthogonal';
     try {
       setViewEdgeRouting(ydoc, ui.activeViewId, next);
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
       return;
     }
-    updateRoutingButton();
+    collab.updateRoutingButton();
     ui.dirty = true;
   });
 
@@ -4046,7 +3612,7 @@ export function mountCollabFromDocument(): void {
     try {
       project = archProjectFromYDoc(ydoc);
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
       return;
     }
     const { memberIds, memberCompositeIds } = collectGroupSelectionMembers(
@@ -4056,16 +3622,14 @@ export function mountCollabFromDocument(): void {
       ui.selected,
     );
     if (memberIds.length === 0 && memberCompositeIds.length === 0) {
-      alert('Select at least one element or frame on the canvas.');
+      toastApi.info(tr('toast.info.selectElements'));
       return;
     }
     const pad = 24;
     const onSlice = !isDiagramBaseLayer();
-    const frameRect = frameRectForGroupFromDiagramSpec(ui.spec, memberIds, pad, memberCompositeIds);
+    const frameRect = frameRectForGroupFromRenderView(ui.spec, memberIds, pad, memberCompositeIds);
     if (frameRect === undefined) {
-      alert(
-        'Could not compute a frame from the current canvas layout. Select elements that are visible on this layer.',
-      );
+      toastApi.info(tr('toast.info.noFrame'));
       return;
     }
     const sliceOpts = onSlice
@@ -4073,7 +3637,7 @@ export function mountCollabFromDocument(): void {
       : { frameRect };
     try {
       createFrameCompositeFromSelection(ydoc, ui.activeViewId, memberIds, {
-        label: 'Group',
+        label: tr('default.newGroup'),
         padding: pad,
         ...(memberCompositeIds.length > 0 ? { memberCompositeIds } : {}),
         ...sliceOpts,
@@ -4082,7 +3646,7 @@ export function mountCollabFromDocument(): void {
       ui.dirty = true;
       requestPersistToDisk();
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
     }
   }
 
@@ -4098,7 +3662,7 @@ export function mountCollabFromDocument(): void {
         ui.selected.delete(id);
         changed = true;
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
       }
     }
     if (changed) {
@@ -4110,66 +3674,58 @@ export function mountCollabFromDocument(): void {
   document.getElementById('btn-promote-grouping')?.addEventListener('click', () => {
     if (!requireWriteAccess() || !canEditCanvas()) return;
     if (ui.selected.size !== 1) {
-      alert('Select a single grouping frame.');
+      toastApi.info(tr('toast.info.selectOneFrame'));
       return;
     }
     const id = [...ui.selected][0]!;
     const n = ui.spec.nodes.find((x) => x.id === id);
     const g = n?.type === 'GROUPING' ? parseSyntheticCompositeDiagramId(n.id) : null;
     if (g?.mode !== 'frame') {
-      alert('Select one grouping frame (dashed underlay) to promote.');
+      toastApi.info(tr('toast.info.selectGroupingFrame'));
       return;
     }
-    if (
-      !confirm(
-        'Collapse this grouping into a single domain aggregate? Member shapes will be removed from this view (model elements are kept).',
-      )
-    ) {
-      return;
-    }
-    try {
-      promoteFrameCompositeToDomainBundle(ydoc, ui.activeViewId, g.compositeId);
-      ui.selected.clear();
-      ui.dirty = true;
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-    }
+    void confirmDialog({
+      titleKey: 'dialog.promote.title',
+      bodyKey: 'dialog.promote.body',
+      confirmKey: 'dialog.promote.confirm',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      try {
+        promoteFrameCompositeToDomainBundle(ydoc, ui.activeViewId, g.compositeId);
+        ui.selected.clear();
+        ui.dirty = true;
+      } catch (err) {
+        toastApi.error(humanizeError(err));
+      }
+    });
   });
 
   document.getElementById('btn-add-node')?.addEventListener('click', (e) => {
     if (!requireWriteAccess() || !canEditCanvas()) return;
     e.stopPropagation();
     const d = document.getElementById('node-type-dropdown');
-    if (d) d.style.display = d.style.display === 'block' ? 'none' : 'block';
+    if (d) {
+      d.style.display = d.style.display === 'block' ? 'none' : 'block';
+      // B-08: focus the type-list search when opening.
+      if (d.style.display === 'block') {
+        const s = document.getElementById('node-type-search') as HTMLInputElement | null;
+        if (s) {
+          s.value = '';
+          s.dispatchEvent(new Event('input'));
+          s.focus();
+        }
+      }
+    }
   });
 
   document.addEventListener('click', (e) => {
-    const t = e.target as HTMLElement;
+    const t = e.target;
+    if (!(t instanceof Element)) return;
     if (!t.closest('#btn-add-node') && !t.closest('#node-type-dropdown')) {
       const d = document.getElementById('node-type-dropdown');
       if (d) d.style.display = 'none';
     }
-  });
-
-  /* ------------------------------------------------------------------ */
-  /* Library panel toggle + search                                      */
-  /* ------------------------------------------------------------------ */
-
-  function bindLibraryToggle(id: string): void {
-    document.getElementById(id)?.addEventListener('click', () => {
-      setLibraryOpen(!ui.libraryOpen);
-    });
-  }
-  bindLibraryToggle('btn-library');
-  bindLibraryToggle('btn-library-viewbar');
-
-  document.getElementById('library-close')?.addEventListener('click', () => {
-    setLibraryOpen(false);
-  });
-
-  document.getElementById('library-search')?.addEventListener('input', (e) => {
-    ui.librarySearch = (e.target as HTMLInputElement).value;
-    renderLibrary();
   });
 
   /* ------------------------------------------------------------------ */
@@ -4188,7 +3744,7 @@ export function mountCollabFromDocument(): void {
           (document.getElementById('edit-properties') as HTMLTextAreaElement).value,
         );
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
         return;
       }
       const strokeInput = (document.getElementById('edit-stroke') as HTMLInputElement).value.trim();
@@ -4207,13 +3763,13 @@ export function mountCollabFromDocument(): void {
             : undefined;
       try {
         patchViewCompositeSymbol(ydoc, viewId, compositeId, {
-          domainLabel: titleVal.trim() || 'Group',
+          domainLabel: titleVal.trim() || tr('default.newGroup'),
           documentation: descVal.trim() || undefined,
           ...(stroke !== undefined ? { stroke } : {}),
           ...(fill !== undefined ? { fill } : {}),
         });
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
         return;
       }
       document.getElementById('edit-popup')!.style.display = 'none';
@@ -4221,7 +3777,6 @@ export function mountCollabFromDocument(): void {
       ui.editingNodeId = null;
       return;
     }
-    if (isDiagramBaseLayer()) return;
     if (!ui.editingNodeId) return;
     const id = ui.editingNodeId;
     const titleVal = (document.getElementById('edit-title') as HTMLInputElement).value;
@@ -4243,11 +3798,11 @@ export function mountCollabFromDocument(): void {
         (document.getElementById('edit-properties') as HTMLTextAreaElement).value,
       );
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
       return;
     }
-    if (!typeVal || !(typeVal in ARCH_ELEMENT_TYPES)) {
-      alert('Pick a type from the list');
+    if (!typeVal || !(typeVal in ARCH_ELEMENT_SEMANTICS)) {
+      toastApi.info(tr('toast.info.pickType'));
       return;
     }
 
@@ -4271,7 +3826,7 @@ export function mountCollabFromDocument(): void {
         }),
       );
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
       return;
     }
 
@@ -4297,7 +3852,7 @@ export function mountCollabFromDocument(): void {
     const inBaseline = !!baseEl;
 
     if (currentNode.timeLayerVisual === 'deprecated') {
-      alert('This element is marked for removal in this slice.');
+      toastApi.info(tr('toast.info.deprecated'));
       return;
     }
 
@@ -4309,7 +3864,14 @@ export function mountCollabFromDocument(): void {
     const typeEq = typeVal === baseEl?.type;
 
     try {
-      if (
+      if (activeTl === 'base') {
+        yWriteElement(ydoc, element);
+        const vn: ViewNode = { elementId: semId, x: currentNode.x, y: currentNode.y };
+        if (kindVal !== undefined) vn.kind = kindVal;
+        if (fillVal !== undefined) vn.fill = fillVal;
+        if (strokeVal !== undefined) vn.stroke = strokeVal;
+        yWriteViewNode(ydoc, vn, ui.activeViewId);
+      } else if (
         inBaseline &&
         currentNode.timeLayerVisual === 'muted' &&
         (!typeEq || !nameEq || !descEq || !tagsEq || !propsEq)
@@ -4346,7 +3908,7 @@ export function mountCollabFromDocument(): void {
         });
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
       return;
     }
 
@@ -4364,7 +3926,7 @@ export function mountCollabFromDocument(): void {
           ui.editingCompositeContext.compositeId,
         );
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
         return;
       }
       document.getElementById('edit-popup')!.style.display = 'none';
@@ -4388,7 +3950,7 @@ export function mountCollabFromDocument(): void {
         appendElementDeprecateInTimeLayer(ydoc, activeTl, semId);
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
       return;
     }
     document.getElementById('edit-popup')!.style.display = 'none';
@@ -4401,16 +3963,21 @@ export function mountCollabFromDocument(): void {
     ui.editingNodeId = null;
   });
 
+  // B-02: header close button goes through the dirty-check like Escape.
+  document.getElementById('edit-close')?.addEventListener('click', () => {
+    requestClosePopup(collab, 'edit-popup', { focusCanvas: true });
+  });
+
   /* ------------------------------------------------------------------ */
   /* Connect popup confirm/cancel + live preview                        */
   /* ------------------------------------------------------------------ */
 
   document
     .getElementById('connect-relation-type')
-    ?.addEventListener('change', updateConnectFlowPreview);
+    ?.addEventListener('change', collab.updateConnectFlowPreview);
   document
     .getElementById('connect-flow')
-    ?.addEventListener('change', updateConnectFlowPreview);
+    ?.addEventListener('change', collab.updateConnectFlowPreview);
 
   document.getElementById('connect-confirm')?.addEventListener('click', () => {
     if (!requireWriteAccess()) return;
@@ -4430,7 +3997,7 @@ export function mountCollabFromDocument(): void {
       try {
         props = parsePropertiesObject(propsInput.value);
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
         return;
       }
 
@@ -4444,7 +4011,7 @@ export function mountCollabFromDocument(): void {
             }),
           );
           const fresh = next.edges[next.edges.length - 1]!;
-          const edge: DiagramEdge = {
+          const edge: RenderEdge = {
             id: fresh.id,
             source: fresh.source,
             target: fresh.target,
@@ -4455,7 +4022,7 @@ export function mountCollabFromDocument(): void {
           if (Object.keys(props).length > 0) edge.properties = props;
           if (ui.pendingConnectSrcHandle) edge.sourceHandle = ui.pendingConnectSrcHandle;
           if (ui.pendingConnectTgtHandle) edge.targetHandle = ui.pendingConnectTgtHandle;
-          yWriteEdge(ydoc, edge);
+          yWriteEdge(ydoc, edge, ui.activeViewId);
         } else {
           const srcNode = ui.spec.nodes.find((n) => n.id === ui.pendingConnectSrc);
           const tgtNode = ui.spec.nodes.find((n) => n.id === ui.pendingConnectTgt);
@@ -4483,7 +4050,7 @@ export function mountCollabFromDocument(): void {
           }
         }
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
       }
     }
     ui.pendingConnectSrc = null;
@@ -4515,16 +4082,15 @@ export function mountCollabFromDocument(): void {
 
   document
     .getElementById('edge-relation-type')
-    ?.addEventListener('change', updateEdgeFlowPreview);
-  document.getElementById('edge-flow')?.addEventListener('change', updateEdgeFlowPreview);
+    ?.addEventListener('change', collab.updateEdgeFlowPreview);
+  document.getElementById('edge-flow')?.addEventListener('change', collab.updateEdgeFlowPreview);
 
   document.getElementById('edge-save')?.addEventListener('click', () => {
     if (!requireWriteAccess()) return;
-    if (isDiagramBaseLayer()) return;
     if (!ui.editingEdgeId) return;
     const edge = ui.spec.edges.find((e) => e.id === ui.editingEdgeId);
     if (!edge) {
-      closeEdgePopup();
+      collab.closeEdgePopup();
       return;
     }
     const relId = edge.archRelationId ?? edge.id;
@@ -4541,14 +4107,20 @@ export function mountCollabFromDocument(): void {
     try {
       props = parsePropertiesObject(propsInput.value);
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
       return;
     }
 
     const activeTl = getActiveTimeLayerId(ydoc);
     const sliceOnly = isSliceOnlyRelation(ydoc, activeTl, relId);
     try {
-      if (sliceOnly) {
+      if (activeTl === 'base') {
+        yPatchRelation(ydoc, relId, {
+          type: relationType,
+          label: label.trim().length > 0 ? label.trim() : null,
+          properties: Object.keys(props).length > 0 ? props : null,
+        });
+      } else if (sliceOnly) {
         patchRelationAddInTimeLayer(ydoc, activeTl, relId, {
           type: relationType,
           label: label.trim().length > 0 ? label.trim() : null,
@@ -4571,92 +4143,25 @@ export function mountCollabFromDocument(): void {
         persistEdgeRoute(edge, { flow: flowOverride === undefined ? null : flowOverride });
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      toastApi.error(humanizeError(err));
       return;
     }
-    closeEdgePopup();
+    collab.closeEdgePopup();
     ui.dirty = true;
   });
 
   document.getElementById('edge-delete')?.addEventListener('click', () => {
     if (!ui.editingEdgeId) return;
-    deleteEdgeById(ui.editingEdgeId);
+    collab.deleteEdgeById(ui.editingEdgeId);
   });
 
   document.getElementById('edge-cancel')?.addEventListener('click', () => {
-    closeEdgePopup();
+    collab.closeEdgePopup();
   });
 
-  /* ------------------------------------------------------------------ */
-  /* View bar buttons                                                   */
-  /* ------------------------------------------------------------------ */
-
-  document.getElementById('view-select')?.addEventListener('change', (e) => {
-    if (!requireWriteAccess()) {
-      // Restore the dropdown selection because we refused the change.
-      (e.target as HTMLSelectElement).value = ui.activeViewId;
-      return;
-    }
-    const next = (e.target as HTMLSelectElement).value;
-    if (next && next !== ui.activeViewId) {
-      try {
-        setActiveViewId(ydoc, next);
-      } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
-        (e.target as HTMLSelectElement).value = ui.activeViewId;
-      }
-    }
-  });
-
-  document.getElementById('btn-view-new')?.addEventListener('click', () => {
-    if (!requireWriteAccess()) return;
-    openTextModal({
-      title: 'New view',
-      hint: 'Name your view (e.g. "Data Flow", "Deployment View").',
-      onConfirm: (name) => {
-        try {
-          const id = createView(ydoc, name);
-          setActiveViewId(ydoc, id);
-        } catch (err) {
-          alert(err instanceof Error ? err.message : String(err));
-        }
-      },
-    });
-  });
-
-  document.getElementById('btn-view-rename')?.addEventListener('click', () => {
-    if (!requireWriteAccess()) return;
-    const current = ui.viewList.find((v) => v.id === ui.activeViewId);
-    if (!current) return;
-    openTextModal({
-      title: 'Rename view',
-      initial: current.name,
-      onConfirm: (name) => {
-        try {
-          renameView(ydoc, current.id, name);
-        } catch (err) {
-          alert(err instanceof Error ? err.message : String(err));
-        }
-      },
-    });
-  });
-
-  document.getElementById('btn-view-delete')?.addEventListener('click', () => {
-    if (!requireWriteAccess()) return;
-    if (ui.viewList.length <= 1) return;
-    const current = ui.viewList.find((v) => v.id === ui.activeViewId);
-    if (!current) return;
-    openConfirmModal({
-      title: `Delete view "${current.name}"?`,
-      body: 'This removes the layout for this view. Elements and relations stay in the project; their layout in this view is lost.',
-      onConfirm: () => {
-        try {
-          deleteView(ydoc, current.id);
-        } catch (err) {
-          alert(err instanceof Error ? err.message : String(err));
-        }
-      },
-    });
+  // B-02: header close button goes through the dirty-check like Escape.
+  document.getElementById('edge-close')?.addEventListener('click', () => {
+    requestClosePopup(collab, 'edge-popup', { focusCanvas: true });
   });
 
   /* ------------------------------------------------------------------ */
@@ -4672,7 +4177,7 @@ export function mountCollabFromDocument(): void {
         try {
           setProjectName(ydoc, name);
         } catch (err) {
-          alert(err instanceof Error ? err.message : String(err));
+          toastApi.error(humanizeError(err));
         }
       },
     });
@@ -4697,492 +4202,166 @@ export function mountCollabFromDocument(): void {
         const project = loadArchProject(text);
         replaceProjectInYDoc(ydoc, project);
       } catch (err) {
-        alert(err instanceof Error ? err.message : String(err));
+        toastApi.error(humanizeError(err));
       } finally {
         fileInput.value = '';
       }
     })();
   });
 
-  /* ------------------------------------------------------------------ */
-  /* Agent chat panel (side drawer, streaming SSE, preview + apply)     */
-  /* ------------------------------------------------------------------ */
-
-  function agentLogEl(): HTMLElement | null {
-    return document.getElementById('agent-log');
-  }
-
-  function scrollAgentLog(): void {
-    const log = agentLogEl();
-    if (log) log.scrollTop = log.scrollHeight;
-  }
-
-  function agentAddMessage(role: 'user' | 'assistant', text: string): HTMLElement | null {
-    const log = agentLogEl();
-    if (!log) return null;
-    const div = document.createElement('div');
-    div.className = `agent-msg ${role}`;
-    div.textContent = text;
-    log.appendChild(div);
-    scrollAgentLog();
-    return div;
-  }
-
-  function agentAddToolChip(name: string, state: 'call' | 'result' | 'error', summary: string): void {
-    const log = agentLogEl();
-    if (!log) return;
-    const chip = document.createElement('div');
-    chip.className = `agent-tool ${state === 'result' ? 'ok' : state === 'error' ? 'fail' : ''}`;
-    const label = document.createElement('span');
-    label.className = 't-name';
-    label.textContent = state === 'call' ? `${name}…` : name;
-    chip.appendChild(label);
-    if (summary) {
-      const sum = document.createElement('span');
-      sum.textContent = summary;
-      chip.appendChild(sum);
-    }
-    log.appendChild(chip);
-    scrollAgentLog();
-  }
-
-  function agentSetStatus(text: string): void {
-    const el = document.getElementById('agent-status');
-    if (el) el.textContent = text;
-  }
-
-  function agentSetRunning(running: boolean): void {
-    agent.running = running;
-    const send = document.getElementById('agent-send') as HTMLButtonElement | null;
-    const stop = document.getElementById('agent-stop') as HTMLButtonElement | null;
-    const input = document.getElementById('agent-input') as HTMLTextAreaElement | null;
-    if (send) {
-      send.disabled = running;
-      send.style.display = running ? 'none' : '';
-    }
-    if (stop) stop.style.display = running ? '' : 'none';
-    if (input) input.disabled = running;
-  }
-
-  function agentShowProposalBar(): void {
-    const bar = document.getElementById('agent-proposal-bar');
-    const summary = document.getElementById('agent-proposal-summary');
-    if (!bar) return;
-    if (agent.proposal) {
-      bar.classList.add('visible');
-      if (summary) {
-        summary.textContent = `${agent.proposal.name} — ${agent.proposal.elements.length} elements · ${agent.proposal.relations.length} relations · ${agent.proposal.views.length} views`;
-      }
-      agentUpdatePreviewToggle();
-    } else {
-      bar.classList.remove('visible');
-    }
-  }
-
-  function agentUpdatePreviewToggle(): void {
-    const btn = document.getElementById('agent-preview-toggle');
-    if (btn) btn.textContent = agent.previewOn ? 'PREVIEW ON' : 'PREVIEW OFF';
-  }
-
-  /** Render the proposal as a ghost overlay so the user can compare before applying. */
-  function agentBuildPreview(): void {
-    agent.proposalSpec = null;
-    if (!agent.proposal) {
-      ui.dirty = true;
-      return;
-    }
-    try {
-      agent.proposalSpec = resolveRenderModel(agent.proposal, ui.activeViewId);
-    } catch {
-      agent.proposalSpec = null;
-    }
-    ui.dirty = true;
-  }
-
-  function agentSetProposal(project: ArchProject | null): void {
-    agent.proposal = project;
-    agentBuildPreview();
-    agentShowProposalBar();
-  }
-
-  function agentApplyProposal(): void {
-    if (!agent.proposal) return;
-    if (!requireWriteAccess()) return;
-    replaceProjectInYDoc(ydoc, agent.proposal);
-    ui.selected.clear();
-    agentSetProposal(null);
-    agentSetStatus('Applied. Undo with Ctrl+Z.');
-    agentAddMessage('assistant', 'Applied the proposed diagram to the room. (Undo with Ctrl+Z.)');
-    fitView();
-  }
-
-  function agentDiscardProposal(): void {
-    agentSetProposal(null);
-    agentSetStatus('');
-  }
-
-  function selectedElementIdsForAgent(): string[] {
-    const ids: string[] = [];
-    for (const id of ui.selected) {
-      // Synthetic frame/bundle ids are view artifacts, not elements.
-      if (parseSyntheticCompositeDiagramId(id) !== null) continue;
-      ids.push(id);
-    }
-    return [...new Set(ids)];
-  }
-
-  async function agentSend(): Promise<void> {
-    if (!requireWriteAccess() || agent.running) return;
-    if (!agent.enabled) {
-      agentSetStatus('Agent is not configured on this server.');
-      return;
-    }
-    const input = document.getElementById('agent-input') as HTMLTextAreaElement | null;
-    const prompt = input?.value.trim() ?? '';
-    if (!prompt) return;
-    if (input) input.value = '';
-
-    agentAddMessage('user', prompt);
-    agent.assistantText = '';
-    agent.assistantEl = agentAddMessage('assistant', '');
-    agentSetRunning(true);
-    agentSetStatus('Queued…');
-    agentSetProposal(null);
-
-    const ac = new AbortController();
-    agent.abort = ac;
-
-    try {
-      const currentProject = archProjectFromYDoc(ydoc);
-      const res = await fetch(`${window.location.origin}/api/agent/diagram`, {
-        method: 'POST',
-        credentials: 'include',
-        signal: ac.signal,
-        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify({
-          prompt,
-          room: getRoomName(),
-          currentProject,
-          sessionId: agent.sessionId,
-          context: {
-            activeViewId: ui.activeViewId,
-            activeTimeLayerId: getActiveTimeLayerId(ydoc),
-            selectedElementIds: selectedElementIdsForAgent(),
-          },
-        }),
-      });
-      if (!res.ok || !res.body) {
-        const data = await res.json().catch(() => ({})) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      const handleEvent = (line: string): void => {
-        const ev = parseAgentSseLine(line);
-        if (!ev) return;
-        if (ev.type === 'status') {
-          if (ev.phase === 'queued') agentSetStatus('Waiting for the previous run…');
-          else if (ev.phase === 'running') agentSetStatus('Working…');
-          else if (ev.phase === 'done' && !agent.proposal) agentSetStatus(agent.assistantText ? '' : 'Finished.');
-        } else if (ev.type === 'text') {
-          agent.assistantText += ev.delta;
-          if (agent.assistantEl) agent.assistantEl.textContent = agent.assistantText;
-          scrollAgentLog();
-        } else if (ev.type === 'tool') {
-          agentAddToolChip(ev.name, ev.state, ev.summary ?? '');
-        } else if (ev.type === 'proposal') {
-          agentSetProposal(ev.archProject);
-          agentSetStatus('Proposal ready — review the ghost on the canvas, then Apply or Discard.');
-        } else if (ev.type === 'error') {
-          agentSetStatus(`Error: ${ev.message}`);
-          agentAddMessage('assistant', `Error: ${ev.message}`);
-        }
-      };
-
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let idx;
-        while ((idx = buffer.indexOf('\n')) >= 0) {
-          const line = buffer.slice(0, idx).trim();
-          buffer = buffer.slice(idx + 1);
-          if (line) handleEvent(line);
-        }
-      }
-      if (buffer.trim()) handleEvent(buffer.trim());
-      if (!agent.proposal && !agent.assistantText) {
-        agentSetStatus('Finished without a diagram proposal.');
-      }
-    } catch (err) {
-      if ((err as Error)?.name === 'AbortError') {
-        agentSetStatus('Stopped.');
-      } else {
-        const msg = err instanceof Error ? err.message : String(err);
-        agentSetStatus(`Error: ${msg}`);
-        if (agent.assistantEl) agent.assistantEl.textContent = agent.assistantText || `Error: ${msg}`;
-      }
-    } finally {
-      agentSetRunning(false);
-      agent.abort = null;
-      agent.assistantEl = null;
-      agent.assistantText = '';
-    }
-  }
-
-  function setAgentPanelOpen(open: boolean): void {
-    agent.open = open;
-    const panel = document.getElementById('agent-panel');
-    if (panel) panel.classList.toggle('open', open);
-    document.getElementById('btn-agent')?.classList.toggle('active', open);
-    document.getElementById('btn-agent-fab')?.classList.toggle('active', open);
-    if (open && ui.libraryOpen) {
-      ui.libraryOpen = false;
-      document.getElementById('library-panel')?.classList.remove('open');
-      for (const id of ['btn-library', 'btn-library-viewbar']) {
-        document.getElementById(id)?.classList.remove('active');
-      }
-    }
-    syncSidePanels();
-    requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
-    if (open) {
-      void refreshAgentEnabled();
-      (document.getElementById('agent-input') as HTMLTextAreaElement | null)?.focus();
-    }
-  }
-
-  async function refreshAgentEnabled(): Promise<void> {
-    try {
-      const res = await fetch('/api/workspace');
-      const data = (await res.json()) as { agentEnabled?: boolean; agentModel?: string | null };
-      agent.enabled = Boolean(data.agentEnabled);
-      agent.modelId = data.agentModel?.trim() || null;
-    } catch {
-      agent.enabled = false;
-      agent.modelId = null;
-    }
-    document.getElementById('agent-panel')?.classList.toggle('disabled', !agent.enabled);
-    const llm = agent.enabled && agent.modelId ? agent.modelId : 'off';
-    const bar = document.getElementById('agent-model-label');
-    if (bar) {
-      bar.textContent = `llm: ${llm}`;
-      bar.title = agent.enabled
-        ? `Diagram agent model: ${llm}`
-        : 'Diagram agent is not configured (AGENT_MODEL unset)';
-    }
-    const panel = document.getElementById('agent-panel-model');
-    if (panel) panel.textContent = agent.enabled && agent.modelId ? agent.modelId : '';
-    if (!agent.enabled) {
-      agentSetStatus('');
-    }
-  }
-
-  document.getElementById('btn-agent')?.addEventListener('click', () => {
-    if (!requireWriteAccess()) return;
-    setAgentPanelOpen(!agent.open);
-  });
-  document.getElementById('btn-agent-fab')?.addEventListener('click', () => {
-    if (!requireWriteAccess()) return;
-    setAgentPanelOpen(!agent.open);
-  });
-  document.getElementById('agent-close')?.addEventListener('click', () => setAgentPanelOpen(false));
-  document.getElementById('agent-send')?.addEventListener('click', () => void agentSend());
-  document.getElementById('agent-stop')?.addEventListener('click', () => agent.abort?.abort());
-  document.getElementById('agent-apply')?.addEventListener('click', () => agentApplyProposal());
-  document.getElementById('agent-discard')?.addEventListener('click', () => agentDiscardProposal());
-  document.getElementById('agent-preview-toggle')?.addEventListener('click', () => {
-    agent.previewOn = !agent.previewOn;
-    agentUpdatePreviewToggle();
-    ui.dirty = true;
-  });
-  document.getElementById('agent-input')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      void agentSend();
-    }
-  });
-  document.querySelectorAll('.agent-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const input = document.getElementById('agent-input') as HTMLTextAreaElement | null;
-      if (input) {
-        input.value = chip.getAttribute('data-prompt') ?? '';
-        input.focus();
-      }
-    });
-  });
-
   /* FIT VIEW + CLEAR */
 
   document.getElementById('btn-fit')?.addEventListener('click', fitView);
 
+  // L-03: clear-view goes through the app confirm dialog (i18n texts).
   document.getElementById('btn-clear')?.addEventListener('click', () => {
     if (!requireWriteAccess() || !canEditCanvas()) return;
-    document.getElementById('clear-modal')!.style.display = 'flex';
-  });
-
-  document.getElementById('clear-confirm')?.addEventListener('click', () => {
-    if (!requireWriteAccess() || !canEditCanvas()) return;
-    clearActiveView(ydoc, ui.activeViewId);
-    ui.selected.clear();
-    document.getElementById('clear-modal')!.style.display = 'none';
-    ui.dirty = true;
-  });
-
-  document.getElementById('clear-cancel')?.addEventListener('click', () => {
-    document.getElementById('clear-modal')!.style.display = 'none';
-  });
-
-  /* PNG export */
-  document.getElementById('btn-export')?.addEventListener('click', () => {
-    if (!ui.spec.nodes.length) return;
-    const { canvas: ec } = renderDiagramExport(ui.spec, { showLegend: ui.showLegend });
-    ec.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${exportBasenameStem()}.png`;
-      a.click();
-      URL.revokeObjectURL(url);
+    void confirmDialog({
+      titleKey: 'dialog.clearView.title',
+      bodyKey: 'dialog.clearView.body',
+      confirmKey: 'dialog.clearView.confirm',
+      cancelKey: 'dialog.cancel',
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      if (!requireWriteAccess() || !canEditCanvas()) return;
+      clearActiveView(ydoc, ui.activeViewId);
+      ui.selected.clear();
+      ui.dirty = true;
     });
   });
 
-  function downloadText(text: string, mime: string, filename: string): void {
-    const blob = new Blob([text], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+  /* Generic dropdown menus (export / view / theme / layer / display) —
+     one entry point per menu, explicit items (EDT-002). */
+  function closeAllMenus(except?: HTMLElement): void {
+    document.querySelectorAll<HTMLElement>('.menu-wrap').forEach((wrap) => {
+      if (wrap === except) return;
+      const menu = wrap.querySelector<HTMLElement>('.dropdown');
+      const btn = wrap.querySelector<HTMLElement>('button');
+      if (menu) menu.hidden = true;
+      btn?.setAttribute('aria-expanded', 'false');
+    });
   }
-
-  /* SVG export — same draw code recorded into an SVG context */
-  document.getElementById('btn-export-svg')?.addEventListener('click', () => {
-    if (!ui.spec.nodes.length) return;
-    try {
-      const layout = computeDiagramExportLayout(ui.spec);
-      const svgCtx = new SvgContext(layout.width, layout.height);
-      renderDiagram(
-        svgCtx as unknown as CanvasRenderingContext2D,
-        layout.width,
-        layout.height,
-        ui.spec,
-        layout.viewport,
-        new Set(),
-        { showGrid: false, showLegend: ui.showLegend },
-      );
-      downloadText(
-        svgCtx.getSerializedSvg(true),
-        'image/svg+xml;charset=utf-8',
-        `${exportBasenameStem()}.svg`,
-      );
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-    }
-  });
-
-  /* Mermaid flowchart export — active view as text */
-  function mermaidFromActiveView(): string {
-    let frames: { id: string; label: string; memberElementIds: string[] }[] = [];
-    try {
-      const proj = archProjectFromYDoc(ydoc);
-      const v = proj.views.find((x) => x.id === ui.activeViewId);
-      frames = (v?.compositeSymbols ?? [])
-        .filter((cs) => (cs.layoutMode ?? 'bundle') === 'frame')
-        .map((cs) => ({
-          id: cs.id,
-          label: cs.domainLabel,
-          memberElementIds: [...cs.memberElementIds],
-        }));
-    } catch {
-      frames = [];
-    }
-    return renderMermaidFlowchart(ui.spec, { frames });
-  }
-
-  document.getElementById('btn-export-mermaid')?.addEventListener('click', () => {
-    if (!ui.spec.nodes.length) return;
-    downloadText(mermaidFromActiveView(), 'text/plain;charset=utf-8', `${exportBasenameStem()}.mmd`);
-  });
-
-  /* .archjson export — full ArchProject (all views) */
-  document.getElementById('btn-export-archjson')?.addEventListener('click', () => {
-    try {
-      const project = archProjectFromYDoc(ydoc);
-      const text = stringifyArchProject(project);
-      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = archjsonDownloadFilename();
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-    }
-  });
-
-  /* .md export — left-click: active view only. Shift-click: all views. */
-  document.getElementById('btn-export-markdown')?.addEventListener('click', (e) => {
-    void (async () => {
-      const allViews = (e as MouseEvent).shiftKey === true;
-      const baseTitle = `Architecture diagram (${ui.projectName || getRoomName()})`;
-
-      let text: string;
-      if (allViews) {
-        try {
-          const project = archProjectFromYDoc(ydoc);
-          text = renderArchProjectToMarkdown(project, { baseTitle });
-        } catch (err) {
-          alert(err instanceof Error ? err.message : 'Invalid project state');
-          return;
-        }
-      } else {
-        let validated: DiagramSpec;
-        try {
-          validated = revalidateSpec(ui.spec);
-        } catch (err) {
-          alert(err instanceof Error ? err.message : 'Invalid diagram state');
-          return;
-        }
-        text = renderDiagramMarkdown(validated, { title: baseTitle });
-        if (validated.nodes.length > 0) {
-          const { canvas: ec } = renderDiagramExport(validated);
-          const pngBlob = await new Promise<Blob | null>((resolve) => {
-            ec.toBlob((b) => resolve(b), 'image/png');
-          });
-          if (pngBlob) {
-            const dataUrl = await new Promise<string>((resolve, reject) => {
-              const r = new FileReader();
-              r.onload = () => resolve(String(r.result));
-              r.onerror = () => reject(r.error ?? new Error('Failed to read PNG blob'));
-              r.readAsDataURL(pngBlob);
-            });
-            text = prependDiagramImageAfterTitle(text, dataUrl);
-          }
-        }
+  function toggleMenu(wrap: HTMLElement): void {
+    const menu = wrap.querySelector<HTMLElement>('.dropdown');
+    const btn = wrap.querySelector<HTMLElement>('button');
+    if (!menu) return;
+    const willOpen = menu.hidden;
+    closeAllMenus(wrap);
+    menu.hidden = !willOpen;
+    btn?.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) {
+      // L-11: keep the opened menu fully inside the window — shift left when
+      // it overflows the right edge, cap height when it overflows the bottom.
+      menu.style.left = '';
+      menu.style.maxHeight = '';
+      const r = menu.getBoundingClientRect();
+      const overRight = r.right - window.innerWidth;
+      if (overRight > 0) {
+        const cur = parseFloat(getComputedStyle(menu).left) || 0;
+        menu.style.left = `${cur - overRight - 8}px`;
       }
+      const overBottom = r.bottom - window.innerHeight;
+      if (overBottom > 0) {
+        menu.style.maxHeight = `${Math.max(120, r.height - overBottom - 8)}px`;
+      }
+    }
+  }
+  function closeExportMenu(): void {
+    closeAllMenus();
+  }
+  function toggleExportMenu(): void {
+    const wrap = document.getElementById('btn-export-menu')?.closest<HTMLElement>('.menu-wrap');
+    if (wrap) toggleMenu(wrap);
+  }
+  document.querySelectorAll<HTMLElement>('.menu-wrap > button').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wrap = btn.closest<HTMLElement>('.menu-wrap');
+      if (wrap) toggleMenu(wrap);
+    });
+  });
+  document.querySelectorAll<HTMLElement>('.menu-wrap .dropdown').forEach((menu) => {
+    menu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeAllMenus();
+    });
+  });
+  document.addEventListener('click', () => closeAllMenus());
 
-      const mdBlob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
-      const url = URL.createObjectURL(mdBlob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = markdownDownloadFilename();
-      a.click();
-      URL.revokeObjectURL(url);
-    })();
+  /* Selection panel actions — same registry commands as the island buttons. */
+  document.getElementById('btn-sel-group')?.addEventListener('click', () => runCommand('group'));
+  document.getElementById('btn-sel-promote')?.addEventListener('click', () => runCommand('promote'));
+  document.getElementById('btn-sel-duplicate')?.addEventListener('click', () => collab.duplicateSelection());
+  document.getElementById('btn-sel-delete')?.addEventListener('click', () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Delete', bubbles: true }));
+  });
+  document.getElementById('btn-sel-edit')?.addEventListener('click', () => {
+    const id = [...ui.selected][0];
+    const n = id ? ui.spec.nodes.find((x) => x.id === id) : undefined;
+    if (n) collab.openEditPopup(n, 0, 0);
+  });
+  document.getElementById('draft-filter-all')?.addEventListener('click', () => {
+    ui.draftFilter = 'all';
+    document.getElementById('draft-filter-all')?.classList.add('active');
+    document.getElementById('draft-filter-changes')?.classList.remove('active');
+    ui.dirty = true;
+  });
+  document.getElementById('draft-filter-changes')?.addEventListener('click', () => {
+    ui.draftFilter = 'changes';
+    document.getElementById('draft-filter-changes')?.classList.add('active');
+    document.getElementById('draft-filter-all')?.classList.remove('active');
+    ui.dirty = true;
   });
 
-  window.addEventListener('beforeunload', () => {
+  /* Shortcuts help modal (EDT-003). */
+  function openShortcutsHelp(): void {
+    const modal = document.getElementById('shortcuts-modal');
+    const body = document.getElementById('shortcuts-body');
+    if (!modal || !body) return;
+    const isMac = /Mac|iPhone|iPad/.test(navigator.platform ?? '');
+    body.innerHTML = shortcutHelpHtml(isMac);
+    modal.classList.add('open');
+  }
+  function closeShortcutsHelp(): void {
+    document.getElementById('shortcuts-modal')?.classList.remove('open');
+  }
+  document.getElementById('btn-help')?.addEventListener('click', openShortcutsHelp);
+  document.getElementById('shortcuts-close')?.addEventListener('click', closeShortcutsHelp);
+
+  /* Keep the canvas/dock offset in sync with the (wrapping) toolbar height. */
+  const toolbarEl = document.getElementById('toolbar');
+  if (toolbarEl) {
+    const syncToolbarHeight = (): void => {
+      document.documentElement.style.setProperty('--toolbar-height', `${toolbarEl.offsetHeight}px`);
+      window.dispatchEvent(new Event('resize'));
+    };
+    new ResizeObserver(syncToolbarHeight).observe(toolbarEl);
+    syncToolbarHeight();
+  }
+
+  /* Export actions live in client/export.ts; wire the menu items here. */
+  document.getElementById('btn-export')?.addEventListener('click', () => exportPng(collab));
+  document.getElementById('btn-export-svg')?.addEventListener('click', () => exportSvg(collab));
+  document.getElementById('btn-export-mermaid')?.addEventListener('click', () => exportMermaid(collab));
+  document.getElementById('btn-export-archjson')?.addEventListener('click', () => exportArchjson(collab));
+  document.getElementById('btn-export-markdown')?.addEventListener('click', () => exportMarkdown(collab, false));
+  document.getElementById('btn-export-markdown-all')?.addEventListener('click', () => exportMarkdown(collab, true));
+
+  // Minimal hook for e2e tests (step 3): read-only access to live state.
+  // Compiled out of production bundles (see scripts/bundle-collab.mjs define).
+  if (__LW_TEST_HOOK__) {
+    (window as unknown as { __lw?: unknown }).__lw = { collab, ydoc, ui };
+  }
+
+  // pagehide replaces the deprecated beforeunload/unload: drop our awareness
+  // state (cursor: null + remove local state) once, then tear down the provider.
+  window.addEventListener('pagehide', () => {
+    if (conn.provider) clearLocalAwareness(conn.provider);
     unsubDiagram();
     unsubViews();
     unsubProjectName();
     unsubTimeLayers();
-    provider?.destroy();
+    conn.disconnect();
   });
 }

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DiagramNode, DiagramSpec } from '../schema/diagram-spec.js';
+import type { RenderNode, RenderView } from '@linked-workspace/arch-core';
 import {
   resolveFlowFromRelationType,
   type ArchRelationType,
   type EdgeFlow,
-} from '../../../arch-core/src/schema/arch-types.js';
+} from '@linked-workspace/arch-core';
 
 export type MermaidFrame = {
   id: string;
@@ -31,13 +31,13 @@ function mermaidArrow(flow: EdgeFlow | undefined, relationType: ArchRelationType
  * Mermaid only supports simple source→target links (one arrow per edge).
  */
 export function renderMermaidFlowchart(
-  spec: DiagramSpec,
+  spec: RenderView,
   options?: { frames?: readonly MermaidFrame[] },
 ): string {
   const lines: string[] = ['flowchart LR'];
   const frames = options?.frames ?? [];
   const plainNodes = spec.nodes.filter((n) => n.type !== 'GROUPING');
-  const nodeLine = (n: DiagramNode): string => `${sanitizeId(n.id)}["${escLabel(n.title || n.id)}"]`;
+  const nodeLine = (n: RenderNode): string => `${sanitizeId(n.id)}["${escLabel(n.title || n.id)}"]`;
   const inFrame = new Set<string>();
   for (const f of frames) {
     const members = new Set(f.memberElementIds);

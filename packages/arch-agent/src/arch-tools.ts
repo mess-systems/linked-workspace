@@ -3,9 +3,9 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
 import { tool } from 'ai';
 import { z } from 'zod';
-import { renderArchJsonToPngBuffer } from './headless/render.js';
-import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES } from './schema/arch-types.js';
-import { loadArchProject } from './schema/load.js';
+import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
+import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES } from '@linked-workspace/arch-core';
+import { loadArchProject } from '@linked-workspace/arch-core';
 
 /** Max UTF-8 bytes for read_text_file (reference fixtures fit below this). */
 export const AGENT_READ_TEXT_MAX_BYTES = 600_000;
@@ -15,13 +15,12 @@ const REFERENCE_ARCHJSON_FILES = [
   'tools/fixtures/arch-diagram/medium-smoke.archjson',
   'tools/fixtures/arch-diagram/integration-example.archjson',
   'tools/fixtures/arch-diagram/sample.archjson',
-  'tools/fixtures/arch-diagram/sample.archjson',
 ] as const;
 
-const V2_STRUCTURAL_RULES = `
-v2 ArchProject shape (Zod — invalid JSON is rejected):
+const STRUCTURAL_RULES = `
+ArchProject shape (Zod — invalid JSON is rejected):
 
-TOP-LEVEL: version: 2, name (required non-empty string), elements[], relations[], views[] (min 1). Optional timeLayers[]. NO other top-level shapes.
+TOP-LEVEL: name (required non-empty string), elements[], relations[], views[] (min 1). Optional timeLayers[]. No version field; NO other top-level shapes.
 
 ELEMENTS: id, type (enum from elementTypes), name, optional description/documentation/tags/properties. Elements MUST NOT contain x, y, viewNodes, or any layout. NEVER nest coordinates inside elements.
 
@@ -44,9 +43,9 @@ function archJsonSchemaHintsPayload() {
     elementTypes,
     relationTypes,
     referenceArchjsonRelativePaths: [...REFERENCE_ARCHJSON_FILES],
-    v2StructuralRules: V2_STRUCTURAL_RULES,
+    structuralRules: STRUCTURAL_RULES,
     mappingHints:
-      'Use ONLY these exact strings for elements[].type and relations[].type. Do not use informal names (host, switch, lan, router) as type — put those in name, description, or properties. Examples: PC → CLIENT or NODE; physical/virtual switch → DEVICE; LAN segment → COMMUNICATION_NETWORK; router/firewall → GATEWAY; Internet/external cloud → EXTERNAL; relationships/traffic → FLOW or SERVING.',
+      'Use ONLY these exact strings for elements[].type and relations[].type. Do not use informal names (host, switch, lan, router) as type — put those in name, description, or properties. Examples: PC/workstation → NODE or DEVICE; physical/virtual switch → DEVICE; LAN segment → COMMUNICATION_NETWORK; API gateway/router/firewall → APPLICATION_COMPONENT or NODE; application/service → APPLICATION_SERVICE or APPLICATION_COMPONENT; database/queue/cache → SYSTEM_SOFTWARE; external system → APPLICATION_COMPONENT; relationships/traffic → FLOW or SERVING.',
   };
 }
 
@@ -54,6 +53,11 @@ function assertPathInsideRoot(root: string, target: string): void {
   const rel = relative(resolve(root), resolve(target));
   if (rel.startsWith('..') || rel === '..') {
     throw new Error('Path escapes working directory');
+  }
+  // L-08: the settings/ segment holds secrets (agent API key) — the agent
+  // must never read or write it, even inside the sandbox.
+  if (rel.split(/[\\/]/).includes('settings')) {
+    throw new Error('Path segment "settings" is not accessible to the agent');
   }
 }
 
@@ -71,7 +75,7 @@ export function createDiagramAgentTools(cwd: string, capture?: DiagramAgentCaptu
   return {
     archjson_schema_hints: tool({
       description:
-        'Returns allowed element/relation type enums, v2StructuralRules (read carefully), and referenceArchjsonRelativePaths. Call FIRST before authoring JSON.',
+        'Returns allowed element/relation type enums, structuralRules (read carefully), and referenceArchjsonRelativePaths. Call FIRST before authoring JSON.',
       inputSchema: z.object({}),
       execute: async () => archJsonSchemaHintsPayload(),
     }),
@@ -118,7 +122,7 @@ export function createDiagramAgentTools(cwd: string, capture?: DiagramAgentCaptu
 
     validate_archjson_file: tool({
       description:
-        'Read and validate a v2 .archjson file under the agent working directory. Use this when the user gives a file path (relative to --cwd). Preferred over guessing file contents.',
+        'Read and validate a .archjson file under the agent working directory. Use this when the user gives a file path (relative to --cwd). Preferred over guessing file contents.',
       inputSchema: z.object({
         relativePath: z
           .string()
@@ -154,7 +158,7 @@ export function createDiagramAgentTools(cwd: string, capture?: DiagramAgentCaptu
 
     validate_archjson: tool({
       description:
-        'Validate a v2 ArchProject JSON string (.archjson). Use when the user pasted JSON or you have the raw text — not when they only gave a file path.',
+        'Validate a ArchProject JSON string (.archjson). Use when the user pasted JSON or you have the raw text — not when they only gave a file path.',
       inputSchema: z.object({
         json: z.string().describe('Full ArchProject JSON text (version 2).'),
       }),

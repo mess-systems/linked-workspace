@@ -16,21 +16,21 @@ import { WebSocketServer } from 'ws';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { WebSocket } from 'ws';
 import type { Doc as YDoc } from 'yjs';
-import { DiagramAgentService, type DiagramAgentStreamEvent } from '@linked-workspace/arch-agent';
+import { DiagramAgentService, type DiagramAgentStreamEvent } from '@linked-workspace/arch-agent/node';
 import {
   archProjectFromYDoc,
-  diagramSpecFromYDoc,
+  renderViewFromYDoc,
   ensureDocShape,
-  isOpaPolicyEnabled,
-  policyAllow,
-  redactSpecByPolicy,
   replaceDiagramInYDoc,
-  verifyPrincipal,
 } from '@linked-workspace/arch-collab';
+import { createAuthProvider, createPolicyEngine, type Principal } from '@linked-workspace/arch-access';
+import { loadServerConfig } from './config.js';
 import { loadArchProject, parseArchProjectValue } from '@linked-workspace/arch-core';
 import { resolveWorkspacePaths, type WorkspacePaths } from './workspace/config.js';
 import { hydrateRoomFromDisk, saveRoomToDisk } from './workspace/hydrate.js';
 import { listModels, readModel, writeModel } from './workspace/models.js';
+import { listHistoryWithDiffs, readSnapshot, rollbackTo } from './workspace/history.js';
+import { instantiateTemplate, listTemplates } from './workspace/templates.js';
 import {
   deletePage,
   ensureDefaultIndex,
@@ -39,6 +39,13 @@ import {
   writePage,
 } from './workspace/pages.js';
 import { renderPagePreviewHtml } from './workspace/wikilinks.js';
+import { AuditLog } from './workspace/audit.js';
+import { AGENT_SETTINGS_ACTION, authorizeAgentSettings } from './workspace/settings-auth.js';
+import { Telemetry, loadTelemetryConfig } from './workspace/telemetry.js';
+
+const config = loadServerConfig();
+const auth = createAuthProvider(config.auth);
+const policy = createPolicyEngine(config.policy);
 
 const require = createRequire(import.meta.url);
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -108,19 +115,49 @@ const PUBLIC_DIR = path.join(appRoot, 'public');
 const PERSISTENCE_DIR =
   process.env.PERSISTENCE_DIR ?? path.join(appRoot, '.yjs-data');
 
+
 const workspace: WorkspacePaths = resolveWorkspacePaths();
+
+/** L-10: model templates shipped as data (apps/workspace/templates). */
+const TEMPLATES_DIR = existsSync(path.join(appRoot, 'templates'))
+  ? path.join(appRoot, 'templates')
+  : path.join(workspace.repoRoot, 'apps', 'workspace', 'templates');
 await ensureDefaultIndex(workspace.pagesDir);
+const auditLog = new AuditLog(workspace.repoRoot ?? appRoot);
+const mcpProposals = new Map<string, unknown>();
+// LW-NFR-OPS-006: OTLP export is OFF unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
+const telemetry = new Telemetry(loadTelemetryConfig());
 
 const LINKED_WORKSPACE_REPO_ROOT = process.env.LINKED_WORKSPACE_REPO_ROOT ?? workspace.repoRoot ?? repoRootGuess;
 const MAX_AGENT_HTTP_BODY = Number(process.env.AGENT_HTTP_MAX_BODY ?? 1_500_000);
 const AGENT_HTTP_TIMEOUT_MS = Number(process.env.AGENT_HTTP_TIMEOUT_MS ?? 600_000);
-const agentService = process.env.AGENT_MODEL
-  ? new DiagramAgentService({
-      repoRoot: LINKED_WORKSPACE_REPO_ROOT,
-      modelId: process.env.AGENT_MODEL,
-      timeoutMs: AGENT_HTTP_TIMEOUT_MS,
-    })
-  : null;
+const AGENT_BASE_URL = process.env.AGENT_BASE_URL ?? '';
+const AGENT_API_KEY = process.env.AGENT_API_KEY ?? '';
+
+/** L-08: agent service is rebuilt from env + settings file on every change. */
+let agentService: DiagramAgentService | null = null;
+function rebuildAgentService(): void {
+  void (async () => {
+    const { effectiveAgentConfig, readAgentSettingsFile } = await import('./workspace/agent-settings.js');
+    const file = await readAgentSettingsFile(workspace.archjsonDir);
+    const eff = effectiveAgentConfig(
+      { baseUrl: AGENT_BASE_URL || undefined, model: process.env.AGENT_MODEL || undefined, apiKey: AGENT_API_KEY || undefined },
+      file,
+    );
+    agentService =
+      eff.model && eff.baseUrl && eff.apiKey
+        ? new DiagramAgentService({
+            repoRoot: LINKED_WORKSPACE_REPO_ROOT,
+            modelId: eff.model,
+            timeoutMs: AGENT_HTTP_TIMEOUT_MS,
+            baseURL: eff.baseUrl,
+            apiKey: eff.apiKey,
+            userId: process.env.AGENT_USER_ID,
+          })
+        : null;
+  })();
+}
+rebuildAgentService();
 
 const SAVE_DEBOUNCE_MS = Number(process.env.WORKSPACE_AUTOSAVE_MS ?? 2500);
 const pendingSaves = new Map<string, ReturnType<typeof setTimeout>>();
@@ -140,14 +177,21 @@ function scheduleAutosave(room: string, ydoc: YDoc): void {
 }
 
 function agentCorsHeaders(): Record<string, string> {
-  const origin = process.env.COLLAB_AGENT_CORS_ORIGIN ?? '*';
-  return {
-    'Access-Control-Allow-Origin': origin,
+  // LW-NFR-SEC-006: in no-auth mode the origin is limited to the configured local
+  // interface; in any other auth mode the origin is never "*".
+  const authMode = config.auth.mode;
+  const origin =
+    authMode === 'no-auth'
+      ? process.env.COLLAB_AGENT_CORS_ORIGIN || `http://127.0.0.1:${PORT}`
+      : process.env.COLLAB_AGENT_CORS_ORIGIN || '';
+  const headers: Record<string, string> = {
     'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
     'Access-Control-Allow-Headers':
       'Content-Type, Authorization, Cookie, X-Principal-Id, X-Principal-Role, X-Principal-Type',
     'Access-Control-Max-Age': '86400',
   };
+  if (origin) headers['Access-Control-Allow-Origin'] = origin;
+  return headers;
 }
 
 function readHttpBody(req: IncomingMessage, maxBytes: number): Promise<string> {
@@ -172,6 +216,11 @@ function json(res: ServerResponse, status: number, body: unknown, extraHeaders?:
   res.end(JSON.stringify(body));
 }
 
+/** Error response with a stable machine-readable `code` (B-05: toasts localize by code). */
+function errJson(res: ServerResponse, status: number, code: string, message: string): void {
+  json(res, status, { error: message, code });
+}
+
 let persistence: { provider: unknown } | null = null;
 try {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -184,7 +233,7 @@ try {
   console.warn('[workspace] y-leveldb unavailable — running without LevelDB persistence');
 }
 
-/** Room name from `/ws/<room>` or legacy `/<room>`. */
+/** Room name from `/ws/<room>` or plain `/<room>`. */
 function roomFromRequest(req: IncomingMessage): string {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`);
   let p = url.pathname.replace(/^\//, '');
@@ -207,20 +256,20 @@ function whoAmIRoomFromPath(pathname: string): string | null {
 }
 
 async function sessionAccess(
-  principal: ReturnType<typeof verifyPrincipal>,
+  principal: Principal,
   room: string,
 ): Promise<{
   canJoin: boolean;
   canWrite: boolean;
   mode: 'readwrite' | 'readonly';
 }> {
-  const canJoin = await policyAllow({
+  const canJoin = await policy.allow({
     action: 'join',
     principal,
     resource: { room },
   });
   const canWrite = canJoin
-    ? await policyAllow({
+    ? await policy.allow({
         action: 'write',
         principal,
         resource: { layer: 'toBe', operation: 'session' },
@@ -231,6 +280,71 @@ async function sessionAccess(
     canWrite,
     mode: canWrite ? 'readwrite' : 'readonly',
   };
+}
+
+/** Authenticate and authorize a REST write through the same PolicyEngine as sessions. */
+async function authorizeWrite(
+  req: IncomingMessage,
+  res: ServerResponse,
+  resource: Record<string, unknown>,
+): Promise<Principal | null> {
+  const principal = await auth.authenticate(req);
+  const allowed = await policy.allow({ action: 'write', principal, resource });
+  if (!allowed) {
+    try {
+      await auditLog.deny(principal, 'write', JSON.stringify(resource), 'api');
+    } catch (err) {
+      console.error('[workspace] audit deny record failed', err);
+      errJson(res, 500, 'server', 'Audit log write failed');
+      return null;
+    }
+    errJson(res, 403, 'forbidden', 'Forbidden');
+    return null;
+  }
+  return principal;
+}
+
+/** Authenticate and authorize a REST read through the same PolicyEngine. */
+async function authorizeRead(
+  req: IncomingMessage,
+  res: ServerResponse,
+  resource: Record<string, unknown>,
+): Promise<Principal | null> {
+  const principal = await auth.authenticate(req);
+  const allowed = await policy.allow({ action: 'read', principal, resource });
+  if (!allowed) {
+    try {
+      await auditLog.deny(principal, 'read', JSON.stringify(resource), 'api');
+    } catch (err) {
+      console.error('[workspace] audit deny record failed', err);
+      errJson(res, 500, 'server', 'Audit log write failed');
+      return null;
+    }
+    errJson(res, 403, 'forbidden', 'Forbidden');
+    return null;
+  }
+  return principal;
+}
+
+/**
+ * Record an audit event for a write operation. If the audit write fails,
+ * respond 500 and signal failure so the caller aborts the write.
+ */
+async function auditWrite(
+  res: ServerResponse,
+  principal: Principal,
+  action: string,
+  object: string,
+  source: 'ui' | 'api' | 'mcp' | 'agent',
+): Promise<boolean> {
+  try {
+    await auditLog.allow(principal, action, object, source);
+    return true;
+  } catch (err) {
+    console.error('[workspace] audit allow record failed', err);
+    errJson(res, 500, 'server', 'Audit log write failed');
+    return false;
+  }
 }
 
 function sendReadonly(conn: WebSocket, payload: Uint8Array): void {
@@ -261,7 +375,7 @@ async function setupReadonlyWSConnection(
   conn: WebSocket,
   req: IncomingMessage,
   docName: string,
-  principal: ReturnType<typeof verifyPrincipal>,
+  principal: Principal,
 ): Promise<void> {
   conn.binaryType = 'arraybuffer';
   const canonicalDoc = getYDoc(docName, true) as unknown as SharedDoc;
@@ -286,8 +400,8 @@ async function setupReadonlyWSConnection(
     }
     refreshInFlight = true;
     try {
-      const spec = diagramSpecFromYDoc(canonicalDoc);
-      const redacted = await redactSpecByPolicy(spec, baseInput);
+      const spec = renderViewFromYDoc(canonicalDoc);
+      const redacted = await policy.redact(spec, baseInput);
       replaceDiagramInYDoc(projectionDoc, redacted);
     } catch (err) {
       console.error('[workspace] projection refresh failed', err);
@@ -520,10 +634,106 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       pagesDir: workspace.pagesDir,
       outDir: workspace.outDir,
       defaultView: workspace.defaultView ?? null,
-      opaEnabled: isOpaPolicyEnabled(),
+      opaEnabled: policy.enabled,
       agentEnabled: Boolean(agentService),
-      agentModel: process.env.AGENT_MODEL ?? null,
+      agentModel: effectiveAgent().model,
     });
+    return true;
+  }
+
+  // L-08: agent settings (admin-only via PolicyEngine action 'settings.agent').
+  if (url.pathname === '/api/settings/agent' && req.method === 'GET') {
+    const principal = await authorizeSettings(req, res);
+    if (!principal) return true;
+    const { agentSettingsSummary } = await import('./workspace/agent-settings.js');
+    json(res, 200, await agentSettingsSummary(workspace.archjsonDir, envAgentConfig()));
+    return true;
+  }
+  if (url.pathname === '/api/settings/agent' && req.method === 'PUT') {
+    const principal = await authorizeSettings(req, res);
+    if (!principal) return true;
+    let bodyRaw = '';
+    try {
+      bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+    } catch {
+      errJson(res, 413, 'too_large', 'Body too large');
+      return true;
+    }
+    try {
+      const body = JSON.parse(bodyRaw || '{}') as {
+        baseUrl?: string;
+        model?: string;
+        apiKey?: string;
+        deleteKey?: boolean;
+      };
+      const changedFields = Object.keys(body).filter((k) => body[k as keyof typeof body] !== undefined);
+      const { writeAgentSettingsFile } = await import('./workspace/agent-settings.js');
+      const file = await writeAgentSettingsFile(workspace.archjsonDir, body);
+      // Audit records the fact and the field names only — never values (no key).
+      await auditLog.allow(principal, 'settings.agent.update', `fields:${changedFields.join(',') || 'none'}`, 'api');
+      rebuildAgentService();
+      const { agentSettingsSummary } = await import('./workspace/agent-settings.js');
+      json(res, 200, { ok: true, settings: await agentSettingsSummary(workspace.archjsonDir, envAgentConfig()), fileFields: Object.keys(file) });
+    } catch (e) {
+      errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+    }
+    return true;
+  }
+  if (url.pathname === '/api/settings/agent/test' && req.method === 'POST') {
+    const principal = await authorizeSettings(req, res);
+    if (!principal) return true;
+    let bodyRaw = '';
+    try {
+      bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+    } catch {
+      errJson(res, 413, 'too_large', 'Body too large');
+      return true;
+    }
+    try {
+      const body = JSON.parse(bodyRaw || '{}') as { baseUrl?: string; model?: string; apiKey?: string };
+      const result = await testAgentConnection(workspace.archjsonDir, envAgentConfig(), body);
+      json(res, 200, result);
+    } catch (e) {
+      errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+    }
+    return true;
+  }
+
+  // L-10: model templates.
+  if (url.pathname === '/api/templates' && req.method === 'GET') {
+    const principal = await authorizeRead(req, res, { kind: 'templates' });
+    if (!principal) return true;
+    const lang = url.searchParams.get('lang') ?? 'en';
+    json(res, 200, { templates: await listTemplates(TEMPLATES_DIR, lang) });
+    return true;
+  }
+
+  const tplMatch = url.pathname.match(/^\/api\/templates\/([^/]+)\/instantiate$/);
+  if (tplMatch && req.method === 'POST') {
+    const tplId = decodeURIComponent(tplMatch[1]!);
+    const modelId = `${tplId}-pending`;
+    const principal = await authorizeWrite(req, res, { kind: 'model', modelId, operation: 'create-from-template' });
+    if (!principal) return true;
+    let bodyRaw = '';
+    try {
+      bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+    } catch {
+      errJson(res, 413, 'too_large', 'Body too large');
+      return true;
+    }
+    const lang = (JSON.parse(bodyRaw || '{}') as { lang?: string }).lang ?? 'en';
+    try {
+      const newId = await instantiateTemplate(TEMPLATES_DIR, workspace.archjsonDir, tplId, lang, principal.id);
+      if (!newId) {
+        errJson(res, 404, 'not_found', 'Template not found');
+        return true;
+      }
+      if (!(await auditWrite(res, principal, 'template.instantiate', `template:${tplId} -> model:${newId}`, 'api')))
+        return true;
+      json(res, 200, { ok: true, id: newId });
+    } catch (e) {
+      errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+    }
     return true;
   }
 
@@ -540,7 +750,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     if (req.method === 'GET' && !action) {
       const project = await readModel(workspace.archjsonDir, modelId);
       if (!project) {
-        json(res, 404, { error: 'Model not found' });
+        errJson(res, 404, 'not_found', 'Model not found');
         return true;
       }
       json(res, 200, project);
@@ -548,29 +758,33 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     }
 
     if (req.method === 'PUT' && !action) {
+      const principal = await authorizeWrite(req, res, { kind: 'model', modelId });
+      if (!principal) return true;
       let raw: string;
       try {
         raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
       } catch {
-        json(res, 413, { error: 'Body too large' });
+        errJson(res, 413, 'too_large', 'Body too large');
         return true;
       }
       try {
         const project = loadArchProject(raw);
-        await writeModel(workspace.archjsonDir, modelId, project);
+        await writeModel(workspace.archjsonDir, modelId, project, principal.id);
         json(res, 200, { ok: true, id: modelId });
       } catch (e) {
-        json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+        errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
       }
       return true;
     }
 
     if (req.method === 'POST' && action === 'save') {
+      const principal = await authorizeWrite(req, res, { kind: 'model', modelId, operation: 'save' });
+      if (!principal) return true;
       let bodyRaw = '';
       try {
         bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
       } catch {
-        json(res, 413, { error: 'Body too large' });
+        errJson(res, 413, 'too_large', 'Body too large');
         return true;
       }
       try {
@@ -578,7 +792,9 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
           const body = JSON.parse(bodyRaw) as { project?: unknown };
           if (body.project !== undefined) {
             const project = parseArchProjectValue(body.project);
-            await writeModel(workspace.archjsonDir, modelId, project);
+            await writeModel(workspace.archjsonDir, modelId, project, principal.id);
+            if (!(await auditWrite(res, principal, 'save', `model:${modelId}`, 'api'))) return true;
+            void telemetry.recordSave(crypto.randomUUID(), modelId);
             json(res, 200, { ok: true, id: modelId, project });
             return true;
           }
@@ -588,17 +804,189 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
           json(res, 404, { error: 'Room not loaded in memory; open the diagram first' });
           return true;
         }
-        await saveRoomToDisk(ydoc, workspace.archjsonDir, modelId);
+        await saveRoomToDisk(ydoc, workspace.archjsonDir, modelId, principal.id);
+        if (!(await auditWrite(res, principal, 'save', `model:${modelId}`, 'ui'))) return true;
         json(res, 200, { ok: true, id: modelId, project: archProjectFromYDoc(ydoc) });
       } catch (e) {
-        json(res, 500, { error: e instanceof Error ? e.message : String(e) });
+        errJson(res, 500, 'server', e instanceof Error ? e.message : String(e));
       }
       return true;
     }
   }
 
+  const historyMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/(history|rollback)$/);
+  if (historyMatch) {
+    const modelId = decodeURIComponent(historyMatch[1]!);
+    const action = historyMatch[2];
+    if (action === 'history' && req.method === 'GET') {
+      json(res, 200, { history: await listHistoryWithDiffs(workspace.archjsonDir, modelId) });
+      return true;
+    }
+    if (action === 'rollback' && req.method === 'POST') {
+      const principal = await authorizeWrite(req, res, { kind: 'model', modelId, operation: 'rollback' });
+      if (!principal) return true;
+      let bodyRaw = '';
+      try {
+        bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+      } catch {
+        errJson(res, 413, 'too_large', 'Body too large');
+        return true;
+      }
+      try {
+        const body = JSON.parse(bodyRaw) as { seq?: number };
+        if (typeof body.seq !== 'number') {
+          errJson(res, 400, 'invalid_request', 'Missing seq');
+          return true;
+        }
+        const project = await rollbackTo(workspace.archjsonDir, modelId, body.seq);
+        json(res, 200, { ok: true, id: modelId, project });
+      } catch (e) {
+        errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+      }
+      return true;
+    }
+  }
+
+  // L-07: read one save-history snapshot (diff base for the history panel).
+  const historySeqMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/history\/(\d+)$/);
+  if (historySeqMatch && req.method === 'GET') {
+    const modelId = decodeURIComponent(historySeqMatch[1]!);
+    const seq = Number.parseInt(historySeqMatch[2]!, 10);
+    const principal = await authorizeRead(req, res, { kind: 'model', modelId, operation: 'history-snapshot', seq });
+    if (!principal) return true;
+    try {
+      const project = await readSnapshot(workspace.archjsonDir, modelId, seq);
+      json(res, 200, { ok: true, id: modelId, seq, project });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes('ENOENT') || msg.includes('Invalid seq')) {
+        errJson(res, 404, 'not_found', `No snapshot for ${modelId}#${seq}`);
+      } else {
+        errJson(res, 400, 'invalid_request', msg);
+      }
+    }
+    return true;
+  }
+
   if (url.pathname === '/api/pages' && req.method === 'GET') {
     json(res, 200, { pages: await listPages(workspace.pagesDir) });
+    return true;
+  }
+
+  // LW-FR-WIK-004: workspace search.
+  if (url.pathname === '/api/search' && req.method === 'GET') {
+    const q = url.searchParams.get('q') ?? '';
+    const { searchWorkspace } = await import('./workspace/search.js');
+    json(res, 200, await searchWorkspace(workspace.archjsonDir, workspace.pagesDir, q));
+    return true;
+  }
+
+  // LW-FR-DAT-004/006: relation chain and lineage.
+  const chainMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/chain\/([^/]+)$/);
+  if (chainMatch && req.method === 'GET') {
+    const modelId = decodeURIComponent(chainMatch[1]!);
+    const elementId = decodeURIComponent(chainMatch[2]!);
+    const project = await readModel(workspace.archjsonDir, modelId);
+    if (!project) {
+      errJson(res, 404, 'not_found', 'Model not found');
+      return true;
+    }
+    const { relationChain } = await import('./workspace/lineage.js');
+    json(res, 200, { chain: relationChain(project, elementId) });
+    return true;
+  }
+  const lineageMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/lineage$/);
+  if (lineageMatch && req.method === 'GET') {
+    const modelId = decodeURIComponent(lineageMatch[1]!);
+    const project = await readModel(workspace.archjsonDir, modelId);
+    if (!project) {
+      errJson(res, 404, 'not_found', 'Model not found');
+      return true;
+    }
+    const { lineageExport } = await import('./workspace/lineage.js');
+    json(res, 200, { lineage: lineageExport(project) });
+    return true;
+  }
+
+  // LW-FR-DAT-003: quality report.
+  const qualityMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/quality$/);
+  if (qualityMatch && req.method === 'GET') {
+    const modelId = decodeURIComponent(qualityMatch[1]!);
+    const project = await readModel(workspace.archjsonDir, modelId);
+    if (!project) {
+      errJson(res, 404, 'not_found', 'Model not found');
+      return true;
+    }
+    const { qualityReport } = await import('./workspace/quality.js');
+    json(res, 200, qualityReport(project));
+    return true;
+  }
+
+  // LW-FR-REV-001: comments API.
+  const commentsMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/comments(?:\/([^/]+))?$/);
+  if (commentsMatch) {
+    const modelId = decodeURIComponent(commentsMatch[1]!);
+    const commentId = commentsMatch[2] ? decodeURIComponent(commentsMatch[2]) : undefined;
+    const { listComments, addComment, deleteComment } = await import('./workspace/comments.js');
+    if (req.method === 'GET') {
+      json(res, 200, { comments: await listComments(workspace.archjsonDir, modelId) });
+      return true;
+    }
+    if (req.method === 'POST') {
+      const principal = await authorizeWrite(req, res, { kind: 'comment', modelId });
+      if (!principal) return true;
+      const raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+      const body = JSON.parse(raw) as { targetType: 'element' | 'relation' | 'view'; targetId: string; text: string };
+      const comment = await addComment(workspace.archjsonDir, modelId, body.targetType, body.targetId, principal.id, body.text);
+      json(res, 200, comment);
+      return true;
+    }
+    if (req.method === 'DELETE' && commentId) {
+      const principal = await authorizeWrite(req, res, { kind: 'comment', modelId, operation: 'delete' });
+      if (!principal) return true;
+      const ok = await deleteComment(workspace.archjsonDir, modelId, commentId);
+      json(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'Comment not found' });
+      return true;
+    }
+  }
+
+  // LW-FR-AGT-005: MCP server (read-only; writes are proposals).
+  if (url.pathname === '/mcp' && req.method === 'POST') {
+    const principal = await auth.authenticate(req);
+    let raw: string;
+    try {
+      raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+    } catch {
+      errJson(res, 413, 'too_large', 'Body too large');
+      return true;
+    }
+    try {
+      const mcpReq = JSON.parse(raw) as import('./workspace/mcp.js').McpRequest;
+      const { handleMcpRequest } = await import('./workspace/mcp.js');
+      const principalForAudit = principal;
+      const mcpRes = await handleMcpRequest(
+        mcpReq,
+        workspace.archjsonDir,
+        workspace.pagesDir,
+        mcpProposals,
+        async (action, resource) => policy.allow({ action, principal, resource }),
+      );
+      const toolName = mcpReq.method === 'tools/call' ? String((mcpReq.params as Record<string, unknown>)?.name ?? '') : mcpReq.method;
+      // MCP write_model is a write-class operation: audit failure → 500.
+      if (toolName === 'write_model') {
+        if (!(await auditWrite(res, principalForAudit, `mcp:${toolName}`, `mcp:${toolName}`, 'mcp'))) return true;
+      } else {
+        try {
+          await auditLog.allow(principalForAudit, `mcp:${mcpReq.method}`, toolName, 'mcp');
+        } catch (err) {
+          console.error('[workspace] audit allow (mcp) failed', err);
+        }
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
+      res.end(JSON.stringify(mcpRes));
+    } catch (e) {
+      errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+    }
     return true;
   }
 
@@ -618,11 +1006,12 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       return true;
     }
     if (req.method === 'PUT') {
+      if (!(await authorizeWrite(req, res, { kind: 'page', slug }))) return true;
       let raw: string;
       try {
         raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
       } catch {
-        json(res, 413, { error: 'Body too large' });
+        errJson(res, 413, 'too_large', 'Body too large');
         return true;
       }
       let markdown = raw;
@@ -637,22 +1026,144 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         const page = await readPage(workspace.pagesDir, slug);
         json(res, 200, { ...page, html: page ? renderPagePreviewHtml(page.markdown) : '' });
       } catch (e) {
-        json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+        errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
       }
       return true;
     }
     if (req.method === 'DELETE') {
+      if (!(await authorizeWrite(req, res, { kind: 'page', slug, operation: 'delete' }))) return true;
       try {
         const ok = await deletePage(workspace.pagesDir, slug);
         json(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'Page not found' });
       } catch (e) {
-        json(res, 400, { error: e instanceof Error ? e.message : String(e) });
+        errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
       }
       return true;
     }
   }
 
   return false;
+}
+
+function envAgentConfig(): { baseUrl?: string; model?: string; apiKey?: string } {
+  return {
+    baseUrl: process.env.AGENT_BASE_URL || undefined,
+    model: process.env.AGENT_MODEL || undefined,
+    apiKey: process.env.AGENT_API_KEY || undefined,
+  };
+}
+
+function effectiveAgent(): { baseUrl: string | null; model: string | null; apiKey: string | null } {
+  // Synchronous best-effort view for /api/workspace; the service itself is
+  // rebuilt async from env + settings file.
+  const env = envAgentConfig();
+  return {
+    baseUrl: env.baseUrl ?? null,
+    model: env.model ?? null,
+    apiKey: env.apiKey ?? null,
+  };
+}
+
+/** L-08: settings endpoints are admin-only through the same PolicyEngine. */
+async function authorizeSettings(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<Principal | null> {
+  const principal = await auth.authenticate(req);
+  // B-06: admin-only, independent of the policy engine.
+  const allowed = await authorizeAgentSettings(policy, principal);
+  if (!allowed) {
+    try {
+      await auditLog.deny(principal, AGENT_SETTINGS_ACTION, 'settings/agent', 'api');
+    } catch (err) {
+      console.error('[workspace] audit deny record failed', err);
+      errJson(res, 500, 'server', 'Audit log write failed');
+      return null;
+    }
+    errJson(res, 403, 'forbidden', 'Forbidden');
+    return null;
+  }
+  return principal;
+}
+
+type AgentTestResult = {
+  ok: boolean;
+  latencyMs: number;
+  modelFound: boolean;
+  errorKind: 'auth' | 'network' | 'timeout' | 'model' | 'other';
+};
+
+/** L-08: probe {baseUrl}/models, then a minimal chat completion (no small max_tokens). */
+async function testAgentConnection(
+  archjsonDir: string,
+  env: { baseUrl?: string; model?: string; apiKey?: string },
+  form: { baseUrl?: string; model?: string; apiKey?: string },
+): Promise<AgentTestResult> {
+  const { effectiveAgentConfig, readAgentSettingsFile, redactProviderError } = await import('./workspace/agent-settings.js');
+  const file = await readAgentSettingsFile(archjsonDir);
+  const eff = effectiveAgentConfig(env, file);
+  const baseUrl = (form.baseUrl?.trim() || eff.baseUrl || '').replace(/\/$/, '');
+  const model = form.model?.trim() || eff.model || '';
+  // Key from the form wins; otherwise the stored key.
+  const apiKey = form.apiKey && form.apiKey.length > 0 ? form.apiKey : eff.apiKey;
+  const started = Date.now();
+  const latencyMs = () => Date.now() - started;
+  if (!/^https?:\/\//i.test(baseUrl)) {
+    return { ok: false, latencyMs: latencyMs(), modelFound: false, errorKind: 'other' };
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15_000);
+  try {
+    const res = await fetch(`${baseUrl}/models`, {
+      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      signal: ctrl.signal,
+    });
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, latencyMs: latencyMs(), modelFound: false, errorKind: 'auth' };
+    }
+    if (!res.ok) {
+      return { ok: false, latencyMs: latencyMs(), modelFound: false, errorKind: 'network' };
+    }
+    const payload = (await res.json()) as { data?: { id?: string }[] };
+    const modelFound = !!model && (payload.data ?? []).some((m) => m.id === model);
+    if (model && !modelFound) {
+      return { ok: false, latencyMs: latencyMs(), modelFound: false, errorKind: 'model' };
+    }
+    // Minimal chat completion to prove the key/model work end-to-end. No
+    // max_tokens cap below 1024 — reasoning models need headroom.
+    const chat = await fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body: JSON.stringify({
+        model: model || payload.data?.[0]?.id || '',
+        messages: [{ role: 'user', content: 'ping' }],
+        max_tokens: 1024,
+      }),
+      signal: ctrl.signal,
+    });
+    if (chat.status === 401 || chat.status === 403) {
+      return { ok: false, latencyMs: latencyMs(), modelFound, errorKind: 'auth' };
+    }
+    if (!chat.ok) {
+      return { ok: false, latencyMs: latencyMs(), modelFound, errorKind: 'network' };
+    }
+    // Never forward the provider's response text (may echo the key).
+    return { ok: true, latencyMs: latencyMs(), modelFound, errorKind: 'other' };
+  } catch (e) {
+    const aborted = e instanceof Error && e.name === 'AbortError';
+    void redactProviderError; // redaction helper used by callers for logs
+    return {
+      ok: false,
+      latencyMs: latencyMs(),
+      modelFound: false,
+      errorKind: aborted ? 'timeout' : 'network',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const server = createServer((req, res) => {
@@ -676,7 +1187,7 @@ const server = createServer((req, res) => {
       try {
         raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
       } catch {
-        json(res, 413, { error: 'Body too large' });
+        errJson(res, 413, 'too_large', 'Body too large');
         return;
       }
       let body: {
@@ -698,14 +1209,25 @@ const server = createServer((req, res) => {
       }
       const room = body.room?.trim() || 'arch-diagram-default';
       const sessionId = [room, body.sessionId?.trim()].filter(Boolean).join(':') || room;
-      const principal = verifyPrincipal(req);
+      const principal = await auth.authenticate(req);
       const access = await sessionAccess(principal, room);
       if (!access.canWrite) {
-        json(res, 403, { error: 'Forbidden' });
+        errJson(res, 403, 'forbidden', 'Forbidden');
+        return;
+      }
+      // LW-FR-ACC-006: agent run goes through the same PolicyEngine.
+      const agentAllowed = await policy.allow({ action: 'agent', principal, resource: { room } });
+      if (!agentAllowed) {
+        try {
+          await auditLog.deny(principal, 'agent', `room:${room}`, 'api');
+        } catch (err) {
+          console.error('[workspace] audit deny (agent) failed', err);
+        }
+        errJson(res, 403, 'forbidden', 'Forbidden');
         return;
       }
       if (!agentService) {
-        json(res, 503, { error: 'AGENT_MODEL is not set on the workspace server' });
+        json(res, 503, { error: 'Agent is not configured (set AGENT_MODEL, AGENT_BASE_URL and AGENT_API_KEY)' });
         return;
       }
 
@@ -771,7 +1293,7 @@ const server = createServer((req, res) => {
     const whoAmIRoom = whoAmIRoomFromPath(url.pathname);
 
     if (whoAmIRoom) {
-      const principal = verifyPrincipal(req);
+      const principal = await auth.authenticate(req);
       const access = await sessionAccess(principal, whoAmIRoom);
       json(res, 200, {
         principal,
@@ -786,18 +1308,18 @@ const server = createServer((req, res) => {
     }
 
     if (snapshotRoom) {
-      const principal = verifyPrincipal(req);
+      const principal = await auth.authenticate(req);
       const access = await sessionAccess(principal, snapshotRoom);
       if (!access.canJoin) {
-        json(res, 403, { error: 'Forbidden' });
+        errJson(res, 403, 'forbidden', 'Forbidden');
         return;
       }
 
       const ydoc = docs.get(snapshotRoom);
       const spec = ydoc
-        ? diagramSpecFromYDoc(ydoc as Parameters<typeof diagramSpecFromYDoc>[0])
+        ? renderViewFromYDoc(ydoc as Parameters<typeof renderViewFromYDoc>[0])
         : { nodes: [], edges: [] };
-      const redacted = await redactSpecByPolicy(spec, {
+      const redacted = await policy.redact(spec, {
         action: 'read',
         principal,
         resource: { room: snapshotRoom },
@@ -808,6 +1330,39 @@ const server = createServer((req, res) => {
 
     if (url.pathname === '/health' || url.pathname === '/api/health') {
       json(res, 200, { status: 'ok', server: 'linked-workspace', workspace: workspace.name });
+      return;
+    }
+
+    if (url.pathname === '/ready' || url.pathname === '/api/ready') {
+      // LW-NFR-OPS-005/008: /ready returns 503 when the data dir is unavailable
+      // or a model file fails the current schema; the error names the file path.
+      const dirReady = existsSync(workspace.archjsonDir) && existsSync(workspace.pagesDir);
+      if (!dirReady) {
+        json(res, 503, { status: 'not-ready', dataDir: workspace.archjsonDir });
+        return;
+      }
+      const schemaErrors: string[] = [];
+      try {
+        const { readdir } = await import('node:fs/promises');
+        const entries = await readdir(workspace.archjsonDir);
+        for (const name of entries) {
+          if (!name.endsWith('.archjson')) continue;
+          const filePath = `${workspace.archjsonDir}/${name}`;
+          try {
+            const raw = await readFile(filePath, 'utf8');
+            loadArchProject(raw);
+          } catch (e) {
+            schemaErrors.push(`${filePath}: ${e instanceof Error ? e.message : String(e)}`);
+          }
+        }
+      } catch {
+        // readdir failed — treat as not ready
+      }
+      if (schemaErrors.length > 0) {
+        json(res, 503, { status: 'not-ready', errors: schemaErrors });
+        return;
+      }
+      json(res, 200, { status: 'ready', dataDir: workspace.archjsonDir });
       return;
     }
 
@@ -830,11 +1385,21 @@ const wss = new WebSocketServer({ server });
 wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   void (async () => {
     const docName = roomFromRequest(req);
-    const principal = verifyPrincipal(req);
+    const principal = await auth.authenticate(req);
     const access = await sessionAccess(principal, docName);
     if (!access.canJoin) {
+      try {
+        await auditLog.deny(principal, 'join', `room:${docName}`, 'ui');
+      } catch (err) {
+        console.error('[workspace] audit deny (ws join) failed', err);
+      }
       ws.close(4403, 'Forbidden');
       return;
+    }
+    try {
+      await auditLog.allow(principal, 'join', `room:${docName}`, 'ui');
+    } catch (err) {
+      console.error('[workspace] audit allow (ws join) failed', err);
     }
 
     // Ensure doc exists, then hydrate from disk if empty (before client sync settles).
@@ -877,6 +1442,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`[workspace] ${workspace.name}`);
   console.log(`[workspace] models: ${workspace.archjsonDir}`);
   console.log(`[workspace] pages:  ${workspace.pagesDir}`);
-  console.log(`[workspace] OPA: ${isOpaPolicyEnabled() ? 'enabled' : 'disabled (allow all)'}`);
+  console.log(`[workspace] OPA: ${policy.enabled ? 'enabled' : 'disabled (allow all)'}`);
   console.log(`[workspace] open http://127.0.0.1:${PORT}/`);
 });

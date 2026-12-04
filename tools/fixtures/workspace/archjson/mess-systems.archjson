@@ -1,6 +1,5 @@
 {
-  "version": 2,
-  "name": "mess-systems",
+  "name": "Test1",
   "elements": [
     {
       "id": "company",
@@ -23,8 +22,8 @@
     {
       "id": "workspace_app",
       "type": "APPLICATION_COMPONENT",
-      "name": "arch workspace",
-      "description": "Collaborative canvas, model and wiki in one application."
+      "name": "linked-workspace",
+      "description": "Collaborative canvas, model and wiki for architecture models."
     },
     {
       "id": "wiki",
@@ -61,6 +60,36 @@
       "type": "NODE",
       "name": "Container host",
       "description": "Runs a self-hosted instance of the workspace when one is needed."
+    },
+    {
+      "id": "el_tsnyhars",
+      "type": "BUSINESS_ROLE",
+      "name": "New"
+    },
+    {
+      "id": "el_lxlxs4mc",
+      "type": "BUSINESS_COLLABORATION",
+      "name": "New"
+    },
+    {
+      "id": "el_472x8je4",
+      "type": "BUSINESS_ROLE",
+      "name": "New"
+    },
+    {
+      "id": "el_w4e2m4d2",
+      "type": "BUSINESS_COLLABORATION",
+      "name": "New"
+    },
+    {
+      "id": "el_w3opet2x",
+      "type": "BUSINESS_COLLABORATION",
+      "name": "New"
+    },
+    {
+      "id": "el_18nhhuik",
+      "type": "APPLICATION_SERVICE",
+      "name": "New"
     }
   ],
   "relations": [
@@ -133,132 +162,142 @@
       "source": "wiki",
       "target": "model_files",
       "label": "links to"
+    },
+    {
+      "id": "rel_mx2egbdt_1lbwt0l9",
+      "type": "SERVING",
+      "source": "product_team",
+      "target": "el_tsnyhars"
+    },
+    {
+      "id": "e1795991133857gv54p8fz2",
+      "type": "FLOW",
+      "source": "review_change",
+      "target": "catalog"
+    },
+    {
+      "id": "rel_mx81gh0x_gn8p54z5",
+      "type": "SERVING",
+      "source": "product_team",
+      "target": "el_472x8je4"
+    },
+    {
+      "id": "rel_mx81ige4_84qw5j9u",
+      "type": "SERVING",
+      "source": "el_lxlxs4mc",
+      "target": "el_w4e2m4d2"
+    },
+    {
+      "id": "rel_mx81ija2_une94bte",
+      "type": "SERVING",
+      "source": "el_w4e2m4d2",
+      "target": "el_w3opet2x"
+    },
+    {
+      "id": "e1796333907041mum61jfas",
+      "type": "SERVING",
+      "source": "el_tsnyhars",
+      "target": "workspace_app"
+    },
+    {
+      "id": "rel_mx82y8e1_al7she1v",
+      "type": "SERVING",
+      "source": "catalog",
+      "target": "el_18nhhuik"
     }
   ],
   "views": [
     {
       "id": "default",
-      "name": "Default",
-      "edgeRouting": "orthogonal",
-      "viewNodes": [
-        {
-          "elementId": "company",
-          "x": 80,
-          "y": 40
-        },
-        {
-          "elementId": "product_team",
-          "x": 80,
-          "y": 180
-        },
-        {
-          "elementId": "review_change",
-          "x": 80,
-          "y": 320
-        },
-        {
-          "elementId": "workspace_app",
-          "x": 420,
-          "y": 160
-        },
-        {
-          "elementId": "wiki",
-          "x": 420,
-          "y": 320
-        },
-        {
-          "elementId": "catalog",
-          "x": 420,
-          "y": 40
-        },
-        {
-          "elementId": "model_files",
-          "x": 760,
-          "y": 160
-        },
-        {
-          "elementId": "git_host",
-          "x": 760,
-          "y": 320
-        },
-        {
-          "elementId": "ci_runner",
-          "x": 1100,
-          "y": 320
-        },
-        {
-          "elementId": "container_host",
-          "x": 1100,
-          "y": 160
-        }
-      ],
-      "viewEdges": [
-        {
-          "relationId": "r1"
-        },
-        {
-          "relationId": "r2"
-        },
-        {
-          "relationId": "r3"
-        },
-        {
-          "relationId": "r4"
-        },
-        {
-          "relationId": "r5"
-        },
-        {
-          "relationId": "r6"
-        },
-        {
-          "relationId": "r7"
-        },
-        {
-          "relationId": "r8"
-        },
-        {
-          "relationId": "r9"
-        },
-        {
-          "relationId": "r10"
-        }
-      ]
+      "name": "Default View",
+      "viewNodes": [],
+      "viewEdges": []
     },
     {
       "id": "system-context",
       "name": "System context",
       "edgeRouting": "orthogonal",
+      "compositeSymbols": [
+        {
+          "id": "grp_mx2ehw1a_onhcy",
+          "domainLabel": "Group",
+          "x": 1128,
+          "y": 240,
+          "width": 357.48266956610905,
+          "height": 104,
+          "stroke": "#94a3b8",
+          "fill": "rgba(30,41,59,0.45)",
+          "memberElementIds": [
+            "company"
+          ],
+          "layoutMode": "frame",
+          "collapsed": false
+        }
+      ],
       "viewNodes": [
         {
           "elementId": "product_team",
-          "x": 80,
-          "y": 200
+          "x": 12,
+          "y": 20
         },
         {
           "elementId": "workspace_app",
-          "x": 420,
-          "y": 200
+          "x": -60,
+          "y": 168,
+          "width": 252,
+          "height": 120
         },
         {
           "elementId": "model_files",
-          "x": 760,
-          "y": 80
+          "x": 52.53337588146272,
+          "y": 672,
+          "width": 355.4666241185373,
+          "height": 120
         },
         {
           "elementId": "git_host",
-          "x": 760,
-          "y": 320
+          "x": 973.310358528291,
+          "y": -38.77468302612175
         },
         {
           "elementId": "catalog",
-          "x": 420,
-          "y": 40
+          "x": 779.1218033826829,
+          "y": 96
         },
         {
           "elementId": "review_change",
-          "x": 80,
-          "y": 40
+          "x": 343.4666241185373,
+          "y": 128
+        },
+        {
+          "elementId": "el_tsnyhars",
+          "x": -408,
+          "y": 20,
+          "width": 312,
+          "height": 80,
+          "kind": "rect",
+          "fill": "#FFFFFF",
+          "stroke": "#8A5A12"
+        },
+        {
+          "elementId": "el_472x8je4",
+          "x": 312,
+          "y": 12,
+          "width": 180,
+          "height": 96,
+          "kind": "rect",
+          "fill": "#FFFFFF",
+          "stroke": "#8A5A12"
+        },
+        {
+          "elementId": "el_18nhhuik",
+          "x": 674.9332482370746,
+          "y": 240,
+          "width": 388.3771102912166,
+          "height": 104,
+          "kind": "rect",
+          "fill": "#FFFFFF",
+          "stroke": "#0B5CAD"
         }
       ],
       "viewEdges": [
@@ -273,8 +312,98 @@
         },
         {
           "relationId": "r7"
+        },
+        {
+          "relationId": "rel_mx2egbdt_1lbwt0l9"
+        },
+        {
+          "relationId": "e1795991133857gv54p8fz2",
+          "flow": "data",
+          "sourceHandle": "n",
+          "targetHandle": "w",
+          "routingMode": "manual",
+          "waypoints": [
+            {
+              "x": 2.3143065301990378,
+              "y": -291.47465492473947
+            },
+            {
+              "x": 528,
+              "y": 12
+            }
+          ],
+          "routeAnchors": {
+            "sx": 433.4666241185373,
+            "sy": 128,
+            "tx": 674.9332482370746,
+            "ty": 181.33333333333334
+          }
+        },
+        {
+          "relationId": "rel_mx81gh0x_gn8p54z5"
+        },
+        {
+          "relationId": "e1796333907041mum61jfas",
+          "sourceHandle": "w",
+          "targetHandle": "w",
+          "routingMode": "manual",
+          "waypoints": [
+            {
+              "x": -408,
+              "y": 264
+            },
+            {
+              "x": -240,
+              "y": 240
+            }
+          ],
+          "routeAnchors": {
+            "sx": -408,
+            "sy": 60,
+            "tx": -60,
+            "ty": 228
+          }
+        },
+        {
+          "relationId": "rel_mx82y8e1_al7she1v"
+        }
+      ]
+    },
+    {
+      "id": "data-flow",
+      "name": "Data Flow",
+      "viewNodes": [
+        {
+          "elementId": "el_lxlxs4mc",
+          "x": -24,
+          "y": 288
+        },
+        {
+          "elementId": "el_w4e2m4d2",
+          "x": 24,
+          "y": -72,
+          "kind": "rect",
+          "fill": "#FFFFFF",
+          "stroke": "#8A5A12"
+        },
+        {
+          "elementId": "el_w3opet2x",
+          "x": 312,
+          "y": -72,
+          "kind": "rect",
+          "fill": "#FFFFFF",
+          "stroke": "#8A5A12"
+        }
+      ],
+      "viewEdges": [
+        {
+          "relationId": "rel_mx81ige4_84qw5j9u"
+        },
+        {
+          "relationId": "rel_mx81ija2_une94bte"
         }
       ]
     }
-  ]
+  ],
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json"
 }

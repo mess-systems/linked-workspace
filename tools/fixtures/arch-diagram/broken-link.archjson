@@ -1,0 +1,18 @@
+{
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
+  "name": "Document with a dangling relation reference",
+  "elements": [
+    { "id": "a", "type": "APPLICATION_COMPONENT", "name": "A" }
+  ],
+  "relations": [
+    { "id": "r1", "type": "ACCESS", "source": "a", "target": "nonexistent" }
+  ],
+  "views": [
+    {
+      "id": "default",
+      "name": "Default",
+      "viewNodes": [ { "elementId": "a", "x": 0, "y": 0 } ],
+      "viewEdges": [ { "relationId": "r1" } ]
+    }
+  ]
+}

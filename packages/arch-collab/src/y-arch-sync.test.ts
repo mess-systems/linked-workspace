@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import type { ArchProject } from './schema/arch-project.js';
-import { parseArchProjectValue } from './schema/arch-project.js';
-import { emptyDiagramSpec, revalidateSpec } from './document/diagram-document.js';
-import { addNode, addEdge } from './editor/state.js';
-import { groupFrameDiagramId, parseSyntheticCompositeDiagramId } from './editor/render-view.js';
+import type { ArchProject } from '@linked-workspace/arch-core';
+import { parseArchProjectValue } from '@linked-workspace/arch-core';
+import { emptyRenderView, revalidateSpec } from '@linked-workspace/arch-core';
+import { addNode, addEdge } from '@linked-workspace/arch-render';
+import { groupFrameDiagramId, parseSyntheticCompositeDiagramId } from '@linked-workspace/arch-render';
 import {
   applyFrameCompositeMoveInTimeLayer,
   archProjectFromYDoc,
@@ -13,7 +13,7 @@ import {
   createFrameCompositeFromSelection,
   createView,
   deleteView,
-  diagramSpecFromYDoc,
+  renderViewFromYDoc,
   ensureDocShape,
   getActiveViewId,
   getProjectName,
@@ -37,9 +37,11 @@ import {
   yWriteEdge,
   yWriteNode,
   yWriteViewNode,
+  yWriteElement,
   yPatchViewEdgeRoute,
   yPatchRelation,
   patchRelationAddInTimeLayer,
+  upsertViewNodePatchInTimeLayer,
   appendRelationAddInTimeLayer,
   appendElementAddInTimeLayer,
   removeSliceOnlyRelationFromTimeLayer,
@@ -53,24 +55,23 @@ describe('y-arch-sync', () => {
   it('round-trips empty diagram', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
-    replaceDiagramInYDoc(ydoc, emptyDiagramSpec());
-    const spec = diagramSpecFromYDoc(ydoc);
+    replaceDiagramInYDoc(ydoc, emptyRenderView());
+    const spec = renderViewFromYDoc(ydoc);
     expect(spec.nodes).toHaveLength(0);
     expect(spec.edges).toHaveLength(0);
-    expect(ydoc.getMap('meta').get('version')).toBe(2);
   });
 
   it('round-trips nodes and edges with validation', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
-    let spec = emptyDiagramSpec();
-    spec = addNode(spec, 'SERVICE', 100, 100);
-    spec = addNode(spec, 'DATABASE', 300, 100);
+    let spec = emptyRenderView();
+    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
+    spec = addNode(spec, 'SYSTEM_SOFTWARE', 300, 100);
     const a = spec.nodes[0]!.id;
     const b = spec.nodes[1]!.id;
     spec = revalidateSpec(addEdge(spec, a, b, 'HTTPS'));
     replaceDiagramInYDoc(ydoc, spec);
-    const out = diagramSpecFromYDoc(ydoc);
+    const out = renderViewFromYDoc(ydoc);
     expect(out.nodes).toHaveLength(2);
     expect(out.edges).toHaveLength(1);
     expect(out.edges[0]!.source).toBe(a);
@@ -80,12 +81,12 @@ describe('y-arch-sync', () => {
   it('incremental node position patches merge', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
-    let spec = emptyDiagramSpec();
-    spec = addNode(spec, 'GATEWAY', 10, 20);
+    let spec = emptyRenderView();
+    spec = addNode(spec, 'APPLICATION_COMPONENT', 10, 20);
     const id = spec.nodes[0]!.id;
     replaceDiagramInYDoc(ydoc, spec);
     yBatchPatchNodePositions(ydoc, [{ id, x: 99, y: 88 }]);
-    const out = diagramSpecFromYDoc(ydoc);
+    const out = renderViewFromYDoc(ydoc);
     expect(out.nodes[0]!.x).toBe(99);
     expect(out.nodes[0]!.y).toBe(88);
   });
@@ -93,9 +94,9 @@ describe('y-arch-sync', () => {
   it('persists frame composite and moves members when the frame moves', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
-    let spec = emptyDiagramSpec();
-    spec = addNode(spec, 'SERVICE', 100, 100);
-    spec = addNode(spec, 'DATABASE', 300, 100);
+    let spec = emptyRenderView();
+    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
+    spec = addNode(spec, 'SYSTEM_SOFTWARE', 300, 100);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
     const project = archProjectFromYDoc(ydoc);
@@ -119,11 +120,10 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project = parseArchProjectValue({
-      version: 2,
       name: 'p',
       elements: [
-        { id: 'a', type: 'SERVICE', name: 'A' },
-        { id: 'b', type: 'DATABASE', name: 'B' },
+        { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+        { id: 'b', type: 'SYSTEM_SOFTWARE', name: 'B' },
       ],
       relations: [],
       views: [
@@ -181,9 +181,8 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project = parseArchProjectValue({
-      version: 2,
       name: 'p',
-      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
+      elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
       relations: [],
       views: [
         {
@@ -199,7 +198,7 @@ describe('y-arch-sync', () => {
           label: 'Slice',
           orderIndex: 1,
           elementDeltas: [
-            { op: 'add', element: { id: 'el_slice', type: 'DATABASE', name: 'Slice DB' } },
+            { op: 'add', element: { id: 'el_slice', type: 'SYSTEM_SOFTWARE', name: 'Slice DB' } },
           ],
           relationDeltas: [],
           viewPatches: {
@@ -225,9 +224,9 @@ describe('y-arch-sync', () => {
   it('creates nested frame from frames and elements', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
-    let spec = emptyDiagramSpec();
-    spec = addNode(spec, 'SERVICE', 100, 100);
-    spec = addNode(spec, 'DATABASE', 300, 100);
+    let spec = emptyRenderView();
+    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
+    spec = addNode(spec, 'SYSTEM_SOFTWARE', 300, 100);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
     const project = archProjectFromYDoc(ydoc);
@@ -248,10 +247,10 @@ describe('y-arch-sync', () => {
   it('re-parents an existing frame when nesting into a new outer group', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
-    let spec = emptyDiagramSpec();
-    spec = addNode(spec, 'SERVICE', 50, 50);
-    spec = addNode(spec, 'DATABASE', 200, 50);
-    spec = addNode(spec, 'GATEWAY', 400, 50);
+    let spec = emptyRenderView();
+    spec = addNode(spec, 'APPLICATION_SERVICE', 50, 50);
+    spec = addNode(spec, 'SYSTEM_SOFTWARE', 200, 50);
+    spec = addNode(spec, 'APPLICATION_COMPONENT', 400, 50);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
     const p0 = archProjectFromYDoc(ydoc);
@@ -276,15 +275,14 @@ describe('y-arch-sync', () => {
   it('mergeCompositesFromArchProject restores composites missing from Yjs', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
-    let spec = emptyDiagramSpec();
-    spec = addNode(spec, 'SERVICE', 40, 40);
+    let spec = emptyRenderView();
+    spec = addNode(spec, 'APPLICATION_SERVICE', 40, 40);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
     const elId = archProjectFromYDoc(ydoc).elements[0]!.id;
     const disk = parseArchProjectValue({
-      version: 2,
       name: 'p',
-      elements: [{ id: elId, type: 'SERVICE', name: 'A' }],
+      elements: [{ id: elId, type: 'APPLICATION_SERVICE', name: 'A' }],
       relations: [],
       views: [
         {
@@ -315,9 +313,9 @@ describe('y-arch-sync', () => {
   it('collapse and expand preserve member viewNode positions', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
-    let spec = emptyDiagramSpec();
-    spec = addNode(spec, 'SERVICE', 100, 100);
-    spec = addNode(spec, 'DATABASE', 300, 100);
+    let spec = emptyRenderView();
+    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
+    spec = addNode(spec, 'SYSTEM_SOFTWARE', 300, 100);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
     const project = archProjectFromYDoc(ydoc);
@@ -337,8 +335,8 @@ describe('y-arch-sync', () => {
   it('delete parent frame detaches nested frames without moving them', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
-    let spec = emptyDiagramSpec();
-    spec = addNode(spec, 'SERVICE', 100, 100);
+    let spec = emptyRenderView();
+    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
     const a = archProjectFromYDoc(ydoc).elements[0]!.id;
@@ -356,29 +354,6 @@ describe('y-arch-sync', () => {
     expect(after.memberCompositeIds ?? []).toEqual([]);
   });
 
-  it('ensureDocShape migrates legacy flat v1 Y.Map to v2 wire when nodes exist', () => {
-    const ydoc = new Y.Doc();
-    ydoc.transact(() => {
-      ydoc.getMap('meta').set('version', 1);
-      const inner = new Y.Map<string | number>();
-      inner.set('type', 'SERVICE');
-      inner.set('archType', 'SERVICE');
-      inner.set('title', 'API');
-      inner.set('subtitle', 'desc');
-      inner.set('x', 12);
-      inner.set('y', 34);
-      ydoc.getMap('nodes').set('legacy-node', inner);
-    });
-    ensureDocShape(ydoc);
-    expect(ydoc.getMap('meta').get('version')).toBe(2);
-    const spec = diagramSpecFromYDoc(ydoc);
-    expect(spec.nodes).toHaveLength(1);
-    expect(spec.nodes[0]!.id).toBe('legacy-node');
-    expect(spec.nodes[0]!.title).toBe('API');
-    expect(spec.nodes[0]!.x).toBe(12);
-    expect(spec.nodes[0]!.y).toBe(34);
-  });
-
   it('view CRUD round-trip: create -> rename -> delete', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
@@ -387,8 +362,8 @@ describe('y-arch-sync', () => {
     expect(listViews(ydoc).map((v) => v.id)).toContain('data-flow');
     expect(listViews(ydoc).find((v) => v.id === 'data-flow')!.name).toBe('Data Flow');
 
-    renameView(ydoc, 'data-flow', 'Data Flow v2');
-    expect(listViews(ydoc).find((v) => v.id === 'data-flow')!.name).toBe('Data Flow v2');
+    renameView(ydoc, 'data-flow', 'Data Flow renamed');
+    expect(listViews(ydoc).find((v) => v.id === 'data-flow')!.name).toBe('Data Flow renamed');
 
     setActiveViewId(ydoc, 'data-flow');
     expect(getActiveViewId(ydoc)).toBe('data-flow');
@@ -448,7 +423,6 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project: ArchProject = {
-      version: 2,
       name: 'demo-project',
       elements: [
         { id: 'a', type: 'BUSINESS_ACTOR', name: 'Actor A', tags: ['top'] },
@@ -527,7 +501,6 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project: ArchProject = {
-      version: 2,
       name: 'reuse',
       elements: [{ id: 'shared', type: 'ARTIFACT', name: 'Shared' }],
       relations: [],
@@ -554,7 +527,6 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project: ArchProject = {
-      version: 2,
       name: 'p',
       elements: [{ id: 'shared', type: 'ARTIFACT', name: 'Shared' }],
       relations: [],
@@ -585,7 +557,6 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project: ArchProject = {
-      version: 2,
       name: 'p',
       elements: [
         { id: 'a', type: 'ARTIFACT', name: 'A' },
@@ -629,7 +600,6 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project: ArchProject = {
-      version: 2,
       name: 'p',
       elements: [
         { id: 'a', type: 'ARTIFACT', name: 'A' },
@@ -669,7 +639,6 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project: ArchProject = {
-      version: 2,
       name: 'p',
       elements: [
         { id: 'a', type: 'ARTIFACT', name: 'A' },
@@ -708,7 +677,7 @@ describe('y-arch-sync', () => {
   it('subscribeDiagram emits updates', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
-    replaceDiagramInYDoc(ydoc, emptyDiagramSpec());
+    replaceDiagramInYDoc(ydoc, emptyRenderView());
     let count = 0;
     const unsub = subscribeDiagram(ydoc, () => {
       count++;
@@ -716,7 +685,7 @@ describe('y-arch-sync', () => {
     expect(count).toBeGreaterThanOrEqual(1);
     yWriteNode(ydoc, {
       id: 'n1',
-      type: 'CLIENT',
+      type: 'APPLICATION_COMPONENT',
       title: 'C',
       subtitle: '',
       x: 0,
@@ -730,16 +699,15 @@ describe('y-arch-sync', () => {
       target: 'n1',
       label: 'loop',
     });
-    expect(diagramSpecFromYDoc(ydoc).edges).toHaveLength(1);
+    expect(renderViewFromYDoc(ydoc).edges).toHaveLength(1);
   });
 
-  it('persists timeLayers on wire v2 and resolves diagram with active slice', () => {
+  it('persists timeLayers on shared wire and resolves diagram with active slice', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project = parseArchProjectValue({
-      version: 2,
       name: 'p',
-      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
+      elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
       relations: [],
       views: [{ id: 'default', name: 'D', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] }],
       timeLayers: [
@@ -761,7 +729,7 @@ describe('y-arch-sync', () => {
       patch: { name: 'Renamed' },
     });
     setActiveTimeLayerId(ydoc, 'L1');
-    const spec = diagramSpecFromYDoc(ydoc);
+    const spec = renderViewFromYDoc(ydoc);
     expect(spec.nodes.find((n) => n.archElementId === 'a' || n.id === 'a')?.title).toBe('Renamed');
   });
 
@@ -769,9 +737,8 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project = parseArchProjectValue({
-      version: 2,
       name: 'p',
-      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
+      elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
       relations: [],
       views: [{ id: 'default', name: 'D', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] }],
       timeLayers: [],
@@ -786,9 +753,8 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project = parseArchProjectValue({
-      version: 2,
       name: 'p',
-      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
+      elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
       relations: [],
       views: [{ id: 'default', name: 'D', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] }],
       timeLayers: [
@@ -810,11 +776,10 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     const project = parseArchProjectValue({
-      version: 2,
       name: 'p',
       elements: [
-        { id: 'a', type: 'SERVICE', name: 'A' },
-        { id: 'b', type: 'SERVICE', name: 'B' },
+        { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+        { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
       ],
       relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
       views: [
@@ -832,12 +797,12 @@ describe('y-arch-sync', () => {
     replaceProjectInYDoc(ydoc, project);
 
     expect(getViewEdgeRouting(ydoc, 'default')).toBe('curved');
-    expect(diagramSpecFromYDoc(ydoc).edges[0]?.routing).toBeUndefined();
+    expect(renderViewFromYDoc(ydoc).edges[0]?.routing).toBeUndefined();
 
     setViewEdgeRouting(ydoc, 'default', 'orthogonal');
     expect(getViewEdgeRouting(ydoc, 'default')).toBe('orthogonal');
     expect(archProjectFromYDoc(ydoc).views[0]?.edgeRouting).toBe('orthogonal');
-    expect(diagramSpecFromYDoc(ydoc).edges[0]?.routing).toBe('orthogonal');
+    expect(renderViewFromYDoc(ydoc).edges[0]?.routing).toBe('orthogonal');
 
     // Full project round-trip keeps the setting.
     replaceProjectInYDoc(ydoc, archProjectFromYDoc(ydoc));
@@ -853,11 +818,10 @@ describe('y-arch-sync', () => {
     replaceProjectInYDoc(
       ydoc,
       parseArchProjectValue({
-        version: 2,
         name: 'p',
         elements: [
-          { id: 'a', type: 'SERVICE', name: 'A' },
-          { id: 'b', type: 'SERVICE', name: 'B' },
+          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
         ],
         relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
         views: [
@@ -883,7 +847,7 @@ describe('y-arch-sync', () => {
     expect(ve.targetHandle).toBe('w');
     expect(ve.routingMode).toBe('manual');
     expect(ve.waypoints).toEqual([{ x: 140, y: -12 }]);
-    expect(diagramSpecFromYDoc(ydoc).edges[0]?.waypoints).toEqual([{ x: 140, y: -12 }]);
+    expect(renderViewFromYDoc(ydoc).edges[0]?.waypoints).toEqual([{ x: 140, y: -12 }]);
 
     yPatchViewEdgeRoute(ydoc, 'r1', {
       routingMode: null,
@@ -901,11 +865,10 @@ describe('y-arch-sync', () => {
     replaceProjectInYDoc(
       ydoc,
       parseArchProjectValue({
-        version: 2,
         name: 't',
         elements: [
-          { id: 'a', type: 'SERVICE', name: 'A' },
-          { id: 'b', type: 'SERVICE', name: 'B' },
+          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
         ],
         relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b', label: 'old' }],
         views: [
@@ -944,11 +907,10 @@ describe('y-arch-sync', () => {
     replaceProjectInYDoc(
       ydoc,
       parseArchProjectValue({
-        version: 2,
         name: 't',
         elements: [
-          { id: 'a', type: 'SERVICE', name: 'A' },
-          { id: 'b', type: 'SERVICE', name: 'B' },
+          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
         ],
         relations: [],
         views: [
@@ -971,12 +933,12 @@ describe('y-arch-sync', () => {
       type: 'SERVING',
       source: 'a',
       target: 'b',
-      label: 'v1',
+      label: 'old',
     });
     expect(isSliceOnlyRelation(ydoc, 't1', 'r_new')).toBe(true);
     patchRelationAddInTimeLayer(ydoc, 't1', 'r_new', {
       type: 'FLOW',
-      label: 'v2',
+      label: 'new',
       properties: { k: 'v' },
     });
     const layer = archProjectFromYDoc(ydoc).timeLayers!.find((l) => l.id === 't1')!;
@@ -984,7 +946,7 @@ describe('y-arch-sync', () => {
     expect(add?.op).toBe('add');
     if (add?.op === 'add') {
       expect(add.relation.type).toBe('FLOW');
-      expect(add.relation.label).toBe('v2');
+      expect(add.relation.label).toBe('new');
       expect(add.relation.properties).toEqual({ k: 'v' });
     }
     expect(() => patchRelationAddInTimeLayer(ydoc, 't1', 'missing', { label: 'x' })).toThrow(
@@ -998,11 +960,10 @@ describe('y-arch-sync', () => {
     replaceProjectInYDoc(
       ydoc,
       parseArchProjectValue({
-        version: 2,
         name: 't',
         elements: [
-          { id: 'a', type: 'SERVICE', name: 'A' },
-          { id: 'b', type: 'SERVICE', name: 'B' },
+          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
         ],
         relations: [],
         views: [
@@ -1050,7 +1011,6 @@ describe('y-arch-sync', () => {
     replaceProjectInYDoc(
       ydoc,
       parseArchProjectValue({
-        version: 2,
         name: 't',
         elements: [],
         relations: [],
@@ -1068,7 +1028,7 @@ describe('y-arch-sync', () => {
     appendElementAddInTimeLayer(
       ydoc,
       't1',
-      { id: 'el_src', type: 'SERVICE', name: 'Src' },
+      { id: 'el_src', type: 'APPLICATION_SERVICE', name: 'Src' },
       'system-context',
       { x: 10, y: 20 },
     );
@@ -1093,11 +1053,10 @@ describe('y-arch-sync', () => {
     replaceProjectInYDoc(
       ydoc,
       parseArchProjectValue({
-        version: 2,
         name: 't',
         elements: [
-          { id: 'a', type: 'SERVICE', name: 'A' },
-          { id: 'b', type: 'SERVICE', name: 'B' },
+          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
         ],
         relations: [],
         views: [
@@ -1129,7 +1088,6 @@ describe('y-arch-sync', () => {
     replaceProjectInYDoc(
       ydoc,
       parseArchProjectValue({
-        version: 2,
         name: 't',
         elements: [],
         relations: [],
@@ -1148,14 +1106,14 @@ describe('y-arch-sync', () => {
     appendElementAddInTimeLayer(
       ydoc,
       't1',
-      { id: 'el_src', type: 'SERVICE', name: 'Src' },
+      { id: 'el_src', type: 'APPLICATION_SERVICE', name: 'Src' },
       'system-context',
       { x: 10, y: 20 },
     );
     appendElementAddInTimeLayer(
       ydoc,
       't1',
-      { id: 'el_tgt', type: 'SERVICE', name: 'Tgt' },
+      { id: 'el_tgt', type: 'APPLICATION_SERVICE', name: 'Tgt' },
       'system-context',
       { x: 300, y: 20 },
     );
@@ -1173,8 +1131,104 @@ describe('y-arch-sync', () => {
       targetHandle: 'w',
     });
     expect(() => archProjectFromYDoc(ydoc)).not.toThrow();
-    expect(diagramSpecFromYDoc(ydoc).edges.some((e) => (e.archRelationId ?? e.id) === 'r_new')).toBe(
+    expect(renderViewFromYDoc(ydoc).edges.some((e) => (e.archRelationId ?? e.id) === 'r_new')).toBe(
       true,
+    );
+  });
+});
+
+// LW-FR-COL-001: two clients editing one view converge to the same persisted state.
+// LW-FR-COL-005: simultaneous edits to different elements do not lose either.
+describe('LW-FR-COL-001/005 two-client convergence', () => {
+  it('two Yjs docs synced via updates converge: both contain both elements', async () => {
+    const docA = new Y.Doc();
+    const docB = new Y.Doc();
+    ensureDocShape(docA);
+
+    // Initial empty project on A; B starts from its own skeleton. NO pre-sync:
+    // both clients create view 'default' in parallel. With the flat views root
+    // (view:<id>:<field> keys) the CRDT merges field-by-field, so this used to
+    // be the flaky case (nested per-view Y.Map LWW lost one side's viewNodes).
+    replaceProjectInYDoc(
+      docA,
+      parseArchProjectValue({
+        name: 'collab',
+        elements: [],
+        relations: [],
+        views: [{ id: 'default', name: 'D', viewNodes: [], viewEdges: [] }],
+      }),
+    );
+    ensureDocShape(docB);
+
+    // Client A adds element "el-a" and places it in the default view.
+    yWriteElement(docA, { id: 'el-a', type: 'APPLICATION_COMPONENT', name: 'A' });
+    yWriteViewNode(docA, { elementId: 'el-a', x: 10, y: 10 }, 'default');
+
+    // Client B adds element "el-b" concurrently (before receiving A's update).
+    yWriteElement(docB, { id: 'el-b', type: 'SYSTEM_SOFTWARE', name: 'B' });
+    yWriteViewNode(docB, { elementId: 'el-b', x: 200, y: 10 }, 'default');
+
+    // Exchange updates both ways until both converge (idempotent CRDT merge).
+    for (let i = 0; i < 3; i++) {
+      Y.applyUpdate(docA, Y.encodeStateAsUpdate(docB, Y.encodeStateVector(docA)));
+      Y.applyUpdate(docB, Y.encodeStateAsUpdate(docA, Y.encodeStateVector(docB)));
+    }
+
+    const outA = archProjectFromYDoc(docA);
+    const outB = archProjectFromYDoc(docB);
+    // LW-FR-COL-001/005: both clients converge to the same element set.
+    const idsA = outA.elements.map((e) => e.id).sort();
+    const idsB = outB.elements.map((e) => e.id).sort();
+    expect(idsA).toEqual(['el-a', 'el-b']);
+    expect(idsB).toEqual(['el-a', 'el-b']);
+    // Converged session state == persisted .archjson (COL-001 acceptance).
+    const { writeFileSync, mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'col-'));
+    const file = join(dir, 'm.archjson');
+    writeFileSync(file, JSON.stringify(outA, null, 2));
+    const { loadArchProject } = await import('@linked-workspace/arch-core');
+    const fromDisk = loadArchProject(await (await import('node:fs/promises')).readFile(file, 'utf8'));
+    expect(fromDisk.elements.map((e) => e.id).sort()).toEqual(idsA);
+    // Both docs converge on the same view set AND both viewNodes in "default".
+    expect(outA.views.map((v) => v.id).sort()).toEqual(outB.views.map((v) => v.id).sort());
+    const defA = outA.views.find((v) => v.id === 'default')!;
+    const defB = outB.views.find((v) => v.id === 'default')!;
+    expect(defA.viewNodes.map((n) => n.elementId).sort()).toEqual(['el-a', 'el-b']);
+    expect(defB.viewNodes.map((n) => n.elementId).sort()).toEqual(['el-a', 'el-b']);
+  });
+});
+
+describe('A7 base layer without time layers', () => {
+  it('upsertViewNodePatchInTimeLayer with layerId=base writes the baseline view node when no layers exist', () => {
+    const ydoc = new Y.Doc();
+    ensureDocShape(ydoc);
+    replaceProjectInYDoc(
+      ydoc,
+      parseArchProjectValue({
+        name: 't',
+        elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
+        relations: [],
+        views: [
+          {
+            id: 'default',
+            name: 'D',
+            viewNodes: [{ elementId: 'a', x: 0, y: 0 }],
+            viewEdges: [],
+          },
+        ],
+      }),
+    );
+    expect(getActiveTimeLayerId(ydoc)).toBe('base');
+    expect(archProjectFromYDoc(ydoc).timeLayers ?? []).toHaveLength(0);
+    // Must not throw "Time layer not found: base" (A7).
+    upsertViewNodePatchInTimeLayer(ydoc, 'base', 'default', 'a', { fill: '#FF0000' });
+    const view = archProjectFromYDoc(ydoc).views.find((v) => v.id === 'default')!;
+    expect(view.viewNodes.find((n) => n.elementId === 'a')?.fill).toBe('#FF0000');
+    // Unknown non-base layer still throws.
+    expect(() => upsertViewNodePatchInTimeLayer(ydoc, 'nope', 'default', 'a', {})).toThrow(
+      /Time layer not found: nope/,
     );
   });
 });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { renderDiagramExport } from '../editor/export.js';
 import { resolveRenderModel } from '../editor/render-view.js';
-import { loadArchProject } from '../schema/load.js';
+import { loadArchProject } from '@linked-workspace/arch-core';
 
 export const EXPORT_CANVAS_ID = 'arch-diagram-export-canvas';
 
@@ -22,6 +22,6 @@ export function mountExportCanvas(json: string): void {
   canvas.style.display = 'block';
   const body = ensureBody();
   body.style.margin = '0';
-  body.style.background = '#080b14';
+  body.style.background = '#FAF9F6';
   body.replaceChildren(canvas);
 }

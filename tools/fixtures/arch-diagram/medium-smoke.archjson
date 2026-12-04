@@ -1,20 +1,20 @@
 {
-  "version": 2,
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
   "name": "medium-smoke",
   "elements": [
     {
       "id": "client",
-      "type": "CLIENT",
+      "type": "APPLICATION_COMPONENT",
       "name": "Browser"
     },
     {
       "id": "gw",
-      "type": "GATEWAY",
+      "type": "APPLICATION_COMPONENT",
       "name": "API Gateway"
     },
     {
       "id": "api",
-      "type": "SERVICE",
+      "type": "APPLICATION_SERVICE",
       "name": "Backend API"
     }
   ],

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ArchElement, ArchProject } from './schema/arch-project.js';
-import { composeTimeLayeredProject } from './schema/compose-time-layers.js';
+import type { ArchElement, ArchProject } from '@linked-workspace/arch-core';
+import { composeTimeLayeredProject } from '@linked-workspace/arch-core';
 
 function elementSnapshot(el: ArchElement): string {
   return JSON.stringify({

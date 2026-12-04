@@ -1,9 +1,9 @@
 {
-  "version": 2,
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
   "name": "layer-demo",
   "elements": [
-    { "id": "a", "type": "SERVICE", "name": "Service A" },
-    { "id": "b", "type": "DATABASE", "name": "DB B" }
+    { "id": "a", "type": "APPLICATION_SERVICE", "name": "Service A" },
+    { "id": "b", "type": "SYSTEM_SOFTWARE", "name": "DB B" }
   ],
   "relations": [
     { "id": "r1", "type": "SERVING", "source": "a", "target": "b", "label": "SQL" }

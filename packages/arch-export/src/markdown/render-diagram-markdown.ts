@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { resolveRenderModel, resolveRenderModelForView } from '../editor/render-view.js';
-import type { ArchProject } from '../schema/arch-project.js';
-import type { DiagramEdge, DiagramNode, DiagramSpec } from '../schema/diagram-spec.js';
+import { resolveRenderModel, resolveRenderModelForView } from '@linked-workspace/arch-render';
+import type { ArchProject } from '@linked-workspace/arch-core';
+import type { RenderEdge, RenderNode, RenderView } from '@linked-workspace/arch-core';
 
 /** Escape text for safe use inside Markdown (inline, no raw newlines). */
 function inlineMd(text: string): string {
@@ -21,7 +21,7 @@ function formatPropsBlock(props: Record<string, string> | undefined, label: stri
   return `- **${label}**\n${inner}`;
 }
 
-function renderNodeMd(n: DiagramNode): string {
+function renderNodeMd(n: RenderNode): string {
   const propsBlock = formatPropsBlock(n.properties, 'Properties');
   return [
     `### ${inlineMd(n.title)}`,
@@ -37,7 +37,7 @@ function renderNodeMd(n: DiagramNode): string {
     .join('\n');
 }
 
-function renderEdgeMd(e: DiagramEdge, nodeById: Map<string, DiagramNode>): string {
+function renderEdgeMd(e: RenderEdge, nodeById: Map<string, RenderNode>): string {
   const src = nodeById.get(e.source);
   const tgt = nodeById.get(e.target);
   const srcTitle = src?.title ?? e.source;
@@ -58,11 +58,8 @@ function renderEdgeMd(e: DiagramEdge, nodeById: Map<string, DiagramNode>): strin
   return lines.join('\n');
 }
 
-/**
- * Markdown describing the diagram spec (same information as semantic HTML).
- * Used when `lightpanda fetch` fails on localhost (e.g. WSL2 timeouts) so export still succeeds.
- */
-export function renderDiagramMarkdown(spec: DiagramSpec, options?: { title?: string }): string {
+/** Markdown describing the resolved diagram (nodes, connections, properties). */
+export function renderDiagramMarkdown(spec: RenderView, options?: { title?: string }): string {
   const title = options?.title ?? 'Architecture diagram';
   const nodeById = new Map(spec.nodes.map((n) => [n.id, n]));
   const summary = `This document describes ${spec.nodes.length} node(s) and ${spec.edges.length} connection(s).`;

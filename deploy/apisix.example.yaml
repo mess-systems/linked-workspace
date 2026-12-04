@@ -1,0 +1,13 @@
+# Minimal Apache APISIX standalone config for the example contour.
+# Routes and the OIDC plugin (Keycloak) are defined in apisix.yaml in a real
+# deployment; this file only shows the shape of the configuration mount.
+apisix:
+  node_listen: 9080
+  enable_ipv6: false
+deployment:
+  role: traditional
+  role_traditional:
+    config_provider: yaml
+  admin:
+    allow_admin:
+      - 127.0.0.0/24

@@ -39,8 +39,8 @@ describe('display-name', () => {
     expect(sanitizeDisplayColor('')).toBeNull();
     expect(sanitizeDisplayColor('blue')).toBeNull();
     expect(sanitizeDisplayColor('#0df')).toBe('#00ddff');
-    expect(sanitizeDisplayColor('#00D9FF')).toBe('#00d9ff');
-    expect(setDisplayColor('#f472b6')).toBe('#f472b6');
-    expect(getDisplayColor()).toBe('#f472b6');
+    expect(sanitizeDisplayColor('#0B5CAD')).toBe('#0b5cad');
+    expect(setDisplayColor('#e5482d')).toBe('#e5482d');
+    expect(getDisplayColor()).toBe('#e5482d');
   });
 });

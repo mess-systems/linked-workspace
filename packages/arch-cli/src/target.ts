@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadTargetConfig, type ResolvedTarget } from '@linked-workspace/arch-core';
+import { loadTargetConfig, type ResolvedTarget } from '@linked-workspace/arch-core/node';
 
 export type { ResolvedTarget };
 

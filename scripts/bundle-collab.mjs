@@ -17,6 +17,18 @@ await esbuild.build({
   alias: {
     yjs: join(root, 'node_modules/yjs/dist/yjs.mjs'),
   },
+  // Packages are marked sideEffects:false so esbuild tree-shakes node-only
+  // re-exports (io, targets) out of the browser bundle. No node: externals here:
+  // a browser IIFE must never contain a require/import of a node builtin.
+  // __LW_TEST_HOOK__ is a compile-time flag: the window.__lw e2e hook exists only
+  // in test builds (LW_TEST_HOOK=1 bun run build, used by test:e2e); esbuild
+  // substitutes the constant and drops the dead branch in production bundles.
+  define: {
+    __LW_TEST_HOOK__: process.env.LW_TEST_HOOK === '1' ? 'true' : 'false',
+  },
+  // Minify also gives us dead-branch elimination: with __LW_TEST_HOOK__=false
+  // the window.__lw assignment is removed from the production bundle entirely.
+  minify: true,
 });
 
 await mkdir(dirname(outWs), { recursive: true });

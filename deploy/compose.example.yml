@@ -1,0 +1,82 @@
+# Example contour: linked-workspace beside external infrastructure components.
+#
+# This is a supported example (LW-NFR-OPS-003): `docker compose -f deploy/compose.example.yml config`
+# validates. The application image contains ONLY linked-workspace; Keycloak, Apache APISIX,
+# agentgateway and Open Policy Agent run as separate services and are reached through configuration.
+#
+#   docker compose -f deploy/compose.example.yml up --build
+#
+# Adjust hosts, ports, realms and secrets for your organisation. Example values use
+# mess.systems / example.com only. See docs/deployment.md for the wiring narrative.
+
+services:
+  linked-workspace:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: linked-workspace:latest
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DATA_DIR: /data/workspace
+      PERSISTENCE_DIR: /data/yjs
+      # Identity verified against Keycloak (OIDC). Alternatively AUTH_MODE=proxy-headers
+      # when Apache APISIX terminates OIDC and injects X-Principal-* headers.
+      AUTH_MODE: oidc
+      OIDC_ISSUER: "http://keycloak:8080/realms/linked-workspace"
+      OIDC_AUDIENCE: linked-workspace
+      OIDC_JWKS_URL: "http://keycloak:8080/realms/linked-workspace/protocol/openid-connect/certs"
+      # Policy decision point.
+      POLICY_MODE: opa
+      OPA_ALLOW_URL: "http://opa:8181/v1/data/arch/diagram/allow"
+      OPA_TIMEOUT_MS: "1000"
+      OPA_FAIL_OPEN: "0"
+      # LLM/MCP traffic goes through agentgateway only.
+      AGENT_MODEL: "${AGENT_MODEL:-}"
+      AGENT_BASE_URL: "http://agentgateway:8080/v1"
+      AGENT_API_KEY: "${AGENT_API_KEY:-}"
+    volumes:
+      - workspace-data:/data/workspace
+      - yjs-data:/data/yjs
+    depends_on:
+      - keycloak
+      - opa
+      - agentgateway
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: "${KEYCLOAK_ADMIN_PASSWORD:-change-me}"
+    ports:
+      - "8081:8080"
+
+  apisix:
+    image: apache/apisix:3.11.0-debian
+    ports:
+      - "9080:9080"
+    volumes:
+      - ./apisix.example.yaml:/usr/local/apisix/conf/config.yaml:ro
+    depends_on:
+      - linked-workspace
+
+  agentgateway:
+    image: ghcr.io/agentgateway/agentgateway:0.4
+    ports:
+      - "8082:8080"
+    environment:
+      AGENTGATEWAY_UPSTREAM: "${LLM_UPSTREAM:-https://gateway.ai.corp.svc.mess.systems/v1}"
+
+  opa:
+    image: openpolicyagent/opa:1.4.2
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "/policy"]
+    ports:
+      - "8181:8181"
+    volumes:
+      - ./opa:/policy:ro
+
+volumes:
+  workspace-data:
+  yjs-data:

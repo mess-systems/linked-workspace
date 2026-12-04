@@ -14,7 +14,9 @@ import {
 } from './arch-types.js';
 
 export const DEFAULT_VIEW_ID = 'default';
-export const ARCH_PROJECT_VERSION = 2 as const;
+
+/** Absolute URI of the published JSON Schema revision declared by `$schema`. */
+export const ARCHJSON_SCHEMA_URI = 'https://mess.systems/schemas/linked-workspace/archjson/1.json';
 
 /** Diagram defaults shared by aspect (optional project-level presentation layer). */
 export const presentationLayerSchema = z.object({
@@ -104,7 +106,7 @@ export const viewCompositeSymbolSchema = z
     collapsed: z.boolean().optional(),
     /**
      * When set, this composite is only drawn for that time-slice id (hidden on Base and other slices).
-     * Omitted = visible on Base and every composed slice (legacy / “global” groups).
+     * Omitted = visible on Base and every composed slice (“global” groups).
      */
     timeLayerScopeId: z.string().min(1).optional(),
   })
@@ -234,7 +236,8 @@ export const timeLayerDeltasBlobSchema = z.object({
 export type TimeLayerDeltasBlob = z.infer<typeof timeLayerDeltasBlobSchema>;
 
 const baseProjectSchema = z.object({
-  version: z.literal(ARCH_PROJECT_VERSION),
+  /** Schema revision marker; a different URI is rejected, never rewritten. */
+  $schema: z.literal(ARCHJSON_SCHEMA_URI).optional(),
   name: z.string().min(1),
   /** Optional defaults for all views when viewNode / view.presentationDefaults omit fields. */
   presentationDefaults: presentationLayerSchema.optional(),
@@ -511,11 +514,18 @@ export const archProjectSchema = baseProjectSchema.superRefine((data, ctx) => {
 
 export type ArchProject = z.infer<typeof archProjectSchema>;
 
+/** Error with a stable machine-readable `code` (B-05: toasts localize by code). */
+export function codedError(code: string, message: string): Error & { code: string } {
+  const e = new Error(message) as Error & { code: string };
+  e.code = code;
+  return e;
+}
+
 export function parseArchProjectValue(value: unknown): ArchProject {
   const r = archProjectSchema.safeParse(value);
   if (!r.success) {
     const msg = r.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('; ');
-    throw new Error(`Invalid arch project: ${msg}`);
+    throw codedError('invalid_arch_project', `Invalid arch project: ${msg}`);
   }
   return r.data;
 }
@@ -525,13 +535,13 @@ export function parseArchProject(raw: string): ArchProject {
   try {
     parsed = JSON.parse(raw) as unknown;
   } catch {
-    throw new Error('Invalid JSON in .archjson');
+    throw codedError('invalid_json', 'Invalid JSON in .archjson');
   }
   return parseArchProjectValue(parsed);
 }
 
 export function stringifyArchProject(project: ArchProject): string {
-  return JSON.stringify(project, null, 2) + '\n';
+  return JSON.stringify({ ...project, $schema: ARCHJSON_SCHEMA_URI }, null, 2) + '\n';
 }
 
 /**

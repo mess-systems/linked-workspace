@@ -2,7 +2,7 @@
 
 **linked-workspace from mess.systems** is an open, self-hosted workspace for architecture design and documentation. The architecture model, the diagrams and the wiki live together: a diagram is a view of the model, not a detached picture, and a wiki page can link to an element or embed a view. The model is stored as files you can keep in git and check in CI. People edit the canvas together. An optional agent can propose a change; a person reviews it and applies it.
 
-> **Status: first version, working prototype, not a release.** File formats and commands will change. The product name is `linked-workspace`. The CLI is `mess-arch`. Internal packages keep the `arch-` prefix.
+> The product name is `linked-workspace`. The CLI is `mess-arch`. Internal packages keep the `arch-` prefix. The model is a single `.archjson` schema; its revision is declared by the document's `$schema` value.
 
 The software is licensed under [AGPL-3.0-only](LICENSE). Documentation, ADRs and example models are under [CC BY 4.0](LICENSE-docs).
 
@@ -26,11 +26,11 @@ Choose your entry point: [For leaders](#for-leaders) or [For engineers](#for-eng
 
 ## For engineers
 
-- **Model as files.** A project is a v2 `.archjson` document: elements, relations and views. Wiki pages are Markdown, with `[[Page]]`, `![[model:view]]` and `[[el:id]]` links.
+- **Model as files.** A project is an `.archjson` document: elements, relations and views. Wiki pages are Markdown, with `[[Page]]`, `![[model:view]]` and `[[el:id]]` links.
 - **One process.** `apps/workspace` serves the UI, the wiki, the models and a Yjs WebSocket for the live canvas.
 - **Headless CLI.** Validate a model, render a PNG, export Markdown, import docker-compose, run the diagram agent. See [AGENTS.md](AGENTS.md).
-- **Optional agent.** Set `OPENAI_BASE_URL`, `OPENAI_API_KEY` and `AGENT_MODEL` to any OpenAI-compatible API, for example `https://gateway.ai.corp.svc.mess.systems/v1`. With those unset, agent features stay off.
-- **Optional policy.** A gateway overlay can put OPA/OPAL in front of writes. See [docs/POLICY.md](docs/POLICY.md).
+- **Optional agent.** Set `AGENT_BASE_URL`, `AGENT_API_KEY` and `AGENT_MODEL` to any OpenAI-compatible API, for example `https://gateway.ai.corp.svc.mess.systems/v1`. With those unset, agent features stay off.
+- **Optional auth/policy.** `AUTH_MODE` (no-auth / oidc / proxy-headers) and `POLICY_MODE` (allow-all / opa) plug in external identity and policy. See [docs/deployment.md](docs/deployment.md).
 - **Type catalog.** Element and relation types are not the ArchiMate specification. The repository ships an example catalog of type names and layers in [`metamodel/archimate-3.2.json`](metamodel/archimate-3.2.json). You may replace it with your own catalog. The kernel does not bundle specification text.
 
 ## Quick start
@@ -88,21 +88,31 @@ flowchart LR
 
 Packages: `arch-core`, `arch-render`, `arch-export`, `arch-import`, `arch-collab`, `arch-agent`, `arch-cli`, and the `workspace` application.
 
+## Themes
+
+The UI follows the [mess.systems brand](https://github.com/mess-systems/brand): light and dark themes, system preference by default, and a System / Light / Dark switch in the sidebar. PNG/SVG export uses the light palette by default. Details and contrast notes: [docs/branding.md](docs/branding.md).
+
+| Light | Dark |
+|---|---|
+| ![Welcome light](docs/screenshots/welcome-light.png) | ![Welcome dark](docs/screenshots/welcome-dark.png) |
+| ![Canvas light](docs/screenshots/canvas-light.png) | ![Canvas dark](docs/screenshots/canvas-dark.png) |
+| ![Wiki light](docs/screenshots/wiki-light.png) | ![Wiki dark](docs/screenshots/wiki-dark.png) |
+
 ## Documentation
 
 | Document | Contents |
 |---|---|
 | [AGENTS.md](AGENTS.md) | Commands, tests and project conventions |
 | [docs/adr](docs/adr) | Decisions, including licence, name, repository and AI policy |
+| [docs/branding.md](docs/branding.md) | Brand tokens, themes, signal rules |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | DCO and how to propose a change |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability |
 | [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md) | Bun, build and headless PNG |
-| [docs/DOCKER.md](docs/DOCKER.md) | Docker and the optional gateway overlay |
-| [docs/POLICY.md](docs/POLICY.md) | Optional OPA/OPAL policy |
+| [docs/deployment.md](docs/deployment.md) | Container, configuration and the external-component contour |
 | [metamodel/README.md](metamodel/README.md) | User-supplied type catalog |
 
 ## Name
 
 The product name is **linked-workspace**. In text we write “linked-workspace from mess.systems”. The repository is `mess-systems/linked-workspace`. The CLI is `mess-arch`. Internal packages keep the `arch-` prefix, and the model file format remains `.archjson`. See [docs/adr/ADR-002-name-and-platform-x.md](docs/adr/ADR-002-name-and-platform-x.md).
 
-There is no public hosted instance in this version. If an instance is published later, the addresses follow naming-standard v2.7: `linked-workspace.x.mess.systems` (demo), `app.linked-workspace.x.mess.systems` (working instance). Access uses the access group defined by the naming standard.
+There is no public hosted instance. If an instance is published later, the addresses follow the mess.systems naming standard: `linked-workspace.x.mess.systems` (demo), `app.linked-workspace.x.mess.systems` (working instance). Access is controlled by the deployment's identity provider and policy.

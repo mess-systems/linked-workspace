@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
-import type { ArchProject } from './schema/arch-project.js';
+import type { ArchProject } from '@linked-workspace/arch-core';
 import {
   compositeDiagramId,
   groupFrameDiagramId,
@@ -9,7 +9,6 @@ import {
 } from './editor/render-view.js';
 
 const minimalProject = (view: ArchProject['views'][0]): ArchProject => ({
-  version: 2,
   name: 't',
   elements: [
     { id: 'a', type: 'APPLICATION_COMPONENT', name: 'A' },
@@ -127,7 +126,6 @@ describe('resolveRenderModelForView composites', () => {
       viewEdges: [{ relationId: 'r1' }],
     };
     const project: ArchProject = {
-      version: 2,
       name: 't',
       elements: [
         { id: 'a', type: 'APPLICATION_COMPONENT', name: 'A' },
@@ -190,9 +188,9 @@ describe('resolveRenderModelForView composites', () => {
 
 describe('parseSyntheticCompositeDiagramId', () => {
   it('parseSyntheticCompositeDiagramId round-trips frame and bundle ids', () => {
-    expect(parseSyntheticCompositeDiagramId('groupframe:v1:g1')).toEqual({
+    expect(parseSyntheticCompositeDiagramId('groupframe:view1:g1')).toEqual({
       mode: 'frame',
-      viewId: 'v1',
+      viewId: 'view1',
       compositeId: 'g1',
     });
     expect(parseSyntheticCompositeDiagramId('composite:default:c1')).toEqual({

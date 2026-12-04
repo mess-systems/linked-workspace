@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
-import type { DiagramNode } from '../schema/diagram-spec.js';
+import type { RenderNode } from '@linked-workspace/arch-core';
 import { computeEdgePath, duplicateOffsetMap, edgePathDistance, edgePathEnd } from './edge-geometry.js';
 
 const vp = { offsetX: 0, offsetY: 0, scale: 1 };
 
-function node(id: string, x: number, y: number): DiagramNode {
-  return { id, type: 'SERVICE', title: id, subtitle: '', x, y };
+function node(id: string, x: number, y: number): RenderNode {
+  return { id, type: 'APPLICATION_SERVICE', title: id, subtitle: '', x, y };
 }
 
 describe('computeEdgePath', () => {

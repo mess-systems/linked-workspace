@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@linked-workspace/arch-access": "workspace:*",
     "@linked-workspace/arch-agent": "workspace:*",
     "@linked-workspace/arch-collab": "workspace:*",
     "@linked-workspace/arch-core": "workspace:*",

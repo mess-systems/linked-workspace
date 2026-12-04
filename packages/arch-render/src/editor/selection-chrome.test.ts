@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
-import type { DiagramNode } from '../schema/diagram-spec.js';
+import type { RenderNode } from '@linked-workspace/arch-core';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 import {
   hitTestConnectPortAtWorld,
@@ -10,7 +10,7 @@ import {
   quickAddNodeOriginWorld,
 } from './selection-chrome.js';
 
-function node(partial: Partial<DiagramNode> = {}): DiagramNode {
+function node(partial: Partial<RenderNode> = {}): RenderNode {
   return {
     id: 'n1',
     type: 'APPLICATION_COMPONENT',

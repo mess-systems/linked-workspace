@@ -1,10 +1,10 @@
 {
-  "version": 2,
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
   "name": "sample",
   "elements": [
     {
       "id": "client",
-      "type": "CLIENT",
+      "type": "APPLICATION_COMPONENT",
       "name": "Web Client",
       "description": "React SPA",
       "properties": {
@@ -14,55 +14,55 @@
     },
     {
       "id": "gateway",
-      "type": "GATEWAY",
+      "type": "APPLICATION_COMPONENT",
       "name": "API Gateway",
       "description": "API gateway"
     },
     {
       "id": "auth",
-      "type": "SERVICE",
+      "type": "APPLICATION_SERVICE",
       "name": "Auth Service",
       "description": "Kotlin / JWT"
     },
     {
       "id": "api",
-      "type": "SERVICE",
+      "type": "APPLICATION_SERVICE",
       "name": "Core API",
       "description": "Kotlin / Ktor"
     },
     {
       "id": "queue",
-      "type": "QUEUE",
+      "type": "SYSTEM_SOFTWARE",
       "name": "Event Bus",
       "description": "RabbitMQ"
     },
     {
       "id": "worker",
-      "type": "SERVICE",
+      "type": "APPLICATION_SERVICE",
       "name": "Worker Service",
       "description": "Kotlin Coroutines"
     },
     {
       "id": "db_main",
-      "type": "DATABASE",
+      "type": "SYSTEM_SOFTWARE",
       "name": "Main DB",
       "description": "PostgreSQL"
     },
     {
       "id": "db_cache",
-      "type": "CACHE",
+      "type": "SYSTEM_SOFTWARE",
       "name": "Cache",
       "description": "Redis"
     },
     {
       "id": "external",
-      "type": "EXTERNAL",
+      "type": "APPLICATION_COMPONENT",
       "name": "External document API",
       "description": "example.com document service"
     },
     {
       "id": "storage",
-      "type": "DATABASE",
+      "type": "SYSTEM_SOFTWARE",
       "name": "Object Storage",
       "description": "S3-compatible"
     }

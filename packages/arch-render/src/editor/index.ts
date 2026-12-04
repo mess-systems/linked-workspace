@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-export { NODE_HEIGHT, NODE_TYPES, NODE_WIDTH } from './constants.js';
+export { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 export { renderDiagram, renderProjectView } from './canvas.js';
 export {
   FLOW_ARROW_STYLES,
@@ -14,10 +14,24 @@ export {
 export type { ResolveRenderModelForViewOptions } from './render-view.js';
 export { drawShapeCtx, SHAPES } from './shapes/index.js';
 export type { Shape, ShapeDecorateFn, ShapePathFn } from './shapes/index.js';
-export { renderDiagramExport } from './export.js';
-export type { ExportResult } from './export.js';
+export { renderDiagramExport, computeDiagramExportLayout } from './export.js';
+export type { ExportResult, DiagramExportLayout } from './export.js';
+export {
+  getCanvasTheme,
+  setCanvasTheme,
+  syncCanvasThemeFromDocument,
+  useLightCanvasTheme,
+  useDarkCanvasTheme,
+  resolveCanvasThemeFromCss,
+  contrastRatio,
+  relativeLuminance,
+  LIGHT_CANVAS_THEME,
+  DARK_CANVAS_THEME,
+} from './theme.js';
+export type { CanvasTheme } from './theme.js';
 export { drawEdge } from './edges.js';
 export { drawNode } from './nodes.js';
+export { layoutWrappedText } from './text-layout.js';
 export { drawGrid } from './grid.js';
 export {
   addEdge,
@@ -42,6 +56,7 @@ export {
   hitTestResizeCornerAtWorld,
   quickAddCenterWorld,
   quickAddNodeOriginWorld,
+  resizeCornerCentersWorld,
 } from './selection-chrome.js';
 export type { ConnectPortSide, ResizeCorner } from './selection-chrome.js';
 export {
@@ -86,3 +101,9 @@ export {
   snapWaypoint,
 } from './snap-align.js';
 export type { AlignmentGuides, SnapAlignNode } from './snap-align.js';
+export {
+  resolveRenderModelWithTimeLayers,
+  computePositionGhostNodes,
+  computeCompareGhostRenderView,
+  lineageMapsForActiveLayer,
+} from './time-layer-resolve.js';

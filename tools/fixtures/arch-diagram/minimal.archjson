@@ -1,0 +1,16 @@
+{
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
+  "name": "Minimal valid document",
+  "elements": [
+    { "id": "a", "type": "APPLICATION_COMPONENT", "name": "A" }
+  ],
+  "relations": [],
+  "views": [
+    {
+      "id": "default",
+      "name": "Default",
+      "viewNodes": [ { "elementId": "a", "x": 0, "y": 0 } ],
+      "viewEdges": []
+    }
+  ]
+}

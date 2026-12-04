@@ -1,10 +1,10 @@
 {
-  "version": 2,
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
   "name": "minimal-smoke",
   "elements": [
     {
       "id": "smoke",
-      "type": "CLIENT",
+      "type": "APPLICATION_COMPONENT",
       "name": "UI smoke"
     }
   ],

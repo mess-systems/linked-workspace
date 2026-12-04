@@ -11,6 +11,9 @@ await esbuild.build({
   globalName: 'ArchDiagramHeadless',
   outfile: join(root, 'dist/arch-diagram-headless.iife.js'),
   platform: 'browser',
+  // Node-only helpers in the core public API (fs/path) are never called in the
+  // browser entry; keep them external so the bundle builds without node builtins.
+  external: ['node:*'],
 });
 
 console.log('bundled dist/arch-diagram-headless.iife.js');

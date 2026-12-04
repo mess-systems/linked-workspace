@@ -1,64 +1,64 @@
 {
-  "version": 2,
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
   "name": "integration-example",
   "elements": [
     {
       "id": "spa",
-      "type": "CLIENT",
+      "type": "APPLICATION_COMPONENT",
       "name": "Storefront SPA",
       "description": "React checkout UI"
     },
     {
       "id": "kong",
-      "type": "GATEWAY",
+      "type": "APPLICATION_COMPONENT",
       "name": "Ingress",
       "description": "API gateway / TLS termination"
     },
     {
       "id": "checkout",
-      "type": "SERVICE",
+      "type": "APPLICATION_SERVICE",
       "name": "Checkout API",
       "description": "Orchestrates catalog read + order placement"
     },
     {
       "id": "catalog",
-      "type": "SERVICE",
+      "type": "APPLICATION_SERVICE",
       "name": "Catalog API",
       "description": "Product catalog reads"
     },
     {
       "id": "orders",
-      "type": "SERVICE",
+      "type": "APPLICATION_SERVICE",
       "name": "Orders API",
       "description": "Writes orders; emits domain events"
     },
     {
       "id": "events",
-      "type": "QUEUE",
+      "type": "SYSTEM_SOFTWARE",
       "name": "Orders topic",
       "description": "Kafka / NATS subject for OrderPlaced"
     },
     {
       "id": "projector",
-      "type": "SERVICE",
+      "type": "APPLICATION_SERVICE",
       "name": "Read-model projector",
       "description": "Consumes events; updates query side"
     },
     {
       "id": "postgres",
-      "type": "DATABASE",
+      "type": "SYSTEM_SOFTWARE",
       "name": "PostgreSQL",
       "description": "Authoritative order rows"
     },
     {
       "id": "redis",
-      "type": "CACHE",
+      "type": "SYSTEM_SOFTWARE",
       "name": "Redis",
       "description": "Cart / session cache"
     },
     {
       "id": "payments",
-      "type": "EXTERNAL",
+      "type": "APPLICATION_COMPONENT",
       "name": "Payment PSP",
       "description": "External card processor"
     }

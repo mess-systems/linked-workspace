@@ -5,7 +5,7 @@ import {
   summarizeToolInput,
   summarizeToolOutput,
 } from './run-diagram-agent.js';
-import type { ArchProject } from './schema/arch-project.js';
+import type { ArchProject } from '@linked-workspace/arch-core';
 
 describe('composeDiagramAgentUserPrompt', () => {
   it('returns user prompt only when no room project', () => {
@@ -14,9 +14,8 @@ describe('composeDiagramAgentUserPrompt', () => {
 
   it('prefixes JSON snapshot before user request', () => {
     const p: ArchProject = {
-      version: 2,
       name: 't',
-      elements: [{ id: 'a', type: 'CLIENT', name: 'A' }],
+      elements: [{ id: 'a', type: 'APPLICATION_COMPONENT', name: 'A' }],
       relations: [],
       views: [
         {
@@ -30,7 +29,7 @@ describe('composeDiagramAgentUserPrompt', () => {
     const out = composeDiagramAgentUserPrompt('add box', p);
     expect(out).toContain('## Current room diagram');
     expect(out).toContain('## User request');
-    expect(out).toContain('"version": 2');
+    expect(out).toContain('"name"');
     expect(out).toContain('add box');
   });
 

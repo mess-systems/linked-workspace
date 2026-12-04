@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_VIEW_ID } from '@linked-workspace/arch-core';
-import { renderArchJsonFileToPngBuffer } from '@linked-workspace/arch-render';
+import { renderArchJsonFileToPngBuffer } from '@linked-workspace/arch-render/headless';
 import { extractTarget, resolveTargetInput, resolveTargetOut, type ResolvedTarget } from '../target.js';
 
 const headlessDir = dirname(fileURLToPath(import.meta.url));

@@ -1,0 +1,12 @@
+{
+  "name": "@linked-workspace/arch-access",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "dependencies": {
+    "@linked-workspace/arch-core": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

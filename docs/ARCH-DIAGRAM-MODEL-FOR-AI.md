@@ -1,107 +1,140 @@
 # Architecture diagram model (for AI agents and LLM applications)
 
-This document captures the **logic and terminology** of the `.archjson` format used in this workspace: what a *model* is, how it differs from the *metamodel*, and how **elements**, **relations**, and **views** compose a project. It is a living artifact—update it when the Zod schemas or default type tables change.
+The logic and terminology of the `.archjson` format used in this workspace: what a
+*model* is, how it differs from the *metamodel*, and how **elements**, **relations**
+and **views** compose a project. Update this file when the Zod schemas or the type
+catalog change.
 
-**Audience:** tools and agents (e.g. Cursor) that must read, generate, or validate diagram files without searching the whole codebase.
-
-**Related:** LLM prompting and manual inventory workflow: [ARCHJSON-LLM-PLAYBOOK.md](ARCHJSON-LLM-PLAYBOOK.md). Commands: [AGENTS.md](../AGENTS.md).
-
----
-
-## Purpose and scope
-
-- The wire format is **JSON** with extension **`.archjson`**. **Canonical on-disk** projects are **v2 `ArchProject`** JSON; **`loadArchProject`** ([`packages/arch-core/src/schema/load.ts`](../packages/arch-core/src/schema/load.ts)) still **accepts legacy v1** flat `DiagramSpec` inputs and **migrates them in memory** to v2 before Zod validation.
-- Ground truth for the v2 shape is **Zod** in [`packages/arch-core/src/schema/`](../packages/arch-core/src/schema/).
+**Audience:** tools and agents that read, generate or validate diagram files.
+**Related:** [ARCHJSON-LLM-PLAYBOOK.md](ARCHJSON-LLM-PLAYBOOK.md) for prompting workflow;
+commands in [AGENTS.md](../AGENTS.md).
 
 ---
 
-## Terminology
+## Format
 
-### Model (semantic / project model)
+- Wire format is **JSON**, extension **`.archjson`**. There is **one format** and
+  **no version field**. The Zod schema is the contract; unknown top-level keys are
+  ignored, invalid shapes are rejected.
+- Ground truth: [`packages/arch-core/src/schema/`](../packages/arch-core/src/schema/).
+  `loadArchProject` ([`load.ts`](../packages/arch-core/src/schema/load.ts)) parses and
+  validates; `archProjectSchema` ([`arch-project.ts`](../packages/arch-core/src/schema/arch-project.ts))
+  defines the shape and referential-integrity rules.
 
-The **project model** is **`ArchProject`** ([`arch-project.ts`](../packages/arch-core/src/schema/arch-project.ts)):
+## Project (`ArchProject`)
 
 | Field | Role |
-|--------|------|
-| `version` | Literal `2` for native v2 documents |
-| `name` | Human-readable project title |
-| `elements` | Semantic nodes (what exists in the architecture) |
-| `relations` | Semantic edges between elements |
-| `views` | At least one **view**—each is a layout/styling projection |
+|---|---|
+| `name` | Human-readable project title (required, non-empty) |
+| `elements` | Semantic nodes — what exists in the architecture |
+| `relations` | Semantic directed edges between elements |
+| `views` | At least one view — each a layout/styling projection |
+| `timeLayers` | Optional evolution slices (deltas over the base) |
+| `presentationDefaults` / `aspectPresentation` | Optional diagram defaults |
 
-**Identifiers:** element ids, relation ids, and view ids must be **unique** within their collections. A relation’s `source` and `target` are **element ids**, not coordinates.
+Identifiers are unique within their collection. A relation's `source`/`target` are
+**element ids**, never coordinates. In general modeling prose people say "entity";
+the canonical term here is **element** (`ArchElement`).
 
-### Metamodel
+## Metamodel (type catalog)
 
-The **metamodel** is **not** a separate JSON schema file. It is the **allowed types and default rendering behavior**, defined in code:
+The allowed types and default rendering behaviour live in code, not a separate
+schema file:
 
-- **[`ARCH_ELEMENT_SEMANTICS`](../packages/arch-core/src/schema/arch-types.ts)** (export alias **`ARCH_ELEMENT_TYPES`**) — element `type` strings are **ArchiMate 3.2 Core Framework** elements for the **Business**, **Application**, and **Technology** layers (each maps to an **`aspect`**: `business` | `application` | `technology`). The same file adds **`DOMAIN_AGGREGATE`** (view-only aggregate symbol, not an ArchiMate Core class) and **legacy alias** types (`SERVICE`, `DATABASE`, `QUEUE`, `GATEWAY`, `CACHE`, `CLIENT`, `EXTERNAL`) for older diagrams. **Canvas presentation** (shape, stroke, fill, icon) is **not** stored on the semantic type; it is resolved per view via **`viewNodes`**, optional **`presentationDefaults`** / **`aspectPresentation`**, and **`DEFAULT_ASPECT_PRESENTATION`** (still includes a **`motivation`** entry for defaults even though Core element types here use the three main layers).
-- **[`ARCH_RELATION_TYPES`](../packages/arch-core/src/schema/arch-types.ts)** — each relation `type` maps to a human **`label`** and default arrow **`flow`** (`read`, `write`, `control`, `data`, `async`, `feedback`), which drives dash/color styling on edges when a **`viewEdge`** omits **`flow`**.
+- [`ARCH_ELEMENT_SEMANTICS`](../packages/arch-core/src/schema/arch-types.ts) — element
+  `type` strings are ArchiMate-style Core elements for the **Business**,
+  **Application** and **Technology** layers, each mapping to an `aspect`. Plus the
+  view-only symbols `DOMAIN_AGGREGATE` and `GROUPING`. The example catalog is mirrored
+  in [`metamodel/archimate-3.2.json`](../metamodel/archimate-3.2.json) (kept in sync by
+  a test).
+- [`ARCH_RELATION_TYPES`](../packages/arch-core/src/schema/arch-types.ts) — relation
+  `type` → human `label` + default arrow `flow` (`read`, `write`, `control`, `data`,
+  `async`, `feedback`), used when a `viewEdge` omits `flow`.
 
-**Precedence:** overrides on **`viewNode`** / **`viewEdge`** win over these defaults.
+Canvas presentation (shape, stroke, fill, icon) is **not** stored on the semantic
+type; it is resolved per view via `viewNodes`, optional `presentationDefaults` /
+`aspectPresentation`, and `DEFAULT_ASPECT_PRESENTATION`. View overrides win.
 
-### ArchiMate 3.2 Core element types (catalog)
+### Element types
 
-Authoritative enum and labels: **[`ARCH_ELEMENT_SEMANTICS`](../packages/arch-core/src/schema/arch-types.ts)**.
-
-| Layer | `type` values (string keys in JSON) |
-|--------|-------------------------------------|
+| Layer | `type` values |
+|---|---|
 | Business | `BUSINESS_ACTOR`, `BUSINESS_ROLE`, `BUSINESS_COLLABORATION`, `BUSINESS_INTERFACE`, `BUSINESS_PROCESS`, `BUSINESS_FUNCTION`, `BUSINESS_INTERACTION`, `BUSINESS_EVENT`, `BUSINESS_SERVICE`, `BUSINESS_OBJECT`, `CONTRACT`, `REPRESENTATION`, `PRODUCT` |
 | Application | `APPLICATION_COMPONENT`, `APPLICATION_COLLABORATION`, `APPLICATION_INTERFACE`, `APPLICATION_FUNCTION`, `APPLICATION_INTERACTION`, `APPLICATION_PROCESS`, `APPLICATION_EVENT`, `APPLICATION_SERVICE`, `DATA_OBJECT` |
 | Technology | `NODE`, `DEVICE`, `SYSTEM_SOFTWARE`, `TECHNOLOGY_COLLABORATION`, `TECHNOLOGY_INTERFACE`, `PATH`, `COMMUNICATION_NETWORK`, `TECHNOLOGY_FUNCTION`, `TECHNOLOGY_PROCESS`, `TECHNOLOGY_INTERACTION`, `TECHNOLOGY_EVENT`, `TECHNOLOGY_SERVICE`, `ARTIFACT`, `EQUIPMENT`, `FACILITY`, `DISTRIBUTION_NETWORK`, `MATERIAL` |
+| View symbols | `DOMAIN_AGGREGATE`, `GROUPING` |
 
-Also: **`DOMAIN_AGGREGATE`** (diagram-only); legacy **`SERVICE`**, **`DATABASE`**, **`QUEUE`**, **`GATEWAY`**, **`CACHE`**, **`CLIENT`**, **`EXTERNAL`**.
+### Relation types
 
-### Element
+`SERVING`, `FLOW`, `TRIGGERING`, `COMPOSITION`, `AGGREGATION`, `ASSIGNMENT`,
+`REALIZATION`, `ACCESS`, `INFLUENCE`, `ASSOCIATION`.
 
-An **`ArchElement`** is a **semantic** thing in the architecture:
+## Element
 
-- **`id`**, **`type`** (must be a key of **`ARCH_ELEMENT_SEMANTICS`**), **`name`** (required).
-- Optional: **`description`**, **`documentation`** (long-form), **`tags`**, **`properties`** (string map; see [Properties](#properties)).
+`id`, `type` (a catalog key), `name` (required). Optional `description`,
+`documentation` (long-form), `tags`, `properties`. **No layout** (`x`/`y`) on elements.
 
-**Important:** elements carry **no** `x` / `y` or layout. Layout belongs to **views**.
+## Relation
 
-### Relation
+`id`, `type`, `source`, `target` (element ids). Optional `label`, `properties`.
 
-An **`ArchRelation`** is a **typed directed link** between two elements:
+## Properties
 
-- **`id`**, **`type`** (from `ARCH_RELATION_TYPES`), **`source`** and **`target`** (both **element ids**).
-- Optional: **`label`**, **`properties`**.
+`properties` is a **string → string** map (max 100 keys, non-empty keys). Use `"25"`,
+not `25`. Non-string values fail validation.
 
-### Entity (informal)
+## View
 
-In general modeling language, people say “entity” for a modeled object. In this codebase the **canonical term is element** (`ArchElement`). If an agent sees “entity” in user prose, interpret it as **element** unless the user explicitly means something else.
+`id`, `name`, `viewNodes[]`, `viewEdges[]`. Optional `description`, `style` (1–7),
+`edgeRouting` (`curved` default, `orthogonal`), `containers`, `presentationDefaults`,
+`compositeSymbols`.
 
-### View
+- `viewNodes`: `{ elementId, x, y }` (top-left, world units; default box 180×80) plus
+  optional presentation overrides (`width`, `height`, `kind`, `fill`, `stroke`,
+  `icon`, `sublabel`, `fontSize`) and a local `id` when one element appears multiple
+  times in a view.
+- `viewEdges`: `{ relationId }` plus optional `source`/`target` (view-node ids),
+  `label`, `flow`, `dashed`, `routing`, `routingMode` (`auto`/`manual`), `waypoints`,
+  `routeAnchors`, `sourceHandle`, `targetHandle` (`n`/`e`/`s`/`w` plus type-specific
+  ids such as `data`/`control`). A viewEdge selects which relations appear in the view.
+- `compositeSymbols`: domain aggregates / frames bundling member elements
+  (`memberElementIds`, optional nested `memberCompositeIds`, `layoutMode`
+  `bundle`/`frame`, `collapsed`). Members of a bundle must not also appear as
+  `viewNodes` in that view.
 
-An **`ArchView`** is a **named projection** of the same semantic graph:
+One element may appear in multiple views with different positions; a relation is
+omitted from a view by not listing a `viewEdge` for it.
 
-- **`id`**, **`name`**; optional **`description`**, **`style`** (integer 1–7).
-- **`viewNodes`** — for each appearance of an element on the canvas: **`elementId`** plus **`x`**, **`y`** (top-left in world space; node size defaults match the editor PoC, typically 180×80). Optional: **`width`**, **`height`**, **`kind`**, **`fill`**, **`stroke`**, **`sublabel`**, local **`id`** when one element appears multiple times in the same view.
-- **`viewEdges`** — which **relations** are drawn in this view: **`relationId`**. Optional per-view **`source`** / **`target`** as **view-node ids** (when omitted, relation’s element ids are used as view-node ids). Optional **`label`**, **`flow`**, **`dashed`**, **`sourceHandle`** / **`targetHandle`** (named connection ports: `n`/`e`/`s`/`w` plus type-specific ids such as `data`/`control`), **`routing`** (`curved` | `orthogonal`, overrides the view’s `edgeRouting`), **`routingMode`** (`auto` | `manual`), **`waypoints`** (interior world-space vertices for a manual route; endpoints stay on the live handles), **`routeAnchors`** (handle positions when the route was last edited, used to flag stale manual routes after a large node move).
-- **`containers`** — optional grouping rectangles (`id`, `label`, position, size).
+## Time layers (evolution)
 
-One physical element may appear in **multiple views** with different positions; relations can be omitted from a view by not listing a `viewEdge` for them.
+`timeLayers[]` are ordered slices over the base project. Each has `id`, `label`,
+`orderIndex`, optional `visible`, and deltas:
 
----
+- `elementDeltas`: `{ op: 'add', element }`, `{ op: 'patch', id, patch }`,
+  `{ op: 'remove', id }`, `{ op: 'deprecate', id }`.
+- `relationDeltas`: same ops over relations.
+- `viewPatches[viewId].viewNodePatches[]`: `{ elementId, patch }` placing/overriding
+  slice-only elements in a view.
 
-## Flat render model vs `ArchProject`
+Slice-only elements added by a layer get positions via `viewPatches`, not baseline
+`viewNodes`. Slice-only relations may own `viewEdges` for route/flow layout. The base
+project is the present architecture; layers express as-is → to-be evolution.
 
-| | **Flat `DiagramSpec` (canvas / PNG / resolved view)** | **v2 `ArchProject` (`.archjson` on disk)** |
-|---|----------------------|----------------------|
-| Schema | [`diagram-spec.ts`](../packages/arch-core/src/schema/diagram-spec.ts) — **`nodes`** + **`edges`** only (no top-level `version`) | [`arch-project.ts`](../packages/arch-core/src/schema/arch-project.ts) |
-| Structure | Flat **`nodes`** and **`edges`** | **`elements`** + **`relations`** + **`views`** |
-| Layout | On each node (`x`, `y`) | On **`viewNodes`** inside each view |
+`composeTimeLayeredProject` ([`compose-time-layers.ts`](../packages/arch-core/src/schema/compose-time-layers.ts))
+walks ordered layers up to an active layer; `resolveRenderModelWithTimeLayers`
+([`time-layer-resolve.ts`](../packages/arch-render/src/editor/time-layer-resolve.ts))
+flattens to the render model with `timeLayerVisual` (inherited = muted, adds/patches =
+emphasis, deprecated = distinct style). `skipLayerIds` omits a slice from the stack.
 
-**Wire format:** `loadArchProject` accepts **v2 only**. To turn an in-memory flat spec into a project, use **`diagramSpecToArchProject`** ([`diagram-spec.ts`](../packages/arch-core/src/schema/diagram-spec.ts)). Semantic element kinds live in **`ARCH_ELEMENT_SEMANTICS`** (alias `ARCH_ELEMENT_TYPES`); **canvas look** (shape, stroke, fill, icon) is merged from **view nodes**, optional **view/project `presentationDefaults`**, **`aspectPresentation`**, and finally **`DEFAULT_ASPECT_PRESENTATION`** per aspect — not from the element type alone.
+## Internal render model
 
-Optional **`compositeSymbols`** on a view group domain-facing **`memberElementIds`** into one **`DOMAIN_AGGREGATE`** diagram node; members must not also appear as **`viewNodes`** in that view.
-
----
-
-## Render path: what the canvas actually draws
-
-Tools do not render `ArchProject` directly. They resolve a **single view** to a flat **`DiagramSpec`** — only **`nodes`** and **`edges`** — for drawing:
+The view resolver (`resolveRenderModel` in
+[`arch-render`](../packages/arch-render/src/editor/render-view.ts)) produces an
+internal `RenderView` (drawable nodes/edges) consumed by the canvas/PNG/SVG draw
+pipeline. It is **not** a file format — `.archjson` is always an `ArchProject`.
+`findView` picks the view: defaults to `default`, or the project's first view when
+`viewId` is omitted and `default` is missing. Headless PNG and Markdown CLIs accept
+`--view <id>` for multi-view files.
 
 ```mermaid
 flowchart LR
@@ -111,67 +144,27 @@ flowchart LR
     V[views]
   end
   resolveRenderModel["resolveRenderModel(project, viewId?)"]
-  DS[DiagramSpec nodes and edges]
+  RV[RenderView nodes and edges]
   Canvas[Canvas / headless PNG]
-  archProject --> resolveRenderModel --> DS --> Canvas
+  archProject --> resolveRenderModel --> RV --> Canvas
 ```
 
-Implementation: [`resolveRenderModel`](../packages/arch-render/src/editor/render-view.ts) merges each **view node** with its **element** (titles, types, properties) and each **view edge** with its **relation** (labels, relation type, flow). **`findView`** ([`arch-project.ts`](../packages/arch-core/src/schema/arch-project.ts)) picks the view: defaults to **`default`**, or the project’s **first view** when `viewId` is omitted and **`default`** is missing.
+## Validation rules (summary)
 
-Headless PNG and Markdown CLIs accept **`--view <id>`** for v2 multi-view files.
+`archProjectSchema.superRefine` enforces: unique element/relation/view ids; relations
+reference existing elements; viewNodes reference existing elements; viewEdges
+reference existing relations (including time-layer `add` relations); viewEdge
+anchors map to the relation's source/target elements; composite membership is
+exclusive and acyclic; properties are string maps. Agents should satisfy these
+before saving; parsers reject invalid projects.
 
-### Time layers (architecture evolution)
+## Ground truth reference
 
-Optional **`timeLayers`** on **`ArchProject`** ([`arch-project.ts`](../packages/arch-core/src/schema/arch-project.ts)) store **deltas** against the base project (present **`elements`**, **`relations`**, **`views`**). Each layer has a stable **`id`**, **`label`**, **`orderIndex`** (sort key), and:
-
-- **`elementDeltas`**: `add` | `patch` | `remove` | `deprecate` (semantic ids match base or prior adds).
-- **`relationDeltas`**: same ops for relations.
-- **`viewPatches`**: per **view id**, **`viewNodePatches`** merge into **`viewNodes`** by **`elementId`** (layout / presentation overrides without forking the whole view).
-
-**Compose** ([`compose-time-layers.ts`](../packages/arch-core/src/schema/compose-time-layers.ts)) walks ordered layers up to an **active layer id**; **`resolveRenderModelWithTimeLayers`** ([`time-layer-resolve.ts`](../packages/arch-render/src/editor/time-layer-resolve.ts)) then flattens to **`DiagramSpec`** with **`timeLayerVisual`**: inherited content is **muted**, adds/patches (including view-only moves) are **emphasis**, **deprecated** is a distinct style. **`skipLayerIds`** omits a slice from the stack (e.g. hidden layers). **Collab (Yjs)** persists `timeLayers` under the shared `timeLayers` map ([`y-arch-sync.ts`](../packages/arch-collab/src/y-arch-sync.ts)); **`meta.activeTimeLayerId`** and **`meta.compareMode`** select the composed canvas and compare UI. File load/save via **`loadArchProject`** / **`stringifyArchProject`** carries the same model.
-
----
-
-## Properties
-
-Optional **`properties`** on elements and relations (and historically on v1 nodes/edges) are **string keys → string values**, **at most 100 keys** per object ([`archPropertiesSchema`](../packages/arch-core/src/schema/arch-types.ts)). Keys must be non-empty strings. Use this for tool-specific or domain annotations without extending the schema.
-
----
-
-## Structural invariants (validation summary)
-
-[`archProjectSchema`](../packages/arch-core/src/schema/arch-project.ts) enforces roughly:
-
-1. **Unique** ids among elements, relations, and views.
-2. Every relation **`source`** / **`target`** references an existing **element** `id`.
-3. Every **`viewNode.elementId`** references an existing element.
-4. Every **`viewEdge.relationId`** references an existing relation.
-5. **View-node** ids inside a view are unique (defaulting `viewNode.id` to `elementId` when absent).
-6. **`viewEdge`** optional **`source`** / **`target`** must refer to **view-node ids** present in that view, and those view-nodes must map to the relation’s source/target **elements** when anchors are specified.
-
-Agents generating JSON should satisfy these rules before saving; parsers will reject invalid projects.
-
----
-
-## Ground truth reference table
-
-| Concept | Primary source file |
-|--------|----------------------|
-| v2 shapes and validation | [`packages/arch-core/src/schema/arch-project.ts`](../packages/arch-core/src/schema/arch-project.ts) |
-| Element/relation type catalogs and defaults | [`packages/arch-core/src/schema/arch-types.ts`](../packages/arch-core/src/schema/arch-types.ts) |
-| v2 load (`.archjson`) | [`packages/arch-core/src/schema/load.ts`](../packages/arch-core/src/schema/load.ts) |
-| Flat spec → ArchProject helper | [`diagramSpecToArchProject`](../packages/arch-core/src/schema/diagram-spec.ts) |
-| View → flat diagram for rendering | [`packages/arch-render/src/editor/render-view.ts`](../packages/arch-render/src/editor/render-view.ts) |
+| Concept | Source |
+|---|---|
+| Shape and validation | [`arch-project.ts`](../packages/arch-core/src/schema/arch-project.ts) |
+| Type catalogs and defaults | [`arch-types.ts`](../packages/arch-core/src/schema/arch-types.ts) |
+| Load `.archjson` | [`load.ts`](../packages/arch-core/src/schema/load.ts) |
+| Internal render model | [`render-model.ts`](../packages/arch-core/src/schema/render-model.ts) |
+| View → render model | [`render-view.ts`](../packages/arch-render/src/editor/render-view.ts) |
 | Time-layer compose + lineage | [`compose-time-layers.ts`](../packages/arch-core/src/schema/compose-time-layers.ts), [`time-layer-resolve.ts`](../packages/arch-render/src/editor/time-layer-resolve.ts) |
-
----
-
-## Evolving this document
-
-Update this file when:
-
-- **`arch-project.ts`** gains fields or validation rules (including **`timeLayers`**).
-- **`ARCH_ELEMENT_SEMANTICS`**, **`DEFAULT_ASPECT_PRESENTATION`**, or **`ARCH_RELATION_TYPES`** change.
-- The **render merge rules** in **`resolveRenderModel`** change.
-
-Link relevant PRs or issues in commit messages so agents can trace history.

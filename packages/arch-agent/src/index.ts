@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-export * from './run-diagram-agent.js';
-export * from './arch-tools.js';
-export * from './diagram-agent-service.js';
+// Browser-safe public API (SSE parsing). Node-only runner, tools and service
+// live at the `@linked-workspace/arch-agent/node` subpath so browser bundles
+// never pull the native canvas or the AI SDK.
 export * from './agent-sse.js';

@@ -2,8 +2,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { DEFAULT_VIEW_ID, loadArchProject } from '@linked-workspace/arch-core';
-import { prependDiagramImageAfterTitle, markdownRelativeImageHref, renderArchProjectToMarkdown } from '@linked-workspace/arch-export';
-import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render';
+import { prependDiagramImageAfterTitle, renderArchProjectToMarkdown } from '@linked-workspace/arch-export';
+import { markdownRelativeImageHref } from '@linked-workspace/arch-export/node';
+import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
 import { extractTarget, resolveTargetInput, resolveTargetOut } from '../target.js';
 import { parseMarkdownExportArgs } from './export-markdown-args.js';
 

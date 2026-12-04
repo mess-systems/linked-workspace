@@ -1,0 +1,95 @@
+# Deployment
+
+linked-workspace is one Bun process serving the UI, wiki, model API and Yjs sync.
+External infrastructure — an identity provider, an HTTP gateway, an LLM/MCP gateway
+and a policy decision point — is **not** part of the application image. It is reached
+through configuration and adapters (see `docs/refactor/target-architecture.md`).
+
+## Local development (no external services)
+
+```bash
+bun install
+bun dev          # watch mode, http://localhost:8080/
+```
+
+Defaults: `AUTH_MODE=no-auth` (a local full-access principal), `POLICY_MODE=allow-all`,
+agent off. No Keycloak, Apache APISIX, agentgateway or OPA is contacted.
+
+## Container image
+
+`Dockerfile` builds only the application. It runs as the unprivileged `bun` user
+(`USER bun`, LW-NFR-SEC-007) and contains no identity provider, gateway or policy
+engine binaries or configuration (LW-NFR-OPS-002). Data lives in volumes:
+
+- `DATA_DIR` (`/data/workspace`) — `.archjson` models and wiki pages.
+- `PERSISTENCE_DIR` (`/data/yjs`) — Yjs session cache (disposable; files are the source of truth).
+
+```bash
+docker compose up --build      # single-service quick start
+```
+
+## Configuration (environment only)
+
+All settings come from environment variables, validated by one schema at the server
+entry point (`apps/workspace/src/config.ts`). An unknown or empty required value stops
+the process before it accepts connections; the message names the variable, never a secret.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `8080` | HTTP listen port |
+| `DATA_DIR` | fixtures workspace | models + wiki directory |
+| `PERSISTENCE_DIR` | `.yjs-data` | Yjs cache directory |
+| `AUTH_MODE` | `no-auth` | `no-auth` \| `proxy-headers` \| `oidc` |
+| `OIDC_ISSUER` / `OIDC_AUDIENCE` / `OIDC_JWKS_URL` | — | required when `AUTH_MODE=oidc` |
+| `POLICY_MODE` | `allow-all` | `allow-all` \| `opa` |
+| `OPA_ALLOW_URL` | — | required when `POLICY_MODE=opa` |
+| `OPA_TIMEOUT_MS` / `OPA_FAIL_OPEN` / `OPA_CACHE_TTL_MS` | `1000` / `0` / `1500` | OPA adapter tuning |
+| `AGENT_MODEL` / `AGENT_BASE_URL` / `AGENT_API_KEY` | — | agent enabled only when all three set |
+| `AGENT_USER_ID` | — | optional `x-user-id` for gateway attribution |
+
+## Contour with external components
+
+`deploy/compose.example.yml` is a supported example (`docker compose -f deploy/compose.example.yml config`
+validates) declaring the application plus four separate services: Keycloak, Apache APISIX,
+agentgateway and Open Policy Agent.
+
+### Identity (Keycloak, OIDC)
+
+Two supported shapes:
+
+1. **Direct OIDC** — `AUTH_MODE=oidc`. The app verifies RS256 bearer tokens against
+   `OIDC_JWKS_URL`, checking `OIDC_ISSUER` and `OIDC_AUDIENCE`. Keycloak issues the tokens;
+   the app never stores passwords and never runs Keycloak.
+2. **Gateway headers** — `AUTH_MODE=proxy-headers`. Apache APISIX terminates OIDC at the
+   edge and injects `X-Principal-Id` / `X-Principal-Role` / `X-Principal-Type`. Enable this
+   mode only when the app is reachable exclusively through the gateway.
+
+### HTTP gateway (Apache APISIX)
+
+APISIX is the public entry point: TLS termination, routing and (optionally) OIDC. The app
+binds an internal port; no public IP or inbound port is needed on the app host. See
+`deploy/apisix.example.yaml` for the configuration mount shape.
+
+### LLM/MCP gateway (agentgateway)
+
+Set `AGENT_BASE_URL` to the agentgateway address. All model traffic goes through it; the
+app talks to no provider directly. `AGENT_USER_ID` / per-run session id are forwarded as
+identity headers when configured.
+
+### Policy (Open Policy Agent)
+
+`POLICY_MODE=opa` with `OPA_ALLOW_URL` pointing at the OPA decision endpoint. The same
+`PolicyEngine` guards REST model/page writes, session join/write, agent runs, snapshot and
+whoami. A network error or timeout **denies** unless `OPA_FAIL_OPEN=1` is set explicitly.
+Example policy: `deploy/opa/arch_diagram.rego` (+ `data.json`, tests).
+
+## Health and readiness
+
+- `GET /health` — 200 once the process accepts connections.
+- `GET /ready` — 200 when the data directory is open and the schema is loaded, else 503.
+
+## Backup and restore
+
+Back up the `DATA_DIR` workspace directory (models + wiki). The Yjs cache is disposable.
+Restoring the workspace directory into a fresh `DATA_DIR` brings up the same models and
+pages; the session cache rebuilds from files.

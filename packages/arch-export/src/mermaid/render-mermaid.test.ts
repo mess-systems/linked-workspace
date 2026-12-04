@@ -8,7 +8,7 @@ describe('renderMermaidFlowchart', () => {
       nodes: [
         {
           id: 'gw',
-          type: 'GATEWAY',
+          type: 'APPLICATION_COMPONENT',
           title: 'API Gateway',
           subtitle: '',
           x: 0,
@@ -16,7 +16,7 @@ describe('renderMermaidFlowchart', () => {
         },
         {
           id: 'svc',
-          type: 'SERVICE',
+          type: 'APPLICATION_SERVICE',
           title: 'Service A',
           subtitle: '',
           x: 400,
