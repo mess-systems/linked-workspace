@@ -280,6 +280,7 @@
   "help.aria": "Keyboard shortcuts",
   "nav.aria": "Workspace",
   "nav.toggle": "Collapse sidebar (Ctrl+B)",
+  "nav.expand": "Expand sidebar (Ctrl+B)",
   "page.new": "New wiki page",
   "page.newAria": "New page",
   "nav.refresh": "Refresh navigation",

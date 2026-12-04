@@ -55,7 +55,7 @@ function plural(kind: 'element' | 'relation' | 'changed' | 'removed', n: number)
   return v !== key ? v : tr(`history.plural.${kind}.other`);
 }
 
-/** "+2 элемента · 1 изменён · 1 удалён" style summary for an entry diff. */
+/** "+2 elements · 1 changed · 1 removed" style summary for an entry diff. */
 function summaryLine(d: NonNullable<HistoryEntry['diff']>): string {
   const parts: string[] = [];
   const elTotal = d.addedElements + d.changedElements + d.removedElements;

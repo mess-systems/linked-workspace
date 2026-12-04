@@ -46,7 +46,7 @@ export function applyNavCollapsed(collapsed: boolean): void {
   if (btn) {
     btn.setAttribute('aria-expanded', String(!collapsed));
     btn.textContent = collapsed ? '»' : '«';
-    btn.title = collapsed ? 'Развернуть боковую панель (Ctrl+B)' : 'Свернуть боковую панель (Ctrl+B)';
+    btn.title = tr(collapsed ? 'nav.expand' : 'nav.toggle');
   }
   try {
     localStorage.setItem(NAV_COLLAPSED_KEY, collapsed ? '1' : '0');
@@ -432,7 +432,11 @@ export function mountWorkspaceShell(): void {
       }
     })();
   });
-  document.addEventListener('linked-workspace:lang-changed', () => void refreshTemplatesMenu());
+  document.addEventListener('linked-workspace:lang-changed', () => {
+    const nav = $('workspace-nav');
+    if (nav) applyNavCollapsed(nav.classList.contains('collapsed'));
+    void refreshTemplatesMenu();
+  });
   void refreshTemplatesMenu();
   $('btn-page-delete')?.addEventListener('click', () => {
     const title = $('page-title')?.textContent ?? currentPageSlug;
