@@ -23,6 +23,10 @@ Signed-off-by: Jane Doe <jane@example.com>
 
 Use a real name or a stable public handle, and an email you can be reached at. Pull requests with commits that lack a sign-off cannot be merged. To fix the last commit, run `git commit --amend -s`; for several commits, `git rebase --signoff main`.
 
+## Language
+
+The repository language is English (code, comments, documentation, commit messages and pull requests). Russian and Chinese belong only in localization catalogs and localized templates.
+
 ## Pull requests
 
 1. One change per pull request, with a description of the problem it solves.

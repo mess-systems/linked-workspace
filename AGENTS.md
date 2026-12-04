@@ -36,6 +36,7 @@ Workspace data: `DATA_DIR=...` or `bun run start -- --target demo`. Demo data: [
 - Do not add real hostnames, IP addresses, secret paths, access groups or names of other organisations.
 - The type catalog in `metamodel/` is a list of type names and layers, not specification text. Do not add specification documentation to the tree.
 - Agent changes to a model are proposals. A person applies them.
+- Repository language is English: code, comments, documentation, commit messages and pull requests. Russian and Chinese appear only in localization catalogs and localized templates.
 - Licence: AGPL-3.0-only for code, CC BY 4.0 for documentation. New TypeScript files get an SPDX header.
 - Commit with a Developer Certificate of Origin (`git commit -s`).
 
