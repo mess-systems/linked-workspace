@@ -1,53 +1,53 @@
-# ADR-001. Лицензия
+# ADR-001. Licence
 
-Статус: Accepted
-Дата: 2026-10-27
+Status: Accepted
+Date: 2026-10-27
 
-## Контекст
+## Context
 
-В исходном дереве не было файла лицензии. Без лицензии код нельзя законно использовать, менять и распространять, поэтому публикация без этого решения невозможна.
+The source tree had no licence file. Without a licence the code cannot be used, changed or distributed lawfully, so publication is impossible until this is decided.
 
-Проект разворачивается у себя и работает как сетевой сервис: пользователи работают с ним через браузер, исходный код им не передаётся. Похожие инструменты есть в открытом и коммерческом виде: Structurizr (открытый сервер, платная лицензия на готовые сборки), Archi (свободный настольный редактор ArchiMate), LikeC4 (открытый DSL), IcePanel и Eraser (облачные сервисы).
+The project is self-hosted and runs as a network service: people use it in a browser and do not receive the source code. Similar tools exist in open and commercial forms: Structurizr (open server, paid licence for ready-made builds), Archi (free desktop ArchiMate editor), LikeC4 (open DSL), IcePanel and Eraser (cloud services).
 
-Прямые зависимости распространяются под лицензиями MIT (yjs, y-websocket, y-leveldb, ws, zod, @napi-rs/canvas) и Apache-2.0 (ai, @ai-sdk/openai). Обе совместимы с обоими рассматриваемыми вариантами. Полную проверку дерева зависимостей нужно сделать в фазе 1.
+Direct dependencies are distributed under MIT (yjs, y-websocket, y-leveldb, ws, zod, @napi-rs/canvas) and Apache-2.0 (ai, @ai-sdk/openai). Both are compatible with the two options under consideration. A full scan of the dependency tree is a phase 1 task.
 
-Рассматриваются два варианта: AGPL-3.0 и Apache-2.0.
+Two options are considered: AGPL-3.0 and Apache-2.0.
 
-| Критерий | AGPL-3.0 | Apache-2.0 |
+| Criterion | AGPL-3.0 | Apache-2.0 |
 |---|---|---|
-| Тип | copyleft с сетевым условием | разрешительная |
-| Кто обязан раскрыть изменения | тот, кто распространяет код или даёт пользователям работать с изменённой версией по сети (раздел 13) | никто |
-| Использование внутри организации без изменений | без ограничений | без ограничений |
-| Сервис на основе продукта третьими лицами | возможен, изменения нужно открыть пользователям сервиса | возможен без открытия изменений |
-| Патентная лицензия от авторов | есть | есть, явная (раздел 3) |
-| Включение кода в закрытые продукты | нельзя без открытия кода | можно |
-| Отношение корпоративных юристов | часть компаний запрещает AGPL-зависимости | обычно разрешено |
-| Включение кода под Apache-2.0 в проект | можно | можно |
-| Защита от закрытого форка в виде облачного сервиса | есть | нет |
+| Type | copyleft with a network clause | permissive |
+| Who must disclose changes | anyone who distributes the code or lets users work with a modified version over a network (section 13) | no one |
+| Use inside an organisation without changes | unrestricted | unrestricted |
+| A third-party service based on the product | possible; changes must be opened to the service's users | possible without opening changes |
+| Patent licence from the authors | yes | yes, explicit (section 3) |
+| Including the code in proprietary products | not without opening the code | yes |
+| Corporate legal stance | some companies ban AGPL dependencies | usually allowed |
+| Including Apache-2.0 code in the project | yes | yes |
+| Protection against a closed fork offered as a cloud service | yes | no |
 
-## Решение
+## Decision
 
-Код приложения и пакетов распространяется под AGPL-3.0-only.
+Application and package code is distributed under AGPL-3.0-only.
 
-Документация, ADR, примеры моделей и диаграмм распространяются под CC BY 4.0, как остальные публичные репозитории mess.systems.
+Documentation, ADRs, example models and diagrams are distributed under CC BY 4.0, as in the other public mess.systems repositories.
 
-Вклад принимается с подписью Developer Certificate of Origin (`Signed-off-by` в коммите), без отдельного соглашения о передаче прав.
+Contributions are accepted with a Developer Certificate of Origin (`Signed-off-by` in the commit), without a separate copyright assignment.
 
-Основание: продукт работает как сетевой сервис, и разрешительная лицензия позволяет третьим лицам предлагать изменённую версию как свой сервис, не возвращая изменения. AGPL-3.0 не мешает организации разворачивать продукт у себя и не требует раскрывать данные моделей, только изменения кода.
+Rationale: the product runs as a network service, and a permissive licence would let third parties offer a modified version as their own service without returning the changes. AGPL-3.0 does not stop an organisation from deploying the product itself and does not require disclosing model data, only code changes.
 
-## Последствия
+## Consequences
 
-- В корень репозитория добавляются `LICENSE` (AGPL-3.0), `LICENSE-docs` (CC BY 4.0) и заголовки SPDX в исходные файлы.
-- В интерфейсе нужна ссылка на исходный код запущенной версии, чтобы выполнять раздел 13 для изменённых сборок.
-- Часть компаний не сможет встраивать пакеты (`arch-core`, `arch-render`) в закрытые продукты. Если внешний спрос на это появится, отдельные пакеты можно перевести на Apache-2.0 отдельным ADR.
-- Без соглашения о передаче прав сменить лицензию позже можно только с согласия всех авторов вклада. Это ограничение принимается.
-- В фазе 1 добавляется проверка лицензий зависимостей в CI.
+- `LICENSE` (AGPL-3.0), `LICENSE-docs` (CC BY 4.0) and SPDX headers in source files are added to the repository root.
+- The UI needs a link to the source of the running version, to satisfy section 13 for modified builds.
+- Some companies will not be able to embed the packages (`arch-core`, `arch-render`) in proprietary products. If there is external demand for that, individual packages can move to Apache-2.0 under a separate ADR.
+- Without a copyright assignment, a later licence change needs the consent of every contributor. This limit is accepted.
+- Phase 1 adds a dependency-licence check in CI.
 
-## Альтернативы
+## Alternatives
 
-- Apache-2.0 для всего проекта. Проще для внедрения в компаниях и для встраивания пакетов, но не защищает от закрытого облачного форка. Подходит, если цель проекта в максимальном распространении формата и библиотек, а не приложения.
-- Разделение: AGPL-3.0 для приложения (`apps/workspace`), Apache-2.0 для пакетов формата и рендера. Позволяет другим инструментам читать и рисовать `.archjson`, но усложняет учёт лицензий с самого начала. Можно вернуться к этому варианту позже.
-- Лицензии с ограничением коммерческого использования (BSL, Elastic License). Не являются открытыми по определению OSI, не подходят для публичного проекта компании.
-- Без лицензии. Публикация невозможна.
+- Apache-2.0 for the whole project. Easier for company adoption and for embedding packages, but does not protect against a closed cloud fork. Fits if the goal is maximum spread of the format and libraries, not of the application.
+- A split: AGPL-3.0 for the application (`apps/workspace`), Apache-2.0 for the format and render packages. Lets other tools read and draw `.archjson`, but complicates licence tracking from the start. This option can be revisited later.
+- Licences that restrict commercial use (BSL, Elastic License). These are not open under the OSI definition and do not fit a public company project.
+- No licence. Publication is impossible.
 
-> Не является юридической консультацией. Перед переходом в статус Accepted текст лицензий и совместимость зависимостей нужно проверить отдельно.
+> This is not legal advice. Before the status became Accepted, the licence texts and dependency compatibility needed a separate review.

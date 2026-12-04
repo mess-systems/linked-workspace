@@ -1,69 +1,69 @@
-# ADR-002. Название продукта и платформа X
+# ADR-002. Product name and platform X
 
-Статус: Accepted
-Дата: 2026-10-27
-Дополнено: 2026-11-27, развилка имени и выбор linked-workspace
+Status: Accepted
+Date: 2026-10-27
+Updated: 2026-11-27, name fork and the choice of linked-workspace
 
-## Контекст
+## Context
 
-Раннее рабочее название описывало одну функцию (агент для документации), а не продукт целиком: холст, модель, wiki, выгрузку и политику доступа.
+The early working name described one function (an agent for documentation), not the product as a whole: canvas, model, wiki, export and access policy.
 
-В материалах mess.systems объявлен продукт X: современный продукт с AI-компонентом, которым смогут пользоваться читатели. Для него используется домен `x.mess.systems`. Во внутреннем плане серии «Легенда» X был описан как простое CRUD-приложение для записей. Этот вариант нигде не опубликован.
+mess.systems materials announce product X: a modern product with an AI component that readers will be able to use. The domain `x.mess.systems` is used for it. In the internal plan of the "Legend" series, X was described as a simple CRUD app for records. That variant was never published.
 
-Компания планирует выпускать больше одного продукта. Если каждый продукт получает свой домен и свою точку входа, у читателей и клиентов нет одного места, где видно, что компания делает.
+The company plans to ship more than one product. If every product gets its own domain and its own entry point, readers and clients have no single place that shows what the company does.
 
-## Решение
+## Decision
 
-- `x.mess.systems` это платформа публикации всех продуктов компании mess.systems. Она состоит из витрины и точки входа: на `x.mess.systems` открывается список продуктов со ссылками, описанием и статусом.
-- Каждый продукт публикуется на адресе `<name>.x.mess.systems`, где `<name>` это короткое имя продукта в нижнем регистре.
-- Продукт получает рабочее имя arch. Адрес `arch.x.mess.systems`, репозиторий `mess-systems/arch`.
-- arch это первый продукт платформы X.
-- Агентная часть продукта сохраняет пакет `arch-agent`. Имена пакетов сохраняют префикс `arch-`.
-- CRUD-вариант продукта X отменяется. Из него сохраняются требования, которые относятся к платформе: публичный API продуктов, вебхуки, администрирование, работа людей и агентов в одном продукте.
-- Имена `www`, `api`, `docs`, `status`, `auth` на уровне `x.mess.systems` зарезервированы за платформой и не выдаются продуктам.
-- Публикация продуктов на платформе описана в ADR-004.
+- `x.mess.systems` is the publishing platform for all mess.systems products. It consists of a showcase and an entry point: `x.mess.systems` opens a list of products with links, descriptions and status.
+- Each product is published at `<name>.x.mess.systems`, where `<name>` is the short product name in lowercase.
+- The product receives the working name arch. Address `arch.x.mess.systems`, repository `mess-systems/arch`.
+- arch is the first product of platform X.
+- The agent part of the product keeps the `arch-agent` package. Package names keep the `arch-` prefix.
+- The CRUD variant of product X is cancelled. Requirements that belong to the platform are kept: a public product API, webhooks, administration, and people and agents working in the same product.
+- The names `www`, `api`, `docs`, `status` and `auth` at the `x.mess.systems` level are reserved for the platform and are not given to products.
+- How products are published on the platform is described in ADR-004.
 
-## Последствия
+## Consequences
 
-- Опубликованная первая глава легенды не меняется: в ней сказано только, что X это продукт с AI-компонентом. Следующие главы описывают X как платформу, а arch как первый продукт на ней.
-- План серии «Легенда» переписан: этап «Первый релиз продукта X» становится этапом «Платформа X и первый продукт».
-- В каталоге mess.systems регистрируются платформа с кодом `x` и продукт с кодом `arch`.
-- Каждый следующий продукт получает адрес по тому же правилу и строку на витрине. Отдельный ADR для адреса не нужен, нужна только проверка, что имя не занято и не зарезервировано.
-- Рабочее имя arch можно заменить до фазы 6 отдельным ADR. Адрес продукта тогда меняется, а платформа остаётся.
-- Тарифы, платежи и подписка из CRUD-варианта X не переносятся. Модель распространения arch определяется лицензией (ADR-001).
+- The published first chapter of the Legend series does not change: it only says that X is a product with an AI component. Later chapters describe X as a platform, and arch as the first product on it.
+- The plan of the "Legend" series is rewritten: the "First release of product X" stage becomes the "Platform X and the first product" stage.
+- The mess.systems catalog registers the platform with code `x` and the product with code `arch`.
+- Every later product gets an address by the same rule and a row on the showcase. A separate ADR for the address is not needed, only a check that the name is free and not reserved.
+- The working name arch can be replaced before phase 6 by a separate ADR. The product address then changes, the platform stays.
+- Tariffs, payments and subscription from the CRUD variant of X are not carried over. The distribution model for arch is set by the licence (ADR-001).
 
-## Альтернативы
+## Alternatives
 
-- Рабочее дерево становится продуктом X целиком, на адресе `x.mess.systems`. Подходит для одного продукта, но второй продукт компании придётся выносить на другой домен или ломать адреса первого.
-- Каждый продукт на своём домене первого уровня (`arch.mess.systems`). Проще с сертификатами (Universal SSL Cloudflare покрывает первый уровень поддоменов), но нет общей точки входа, и продукты смешиваются с внутренними сервисами компании в одном пространстве имён.
-- Оставить X учебным CRUD-приложением, а этот продукт вести отдельно. Компания ведёт два продукта сразу, причём один нарочно учебный. Это распыляет внимание и рассказ блога.
+- The working tree becomes product X in full, at `x.mess.systems`. Fine for a single product, but a second company product would have to move to another domain or break the first product's addresses.
+- Each product on its own second-level domain (`arch.mess.systems`). Simpler for certificates (Cloudflare Universal SSL covers one subdomain level), but there is no shared entry point, and products mix with the company's internal services in one namespace.
+- Leave X as a teaching CRUD app and run this product separately. The company would then run two products at once, one of them deliberately a teaching exercise. That splits attention and the blog story.
 
-## Дополнение 2026-11-27 (развилка до решения)
+## Update 2026-11-27 (the fork before the decision)
 
-Перед первой публикацией репозитория имя продукта прошло ту же развилку, что и skills-registry. До решения в коде стояло временное имя `arch`, чтобы переименование было простым. Пакеты сохраняют префикс `arch-`.
+Before the first publication of the repository, the product name went through the same fork as skills-registry. Until the decision, the code used the temporary name `arch` so that a rename would be simple. Packages keep the `arch-` prefix.
 
-## Дополнение 2026-11-27 (выбор имени)
+## Update 2026-11-27 (name choice)
 
-Выбрано имя **`linked-workspace`** (решение от 27 ноября 2026: «Берём linked-workspace»). Продукт публикуется под зонтиком mess.systems, без отдельного домена и бренда.
+The name **`linked-workspace`** was chosen (decision of 27 November 2026: "We take linked-workspace"). The product is published under the mess.systems umbrella, without a separate domain or brand.
 
-| Где | Имя |
+| Where | Name |
 |---|---|
-| Репозиторий | `github.com/mess-systems/linked-workspace` |
-| Страница проекта | `mess.systems/linked-workspace` |
-| В текстах | «linked-workspace от mess.systems» / “linked-workspace from mess.systems” |
+| Repository | `github.com/mess-systems/linked-workspace` |
+| Project page | `mess.systems/linked-workspace` |
+| In prose | "linked-workspace from mess.systems" / RU: "linked-workspace от mess.systems" |
 | CLI | `mess-arch` |
-| Пакеты npm (если понадобятся) | запасной вариант `@mess-systems/linked-workspace`; в этом репозитории scope `@linked-workspace`, внутренние пакеты с префиксом `arch-` (`@linked-workspace/arch-core` и дальше) |
-| Демо (когда понадобится экземпляр) | `linked-workspace.x.mess.systems` |
-| Рабочий экземпляр | `app.linked-workspace.x.mess.systems`, группа доступа по naming-standard |
+| npm packages (if needed) | fallback `@mess-systems/linked-workspace`; in this repository the scope is `@linked-workspace`, internal packages keep the `arch-` prefix (`@linked-workspace/arch-core` and so on) |
+| Demo (when an instance is needed) | `linked-workspace.x.mess.systems` |
+| Working instance | `app.linked-workspace.x.mess.systems`, access group per naming-standard |
 
-Публичного экземпляра в первой версии нет. Адреса выше — на будущее, по naming-standard v2.7. Имя `llm.mess.systems` не используется.
+There is no public instance in the first version. The addresses above are for the future, per naming-standard v2.7. The name `llm.mess.systems` is not used.
 
-Проверка имён (npm, crates.io, PyPI, GitHub, DNS) и сравнение с уроком `skill-galley` записаны во внутренней заметке развилки от 27 ноября 2026. Кратко, что рассматривалось и почему не стало именем продукта:
+Name checks (npm, crates.io, PyPI, GitHub, DNS) and the comparison with the `skill-galley` lesson are recorded in an internal note on the fork dated 27 November 2026. In short, what was considered and why it did not become the product name:
 
-- `arch` — базовый вариант из этого ADR: занят на npm, PyPI и crates.io, организация GitHub `arch` (THALES), команда Unix `arch`, занятые домены, плюс соседние знаки Arch Linux / Archi® / ArchiMate® / Arch Labs;
-- `architecture-workspace` — лучшее описательное имя, реестры свободны, но есть точное имя репозитория в той же области (`Lindenson/architecture-workspace`);
-- `model-workspace` — слово `model` двусмысленно (часто читается как ML);
-- `arch-workspace` — начинается с `ARCH`, тот же фон, что у голого `arch`;
-- `mess-arch` — свободно в реестрах и принято как **CLI**, не как имя продукта и репозитория.
+- `arch` - the baseline from this ADR: taken on npm, PyPI and crates.io, GitHub organisation `arch` (THALES), the Unix `arch` command, taken domains, plus neighbouring marks Arch Linux / Archi® / ArchiMate® / Arch Labs;
+- `architecture-workspace` - the best descriptive name, registries were free, but there is an exact repository name in the same area (`Lindenson/architecture-workspace`);
+- `model-workspace` - the word `model` is ambiguous (often read as ML);
+- `arch-workspace` - starts with `ARCH`, the same background as bare `arch`;
+- `mess-arch` - free in the registries and accepted as the **CLI**, not as the product and repository name.
 
-Товарные знаки перед публичным анонсом смотрит юр-бот; это дополнение не является юридическим заключением. Имена в npm, PyPI и crates.io в первой версии не регистрируются.
+Trademarks are reviewed by the legal bot before a public announcement; this update is not a legal opinion. Names in npm, PyPI and crates.io are not registered in the first version.

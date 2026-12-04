@@ -1,36 +1,36 @@
-# ADR-003. Перенос в организацию mess-systems
+# ADR-003. Move to the mess-systems organisation
 
-Статус: Accepted
-Дата: 2026-10-27
+Status: Accepted
+Date: 2026-10-27
 
-## Контекст
+## Context
 
-Код сейчас лежит в личном приватном репозитории автора. В истории коммитов, ветках и рабочих файлах есть привязка к локальной инфраструктуре автора: адреса, имена хостов, пути, настройки окружения. Удаление этих данных из текущих файлов не удаляет их из истории git.
+The code currently lives in the author's personal private repository. Commit history, branches and working files contain ties to the author's local infrastructure: addresses, hostnames, paths, environment settings. Removing that data from current files does not remove it from git history.
 
-Публичные репозитории mess.systems ведутся в Forgejo (основной) и на GitHub (зеркало) в организации mess-systems.
+Public mess.systems repositories are kept in Forgejo (primary) and on GitHub (mirror) in the mess-systems organisation.
 
-## Решение
+## Decision
 
-- Создаётся новый репозиторий `mess-systems/linked-workspace` (имя по ADR-002, с дополнением от 27 ноября 2026).
-- Код переносится после очистки (фаза 1) одним начальным коммитом. История личного репозитория не переносится.
-- Личный репозиторий остаётся приватным и дальнейшей разработки в нём нет. Он сохраняется как архив автора.
-- Основная ветка `main`, изменения только через pull request с проверками CI.
-- Перед первым push в публичный репозиторий выполняется сканирование секретов (gitleaks) по всему дереву и проверка по списку запрещённых шаблонов.
-- В репозиторий добавляются `LICENSE`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, папка `docs/adr` с ADR этого проекта.
+- A new repository `mess-systems/linked-workspace` is created (name per ADR-002, with the 27 November 2026 update).
+- The code is moved after the cleanup (phase 1) in a single initial commit. The history of the personal repository is not transferred.
+- The personal repository stays private and is not used for further development. It is kept as the author's archive.
+- The default branch is `main`; changes go only through a pull request with CI checks.
+- Before the first push to the public repository, a secret scan (gitleaks) is run over the whole tree, plus a check against the list of forbidden patterns.
+- The repository receives `LICENSE`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, and a `docs/adr` folder with this project's ADRs.
 
-## Последствия
+## Consequences
 
-- История разработки до переноса публично не видна. Краткое описание пройденного пути можно дать в `docs/history.md` без ссылок на личный репозиторий.
-- Открытые ветки личного репозитория не переносятся. Нужные изменения переносятся задачами в новом репозитории.
-- Авторство начального коммита: mess.systems. Последующие коммиты подписываются авторами вклада (DCO по ADR-001).
-- Если после публикации найдётся утечка, исправление требует переписывания истории публичного репозитория. Поэтому проверка перед первым push обязательна и выполняется дважды: в CI и вручную.
+- The development history from before the move is not visible publicly. A short account of the path taken can be given in `docs/history.md` without links to the personal repository.
+- Open branches of the personal repository are not transferred. Needed changes move as tasks in the new repository.
+- Authorship of the initial commit: mess.systems. Later commits are signed by the contributors (DCO per ADR-001).
+- If a leak is found after publication, fixing it requires rewriting the history of the public repository. That is why the check before the first push is mandatory and is done twice: in CI and by hand.
 
-## Альтернативы
+## Alternatives
 
-- Сделать текущий репозиторий публичным. Невозможно без переписывания истории: данные инфраструктуры автора останутся в старых коммитах и ветках.
-- Переписать историю (git filter-repo) и опубликовать её. Сохраняет историю, но риск пропустить данные в одном из десятков коммитов и веток выше, чем польза от истории.
-- Перенос с историей только основной ветки. Те же риски в меньшем объёме.
+- Make the current repository public. Impossible without rewriting history: data about the author's infrastructure would remain in old commits and branches.
+- Rewrite history (git filter-repo) and publish it. Keeps the history, but the risk of missing data in one of dozens of commits and branches is higher than the value of that history.
+- Transfer with history of the default branch only. The same risks on a smaller scale.
 
-## Дополнение 2026-11-27
+## Update 2026-11-27
 
-Имя репозитория — `mess-systems/linked-workspace`, по выбору имени в ADR-002. История исходного дерева в публичный репозиторий не переносится: публикация одним начальным коммитом после очистки.
+The repository name is `mess-systems/linked-workspace`, per the name choice in ADR-002. The history of the source tree is not transferred into the public repository: publication is a single initial commit after cleanup.

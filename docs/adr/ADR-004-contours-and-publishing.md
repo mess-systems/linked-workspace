@@ -1,75 +1,75 @@
-# ADR-004. Модель контуров и публикация через x.mess.systems
+# ADR-004. Contour model and publishing through x.mess.systems
 
-Статус: Accepted
-Дата: 2026-10-27
-Дополнено: 2026-11-27, первая версия без публичного экземпляра, адреса по naming-standard v2.7
+Status: Accepted
+Date: 2026-10-27
+Updated: 2026-11-27, first version without a public instance, addresses per naming-standard v2.7
 
-## Контекст
+## Context
 
-linked-workspace будут использовать в разных организациях и проектах. У каждой организации свои требования к хранению данных, сети и доступу. Модели архитектуры и wiki содержат чувствительные сведения: состав систем, интеграции, адреса, зоны ответственности.
+linked-workspace will be used in different organisations and projects. Each organisation has its own requirements for data storage, network and access. Architecture models and the wiki hold sensitive information: system makeup, integrations, addresses, areas of responsibility.
 
-Встроенной многоарендности в продукте нет: один экземпляр хранит все рабочие пространства в одном хранилище, а аутентификация подключается адаптером (см. ADR об аутентификации).
+The product has no built-in multi-tenancy: one instance stores all workspaces in one store, and authentication is plugged in through an adapter (see the authentication ADR).
 
-Контур в этом ADR — это граница, внутри которой одна организация владеет данными, сетью и учётными записями.
+A contour in this ADR is a boundary inside which one organisation owns the data, the network and the accounts.
 
-Продукты компании публикуются на адресах `<name>.x.mess.systems`. Нужно выбрать, как экземпляр из контура mess.systems становится доступен по такому адресу, кто выпускает TLS-сертификаты и как защищается доступ. Экземпляр не должен иметь публичного IP-адреса и открытых входящих портов.
+Company products are published at `<name>.x.mess.systems`. We need to choose how an instance from the mess.systems contour becomes reachable at such an address, who issues TLS certificates, and how access is protected. The instance must not have a public IP address or open inbound ports.
 
-## Решение
+## Decision
 
-Контуры:
+Contours:
 
-- Один контур, один экземпляр продукта. Экземпляры разных контуров не делят хранилище, процессы, ключи и учётные записи.
-- Данные организации хранятся только внутри её контура: модели, wiki, вложения, журналы, история изменений, запросы к AI-моделям.
-- Экземпляр подключается к поставщику учётных записей своего контура (OIDC) и к AI-модели, разрешённой в этом контуре.
-- Между контурами данные переносятся только явной выгрузкой и загрузкой файлов `.archjson` и Markdown, по решению владельца данных. Автоматической синхронизации нет.
-- Продукт не отправляет данные и телеметрию за пределы контура по умолчанию.
-- Через `x.mess.systems` публикуются только экземпляры контура mess.systems. Внутренние контуры автора и контуры организаций-пользователей через `x.mess.systems` не публикуются без отдельного решения. Они используют свои домены и свои способы доступа.
+- One contour, one product instance. Instances of different contours do not share storage, processes, keys or accounts.
+- An organisation's data is stored only inside its contour: models, wiki, attachments, logs, change history, requests to AI models.
+- The instance connects to the identity provider of its own contour (OIDC) and to the AI model allowed in that contour.
+- Data moves between contours only by explicit export and import of `.archjson` and Markdown files, by a decision of the data owner. There is no automatic sync.
+- By default the product does not send data or telemetry outside the contour.
+- Only instances of the mess.systems contour are published through `x.mess.systems`. The author's internal contours and the contours of user organisations are not published through `x.mess.systems` without a separate decision. They use their own domains and their own access methods.
 
-Публикация:
+Publishing:
 
-- Экземпляры публикуются через самостоятельно развёрнутый обратный прокси (self-hosted reverse proxy) с завершением TLS и управлением доступом. Конкретный продукт прокси — выбор развёртывания, а не часть продукта; приложение не содержит его и не зависит от него.
-- Прокси принимает входящий трафик и передаёт его экземпляру по внутреннему каналу. Публичный IP-адрес и открытые входящие порты на машине экземпляра не нужны.
-- TLS-сертификаты выпускает прокси (ACME) или отдельный процесс выпуска wildcard-сертификата; выбор режима — задача развёртывания.
-- В DNS-зоне создаётся запись `*.x.mess.systems`, указывающая на адрес прокси. TLS для продуктов завершает прокси, а не DNS-провайдер.
-- Каждый продукт — отдельный HTTP-сервис прокси с целью в виде внутреннего адреса, где работает экземпляр.
-- Доступ ограничивается на прокси: аутентификация через OIDC с ограничением по группам либо доступ только из внутренней сети по группе. Для публичного демо аутентификация отключается, а служебные пути закрываются.
+- Instances are published through a self-hosted reverse proxy with TLS termination and access control. The specific proxy product is a deployment choice, not part of the product; the application does not include it and does not depend on it.
+- The proxy accepts inbound traffic and forwards it to the instance over an internal channel. A public IP address and open inbound ports on the instance machine are not needed.
+- TLS certificates are issued by the proxy (ACME) or by a separate process that issues a wildcard certificate; the mode is a deployment task.
+- A `*.x.mess.systems` record is created in the DNS zone, pointing at the proxy address. TLS for products is terminated by the proxy, not by the DNS provider.
+- Each product is a separate proxy HTTP service, with the target being the internal address where the instance runs.
+- Access is restricted at the proxy: authentication through OIDC with a group restriction, or access only from the internal network by group. For a public demo, authentication is turned off and operational paths are closed.
 
-Экземпляры контура mess.systems:
+Instances of the mess.systems contour:
 
-| Экземпляр | Адрес | Данные | Доступ |
+| Instance | Address | Data | Access |
 |---|---|---|---|
-| Витрина платформы | `x.mess.systems` | список продуктов | публичный |
-| linked-workspace, публичное демо | `linked-workspace.x.mess.systems` | только демо-модель mess.systems, только чтение | публичный, без аутентификации, служебные пути закрыты |
-| linked-workspace, рабочий | `app.linked-workspace.x.mess.systems` | модели и wiki компании | доступ по группе через прокси либо SSO через `sso.mess.systems` по группе |
+| Platform showcase | `x.mess.systems` | product list | public |
+| linked-workspace, public demo | `linked-workspace.x.mess.systems` | mess.systems demo model only, read-only | public, no authentication, operational paths closed |
+| linked-workspace, working | `app.linked-workspace.x.mess.systems` | company models and wiki | access by group through the proxy, or SSO through `sso.mess.systems` by group |
 
-## Последствия
+## Consequences
 
-- Обратный прокси, его обновление, резервное копирование и мониторинг обслуживает mess.systems.
-- Пока прокси не развёрнут, продукты на `*.x.mess.systems` не публикуются.
-- Изоляция контуров обеспечивается развёртыванием, встроенная многоарендность для первых фаз не нужна.
-- На машине экземпляра не нужен публичный IP-адрес и входящие порты. Входящие порты открыты только на прокси.
-- Адрес прокси виден в DNS. Это принимается: он и так принимает входящие соединения.
-- Публичное демо без аутентификации — осознанный выбор: в демо только демо-данные и режим только чтения в самом приложении.
-- Если для рабочего экземпляра выбран SSO через внешний OIDC-провайдер, нужно зарегистрировать callback прокси у провайдера.
-- Обновление продукта выполняется в каждом контуре отдельно. Версия продукта и ревизия схемы `.archjson` должна быть видна.
-- Конфигурация экземпляра не должна содержать значений по умолчанию, указывающих на чью-либо инфраструктуру.
+- mess.systems operates the reverse proxy, its updates, backups and monitoring.
+- Until the proxy is deployed, products on `*.x.mess.systems` are not published.
+- Contour isolation is provided by deployment; built-in multi-tenancy is not needed for the first phases.
+- The instance machine does not need a public IP address or inbound ports. Inbound ports are open only on the proxy.
+- The proxy address is visible in DNS. This is accepted: it already accepts inbound connections.
+- A public demo without authentication is a deliberate choice: the demo holds only demo data and is read-only in the application itself.
+- If SSO through an external OIDC provider is chosen for the working instance, the proxy callback must be registered with the provider.
+- Product updates are performed in each contour separately. The product version and the `.archjson` schema revision must be visible.
+- Instance configuration must not contain default values that point at anyone's infrastructure.
 
-## Альтернативы
+## Alternatives
 
-- Завершение TLS и кэш/WAF на стороне DNS-провайдера (CDN). Даёт дополнительные средства защиты, но требует отдельного сертификата на несколько уровней поддоменов и может мешать проверке ACME. Можно перейти позже, если понадобится.
-- Wildcard-сертификат `*.x.mess.systems`, выпущенный вне прокси через DNS-проверку. Не зависит от входящих проверок ACME, но добавляет отдельный процесс выпуска и хранения ключа.
-- Типовой базовый домен прокси (`proxy.mess.systems`, адреса `<name>.proxy.mess.systems`). Работает без собственного домена, но адреса продуктов не совпадают с платформой X.
-- Общий облачный прокси третьей стороны. Не нужно разворачивать и обслуживать прокси, но трафик продуктов и данные сети проходили бы через стороннюю инфраструктуру. Отклонено решением от 27.10.2026.
-- Один экземпляр с многоарендностью. Может понадобиться для облачной версии, решается отдельным ADR.
+- TLS termination and cache/WAF on the DNS provider (CDN). Adds extra protection, but needs a separate certificate for several subdomain levels and can interfere with the ACME check. This can be adopted later if needed.
+- A `*.x.mess.systems` wildcard certificate issued outside the proxy through a DNS check. Independent of inbound ACME checks, but adds a separate process for issuing and storing the key.
+- The proxy's default base domain (`proxy.mess.systems`, addresses `<name>.proxy.mess.systems`). Works without a custom domain, but product addresses would not match platform X.
+- A shared third-party cloud proxy. No need to deploy and operate a proxy, but product traffic and network data would pass through someone else's infrastructure. Rejected by the decision of 2026-10-27.
+- One instance with multi-tenancy. May be needed for a cloud version; decided in a separate ADR.
 
-## Дополнение 2026-11-27
+## Update 2026-11-27
 
-Первая публичная версия — репозиторий и код, без публичного экземпляра и без публикации через обратный прокси. Решение о контурах и способ публикации из этого ADR сохраняются на будущее: они понадобятся, если появится публичное демо или рабочий экземпляр. До тех пор разворачивать прокси и заводить адреса продуктов не требуется.
+The first public version is the repository and the code, with no public instance and no publishing through a reverse proxy. The decision on contours and the publishing method from this ADR is kept for later: it will be needed if a public demo or a working instance appears. Until then there is no need to deploy a proxy or to create product addresses.
 
-Примеры адресов приведены к naming-standard v2.7:
+Example addresses are aligned to naming-standard v2.7:
 
-- публичное демо, если его когда-нибудь откроют: `linked-workspace.x.mess.systems` (только демо-модель mess.systems, только чтение);
-- рабочий экземпляр контура mess.systems: `app.linked-workspace.x.mess.systems`, доступ по группе доступа, заданной naming-standard;
-- имя `linked-workspace-internal.x.mess.systems` не используется.
+- public demo, if it is ever opened: `linked-workspace.x.mess.systems` (mess.systems demo model only, read-only);
+- working instance of the mess.systems contour: `app.linked-workspace.x.mess.systems`, access by the access group set in the naming-standard;
+- the name `linked-workspace-internal.x.mess.systems` is not used.
 
-Пример AI-шлюза в соседних ADR: `https://gateway.ai.corp.svc.mess.systems/v1`, а не `https://llm.mess.systems/v1`.
+The AI gateway example in neighbouring ADRs is `https://gateway.ai.corp.svc.mess.systems/v1`, not `https://llm.mess.systems/v1`.
