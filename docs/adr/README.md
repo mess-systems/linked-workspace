@@ -26,4 +26,4 @@ New ADRs use the [MADR 4.0](https://github.com/adr/madr) template: copy [`templa
 | [ADR-016](ADR-016-requirements-design-spec-workflow.md) | Requirements, design and feature specification workflow | Proposed | |
 | [ADR-017](ADR-017-agent-context-in-repository.md) | Agent context lives in the repository | Proposed | |
 | [ADR-018](ADR-018-acceptance-and-release-notes.md) | Acceptance scenarios, review stand and release notes | Proposed | |
-| [ADR-019](ADR-019-mcp-canvas-server-and-mcp-app.md) | MCP canvas server and MCP App | Proposed | |
+| [ADR-019](ADR-019-mcp-canvas-server-and-mcp-app.md) | MCP canvas server and MCP App | Accepted | |

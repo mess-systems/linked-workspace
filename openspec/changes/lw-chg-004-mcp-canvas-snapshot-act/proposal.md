@@ -13,19 +13,20 @@ The pattern comes from `tui/agent` in vercel-labs/tui: one tool shows what exist
 - Provenance on every proposal: authenticated principal, MCP client name and version, source kind (`agent`, `collector`, `import`, `human`), reason, per-operation evidence and confidence. A `collector` source requires a confidence.
 - Two access levels, `read` and `edit`, taken from the existing PolicyEngine. A principal without `edit` does not see `canvas_act`.
 - Proposals are stored as files in the workspace data directory next to the model, so they survive a restart and can be versioned. At most 20 open proposals per principal (deployment parameter).
-- A proposal review panel in the editor: author, client, reason, evidence, confidence and a diff; accept all, accept selected operations, reject; a stale mark when the model moved on.
-- The three existing tools stay as aliases for one release and are listed as deprecated in the tool descriptions.
+- A proposal review panel in the editor: author, client, reason, evidence, confidence and a diff; accept all or reject; a stale mark when the model moved on. Partial accept is a follow-up change (`lw-chg-009-proposal-partial-accept`).
+- Proposals are files under `.proposals/<modelId>/`, next to the model, visible in git.
+- The existing tools `read_model`, `validate_archjson` and `write_model` are removed. No aliases are kept.
 
-Out of scope: the MCP App (`ui://` view, change `lw-chg-005`), the agentgateway contour (`lw-chg-006`), requirement traceability nodes (`lw-chg-007`), delivery status nodes, collectors themselves, the terminal node, Agent Client Protocol, changes to the built-in agent in `packages/arch-agent`.
+Out of scope: partial accept of a proposal (`lw-chg-009-proposal-partial-accept`); the MCP App (`ui://` view, change `lw-chg-005`, which also deletes `packages/arch-agent`); the agentgateway contour (`lw-chg-006`); requirement traceability nodes (`lw-chg-007`); delivery status nodes; collectors themselves; the terminal node; Agent Client Protocol; changes to `packages/arch-agent` in this change.
 
-Estimate: 3 to 4 days for one developer. If `design.md` tasks exceed 4 days, split into 004a (server, tools, access levels, storage) and 004b (review panel, partial accept, stale, limit).
+Estimate: about 3 days for one developer.
 
 ## Capabilities
 
 ### New Capabilities
 
 - `mcp-canvas-server`: how an external agent connects over MCP, reads a view, and proposes operations, with provenance, access levels and an open proposal limit.
-- `proposal-review`: how a person sees, accepts, partly accepts or rejects a proposal that arrived over MCP.
+- `proposal-review`: how a person sees, accepts or rejects a proposal that arrived over MCP.
 
 ### Modified Capabilities
 
@@ -34,15 +35,15 @@ Estimate: 3 to 4 days for one developer. If `design.md` tasks exceed 4 days, spl
 - Server: `apps/workspace/src/workspace/mcp.ts` (rebuilt), `apps/workspace/src/main.ts` (route `/mcp`, proposal endpoints, audit), new proposal store beside `comments.ts` under `apps/workspace/src/workspace/`.
 - CLI: `packages/arch-cli` (command `mcp`).
 - Access: `packages/arch-access` (access levels as policy actions, principal kind for MCP callers).
-- Client: `apps/workspace/src/client` (proposal list and review panel, partial accept, stale state), i18n catalogs in three locales.
+- Client: `apps/workspace/src/client` (proposal list and review panel, accept all, reject, stale state), i18n catalogs in three locales.
 - Schemas: new `schemas/mcp/` with the input and output schemas of the two tools.
-- Dependencies: the official MCP TypeScript SDK and, depending on the package line, a second major of `zod` (through the `add-dependency` skill; see `design.md`, Open Questions 13).
+- Dependencies: the official MCP TypeScript SDK and, depending on the package line, a second major of `zod` (through the `add-dependency` skill; see `design.md`, Open Questions 5).
 - Docs: `docs/adr/ADR-019-mcp-canvas-server-and-mcp-app.md`, README section on connecting an agent.
 - Tests: SDK client tests for both transports, Playwright e2e for the review panel.
 
 ## Traceability
 
-- Status: proposed
+- Status: approved
 - Requirements: LW-FR-AGT-005, LW-FR-AGT-010, LW-FR-AGT-011, LW-FR-AGT-012, LW-FR-AGT-013, LW-FR-AGT-014, LW-FR-ACC-009, LW-FR-REV-005, LW-FR-REV-006
 - Design: LW-UI-022
 - Milestone: v0.2.0
