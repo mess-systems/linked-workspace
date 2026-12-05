@@ -47,4 +47,4 @@ Estimate: about 3 days for one developer.
 - Requirements: LW-FR-AGT-005, LW-FR-AGT-010, LW-FR-AGT-011, LW-FR-AGT-012, LW-FR-AGT-013, LW-FR-AGT-014, LW-FR-ACC-009, LW-FR-REV-005, LW-FR-REV-006
 - Design: LW-UI-022
 - Milestone: v0.2.0
-- Issues: none yet
+- Issues: #20
