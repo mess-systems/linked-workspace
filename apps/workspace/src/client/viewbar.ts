@@ -14,6 +14,7 @@ import {
 import type { CollabContext } from './context.js';
 import { openConfirmModal, openTextModal } from './modals.js';
 import { toastApi } from './ui/toast.js';
+import { setIcon } from './ui/icons.js';
 import { confirmDialog, humanizeError } from './ui/dialogs.js';
 import { tr } from './i18n.js';
 
@@ -104,7 +105,7 @@ export function installViewbar(collab: CollabContext): void {
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'btn btn-sm';
-      del.textContent = '×';
+      setIcon(del, 'x', 14);
       del.title = `Delete time layer “${tl.label}”`;
       del.addEventListener('click', (ev) => {
         ev.stopPropagation();

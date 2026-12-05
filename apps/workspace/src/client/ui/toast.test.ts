@@ -12,6 +12,7 @@ type FakeEl = {
   textContent: string;
   attrs: Record<string, string>;
   listeners: Record<string, ((e?: unknown) => void)[]>;
+  classList: { add(k: string): void };
   removed: boolean;
   setAttribute(k: string, v: string): void;
   appendChild(c: FakeEl): void;
@@ -28,6 +29,7 @@ function makeEl(id = ''): FakeEl {
     textContent: '',
     attrs: {},
     listeners: {},
+    classList: { add() {} },
     removed: false,
     setAttribute(k, v) {
       el.attrs[k] = v;
@@ -59,6 +61,7 @@ beforeEach(() => {
   vi.stubGlobal('document', {
     getElementById: (id: string) => (id === 'toast-region' ? region : null),
     createElement: () => makeEl(),
+    createElementNS: () => makeEl(),
     body,
   });
   vi.stubGlobal('window', {

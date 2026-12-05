@@ -4,6 +4,7 @@
  * info/success auto-close after 5s, errors stay until dismissed. Max 3 toasts.
  */
 import { tr } from '../i18n.js';
+import { setIcon } from './icons.js';
 
 export type ToastKind = 'info' | 'success' | 'error';
 
@@ -45,7 +46,7 @@ export function toast(kind: ToastKind, message: string): void {
   btn.type = 'button';
   btn.className = 'toast-close';
   btn.setAttribute('aria-label', tr('toast.close'));
-  btn.textContent = '×';
+  setIcon(btn, 'x', 14);
   btn.addEventListener('click', () => dismiss(entry));
   el.appendChild(text);
   el.appendChild(btn);
