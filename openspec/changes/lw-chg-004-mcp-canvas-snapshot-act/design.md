@@ -27,13 +27,13 @@ Sources checked on 2026-12-05: MCP specification revision 2026-07-28 (https://gi
 
 ### Transports and SDK
 
-- The server uses the official MCP TypeScript SDK (the `@modelcontextprotocol/server` 2.x line or the legacy `@modelcontextprotocol/sdk`, see Open Questions 13) and its Streamable HTTP and stdio transports. The version is pinned through the `add-dependency` skill and a `DECISIONS-NIGHT.md` entry; `bun.lock` stays on the public registry.
+- The server uses the official MCP TypeScript SDK (the `@modelcontextprotocol/server` 2.x line or the 1.x `@modelcontextprotocol/sdk` package, see Open Questions 5) and its Streamable HTTP and stdio transports. The version is pinned through the `add-dependency` skill and a `DECISIONS-NIGHT.md` entry; `bun.lock` stays on the public registry.
 - HTTP: `/mcp` in the existing workspace process, with the SDK handling `POST`, `GET` and `DELETE` of the Streamable HTTP transport. CORS and origin checks follow LW-NFR-SEC-006. stdio: `mess-arch mcp --workspace <dir>` starts a process on the same code, with the workspace directory as its only data root (LW-FR-AGT-007).
 - The SDK handles initialization, so a call before `initialize` fails at protocol level (AC-2). The client name and version from `initialize` go into provenance.
 
 ### Tools
 
-Names: `canvas_snapshot` and `canvas_act` (default chosen for review; see Open Questions 1). The `canvas_` prefix keeps the names unique if several MCP servers are federated behind a gateway with unprefixed tool names, which MCP Apps need in `lw-chg-006`.
+Names: `canvas_snapshot` and `canvas_act` (maintainer decision of 2026-12-05). The `canvas_` prefix keeps the names unique if several MCP servers are federated behind a gateway with unprefixed tool names, which MCP Apps need in `lw-chg-006`.
 
 `canvas_snapshot` input: `modelId`, optional `viewId` (default view otherwise), `include` (any of `elements`, `relations`, `layout`, `catalog`). Output (structured content, schema in `schemas/mcp/canvas-snapshot.json`):
 
@@ -80,7 +80,7 @@ Names: `canvas_snapshot` and `canvas_act` (default chosen for review; see Open Q
 - `confidence` is a number from 0 to 1; required when `source.kind` is `collector`.
 - `tempId` names an object created by an operation so that later operations of the same call can refer to it.
 - Output: `proposalId`, `status` (`pending`), `results` (one entry per operation: `ok` and the created id, or `error`), `preview` (the model after the proposal, passing the schema) and `conflicts`.
-- Atomic validation: if any operation fails, no proposal is created and `results` lists every failing index. This is the default (Open Questions 4).
+- Atomic validation: if any operation fails, no proposal is created and `results` lists every failing index.
 
 ### Provenance
 
@@ -88,7 +88,7 @@ The server stores, per proposal: principal (kind and id from the AuthProvider), 
 
 ### Principal kind for MCP callers
 
-Over MCP the caller is an `agent` principal (LW-FR-ACC-008) unless the AuthProvider authenticated it as another kind. In `no-auth` mode the local principal is a `human` with full access today; an MCP caller in that mode must not be that principal, otherwise an agent could accept its own proposal. Decision: in every mode, an MCP session without an authenticated principal gets kind `agent` and the id from the client name. Accepting stays in the editor session of a person (AC-12). See Open Questions 8.
+Over MCP the caller is an `agent` principal (LW-FR-ACC-008) unless the AuthProvider authenticated it as another kind. In `no-auth` mode the local principal is a `human` with full access today; an MCP caller in that mode must not be that principal, otherwise an agent could accept its own proposal. Decision: in every mode, an MCP session without an authenticated principal gets kind `agent` and the id from the client name. Accepting stays in the editor session of a person (AC-12).
 
 ### Access levels
 
@@ -96,21 +96,21 @@ Over MCP the caller is an `agent` principal (LW-FR-ACC-008) unless the AuthProvi
 
 ### Proposal storage
 
-Proposals are files, as comments are (LW-FR-REV-001): `<archjson dir>/.proposals/<modelId>/<proposalId>.json`, written atomically (write to a temporary file, then rename). The file holds the operations, provenance, base revision, status and, once decided, who decided and when. They survive restarts, are visible to git if the operator versions the directory, and are never read as models. The in-memory `Map` is removed. The open proposal limit (default 20 per principal) counts `pending` files by principal; it is a deployment parameter named in `docs/deployment.md` (Open Questions 3 for the storage choice).
+Proposals are files, as comments are (LW-FR-REV-001): `<archjson dir>/.proposals/<modelId>/<proposalId>.json`, written atomically (write to a temporary file, then rename). The file holds the operations, provenance, base revision, status and, once decided, who decided and when. They survive restarts, are visible in git, and are never read as models. The in-memory `Map` is removed. The open proposal limit (default 20 per principal) counts `pending` files by principal; it is a deployment parameter named in `docs/deployment.md`.
 
 ### Lifecycle and apply path
 
-`pending`, then `accepted` (all operations), `partially-accepted` (selected operations), `rejected`, or `stale`. A proposal is `stale` when its `baseRevision` differs from the current revision of the model; a stale proposal cannot be accepted (AC-13) and the author sends a new `canvas_act`.
+`pending`, then `accepted` (all operations), `rejected`, or `stale`. The state `partially-accepted` belongs to the follow-up change `lw-chg-009-proposal-partial-accept` and is not introduced here. A proposal is `stale` when its `baseRevision` differs from the current revision of the model; a stale proposal cannot be accepted (AC-13) and the author sends a new `canvas_act`.
 
-Accepting applies the selected operations to the live document through the same path as REV-002 (Yjs transaction for an open room, then the normal save), after re-validating against the schema and catalog. Partial accept: the reviewer selects operations; an operation that refers to a `tempId` of an unselected operation is disabled with a reason (AC-10). The audit log records both subjects: who proposed (agent and client) and which `human` accepted (LW-FR-AUD-002).
+Accepting applies every operation of the proposal to the live document through the same path as REV-002 (Yjs transaction for an open room, then the normal save), after re-validating against the schema and catalog (AC-14). The audit log records both subjects: who proposed (agent and client) and which `human` accepted (LW-FR-AUD-002).
 
 ### Old tools
 
-`read_model`, `validate_archjson` and `write_model` stay as aliases for one release, marked deprecated in their descriptions. `write_model` now creates a proposal through the same store (a whole-document operation `replace_model`, recorded as such, which the review panel shows as a full diff). Repository evidence: the three names are used only by the handler and its tests; the README and deployment docs do not mention `/mcp`, so no documented external client depends on them. Removal in this change would also be safe (Open Questions 2).
+`read_model`, `validate_archjson` and `write_model` are removed in this change. No aliases. Tests and docs that named them are rewritten for `canvas_snapshot` and `canvas_act`. A call to a removed name is an unknown-tool error.
 
 ### Review panel
 
-A list of proposals for the open model, with a detail view: author, client, reason, evidence rows, confidence, per-operation checkboxes, a diff drawn on the canvas as ghost elements (the draft banner already has a "changes only" ghost underlay for agent proposals, `client/draft-banner.ts`, and is reused where it fits), and the buttons Accept selected, Accept all and Reject. Strings go in all three locale catalogs; colours come from tokens (`ui-checklist.md`). The frame is LW-UI-022, which does not exist yet (see Figma).
+A list of proposals for the open model, with a detail view: author, client, reason, evidence rows, confidence, a diff (the draft banner already has a "changes only" ghost underlay for agent proposals, `client/draft-banner.ts`, and is reused where it fits), and the buttons Accept all and Reject. Strings go in all three locale catalogs; colours come from tokens (`ui-checklist.md`). The frame is LW-UI-022, which does not exist yet (see Figma). Per-operation checkboxes belong to `lw-chg-009-proposal-partial-accept`; the frame may leave room for them, but this change does not implement them.
 
 ### Threat model
 
@@ -119,19 +119,18 @@ New rows TH-13 and TH-14 in `non-functional/sec.md` (requirements PR) cover queu
 ### Verification
 
 - AC-1 to AC-8: tests with the SDK client against both transports (stdio through a spawned `mess-arch mcp`, HTTP against a server on a temporary port and temporary directory). Titles carry `[lw-chg-004-mcp-canvas-snapshot-act/AC-n]`.
-- AC-9 to AC-13: Playwright e2e at three viewports used by the other panels, with a proposal created through the SDK client before the page opens.
+- AC-9, AC-11, AC-12, AC-13 and AC-14: Playwright e2e at three viewports used by the other panels, with a proposal created through the SDK client before the page opens. AC-10 is not used in this change.
 - The schemas in `schemas/mcp/` are validated by a test that runs the fixture outputs against them.
 - Review stand: `bun run preview` prints the `/mcp` address and the stdio command; the pull request lists them under "Extra setup". The maintainer can connect MCP Inspector or any MCP client.
 
 ## Risks / Trade-offs
 
-- The hand-written `/mcp` handler is replaced. Aliases keep the three old tool names for one release; the response shape of `write_model` changes (proposal id plus preview) and is noted in the pull request.
+- The hand-written `/mcp` handler is replaced, and the three old tool names are removed. Callers that still use those names must switch to `canvas_snapshot` and `canvas_act`. The README documents the new tools only.
 - Streamable HTTP in the SDK uses `GET` and `DELETE` on `/mcp` besides `POST`. The route table in `main.ts` and the audit hook must cover all three; the CORS rules (LW-NFR-SEC-006) apply to each.
-- The repository root depends on `zod` ^3.24.3 (installed 3.25.76). On npm, `@modelcontextprotocol/server` 2.4.0 (checked 2026-12-05) lists `zod` ^4.2.0 as its own dependency, so two `zod` majors would sit side by side; the legacy `@modelcontextprotocol/sdk` 1.32.2 accepts `zod` 3.25 or 4. Which package supports revision 2026-07-28 and whether two copies of `zod` are acceptable are checked at installation (Open Questions 13).
-- Partial accept can leave a dangling reference. The rule "an operation that refers to an unselected `tempId` cannot be selected" plus re-validation before apply prevents it; both are tested (AC-10).
+- The repository root depends on `zod` ^3.24.3 (installed 3.25.76). On npm, `@modelcontextprotocol/server` 2.4.0 (checked 2026-12-05) lists `zod` ^4.2.0 as its own dependency, so two `zod` majors would sit side by side; the 1.x `@modelcontextprotocol/sdk` package 1.32.2 accepts `zod` 3.25 or 4. Which package supports revision 2026-07-28 and whether two copies of `zod` are acceptable are checked at installation (Open Questions 5).
 - Many small proposals can bury a harmful one (TH-13). The limit, the diff view and plain-text display reduce it; a later change may group collector observations.
 - Proposal files can grow. Decided proposals older than a retention parameter can be deleted by the operator; automatic cleanup is not part of this change.
-- Effort is larger than lw-chg-003. The split into 004a and 004b is the fallback.
+- Partial accept is a follow-up (`lw-chg-009-proposal-partial-accept`), which keeps this change smaller.
 - The review panel has no Figma frame yet. Implementation of tasks 6 and 7 waits for LW-UI-022; tasks 1 to 5 and 8 do not.
 
 ## Figma
@@ -147,25 +146,19 @@ New rows TH-13 and TH-14 in `non-functional/sec.md` (requirements PR) cover queu
 - LW-FR-AGT-013 (Must, v0.2): provenance of a proposal
 - LW-FR-AGT-014 (Should, v0.2): limit of open proposals per principal
 - LW-FR-ACC-009 (Must, v0.2): MCP access levels `read` and `edit`
-- LW-FR-REV-005 (Must, v0.2): review of MCP proposals, partial accept
+- LW-FR-REV-005 (Must, v0.2): review of MCP proposals, accept all or reject
 - LW-FR-REV-006 (Should, v0.2): stale proposals
 
-The rows are in the open pull request mess-systems/requirements#<number> (draft status) and appear on main when it is merged. Threat rows TH-13 and TH-14 are in the same pull request.
+The rows of this change are on `main` of mess-systems/requirements (pull request #7). The split of LW-FR-REV-005 (accept all or reject) and LW-FR-REV-007 (partial accept, for `lw-chg-009`) is in the accompanying requirements pull request. Threat rows TH-13 and TH-14 are already on `main`.
+
+The maintainer settled the former open questions on 2026-12-05: tool names `canvas_snapshot` and `canvas_act`; the old tools `read_model`, `validate_archjson` and `write_model` are removed with no aliases; proposals are files under `.proposals/` next to the model, visible in git; partial accept moves to `lw-chg-009-proposal-partial-accept`; priorities stay as in the requirement rows; a collector is an `agent` principal with `source.kind = "collector"`; MCP sessions without an authenticated principal are `agent` principals with `edit`, and only a person accepts; `packages/arch-agent` is deleted in `lw-chg-005` with no leftover copy (no legacy in code or docs).
 
 ## Open Questions
 
-Defaults below were chosen by the author from the direction agreed on 2026-12-05 and are written into the decisions above. The maintainer can change any of them in review; each change is a small edit to this file before approval.
+These remain for implementation or a later change. They do not block approval.
 
-1. **Tool names.** Default: `canvas_snapshot` and `canvas_act`. Alternative: `snapshot` and `act` as in `tui/agent`. The prefix avoids clashes behind a gateway that exposes unprefixed names.
-2. **Old tools.** Default: keep `read_model`, `validate_archjson`, `write_model` as deprecated aliases for one release. Alternative: remove them now; the repository shows no documented user.
-3. **Where proposals live.** Default: files under `.proposals/` next to the models. Alternatives: session cache only (lost on restart), or a database.
-4. **Partial accept and error semantics.** Default: partial accept is included in this change; `canvas_act` is all or nothing for validation errors. Alternative: move partial accept to 004b.
-5. **Priorities and phases.** Default: core MCP Must v0.2, limit and stale Should v0.2, as in the requirements rows.
-6. **Collector as a principal kind.** Default: a collector is an `agent` principal with `source.kind = "collector"`. Alternative: a fourth kind `collector` in LW-FR-ACC-008.
-7. **Snapshot size.** The requirement does not say how large a view may be. Default: no limit in this change. A limit and paging for large views need a decision (a later change).
-8. **Principal kind in `no-auth` mode.** Default: MCP sessions without an authenticated principal are `agent` principals, never the local `human`. The text of LW-FR-ACC-001 says the local principal has full access; whether an `agent` principal in `no-auth` mode gets `edit` by default is not stated. Default: yes, `edit`, so that a local agent works with no setup, while accepting stays with the person.
-9. **Proposal retention.** How long decided proposals are kept is not stated. Default: kept until the operator deletes them.
-10. **Evidence kinds.** The list in `design.md` is open. Whether it becomes a closed enum waits for the first collector change.
-11. **Diff on the canvas.** Whether the review panel draws ghost elements on the main canvas or only lists the diff is for LW-UI-022.
-12. **Fate of `packages/arch-agent`.** Not part of this change. Freeze, deprecate or remove is a separate decision after `lw-chg-005`.
-13. **Which SDK package and `zod` major.** The repository uses `zod` 3. `@modelcontextprotocol/server` 2.x brings `zod` 4 as its own dependency; `@modelcontextprotocol/sdk` 1.x works with `zod` 3.25. Not verified: which of them implements revision 2026-07-28 and Streamable HTTP as this design uses it. The implementing agent checks both against the SDK documentation and records the choice in `DECISIONS-NIGHT.md`; the maintainer confirms in the pull request.
+1. **Snapshot size.** The requirement does not say how large a view may be. No limit in this change. A limit and paging for large views need a later decision.
+2. **Proposal retention.** Decided proposals are kept until the operator deletes them. Automatic cleanup is not part of this change.
+3. **Evidence kinds.** The list in this file is open. Whether it becomes a closed enum waits for the first collector change.
+4. **Diff on the canvas.** Whether the review panel draws ghost elements on the main canvas or only lists the diff is for LW-UI-022.
+5. **Which SDK package and `zod` major.** The repository uses `zod` 3. `@modelcontextprotocol/server` 2.x brings `zod` 4 as its own dependency; `@modelcontextprotocol/sdk` 1.x works with `zod` 3.25. Not verified: which of them implements revision 2026-07-28 and Streamable HTTP as this design uses it. The implementing agent checks both against the SDK documentation and records the choice in `DECISIONS-NIGHT.md`; the maintainer confirms in the implementation pull request.

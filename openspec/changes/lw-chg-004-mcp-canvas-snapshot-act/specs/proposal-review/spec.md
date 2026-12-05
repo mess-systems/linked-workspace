@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How a person reviews a proposal that arrived over MCP: sees its source, accepts all or part of it, rejects it, and is told when it is stale. Source requirements: LW-FR-REV-005, LW-FR-REV-006, LW-FR-AGT-013 (display of provenance), LW-FR-ACC-008 (kinds of principal). Scenario ids continue the numbering of `mcp-canvas-server` in this change.
+How a person reviews a proposal that arrived over MCP: sees its source, accepts all of it or rejects it, and is told when it is stale. Source requirements: LW-FR-REV-005, LW-FR-REV-006, LW-FR-AGT-013 (display of provenance), LW-FR-ACC-008 (kinds of principal). Scenario ids continue the numbering of `mcp-canvas-server` in this change. A former draft scenario AC-10 (accept selected operations) moved to `lw-chg-009-proposal-partial-accept` as AC-1; the id AC-10 is not reused in this change.
 
 ## ADDED Requirements
 
@@ -18,13 +18,6 @@ The editor SHALL list proposals that arrived over MCP with author, client, reaso
 ### Requirement: Only a person decides
 
 Only a `human` principal with write access SHALL accept or reject a proposal, as required by LW-FR-REV-005 and LW-FR-REV-002.
-
-#### Scenario: AC-10 Accept selected operations
-
-- **WHEN** a reviewer with write access accepts two of the three operations of a proposal
-- **THEN** only those two appear on the canvas and in the saved file, and the saved file passes the schema
-- **AND** the audit log records the agent that proposed and the person who accepted
-- **AND** an operation that refers to an element created by an unselected operation cannot be selected
 
 #### Scenario: AC-11 Reject
 
@@ -44,3 +37,9 @@ A proposal whose base revision is older than the model SHALL be marked stale and
 
 - **WHEN** a person saves a change to the model after an agent created a proposal from an earlier revision
 - **THEN** the proposal is marked stale and its accept button explains that a new proposal is needed
+#### Scenario: AC-14 Accept the whole proposal
+
+- **WHEN** a reviewer with write access accepts a proposal of three operations
+- **THEN** every operation appears on the canvas and in the saved file, and the saved file passes the schema
+- **AND** the audit log records the agent that proposed and the person who accepted
+
