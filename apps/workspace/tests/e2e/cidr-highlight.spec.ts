@@ -67,7 +67,7 @@ async function clickFrame(page: Page, archId: string): Promise<void> {
     const sy = (n.y + 5 / ui.scale) * ui.scale + ui.offsetY;
     return {
       x: rect.left + sx,
-      y: rect.top + (sy * rect.height) / canvas.height,
+      y: rect.top + sy,
     };
   }, archId);
   expect(pt).not.toBeNull();

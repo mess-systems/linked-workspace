@@ -52,7 +52,7 @@ test('L-02 Promote asks via app dialog: Esc cancels, Enter confirms', async ({ p
     const { scale, offsetX, offsetY } = w.collab.ui;
     const toScreen = (wx: number, wy: number) => ({
       x: rect.left + (offsetX + wx * scale),
-      y: rect.top + ((offsetY + wy * scale) * rect.height) / canvas.height,
+      y: rect.top + (offsetY + wy * scale),
     });
     const wpx = n.width ?? 180;
     const hpx = n.height ?? 57;
