@@ -2,6 +2,7 @@
 import type { Viewport } from './viewport.js';
 import { gridScreenSpacing } from './grid-spacing.js';
 import { getCanvasTheme } from './theme.js';
+import { alignToDevicePx, deviceBorderWidth, devicePixelRatioOf } from './device-pixel.js';
 
 export function drawGrid(
   ctx: CanvasRenderingContext2D,
@@ -14,12 +15,13 @@ export function drawGrid(
 
   const startX = ((viewport.offsetX % spacing) + spacing) % spacing;
   const startY = ((viewport.offsetY % spacing) + spacing) % spacing;
-  const size = spacing >= 16 ? 1.5 : 1;
+  const dpr = devicePixelRatioOf(ctx);
+  const size = deviceBorderWidth(spacing >= 16 ? 1.5 : 1, dpr);
 
   ctx.fillStyle = getCanvasTheme().grid;
   for (let x = startX; x < canvasWidth; x += spacing) {
     for (let y = startY; y < canvasHeight; y += spacing) {
-      ctx.fillRect(x, y, size, size);
+      ctx.fillRect(alignToDevicePx(x, dpr), alignToDevicePx(y, dpr), size, size);
     }
   }
 }

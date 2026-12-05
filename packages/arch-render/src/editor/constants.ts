@@ -12,5 +12,5 @@ export type NodeIcon =
   | 'monitor'
   | 'cloud';
 
-/** Monospace stack pinned for deterministic headless PNG goldens (CI installs DejaVu). */
-export const DEFAULT_FONT = '"DejaVu Sans Mono", monospace';
+/** lw-chg-003 (LW-FR-RND-009): canvas text smaller than this many CSS pixels is not drawn. */
+export const MIN_LABEL_PX = 8;

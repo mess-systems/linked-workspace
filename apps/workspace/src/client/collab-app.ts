@@ -191,6 +191,9 @@ import {
 } from '@linked-workspace/arch-collab';
 import { parseSyntheticCompositeDiagramId, resolveRenderModel } from '@linked-workspace/arch-render';
 import { cidrHighlightFor } from './cidr-highlight.js';
+import { sizeCanvasForDisplay, watchCanvasDisplay } from './canvas-dpr.js';
+import { nextZoomStep } from '@linked-workspace/arch-render';
+import { installCanvasFontLoading } from './canvas-fonts.js';
 import { summarizeTimeLayerCompare } from '@linked-workspace/arch-collab';
 import { lineageMapsForActiveLayer } from '@linked-workspace/arch-render';
 import { defaultCollabWsBaseUrl } from '@linked-workspace/arch-collab';
@@ -464,19 +467,41 @@ export function mountCollabFromDocument(): void {
    * raw `clientX - rect.left` skews hit-tests and the marquee vs drawn content.
    */
   function canvasPointerFromEvent(ev: { clientX: number; clientY: number }): { sx: number; sy: number } {
+    // lw-chg-003: drawing happens in CSS pixels (ctx transform carries the dpr),
+    // so pointer mapping is plain CSS offset within the element rect.
     const rect = canvas.getBoundingClientRect();
-    const rw = rect.width || 1;
-    const rh = rect.height || 1;
     return {
-      sx: ((ev.clientX - rect.left) * canvas.width) / rw,
-      sy: ((ev.clientY - rect.top) * canvas.height) / rh,
+      sx: ev.clientX - rect.left,
+      sy: ev.clientY - rect.top,
     };
   }
 
-  function resizeCanvas(): void {
-    canvas.width = canvas.offsetWidth;
-    canvas.height = canvas.offsetHeight;
+  /** CSS size of the main canvas; the backing store is css * dpr. */
+  let canvasCssW = 0;
+  let canvasCssH = 0;
+  let lastSeenDpr = 0;
+
+  function resizeCanvas(contentBox?: { width: number; height: number }): void {
+    const size = sizeCanvasForDisplay(canvas, c, contentBox);
+    canvasCssW = size.cssWidth;
+    canvasCssH = size.cssHeight;
+    sizeMinimapForDisplay();
     ui.dirty = true;
+  }
+
+  function sizeMinimapForDisplay(): void {
+    // minimapEl is declared further down (before loop()); the first
+    // resizeCanvas() call happens before that declaration, so guard the TDZ.
+    let el: HTMLCanvasElement | null = null;
+    try {
+      el = minimapEl;
+    } catch {
+      return;
+    }
+    if (!el) return;
+    const mctx = el.getContext('2d');
+    if (!mctx) return;
+    sizeCanvasForDisplay(el, mctx);
   }
 
   function syncCanvasTopToToolbar(): void {
@@ -539,7 +564,16 @@ export function mountCollabFromDocument(): void {
     }
   }
   resizeCanvas();
+  lastSeenDpr = window.devicePixelRatio || 1;
   syncCanvasTopToToolbar();
+  // lw-chg-003 / AC-3: redraw at the new resolution when the window moves to
+  // another display or the browser zoom changes (ratio watch), and when the
+  // canvas element itself changes size (content-box watch).
+  watchCanvasDisplay(canvas, (contentBox) => resizeCanvas(contentBox));
+  // lw-chg-003 / AC-13: load the brand faces the view needs, redraw on settle.
+  installCanvasFontLoading(() => ui.spec, () => {
+    ui.dirty = true;
+  });
 
   // The saved/dirty flag lives in the shared Yjs meta map, so every client in
   // the room shows the same Save state (A4). Absent key means "saved".
@@ -1373,7 +1407,7 @@ export function mountCollabFromDocument(): void {
   /* ------------------------------------------------------------------ */
 
   function createNodeOfType(type: ArchElementType): void {
-    const w = screenToWorld(viewport(), canvas.width / 2, canvas.height / 2);
+    const w = screenToWorld(viewport(), canvasCssW / 2, canvasCssH / 2);
     const activeTl = getActiveTimeLayerId(ydoc);
     const id = `el_${Math.random().toString(36).slice(2, 10)}`;
     const element: ArchElement = {
@@ -1405,7 +1439,7 @@ export function mountCollabFromDocument(): void {
     const node = spec.nodes.find((n) => (n.archElementId ?? n.id) === id);
     if (node) {
       ui.editingNodeId = node.id;
-      collab.openEditPopup(node, canvas.width / 2, canvas.height / 2);
+      collab.openEditPopup(node, canvasCssW / 2, canvasCssH / 2);
     }
   }
 
@@ -1591,8 +1625,8 @@ export function mountCollabFromDocument(): void {
   function updateSelectionToolbar(vp: ReturnType<typeof viewport>): void {
     const bar = document.getElementById('selection-toolbar');
     if (!bar) return;
-    const ratioX = canvas.offsetWidth / (canvas.width || 1);
-    const ratioY = canvas.offsetHeight / (canvas.height || 1);
+    const ratioX = 1;
+    const ratioY = 1;
     const edge = singleSelectedEdge();
     if (edge && canEditCanvas()) {
       const ends = edgeEndpoints(edge);
@@ -1600,7 +1634,7 @@ export function mountCollabFromDocument(): void {
       const path =
         ends &&
         computeEdgePath(edge, ends.src, ends.tgt, vp, offsets.get(edge.id) ?? 0);
-      const lx = path ? path.labelX * ratioX : canvas.offsetWidth / 2;
+      const lx = path ? path.labelX * ratioX : canvasCssW / 2;
       const ly = path ? path.labelY * ratioY : 40;
       bar.classList.add('visible');
       setToolbarNodeMode(false);
@@ -1906,14 +1940,14 @@ export function mountCollabFromDocument(): void {
       const s = worldToScreen(vp, gx, 0);
       c.beginPath();
       c.moveTo(s.x, 0);
-      c.lineTo(s.x, canvas.height);
+      c.lineTo(s.x, canvasCssH);
       c.stroke();
     }
     for (const gy of ui.guides.h) {
       const s = worldToScreen(vp, 0, gy);
       c.beginPath();
       c.moveTo(0, s.y);
-      c.lineTo(canvas.width, s.y);
+      c.lineTo(canvasCssW, s.y);
       c.stroke();
     }
     c.setLineDash([]);
@@ -1931,9 +1965,15 @@ export function mountCollabFromDocument(): void {
   let minimapVp: { offsetX: number; offsetY: number; scale: number } | null = null;
 
   function loop(): void {
+    // lw-chg-003 / AC-3 fallback: some engines change devicePixelRatio without
+    // firing the matchMedia change (e.g. CDP device metrics override).
+    if (window.devicePixelRatio !== lastSeenDpr) {
+      lastSeenDpr = window.devicePixelRatio;
+      resizeCanvas();
+    }
     if (ui.dirty) {
       const vp = viewport();
-      renderDiagram(c, canvas.width, canvas.height, ui.spec, vp, ui.selected, {
+      renderDiagram(c, canvasCssW, canvasCssH, ui.spec, vp, ui.selected, {
         showGrid: ui.showGrid,
         showLegend: ui.showLegend,
         ghostUnderlay:
@@ -2132,8 +2172,11 @@ export function mountCollabFromDocument(): void {
     minimapEl.classList.remove('hidden');
     const mctx = minimapEl.getContext('2d');
     if (!mctx) return;
-    const W = minimapEl.width;
-    const H = minimapEl.height;
+    // lw-chg-003: keep the minimap backing store at css * dpr (it is sized
+    // once at mount, possibly while hidden).
+    sizeCanvasForDisplay(minimapEl, mctx);
+    const W = minimapEl.clientWidth || minimapEl.width;
+    const H = minimapEl.clientHeight || minimapEl.height;
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
@@ -2158,7 +2201,7 @@ export function mountCollabFromDocument(): void {
     renderDiagram(mctx, W, H, ui.spec, minimapVp, new Set(), { showGrid: false, lod: 'simple' });
     // Viewport rectangle of the main canvas.
     const tl = screenToWorld(viewport(), 0, 0);
-    const br = screenToWorld(viewport(), canvas.width, canvas.height);
+    const br = screenToWorld(viewport(), canvasCssW, canvasCssH);
     const a = worldToScreen(minimapVp, tl.x, tl.y);
     const b = worldToScreen(minimapVp, br.x, br.y);
     mctx.save();
@@ -2171,11 +2214,11 @@ export function mountCollabFromDocument(): void {
   function minimapPanTo(ev: MouseEvent): void {
     if (!minimapEl || !minimapVp) return;
     const rect = minimapEl.getBoundingClientRect();
-    const mx = ((ev.clientX - rect.left) * minimapEl.width) / (rect.width || 1);
-    const my = ((ev.clientY - rect.top) * minimapEl.height) / (rect.height || 1);
+    const mx = ev.clientX - rect.left;
+    const my = ev.clientY - rect.top;
     const w = screenToWorld(minimapVp, mx, my);
-    ui.offsetX = canvas.width / 2 - w.x * ui.scale;
-    ui.offsetY = canvas.height / 2 - w.y * ui.scale;
+    ui.offsetX = canvasCssW / 2 - w.x * ui.scale;
+    ui.offsetY = canvasCssH / 2 - w.y * ui.scale;
     ui.dirty = true;
   }
 
@@ -2254,9 +2297,9 @@ export function mountCollabFromDocument(): void {
     const p = 60;
     const cw = maxX - minX + p * 2;
     const ch = maxY - minY + p * 2;
-    ui.scale = Math.min(Math.max(Math.min(canvas.width / cw, canvas.height / ch), 0.2), 3);
-    ui.offsetX = (canvas.width - (maxX + minX + p * 2) * ui.scale) / 2;
-    ui.offsetY = (canvas.height - (maxY + minY + p * 2) * ui.scale) / 2;
+    ui.scale = Math.min(Math.max(Math.min(canvasCssW / cw, canvasCssH / ch), 0.2), 3);
+    ui.offsetX = (canvasCssW - (maxX + minX + p * 2) * ui.scale) / 2;
+    ui.offsetY = (canvasCssH - (maxY + minY + p * 2) * ui.scale) / 2;
     ui.dirty = true;
   }
 
@@ -3341,8 +3384,8 @@ export function mountCollabFromDocument(): void {
     (e) => {
       e.preventDefault();
       const { sx: mx, sy: my } = canvasPointerFromEvent(e);
-      const factor = e.deltaY > 0 ? 0.9 : 1.1;
-      const ns = Math.min(Math.max(ui.scale * factor, 0.2), 3);
+      // lw-chg-003: wheel zoom moves between discrete steps and snaps to 100%.
+      const ns = nextZoomStep(ui.scale, e.deltaY > 0 ? -1 : 1);
       const wb = screenToWorld(viewport(), mx, my);
       ui.offsetX = mx - wb.x * ns;
       ui.offsetY = my - wb.y * ns;
@@ -3586,13 +3629,13 @@ export function mountCollabFromDocument(): void {
   }
 
   document.getElementById('btn-zoom-in')?.addEventListener('click', () => {
-    setZoomAt(ui.scale * 1.2, canvas.width / 2, canvas.height / 2);
+    setZoomAt(nextZoomStep(ui.scale, 1), canvasCssW / 2, canvasCssH / 2);
   });
   document.getElementById('btn-zoom-out')?.addEventListener('click', () => {
-    setZoomAt(ui.scale / 1.2, canvas.width / 2, canvas.height / 2);
+    setZoomAt(nextZoomStep(ui.scale, -1), canvasCssW / 2, canvasCssH / 2);
   });
   document.getElementById('zoom-label')?.addEventListener('click', () => {
-    setZoomAt(1, canvas.width / 2, canvas.height / 2);
+    setZoomAt(1, canvasCssW / 2, canvasCssH / 2);
   });
 
   document.getElementById('btn-grid')?.addEventListener('click', () => {

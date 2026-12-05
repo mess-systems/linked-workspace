@@ -89,7 +89,7 @@ export function installLibrary(collab: CollabContext): void {
       item.appendChild(typeEl);
       item.addEventListener('click', () => {
         if (!collab.requireWriteAccess() || !collab.canEditCanvas()) return;
-        const w = screenToWorld(collab.viewport(), canvas.width / 2, canvas.height / 2);
+        const w = screenToWorld(collab.viewport(), canvas.clientWidth / 2, canvas.clientHeight / 2);
         const id = `el_${Math.random().toString(36).slice(2, 10)}`;
         try {
           yWriteElement(ydoc, {
@@ -168,7 +168,7 @@ export function installLibrary(collab: CollabContext): void {
         } else {
           item.addEventListener('click', () => {
             if (!collab.requireWriteAccess() || !collab.canEditCanvas()) return;
-            const w = screenToWorld(collab.viewport(), canvas.width / 2, canvas.height / 2);
+            const w = screenToWorld(collab.viewport(), canvas.clientWidth / 2, canvas.clientHeight / 2);
             const activeTl = getActiveTimeLayerId(ydoc);
             try {
               upsertViewNodePatchInTimeLayer(ydoc, activeTl, ui.activeViewId, el.id, {

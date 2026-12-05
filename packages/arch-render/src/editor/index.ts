@@ -44,7 +44,9 @@ export {
   updateNode,
 } from './state.js';
 export type { Viewport } from './viewport.js';
-export { getNodeCenter, screenToWorld, worldToScreen } from './viewport.js';
+export { getNodeCenter, screenToWorld, worldToScreen, nextZoomStep, ZOOM_STEPS, MIN_ZOOM, MAX_ZOOM } from './viewport.js';
+export { alignToDevicePx, cssCanvasSize, deviceBorderWidth, devicePixelRatioOf, halfDeviceOffset } from './device-pixel.js';
+export { MIN_LABEL_PX } from './constants.js';
 export {
   hitTestEdgeAtWorld,
   hitTestNodeAtWorld,
@@ -107,3 +109,4 @@ export {
   computeCompareGhostRenderView,
   lineageMapsForActiveLayer,
 } from './time-layer-resolve.js';
+export { FONT_MONO, FONT_SANS } from './fonts.js';

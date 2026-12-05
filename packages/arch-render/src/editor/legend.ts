@@ -2,7 +2,7 @@
 import type { ArchAspect, ArchElementType, EdgeFlow } from '@linked-workspace/arch-core';
 import { ARCH_ELEMENT_SEMANTICS } from '@linked-workspace/arch-core';
 import type { RenderView } from '@linked-workspace/arch-core';
-import { DEFAULT_FONT } from './constants.js';
+import { FONT_SANS } from './fonts.js';
 import { FLOW_ARROW_STYLES, resolveFlow } from './flow.js';
 import { getCanvasTheme } from './theme.js';
 
@@ -83,7 +83,7 @@ export function drawLegend(
   const fontPx = 10;
 
   ctx.save();
-  ctx.font = `${fontPx}px ${DEFAULT_FONT}`;
+  ctx.font = `${fontPx}px ${FONT_SANS}`;
   let maxText = measureLegendText(ctx, 'LEGEND');
   for (const t of model.types) maxText = Math.max(maxText, measureLegendText(ctx, t.label));
   for (const f of model.flows) maxText = Math.max(maxText, measureLegendText(ctx, f.flow));
