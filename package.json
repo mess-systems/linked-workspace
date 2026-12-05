@@ -35,6 +35,8 @@
     "sync:brand-tokens": "bun scripts/sync-brand-tokens.ts",
     "sync:brand-fonts": "bun scripts/sync-brand-fonts.ts",
     "check:brand-tokens": "bun scripts/sync-brand-tokens.ts --check",
+    "plan:next": "bun scripts/plan-next.ts",
+    "check:plan": "bun scripts/plan-next.ts --check",
     "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test"
   },
   "dependencies": {
