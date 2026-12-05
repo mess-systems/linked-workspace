@@ -64,7 +64,7 @@ items:
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=37-436
     requirements: [LW-FR-EDT-006]
     status: ready-for-dev
-    figma_dev_status: null
+    figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-001-inspector
     issues: [6]
@@ -75,7 +75,7 @@ items:
     approved_by: Pavel
     approved_at: 2026-12-05
     approved_via: chat
-    note: "Maintainer approved Ready for dev in chat on 2026-12-05, for this frame only. The Figma connector rejected writing node.devStatus (set node.devStatus is not yet supported). The frame is a top-level FRAME on page 34:4, so it is eligible; the Dev Mode badge in Figma was not changed. figma_version is unset because the Plugin API does not expose the current file version id, and no named version was created."
+    note: "Maintainer approved Ready for dev in chat on 2026-12-05, for this frame only, and later set the Figma Dev Mode status by hand. A read-only Plugin API check on 2026-12-05 confirmed node 37:436 devStatus is READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id, and no named version was created."
   - id: LW-UI-005
     title: "Agent dock: not configured"
     node: "39:417"
