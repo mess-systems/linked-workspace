@@ -28,4 +28,4 @@ LW-FR-EDT-009 (Must, v0.2) requires a read-only mode in which every write action
 - Requirements: LW-FR-EDT-009
 - Design: LW-UI-021
 - Milestone: v0.2.0
-- Issues: none yet
+- Issues: #7

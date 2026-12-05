@@ -18,17 +18,17 @@ None.
 
 | Change | Requirements | Design | Milestone | Blockers |
 |---|---|---|---|---|
-| [lw-chg-001-inspector](../../openspec/changes/lw-chg-001-inspector/proposal.md) | LW-FR-EDT-006 | LW-UI-004 | v0.2.0 | change not approved; LW-UI-004 is in-review, not ready-for-dev; no GitHub issue yet |
-| [lw-chg-002-read-only-mode](../../openspec/changes/lw-chg-002-read-only-mode/proposal.md) | LW-FR-EDT-009 | LW-UI-021 | v0.2.0 | change not approved; LW-UI-021 has no Figma frame yet; no GitHub issue yet |
+| [lw-chg-001-inspector](../../openspec/changes/lw-chg-001-inspector/proposal.md) | LW-FR-EDT-006 | LW-UI-004 | v0.2.0 | change not approved; LW-UI-004 is in-review, not ready-for-dev |
+| [lw-chg-002-read-only-mode](../../openspec/changes/lw-chg-002-read-only-mode/proposal.md) | LW-FR-EDT-009 | LW-UI-021 | v0.2.0 | change not approved; LW-UI-021 has no Figma frame yet |
 
 ## Designs
 
 | Status | Count | IDs |
 |---|---|---|
 | exploring | 1 | LW-UI-021 |
-| in-review | 20 | LW-UI-001, LW-UI-002, LW-UI-003, LW-UI-004, LW-UI-005, LW-UI-006, LW-UI-007, LW-UI-008, LW-UI-009, LW-UI-010, LW-UI-011, LW-UI-012, LW-UI-013, LW-UI-014, LW-UI-015, LW-UI-016, LW-UI-017, LW-UI-018, LW-UI-019, LW-UI-020 |
+| in-review | 1 | LW-UI-004 |
 | ready-for-dev | 0 | none |
-| implemented | 0 | none |
+| implemented | 19 | LW-UI-001, LW-UI-002, LW-UI-003, LW-UI-005, LW-UI-006, LW-UI-007, LW-UI-008, LW-UI-009, LW-UI-010, LW-UI-011, LW-UI-012, LW-UI-013, LW-UI-014, LW-UI-015, LW-UI-016, LW-UI-017, LW-UI-018, LW-UI-019, LW-UI-020 |
 | superseded | 0 | none |
 
 Designs without a requirement: LW-UI-016, LW-UI-017, LW-UI-019, LW-UI-020.
