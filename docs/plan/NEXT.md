@@ -21,6 +21,7 @@ None.
 | Change | Requirements | Design | Milestone | Blockers |
 |---|---|---|---|---|
 | [lw-chg-002-read-only-mode](../../openspec/changes/lw-chg-002-read-only-mode/proposal.md) | LW-FR-EDT-009 | LW-UI-021 | v0.2.0 | change not approved; LW-UI-021 has no Figma frame yet |
+| [lw-chg-003-crisp-canvas-brand-fonts](../../openspec/changes/lw-chg-003-crisp-canvas-brand-fonts/proposal.md) | LW-FR-RND-008, LW-FR-RND-009, LW-FR-RND-010, LW-FR-I18N-004, LW-NFR-TST-006 | none | v0.2.0 | change not approved |
 
 ## Designs
 
