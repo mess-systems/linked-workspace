@@ -39,6 +39,7 @@
     "check:plan": "bun scripts/plan-next.ts --check",
     "check:lockfile": "bun scripts/check-lockfile.ts",
     "preview": "bun scripts/preview.ts",
+    "release:notes": "bun scripts/release-notes.ts",
     "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test"
   },
   "dependencies": {
