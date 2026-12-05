@@ -1,0 +1,46 @@
+# Spec Delta
+
+## Purpose
+
+How a person reviews a proposal that arrived over MCP: sees its source, accepts all or part of it, rejects it, and is told when it is stale. Source requirements: LW-FR-REV-005, LW-FR-REV-006, LW-FR-AGT-013 (display of provenance), LW-FR-ACC-008 (kinds of principal). Scenario ids continue the numbering of `mcp-canvas-server` in this change.
+
+## ADDED Requirements
+
+### Requirement: A person sees where a proposal came from
+
+The editor SHALL list proposals that arrived over MCP with author, client, reason, evidence, confidence and a diff, as required by LW-FR-REV-005 and LW-FR-AGT-013.
+
+#### Scenario: AC-9 Reviewer sees provenance
+
+- **WHEN** a proposal with a reason, evidence and a confidence of 0.8 arrives
+- **THEN** the proposal list shows the agent, the client name, the reason, each evidence item and the confidence as plain text, next to a diff
+
+### Requirement: Only a person decides
+
+Only a `human` principal with write access SHALL accept or reject a proposal, as required by LW-FR-REV-005 and LW-FR-REV-002.
+
+#### Scenario: AC-10 Accept selected operations
+
+- **WHEN** a reviewer with write access accepts two of the three operations of a proposal
+- **THEN** only those two appear on the canvas and in the saved file, and the saved file passes the schema
+- **AND** the audit log records the agent that proposed and the person who accepted
+- **AND** an operation that refers to an element created by an unselected operation cannot be selected
+
+#### Scenario: AC-11 Reject
+
+- **WHEN** a reviewer rejects a proposal
+- **THEN** the model stays byte for byte as before the proposal
+
+#### Scenario: AC-12 Agent cannot accept
+
+- **WHEN** an agent principal tries to accept its own proposal
+- **THEN** the request is denied and the denial is in the audit log
+
+### Requirement: A proposal built on an old revision is not applied blindly
+
+A proposal whose base revision is older than the model SHALL be marked stale and SHALL NOT be accepted, as required by LW-FR-REV-006.
+
+#### Scenario: AC-13 Stale proposal
+
+- **WHEN** a person saves a change to the model after an agent created a proposal from an earlier revision
+- **THEN** the proposal is marked stale and its accept button explains that a new proposal is needed

@@ -307,3 +307,15 @@ items:
     issues: [7]
     evidence: []
     note: "No Figma frame yet. Draw it only after the maintainer approves a Figma write, then ready-for-dev only after an explicit yes for this frame."
+  - id: LW-UI-022
+    title: "Proposal review panel"
+    node: null          # no frame yet; the design starts in Figma
+    url: null
+    requirements: [LW-FR-REV-005, LW-FR-REV-006, LW-FR-AGT-013]
+    status: exploring
+    figma_dev_status: null
+    figma_version: null
+    change: lw-chg-004-mcp-canvas-snapshot-act
+    issues: []
+    evidence: []
+    note: "No Figma frame yet. Draw it only after the maintainer approves a Figma write, then ready-for-dev only after an explicit yes for this frame."
