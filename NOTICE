@@ -20,4 +20,9 @@ https://github.com/mess-systems/brand/blob/main/TRADEMARK.md. This product
 shows them unchanged to identify linked-workspace as part of mess.systems.
 
 IBM Plex Sans, IBM Plex Mono and Noto Sans SC are under the SIL Open Font
-License 1.1 and are self-hosted under apps/workspace/public/fonts/.
+License 1.1 and are self-hosted under apps/workspace/public/fonts/ (Latin and
+Cyrillic faces for Plex, unicode-range slices for Noto Sans SC; licence files
+LICENSE-ibm-plex-sans.txt, LICENSE-ibm-plex-mono.txt and LICENSE-noto-sans-sc.txt
+sit next to the font files). The fonts are referenced under private family
+aliases (lw-plex-sans, lw-plex-mono, lw-noto-sc) so system-installed fonts
+cannot shadow them.

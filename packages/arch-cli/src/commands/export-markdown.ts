@@ -5,7 +5,7 @@ import { DEFAULT_VIEW_ID, loadArchProject } from '@linked-workspace/arch-core';
 import { prependDiagramImageAfterTitle, renderArchProjectToMarkdown } from '@linked-workspace/arch-export';
 import { markdownRelativeImageHref } from '@linked-workspace/arch-export/node';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
-import { extractTarget, resolveTargetInput, resolveTargetOut } from '../target.js';
+import { extractTarget, resolveTargetInput, resolveTargetOut , repoRoot } from '../target.js';
 import { parseMarkdownExportArgs } from './export-markdown-args.js';
 
 function siblingPngPath(mdOutPath: string): string {
@@ -33,7 +33,7 @@ async function main(): Promise<void> {
   if (withPng) {
     const pngPath = siblingPngPath(out);
     const pngView = viewId ?? DEFAULT_VIEW_ID;
-    const pngBuf = await renderArchJsonToPngBuffer(raw, { viewId: pngView });
+    const pngBuf = await renderArchJsonToPngBuffer(raw, { fontsDir: join(repoRoot(), 'apps/workspace/public/fonts'), viewId: pngView });
     await mkdir(dirname(pngPath), { recursive: true });
     await mkdir(dirname(out), { recursive: true });
     await writeFile(pngPath, pngBuf);
