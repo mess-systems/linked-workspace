@@ -72,6 +72,7 @@
       </div>
     </div>
     <button class="btn btn-accent" id="btn-agent" type="button" data-i18n-title="agent.title" title="Ask the diagram agent (A)" data-i18n="menu.agent">Agent</button>
+    <button class="btn" id="btn-proposals" type="button" data-testid="btn-proposals" data-i18n-title="proposals.title" title="Review agent proposals" data-i18n="proposals.title">Proposal review</button>
     <span class="topbar-sep"></span>
     <button class="btn btn-icon" id="btn-palette" type="button" data-i18n-title="palette.title" data-i18n-aria-label="palette.aria" title="Command palette (Ctrl+K)" aria-label="Command palette" aria-haspopup="dialog">
       <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
@@ -273,6 +274,7 @@
           <button type="button" class="dock-tab" role="tab" data-dock-tab="library" data-i18n="dock.library">Library</button>
           <button type="button" class="dock-tab" role="tab" data-dock-tab="inspector" data-i18n="dock.inspector">Inspector</button>
           <button type="button" class="dock-tab" role="tab" data-dock-tab="history" data-i18n="history.title">History</button>
+          <button type="button" class="dock-tab" role="tab" data-dock-tab="proposals" data-i18n="proposals.title" data-testid="dock-tab-proposals">Proposal review</button>
         </div>
         <button id="dock-close" data-i18n-aria-label="dock.close" aria-label="Close dock" data-icon="x"></button>
       </header>
@@ -314,6 +316,17 @@
             <button class="btn" id="agent-send" type="button" data-testid="agent-send" data-i18n="agent.send">Send</button>
           </div>
         </div>
+      </section>
+
+      <section id="proposals-panel" class="dock-pane" role="tabpanel" data-i18n-aria-label="proposals.aria" aria-label="Proposal review" data-testid="proposals-panel">
+        <h3 class="dock-pane-title" data-i18n="proposals.title">Proposal review</h3>
+        <p class="proposals-list-label" data-i18n="proposals.openProposals">Open proposals</p>
+        <div id="proposals-empty" data-testid="proposals-empty" hidden>
+          <p class="proposals-empty-title" data-i18n="proposals.emptyTitle">No proposals for this model</p>
+          <p class="proposals-empty-body" data-i18n="proposals.emptyBody">When an agent sends a proposal, it appears here with its source, evidence and a canvas diff.</p>
+        </div>
+        <div id="proposals-list" data-testid="proposals-list" hidden></div>
+        <div id="proposal-detail" data-testid="proposal-detail" hidden></div>
       </section>
 
       <section id="history-panel" class="dock-pane" role="tabpanel" data-i18n-aria-label="dock.historyAria" aria-label="Save history">

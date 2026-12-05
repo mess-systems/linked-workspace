@@ -46,6 +46,7 @@ the process before it accepts connections; the message names the variable, never
 | `OPA_TIMEOUT_MS` / `OPA_FAIL_OPEN` / `OPA_CACHE_TTL_MS` | `1000` / `0` / `1500` | OPA adapter tuning |
 | `AGENT_MODEL` / `AGENT_BASE_URL` / `AGENT_API_KEY` | — | agent enabled only when all three set |
 | `AGENT_USER_ID` | — | optional `x-user-id` for gateway attribution |
+| `OPEN_PROPOSAL_LIMIT` | `20` | max open (pending) MCP proposals per principal; `canvas_act` is denied with a message naming the limit and the denial is audited |
 
 ## Contour with external components
 

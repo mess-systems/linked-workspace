@@ -66,11 +66,13 @@
         "mess-arch": "./src/cli.ts",
       },
       "dependencies": {
+        "@linked-workspace/arch-access": "workspace:*",
         "@linked-workspace/arch-agent": "workspace:*",
         "@linked-workspace/arch-core": "workspace:*",
         "@linked-workspace/arch-export": "workspace:*",
         "@linked-workspace/arch-import": "workspace:*",
         "@linked-workspace/arch-render": "workspace:*",
+        "@linked-workspace/workspace-app": "workspace:*",
         "@modelcontextprotocol/server": "2.4.0",
       },
     },

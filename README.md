@@ -73,6 +73,25 @@ docker compose up --build
 
 Do not publish an instance to the internet until authentication and CORS are in place (planned, not in this version). Behind your own reverse proxy, restrict who can reach it.
 
+## Connect an agent (MCP)
+
+The workspace speaks the [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28)
+(revision 2026-07-28) on the official TypeScript SDK. Two transports:
+
+```sh
+# Streamable HTTP from a running workspace (review stand: bun run preview prints the address):
+#   http://127.0.0.1:8080/mcp
+# stdio, workspace directory as the only data root:
+bun run mess-arch -- mcp -- --workspace /path/to/workspace
+```
+
+Two canvas tools:
+
+- `canvas_snapshot` — one view of one model: revision, catalog types, layout, the operations you may use, pending proposals. Read-only.
+- `canvas_act` — validates a list of operations (`add_element`, `add_relation`, `update_element`, `remove`, `place`) against the schema and the catalog and creates **one proposal** with a preview. It never changes the `.archjson` file or the canvas; a person accepts or rejects it in the editor's Proposal review panel.
+
+Access levels `read` and `edit` come from the policy engine: without `edit`, `canvas_act` is not listed and a direct call is denied like a canvas write. MCP sessions without an authenticated principal are `agent` principals and may propose, but only a `human` accepts. Every proposal carries its provenance (principal, MCP client name/version, source kind, reason, evidence, confidence) and is stored as a file under `.proposals/<modelId>/` next to the model, visible in git. At most 20 open proposals per principal (`OPEN_PROPOSAL_LIMIT`, see `docs/deployment.md`).
+
 ## Architecture
 
 ```mermaid

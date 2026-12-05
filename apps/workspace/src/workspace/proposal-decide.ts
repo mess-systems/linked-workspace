@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Accept/reject of a proposal (lw-chg-004-mcp-canvas-snapshot-act,
+ * LW-FR-REV-005/006, AC-11..AC-14). Only a `human` principal with write
+ * access decides; a stale proposal cannot be accepted; accepting applies
+ * every operation through the normal save path and audits both principals.
+ */
+import type { PolicyEngine, Principal } from '@linked-workspace/arch-access';
+import type { ArchProject } from '@linked-workspace/arch-core';
+import { readFile } from 'node:fs/promises';
+import { type AuditLog } from './audit.js';
+import { applyOperations, validateOperations } from './canvas-ops.js';
+import { readModel, writeModel } from './models.js';
+import { modelFilePath } from './paths.js';
+import {
+  isProposalStale,
+  modelRevision,
+  readProposal,
+  updateProposal,
+  type Proposal,
+} from './proposals.js';
+
+export type DecideDeps = {
+  archjsonDir: string;
+  policy: PolicyEngine;
+  audit: AuditLog;
+};
+
+export type DecideResult =
+  | { ok: true; status: 'accepted' | 'rejected'; project?: ArchProject }
+  | { ok: false; status: number; code: string; message: string };
+
+async function readRawModel(archjsonDir: string, modelId: string): Promise<string | null> {
+  const p = modelFilePath(archjsonDir, modelId);
+  if (!p) return null;
+  try {
+    return await readFile(p, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+export async function decideProposal(
+  deps: DecideDeps,
+  principal: Principal,
+  modelId: string,
+  proposalId: string,
+  action: 'accept' | 'reject',
+): Promise<DecideResult> {
+  // Access through the same PolicyEngine as canvas writes (LW-FR-ACC-009).
+  const allowed = await deps.policy.allow({
+    action: 'write',
+    principal,
+    resource: { kind: 'proposal', modelId, proposalId, operation: action },
+  });
+  if (!allowed) {
+    await deps.audit.deny(principal, `proposal.${action}`, `proposal:${proposalId}`, 'api');
+    return { ok: false, status: 403, code: 'forbidden', message: 'Forbidden' };
+  }
+  // Only a human decides (AC-12: an agent cannot accept its own proposal).
+  if (principal.type !== 'human') {
+    await deps.audit.deny(principal, `proposal.${action}`, `proposal:${proposalId}`, 'api');
+    return { ok: false, status: 403, code: 'forbidden', message: 'Only a human principal can accept or reject a proposal' };
+  }
+  const proposal = await readProposal(deps.archjsonDir, modelId, proposalId);
+  if (!proposal) return { ok: false, status: 404, code: 'not_found', message: 'Proposal not found' };
+  if (proposal.status !== 'pending') {
+    return { ok: false, status: 409, code: 'conflict', message: `Proposal is ${proposal.status}` };
+  }
+
+  if (action === 'reject') {
+    await updateProposal(deps.archjsonDir, modelId, proposalId, {
+      status: 'rejected',
+      decidedBy: { kind: principal.type, id: principal.id },
+      decidedAt: new Date().toISOString(),
+    });
+    await deps.audit.allow(principal, 'proposal.reject', `proposal:${proposalId}`, 'api');
+    return { ok: true, status: 'rejected' };
+  }
+
+  // Accept: stale proposals cannot be accepted (AC-13).
+  const current = await modelRevision(deps.archjsonDir, modelId);
+  if (isProposalStale(proposal, current)) {
+    return { ok: false, status: 409, code: 'stale', message: 'Proposal is stale: the model moved on; a new proposal is needed' };
+  }
+  const project = await readModel(deps.archjsonDir, modelId);
+  if (!project) return { ok: false, status: 404, code: 'not_found', message: 'Model not found' };
+  // Re-validate every operation against the current model before applying (AC-14).
+  const outcome = validateOperations(project, undefined, proposal.operations);
+  if (!outcome.ok) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'conflict',
+      message: `Proposal no longer validates: ${outcome.errors.map((e) => e.message).join('; ')}`,
+    };
+  }
+  const { preview } = applyOperations(project, undefined, proposal.operations);
+  await writeModel(deps.archjsonDir, modelId, preview, principal.id);
+  await updateProposal(deps.archjsonDir, modelId, proposalId, {
+    status: 'accepted',
+    decidedBy: { kind: principal.type, id: principal.id },
+    decidedAt: new Date().toISOString(),
+  });
+  // LW-FR-AUD-002: both subjects — who proposed and who accepted.
+  const proposer: Principal = {
+    type: proposal.provenance.principal.kind as Principal['type'],
+    id: proposal.provenance.principal.id,
+    role: 'agent',
+    authenticated: false,
+  };
+  await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
+  return { ok: true, status: 'accepted', project: preview };
+}
+
+/** Raw model text (for byte-for-byte comparisons in AC-11). */
+export async function rawModelText(archjsonDir: string, modelId: string): Promise<string | null> {
+  return readRawModel(archjsonDir, modelId);
+}
+
+export type { Proposal };

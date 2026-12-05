@@ -22,6 +22,7 @@ import {
   renderViewFromYDoc,
   ensureDocShape,
   replaceDiagramInYDoc,
+  replaceProjectInYDoc,
 } from '@linked-workspace/arch-collab';
 import { createAuthProvider, createPolicyEngine, type Principal } from '@linked-workspace/arch-access';
 import { loadServerConfig } from './config.js';
@@ -1027,82 +1028,29 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       return true;
     }
     if (req.method === 'POST' && proposalId && action) {
-      // Only a human principal with write access decides (AC-12).
       const principal = await authorizeWrite(req, res, { kind: 'proposal', modelId, proposalId, operation: action });
       if (!principal) return true;
-      if (principal.type !== 'human') {
-        try {
-          await auditLog.deny(principal, `proposal.${action}`, `proposal:${proposalId}`, 'api');
-        } catch (err) {
-          console.error('[workspace] audit deny (proposal) failed', err);
+      const { decideProposal } = await import('./workspace/proposal-decide.js');
+      const result = await decideProposal(
+        { archjsonDir: workspace.archjsonDir, policy, audit: auditLog },
+        principal,
+        modelId,
+        proposalId,
+        action,
+      );
+      if (!result.ok) {
+        errJson(res, result.status, result.code, result.message);
+        return true;
+      }
+      // REV-002 path: when the room is open, apply to the live Yjs document too.
+      if (result.ok && result.status === 'accepted' && result.project) {
+        const ydoc = docs.get(modelId) as YDoc | undefined;
+        if (ydoc) {
+          ensureDocShape(ydoc);
+          replaceProjectInYDoc(ydoc, result.project);
         }
-        errJson(res, 403, 'forbidden', 'Only a human principal can accept or reject a proposal');
-        return true;
       }
-      const proposal = await readProposal(workspace.archjsonDir, modelId, proposalId);
-      if (!proposal) {
-        errJson(res, 404, 'not_found', 'Proposal not found');
-        return true;
-      }
-      if (proposal.status !== 'pending') {
-        errJson(res, 409, 'conflict', `Proposal is ${proposal.status}`);
-        return true;
-      }
-      if (action === 'reject') {
-        await updateProposal(workspace.archjsonDir, modelId, proposalId, {
-          status: 'rejected',
-          decidedBy: { kind: principal.type, id: principal.id },
-          decidedAt: new Date().toISOString(),
-        });
-        try {
-          await auditLog.allow(principal, 'proposal.reject', `proposal:${proposalId}`, 'api');
-        } catch (err) {
-          console.error('[workspace] audit allow (proposal.reject) failed', err);
-        }
-        json(res, 200, { ok: true, id: proposalId, status: 'rejected' });
-        return true;
-      }
-      // accept: re-validate against the current model, then apply through the
-      // same save path as REV-002 (writeModel), and audit both principals.
-      const current = await modelRevision(workspace.archjsonDir, modelId);
-      if (isProposalStale(proposal, current)) {
-        errJson(res, 409, 'stale', 'Proposal is stale: the model moved on; a new proposal is needed');
-        return true;
-      }
-      const project = await readModel(workspace.archjsonDir, modelId);
-      if (!project) {
-        errJson(res, 404, 'not_found', 'Model not found');
-        return true;
-      }
-      try {
-        const { applyOperations, validateOperations } = await import('./workspace/canvas-ops.js');
-        const outcome = validateOperations(project, undefined, proposal.operations);
-        if (!outcome.ok) {
-          errJson(res, 409, 'conflict', `Proposal no longer validates: ${outcome.errors.map((e) => e.message).join('; ')}`);
-          return true;
-        }
-        const { preview } = applyOperations(project, undefined, proposal.operations);
-        await writeModel(workspace.archjsonDir, modelId, preview, principal.id);
-        await updateProposal(workspace.archjsonDir, modelId, proposalId, {
-          status: 'accepted',
-          decidedBy: { kind: principal.type, id: principal.id },
-          decidedAt: new Date().toISOString(),
-        });
-        const proposer: import('@linked-workspace/arch-access').Principal = {
-          type: proposal.provenance.principal.kind as 'human' | 'agent' | 'anonymous',
-          id: proposal.provenance.principal.id,
-          role: 'agent',
-          authenticated: false,
-        };
-        try {
-          await auditLog.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
-        } catch (err) {
-          console.error('[workspace] audit apply record failed', err);
-        }
-        json(res, 200, { ok: true, id: proposalId, status: 'accepted', project: preview });
-      } catch (e) {
-        errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
-      }
+      json(res, 200, { ok: true, id: proposalId, status: result.status, ...(result.project ? { project: result.project } : {}) });
       return true;
     }
   }
