@@ -24,3 +24,4 @@ New ADRs use the [MADR 4.0](https://github.com/adr/madr) template: copy [`templa
 | [ADR-014](ADR-014-deployment-shape.md) | Deployment: app artifact only, infrastructure by configuration | Proposed | refactor ADR-009 |
 | [ADR-015](ADR-015-dev-experience-and-verification.md) | Dev experience and verification protocol | Proposed | refactor ADR-010 |
 | [ADR-016](ADR-016-requirements-design-spec-workflow.md) | Requirements, design and feature specification workflow | Proposed | |
+| [ADR-017](ADR-017-agent-context-in-repository.md) | Agent context lives in the repository | Proposed | |

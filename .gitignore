@@ -20,3 +20,10 @@ tools/fixtures/workspace/pages/
 
 # L-08: agent settings hold a secret — never commit them
 settings/agent.json
+
+# Per-developer agent notes: copy AGENTS.local.example.md, never commit the copy
+AGENTS.local.md
+CLAUDE.local.md
+
+# Agent run reports are for the maintainer, not for git
+AGENT-REPORT-*.md
