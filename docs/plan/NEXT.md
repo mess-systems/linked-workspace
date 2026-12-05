@@ -22,12 +22,14 @@ None.
 | Change | Requirements | Design | Milestone | Blockers |
 |---|---|---|---|---|
 | [lw-chg-002-read-only-mode](../../openspec/changes/lw-chg-002-read-only-mode/proposal.md) | LW-FR-EDT-009 | LW-UI-021 | v0.2.0 | change not approved; LW-UI-021 has no Figma frame yet |
+| [lw-chg-004-mcp-canvas-snapshot-act](../../openspec/changes/lw-chg-004-mcp-canvas-snapshot-act/proposal.md) | LW-FR-AGT-005, LW-FR-AGT-010, LW-FR-AGT-011, LW-FR-AGT-012, LW-FR-AGT-013, LW-FR-AGT-014, LW-FR-ACC-009, LW-FR-REV-005, LW-FR-REV-006 | LW-UI-022 | v0.2.0 | LW-UI-022 has no Figma frame yet; no GitHub issue yet |
+| [lw-chg-009-proposal-partial-accept](../../openspec/changes/lw-chg-009-proposal-partial-accept/proposal.md) | LW-FR-REV-007 | LW-UI-022 | v0.2.0 | change not approved; LW-UI-022 has no Figma frame yet; no GitHub issue yet |
 
 ## Designs
 
 | Status | Count | IDs |
 |---|---|---|
-| exploring | 1 | LW-UI-021 |
+| exploring | 2 | LW-UI-021, LW-UI-022 |
 | in-review | 0 | none |
 | ready-for-dev | 1 | LW-UI-004 |
 | implemented | 19 | LW-UI-001, LW-UI-002, LW-UI-003, LW-UI-005, LW-UI-006, LW-UI-007, LW-UI-008, LW-UI-009, LW-UI-010, LW-UI-011, LW-UI-012, LW-UI-013, LW-UI-014, LW-UI-015, LW-UI-016, LW-UI-017, LW-UI-018, LW-UI-019, LW-UI-020 |
