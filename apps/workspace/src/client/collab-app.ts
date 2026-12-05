@@ -190,6 +190,7 @@ import {
   yWriteViewNode,
 } from '@linked-workspace/arch-collab';
 import { parseSyntheticCompositeDiagramId, resolveRenderModel } from '@linked-workspace/arch-render';
+import { cidrHighlightFor } from './cidr-highlight.js';
 import { summarizeTimeLayerCompare } from '@linked-workspace/arch-collab';
 import { lineageMapsForActiveLayer } from '@linked-workspace/arch-render';
 import { defaultCollabWsBaseUrl } from '@linked-workspace/arch-collab';
@@ -1963,6 +1964,7 @@ export function mountCollabFromDocument(): void {
       }
       drawResizeHandles(c, vp);
       drawQuickAddGhost(c, vp);
+      drawCidrHighlight(c, vp);
       updateSelectionToolbar(vp);
       drawConnectPreview();
       drawRouteEditChrome(c, vp);
@@ -2057,6 +2059,62 @@ export function mountCollabFromDocument(): void {
     ctx.stroke();
     ctx.fillRect(g.x, g.y, nw * vp.scale, nh * vp.scale);
     ctx.strokeRect(g.x, g.y, nw * vp.scale, nh * vp.scale);
+    ctx.restore();
+  }
+
+  /**
+   * C-05: live CIDR highlight. When the single selected element carries
+   * `cloud.cidr`, stroke its frame plus the related grouping frames (parent
+   * network / sibling subnets / child subnets). Overlaps use the danger
+   * token, valid relations the selection token. The highlighted arch ids are
+   * exposed on `canvas.dataset.cidrHighlight` for e2e; the CIDR string is
+   * drawn above each highlighted frame.
+   */
+  function drawCidrHighlight(ctx: CanvasRenderingContext2D, vp: ReturnType<typeof viewport>): void {
+    let highlight = null as ReturnType<typeof cidrHighlightFor>;
+    if (ui.selected.size === 1) {
+      const node = ui.spec.nodes.find((x) => x.id === [...ui.selected][0]);
+      const archId = node?.archElementId;
+      if (archId && parseSyntheticCompositeDiagramId(node!.id) === null) {
+        highlight = cidrHighlightFor(archProjectFromYDoc(ydoc), archId);
+      }
+    }
+    if (!highlight) {
+      if (canvas.dataset.cidrHighlight) {
+        delete canvas.dataset.cidrHighlight;
+        delete canvas.dataset.cidrOverlap;
+      }
+      return;
+    }
+    const theme = getCanvasTheme();
+    canvas.dataset.cidrHighlight = highlight.targets.map((t) => t.elementId).join(' ');
+    canvas.dataset.cidrOverlap = String(highlight.overlap);
+    ctx.save();
+    for (const t of highlight.targets) {
+      const n = ui.spec.nodes.find((x) => x.archElementId === t.elementId);
+      if (!n) continue;
+      const nw = n.width ?? NODE_WIDTH;
+      const nh = n.height ?? NODE_HEIGHT;
+      const origin = worldToScreen(vp, n.x, n.y);
+      const pad = 6;
+      const color = t.overlap ? theme.danger : theme.selection;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.1;
+      ctx.fillRect(origin.x - pad, origin.y - pad, nw * vp.scale + pad * 2, nh * vp.scale + pad * 2);
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = Math.max(1.5, 1.5 * vp.scale);
+      ctx.strokeRect(origin.x - pad, origin.y - pad, nw * vp.scale + pad * 2, nh * vp.scale + pad * 2);
+      // CIDR caption above the frame so the highlight is judgeable.
+      const cidr = ui.spec.nodes.find((x) => x.archElementId === t.elementId)
+        ? (archProjectFromYDoc(ydoc).elements.find((e) => e.id === t.elementId)?.properties?.['cloud.cidr'] as string | undefined)
+        : undefined;
+      if (cidr) {
+        ctx.font = '11px "IBM Plex Mono", monospace';
+        ctx.fillStyle = color;
+        ctx.fillText(cidr, origin.x - pad, origin.y - pad - 4);
+      }
+    }
     ctx.restore();
   }
 
