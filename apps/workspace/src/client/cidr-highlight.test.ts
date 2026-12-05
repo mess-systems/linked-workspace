@@ -8,9 +8,9 @@ import { cidrHighlightFor } from './cidr-highlight.js';
 type Spec = { net?: string; zones?: string[]; subnets: Record<string, string> };
 
 function projectWith(spec: Spec): ArchProject {
-  // network (10.0.0.0/16) -> zone-a/zone-b -> subnets, mirroring the template.
+  // network (192.0.2.0/24, RFC 5737 TEST-NET-1) -> zone-a/zone-b -> subnets.
   const elements: Record<string, unknown>[] = [
-    { id: 'net', name: 'VPC', type: 'CLOUD_NETWORK', properties: { 'cloud.cidr': spec.net ?? '10.0.0.0/16', 'cloud.kind': 'network' } },
+    { id: 'net', name: 'VPC', type: 'CLOUD_NETWORK', properties: { 'cloud.cidr': spec.net ?? '192.0.2.0/24', 'cloud.kind': 'network' } },
   ];
   const relations: Record<string, unknown>[] = [];
   const zones = spec.zones ?? ['zone-a', 'zone-b'];
@@ -28,9 +28,9 @@ function projectWith(spec: Spec): ArchProject {
 
 const TEMPLATE_LIKE = {
   subnets: {
-    'subnet-a-public': '10.0.1.0/24',
-    'subnet-a-private': '10.0.2.0/24',
-    'subnet-b-public': '10.0.4.0/24',
+    'subnet-a-public': '192.0.2.0/26',
+    'subnet-a-private': '192.0.2.64/26',
+    'subnet-b-public': '192.0.2.128/26',
   },
 };
 
@@ -39,7 +39,7 @@ describe('C-05 cidrHighlightFor', () => {
     const h = cidrHighlightFor(projectWith(TEMPLATE_LIKE), 'subnet-a-public');
     expect(h).not.toBeNull();
     expect(h!.selectedId).toBe('subnet-a-public');
-    expect(h!.cidr).toBe('10.0.1.0/24');
+    expect(h!.cidr).toBe('192.0.2.0/26');
     expect(h!.overlap).toBe(false);
     const byId = new Map(h!.targets.map((t) => [t.elementId, t]));
     expect(byId.get('subnet-a-public')?.kind).toBe('self');
@@ -52,7 +52,7 @@ describe('C-05 cidrHighlightFor', () => {
   });
 
   it('overlapping sibling subnets are flagged with overlap', () => {
-    const p = projectWith({ subnets: { 'subnet-a-public': '10.0.1.0/24', 'subnet-a-private': '10.0.1.128/25' } });
+    const p = projectWith({ subnets: { 'subnet-a-public': '192.0.2.0/25', 'subnet-a-private': '192.0.2.64/26' } });
     const h = cidrHighlightFor(p, 'subnet-a-public');
     expect(h!.overlap).toBe(true);
     expect(h!.targets.find((t) => t.elementId === 'subnet-a-private')?.overlap).toBe(true);
@@ -71,7 +71,7 @@ describe('C-05 cidrHighlightFor', () => {
       'subnet-b-public:child',
     ]);
 
-    const p2 = projectWith({ subnets: { 'subnet-a-public': '10.0.1.0/24', 'subnet-a-private': '10.0.1.0/25' } });
+    const p2 = projectWith({ subnets: { 'subnet-a-public': '192.0.2.0/25', 'subnet-a-private': '192.0.2.0/26' } });
     expect(cidrHighlightFor(p2, 'net')!.overlap).toBe(true);
   });
 
@@ -84,7 +84,7 @@ describe('C-05 cidrHighlightFor', () => {
   });
 
   it('subnet outside the parent network flags the parent as overlap', () => {
-    const p = projectWith({ subnets: { 'subnet-a-public': '10.1.1.0/24' } });
+    const p = projectWith({ subnets: { 'subnet-a-public': '198.51.100.0/24' } });
     const h = cidrHighlightFor(p, 'subnet-a-public');
     expect(h!.overlap).toBe(true);
     expect(h!.targets.find((t) => t.elementId === 'net')?.overlap).toBe(true);

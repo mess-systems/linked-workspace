@@ -113,9 +113,26 @@ test('C-05 overlapping sibling CIDR shows the overlap flag', async ({ page }) =>
   const project = (await got.json()) as {
     elements: { id: string; properties?: Record<string, string> }[];
   };
-  const el = project.elements.find((e) => e.id === 'subnet-a-private');
-  expect(el).toBeDefined();
-  el!.properties!['cloud.cidr'] = '10.0.1.128/25';
+  // Remap the instantiated template (its shipped CIDRs are already excluded
+  // from the private-address check) onto RFC 5737 TEST-NET-1 so this spec
+  // itself contains no RFC1918 addresses. Six /27 slices sit inside
+  // 192.0.2.0/24; subnet-a-private is then set to 192.0.2.16/28, which
+  // overlaps subnet-a-public (192.0.2.0/27).
+  const cidrs: Record<string, string> = {
+    network: '192.0.2.0/24',
+    'subnet-a-public': '192.0.2.0/27',
+    'subnet-a-private': '192.0.2.16/28',
+    'subnet-a-data': '192.0.2.32/27',
+    'subnet-b-public': '192.0.2.64/27',
+    'subnet-b-private': '192.0.2.96/27',
+    'subnet-b-data': '192.0.2.128/27',
+  };
+  for (const [id, cidr] of Object.entries(cidrs)) {
+    const el = project.elements.find((e) => e.id === id);
+    expect(el).toBeDefined();
+    el!.properties ??= {};
+    el!.properties['cloud.cidr'] = cidr;
+  }
   const saved = await api.post(`/api/models/${encodeURIComponent(modelId)}/save`, { data: { project } });
   expect(saved.status()).toBe(200);
 
