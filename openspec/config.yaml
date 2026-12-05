@@ -1,0 +1,20 @@
+schema: spec-driven
+
+# Project context for OpenSpec artifacts in linked-workspace.
+context: |
+  Write all artifacts in English. Russian and Chinese appear only in i18n catalogs.
+  Requirements are owned by github.com/mess-systems/requirements (LW-FR-*, LW-NFR-*).
+  Reference them by ID; do not copy or restate a second requirement registry.
+  Designs are owned by Figma and indexed in docs/design/index.yaml (LW-UI-NNN).
+  Reference designs by LW-UI ID and node URL from that index.
+  Examples use only the fictional mess.systems organisation and example.com.
+  No real hostnames, IP addresses, secret paths or names of other organisations.
+
+rules:
+  proposal:
+    - Include a "## Traceability" section with Status, Requirements, Design, Milestone and Issues lines.
+    - Status is one of proposed, approved, in-progress, done. An agent writes proposed; the maintainer approves.
+  design:
+    - Include a "## Figma" section listing LW-UI IDs with node URLs, and a "## Requirements" section listing LW-FR/LW-NFR IDs.
+  tasks:
+    - One task group per GitHub issue once issues exist; reference the issue number in the group title.

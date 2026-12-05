@@ -1,6 +1,7 @@
-# ADR-001. One model format, no legacy
+# ADR-006. One model format, no legacy
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
+Former ID: refactor series ADR-001 (`docs/refactor/adr/ADR-001-single-model-format.md`), renumbered on 2026-12-05.
 
 ## Context
 

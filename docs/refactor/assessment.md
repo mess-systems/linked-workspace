@@ -228,7 +228,7 @@ Full inventory in [ui-redesign.md](ui-redesign.md). Headlines:
 |---|---|
 | Semantic model, views, time layers, composites | keep, single format, drop legacy vocabulary |
 | Flat render model | keep as internal `RenderView` type; delete file-format parsers/converters |
-| Yjs collab | keep; single wire shape; split module; baseline editable (ADR-008) |
+| Yjs collab | keep; single wire shape; split module; baseline editable (ADR-013) |
 | Draw pipeline, headless PNG/SVG | keep; theme fallbacks generated from brand tokens |
 | Agent | keep; options injected, no env reads inside, no hardcoded provider defaults |
 | Auth/policy | extract to explicit ports + adapters (no-auth / allow-all defaults) |

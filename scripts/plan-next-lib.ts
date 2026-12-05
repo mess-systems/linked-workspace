@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Pure functions behind scripts/plan-next.ts: parse OpenSpec proposals and the
+ * design index, apply the "can start coding" gate, and render docs/plan/NEXT.md.
+ * No file or network access here, so the logic is testable under vitest.
+ */
+
+export const DESIGN_STATUSES = ['exploring', 'in-review', 'ready-for-dev', 'implemented', 'superseded'] as const;
+export const CHANGE_STATUSES = ['proposed', 'approved', 'in-progress', 'done'] as const;
+
+export type DesignStatus = (typeof DESIGN_STATUSES)[number];
+export type ChangeStatus = (typeof CHANGE_STATUSES)[number];
+
+export interface DesignItem {
+  id: string;
+  title: string;
+  node: string | null;
+  url: string | null;
+  requirements: string[];
+  status: DesignStatus;
+  figma_dev_status?: string | null;
+  figma_version?: string | null;
+  drift?: boolean;
+  change?: string | null;
+  issues?: Array<number | string>;
+}
+
+export interface DesignIndex {
+  figma_file?: string;
+  items: DesignItem[];
+}
+
+export interface Change {
+  name: string;
+  status: ChangeStatus;
+  requirements: string[];
+  designs: string[];
+  milestone: string | null;
+  issues: string[];
+  title: string;
+}
+
+const ID_LIST = /[A-Z]+(?:-[A-Z0-9]+)+-\d{3}/g;
+
+function field(section: string, name: string): string | null {
+  const m = section.match(new RegExp(`^- ${name}:\\s*(.+)$`, 'm'));
+  return m ? m[1].trim() : null;
+}
+
+/** Parse the `## Traceability` section of an OpenSpec proposal.md. */
+export function parseProposal(name: string, text: string): Change {
+  const sec = text.split(/^## Traceability\s*$/m)[1];
+  if (sec === undefined) throw new Error(`${name}: proposal.md has no "## Traceability" section`);
+  const body = sec.split(/^## /m)[0];
+  const status = field(body, 'Status');
+  if (!status || !(CHANGE_STATUSES as readonly string[]).includes(status)) {
+    throw new Error(`${name}: Status must be one of ${CHANGE_STATUSES.join(', ')} (got ${status ?? 'nothing'})`);
+  }
+  const issuesRaw = field(body, 'Issues') ?? '';
+  const why = text.split(/^## Why\s*$/m)[1]?.trim().split('\n')[0] ?? '';
+  return {
+    name,
+    status: status as ChangeStatus,
+    requirements: (field(body, 'Requirements') ?? '').match(ID_LIST) ?? [],
+    designs: (field(body, 'Design') ?? '').match(/LW-UI-\d{3}/g) ?? [],
+    milestone: field(body, 'Milestone'),
+    issues: issuesRaw.match(/#\d+/g) ?? [],
+    title: why,
+  };
+}
+
+/** Validate the design index shape; returns a list of problems (empty when valid). */
+export function validateIndex(index: DesignIndex): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  for (const it of index.items ?? []) {
+    if (!/^LW-UI-\d{3}$/.test(it.id)) problems.push(`bad design id: ${it.id}`);
+    if (seen.has(it.id)) problems.push(`duplicate design id: ${it.id}`);
+    seen.add(it.id);
+    if (!(DESIGN_STATUSES as readonly string[]).includes(it.status)) problems.push(`${it.id}: unknown status ${it.status}`);
+    if (it.status !== 'exploring' && !it.node) problems.push(`${it.id}: status ${it.status} needs a Figma node`);
+    for (const r of it.requirements ?? []) {
+      if (!/^LW-N?FR-[A-Z0-9]+-\d{3}$/.test(r)) problems.push(`${it.id}: bad requirement id ${r}`);
+    }
+  }
+  return problems;
+}
+
+export interface Assessment {
+  change: Change;
+  blockers: string[];
+}
+
+/** Gate: change approved + every linked design ready-for-dev (or implemented) without drift + an issue. */
+export function assess(change: Change, index: DesignIndex): Assessment {
+  const blockers: string[] = [];
+  if (change.status === 'proposed') blockers.push('change not approved');
+  for (const id of change.designs) {
+    const d = index.items.find((x) => x.id === id);
+    if (!d) blockers.push(`${id} missing from docs/design/index.yaml`);
+    else if (!d.node) blockers.push(`${id} has no Figma frame yet`);
+    else if (d.status !== 'ready-for-dev' && d.status !== 'implemented') blockers.push(`${id} is ${d.status}, not ready-for-dev`);
+    if (d?.drift) blockers.push(`${id} changed in Figma after review (drift)`);
+  }
+  if (change.issues.length === 0) blockers.push('no GitHub issue yet');
+  return { change, blockers };
+}
+
+function cell(v: string): string {
+  return v.replace(/\|/g, '\\|');
+}
+
+export function renderNext(index: DesignIndex, changes: Change[]): string {
+  const sorted = [...changes].sort((a, b) => a.name.localeCompare(b.name));
+  const assessed = sorted.filter((c) => c.status !== 'done').map((c) => assess(c, index));
+  const ready = assessed.filter((a) => a.change.status === 'approved' && a.blockers.length === 0);
+  const inProgress = assessed.filter((a) => a.change.status === 'in-progress');
+  const blocked = assessed.filter((a) => a.change.status !== 'in-progress' && a.blockers.length > 0);
+  const milestones = [...new Set(sorted.map((c) => c.milestone).filter((m): m is string => !!m))].sort();
+
+  const out: string[] = [];
+  out.push('<!-- Generated by `bun run plan:next` from docs/design/index.yaml and openspec/changes. Do not edit by hand. -->');
+  out.push('', '# What is next', '');
+  out.push(`Open milestones: ${milestones.length ? milestones.join(', ') : 'none'}.`);
+  out.push('', 'Read this file first, then the change, then the requirement and design it links. See "Work intake" in [AGENTS.md](../../AGENTS.md).', '');
+
+  const row = (a: Assessment, extra: string) =>
+    `| [${a.change.name}](../../openspec/changes/${a.change.name}/proposal.md) | ${a.change.requirements.join(', ') || 'none'} | ${a.change.designs.join(', ') || 'none'} | ${a.change.milestone ?? 'none'} | ${cell(extra)} |`;
+
+  out.push('## Ready to implement', '');
+  if (ready.length === 0) out.push('None.');
+  else {
+    out.push('| Change | Requirements | Design | Milestone | Issues |', '|---|---|---|---|---|');
+    for (const a of ready) out.push(row(a, a.change.issues.join(', ')));
+  }
+  out.push('', '## In progress', '');
+  if (inProgress.length === 0) out.push('None.');
+  else {
+    out.push('| Change | Requirements | Design | Milestone | Open points |', '|---|---|---|---|---|');
+    for (const a of inProgress) out.push(row(a, a.blockers.join('; ') || 'none'));
+  }
+  out.push('', '## Blocked', '');
+  if (blocked.length === 0) out.push('None.');
+  else {
+    out.push('| Change | Requirements | Design | Milestone | Blockers |', '|---|---|---|---|---|');
+    for (const a of blocked) out.push(row(a, a.blockers.join('; ')));
+  }
+
+  out.push('', '## Designs', '');
+  out.push('| Status | Count | IDs |', '|---|---|---|');
+  for (const s of DESIGN_STATUSES) {
+    const ids = index.items.filter((i) => i.status === s).map((i) => i.id).sort();
+    out.push(`| ${s} | ${ids.length} | ${ids.join(', ') || 'none'} |`);
+  }
+  const unmapped = index.items.filter((i) => (i.requirements ?? []).length === 0).map((i) => i.id).sort();
+  out.push('', `Designs without a requirement: ${unmapped.length ? unmapped.join(', ') : 'none'}.`);
+  const drift = index.items.filter((i) => i.drift).map((i) => i.id).sort();
+  out.push(`Designs with drift: ${drift.length ? drift.join(', ') : 'none'}.`);
+
+  out.push('', '## Gates this file does not check yet', '');
+  out.push('- Requirement status: the LW set is still tables (LW-NFR-TST-005). Check that the requirement is approved in mess-systems/requirements before coding.');
+  out.push('- GitHub issue status: only the presence of an issue number in the proposal is checked, not its Ready state.');
+  out.push('- Figma Dev Mode status: mirrored by hand in docs/design/index.yaml (figma_dev_status).');
+  out.push('');
+  return out.join('\n');
+}

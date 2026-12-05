@@ -259,7 +259,7 @@ combinations are left to the browser (Ctrl+K, Ctrl+I, Ctrl+T, Ctrl+W are not cla
 
 ## 6. Behaviour decisions
 
-1. **Base becomes editable** (ADR-008). The hint "Baseline is read-only — select a
+1. **Base becomes editable** (ADR-013). The hint "Baseline is read-only — select a
    time layer to edit" disappears; on Base, edits write baseline records. On a
    slice, edits remain deltas (existing semantics, existing tests). The time strip
    explains itself with a one-line hint per mode.

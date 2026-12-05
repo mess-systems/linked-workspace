@@ -8,5 +8,5 @@ description: linked-workspace mission, targets, and stack expectations
 - **Stack:** TypeScript, Bun, Vitest, Yjs for the live canvas.
 - **Agent rule:** the diagram agent proposes a change; a person applies it. No default provider keys.
 - **Examples:** only `mess.systems` and `example.com`. No internal hostnames, IP addresses, secret paths or access groups.
-- **Type catalog:** `metamodel/` is a user-supplied list of type names. Do not add specification documentation to the tree.
+- **Type catalog:** `metamodel/` is a user-supplied list of type names. Do not copy text from the ArchiMate specification or other third-party standards into the tree. Feature specifications of this product belong in `openspec/`.
 - **Licence:** AGPL-3.0-only for code, CC BY 4.0 for documentation. New TypeScript files get an SPDX header.
