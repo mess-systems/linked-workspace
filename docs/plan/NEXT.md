@@ -8,7 +8,9 @@ Read this file first, then the change, then the requirement and design it links.
 
 ## Ready to implement
 
-None.
+| Change | Requirements | Design | Milestone | Issues |
+|---|---|---|---|---|
+| [lw-chg-001-inspector](../../openspec/changes/lw-chg-001-inspector/proposal.md) | LW-FR-EDT-006 | LW-UI-004 | v0.2.0 | #6 |
 
 ## In progress
 
@@ -18,7 +20,6 @@ None.
 
 | Change | Requirements | Design | Milestone | Blockers |
 |---|---|---|---|---|
-| [lw-chg-001-inspector](../../openspec/changes/lw-chg-001-inspector/proposal.md) | LW-FR-EDT-006 | LW-UI-004 | v0.2.0 | change not approved |
 | [lw-chg-002-read-only-mode](../../openspec/changes/lw-chg-002-read-only-mode/proposal.md) | LW-FR-EDT-009 | LW-UI-021 | v0.2.0 | change not approved; LW-UI-021 has no Figma frame yet |
 
 ## Designs
