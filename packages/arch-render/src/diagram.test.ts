@@ -27,10 +27,13 @@ async function rgbaFromPng(buf: Buffer): Promise<{ w: number; h: number; data: U
 }
 
 /**
- * Golden PNGs use DejaVu Sans Mono (see DEFAULT_FONT). CI installs fonts-dejavu-core;
- * Skia can still differ slightly (anti-alias). We require identical dimensions, then allow a small per-channel tolerance on
- * most pixels plus a cap on strongly divergent pixels, and a low mean squared
- * error on RGB so large layout/visual regressions still fail.
+ * lw-chg-003: golden PNGs render with the repository fonts only (private
+ * aliases registered from apps/workspace/public/fonts via fontsDir below), so
+ * they do not depend on system fonts and CI installs no fonts. Skia can still
+ * differ slightly (anti-alias). We require identical dimensions, then allow a
+ * small per-channel tolerance on most pixels plus a cap on strongly divergent
+ * pixels, and a low mean squared error on RGB so large layout/visual
+ * regressions still fail.
  */
 async function assertGoldenPngMatches(rendered: Buffer, golden: Buffer): Promise<void> {
   const a = await rgbaFromPng(rendered);
@@ -191,13 +194,13 @@ describe('diagram properties', () => {
 
 describe('headless PNG', () => {
   it('renders fixture to non-empty PNG', async () => {
-    const buf = await renderArchJsonFileToPngBuffer(fixturePath);
+    const buf = await renderArchJsonFileToPngBuffer(fixturePath, { fontsDir: join(repoRoot, 'apps/workspace/public/fonts') });
     expect(buf.length).toBeGreaterThan(2000);
     expect(buf.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
   });
 
   it('sample.archjson PNG matches golden (regression lock)', async () => {
-    const buf = await renderArchJsonFileToPngBuffer(fixturePath);
+    const buf = await renderArchJsonFileToPngBuffer(fixturePath, { fontsDir: join(repoRoot, 'apps/workspace/public/fonts') });
     const golden = await readFile(join(goldenDir, 'sample.archjson.png'));
     await assertGoldenPngMatches(buf, golden);
   });

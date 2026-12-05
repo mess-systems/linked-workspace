@@ -1,8 +1,9 @@
 # Toolchain
 
 The workspace runs on [Bun](https://bun.sh). The repository pins `1.4.4` in `.bun-version`.
-Headless PNG rendering uses `@napi-rs/canvas`; SVG export uses `svgcanvas`. CI installs the
-DejaVu fonts so golden PNG tests stay stable. Tests run on [Vitest](https://vitest.dev).
+Headless PNG rendering uses `@napi-rs/canvas`; SVG export uses `svgcanvas`. Golden PNG tests
+render with the repository fonts only (`apps/workspace/public/fonts`, registered under private
+aliases), so CI installs no system fonts. Tests run on [Vitest](https://vitest.dev).
 
 ```bash
 bun install
