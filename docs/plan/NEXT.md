@@ -18,7 +18,7 @@ None.
 
 | Change | Requirements | Design | Milestone | Blockers |
 |---|---|---|---|---|
-| [lw-chg-001-inspector](../../openspec/changes/lw-chg-001-inspector/proposal.md) | LW-FR-EDT-006 | LW-UI-004 | v0.2.0 | change not approved; LW-UI-004 is in-review, not ready-for-dev |
+| [lw-chg-001-inspector](../../openspec/changes/lw-chg-001-inspector/proposal.md) | LW-FR-EDT-006 | LW-UI-004 | v0.2.0 | LW-UI-004 is in-review, not ready-for-dev |
 | [lw-chg-002-read-only-mode](../../openspec/changes/lw-chg-002-read-only-mode/proposal.md) | LW-FR-EDT-009 | LW-UI-021 | v0.2.0 | change not approved; LW-UI-021 has no Figma frame yet |
 
 ## Designs
