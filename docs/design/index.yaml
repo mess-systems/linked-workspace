@@ -309,13 +309,13 @@ items:
     note: "No Figma frame yet. Draw it only after the maintainer approves a Figma write, then ready-for-dev only after an explicit yes for this frame."
   - id: LW-UI-022
     title: "Proposal review panel"
-    node: null          # no frame yet; the design starts in Figma
-    url: null
+    node: "74:3317"
+    url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=74-3317
     requirements: [LW-FR-REV-005, LW-FR-REV-006, LW-FR-REV-007, LW-FR-AGT-013]
-    status: exploring
+    status: in-review
     figma_dev_status: null
     figma_version: null
     change: lw-chg-004-mcp-canvas-snapshot-act
     issues: []
     evidence: []
-    note: "No Figma frame yet. Draw it only after the maintainer approves a Figma write, then ready-for-dev only after an explicit yes for this frame. Partial-accept controls (LW-FR-REV-007) are implemented in lw-chg-009-proposal-partial-accept; the frame may leave room for them."
+    note: "Default frame is 74:3317 on page UI states 2026-12-04. Variants on the same page: stale 74:3448, empty 74:3579, insufficient rights 74:3710. Ready for dev is set only after the maintainer's explicit yes for this frame. Partial-accept controls (LW-FR-REV-007) belong to lw-chg-009-proposal-partial-accept; the operation list leaves a left inset and does not draw them."
