@@ -1,0 +1,25 @@
+# Architecture decision records
+
+linked-workspace keeps one ADR series in this directory. Numbers are unique and never reused.
+
+On 2026-12-05 the refactor decisions, which had their own series in `docs/refactor/adr/` with numbers that overlapped this one, were renumbered to continue this series. The "Former number" column keeps the old identifier so that older commits, pull requests and notes can still be followed. [`docs/refactor/adr/README.md`](../refactor/adr/README.md) redirects the old paths.
+
+New ADRs use the [MADR 4.0](https://github.com/adr/madr) template: copy [`template.md`](template.md) to `ADR-NNN-short-title.md` with the next free number. Existing ADRs keep their original layout.
+
+| ADR | Title | Status | Former number |
+|---|---|---|---|
+| [ADR-001](ADR-001-license.md) | Licence | Accepted | |
+| [ADR-002](ADR-002-name-and-platform-x.md) | Product name and platform X | Accepted | |
+| [ADR-003](ADR-003-repository-migration.md) | Move to the mess-systems organisation | Accepted | |
+| [ADR-004](ADR-004-contours-and-publishing.md) | Contour model and publishing through x.mess.systems | Accepted | |
+| [ADR-005](ADR-005-ai-model-policy.md) | AI model policy | Accepted | |
+| [ADR-006](ADR-006-single-model-format.md) | One model format, no legacy | Proposed | refactor ADR-001 |
+| [ADR-007](ADR-007-keep-stack.md) | Keep the stack: Bun, TypeScript, Zod, Yjs | Proposed | refactor ADR-002 |
+| [ADR-008](ADR-008-real-package-boundaries.md) | Real package boundaries | Proposed | refactor ADR-003 |
+| [ADR-009](ADR-009-auth-seam.md) | Authentication seam: no-auth default, OIDC adapter | Proposed | refactor ADR-004 |
+| [ADR-010](ADR-010-policy-seam.md) | Policy seam: allow-all default, OPA adapter | Proposed | refactor ADR-005 |
+| [ADR-011](ADR-011-config-and-ai-gateway.md) | 12-factor configuration and the AI gateway seam | Proposed | refactor ADR-006 |
+| [ADR-012](ADR-012-modularize-app.md) | Modularize client and server without a framework | Proposed | refactor ADR-007 |
+| [ADR-013](ADR-013-ui-layout-and-design-system.md) | UI layout, design system, editable Base | Proposed | refactor ADR-008 |
+| [ADR-014](ADR-014-deployment-shape.md) | Deployment: app artifact only, infrastructure by configuration | Proposed | refactor ADR-009 |
+| [ADR-015](ADR-015-dev-experience-and-verification.md) | Dev experience and verification protocol | Proposed | refactor ADR-010 |

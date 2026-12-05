@@ -1,6 +1,7 @@
-# ADR-008. UI layout, design system, editable Base
+# ADR-013. UI layout, design system, editable Base
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
+Former ID: refactor series ADR-008 (`docs/refactor/adr/ADR-008-ui-layout-and-design-system.md`), renumbered on 2026-12-05.
 
 ## Context
 
@@ -8,7 +9,7 @@ Status: Proposed · Scope: refactor `refactor/v1-clean`
 export buttons, hidden Shift-click modes, native prompt/confirm/alert, hardcoded px
 and hex outside tokens, invisible shortcuts, and a prototype rule that makes the
 Base slice read-only (assessment section 2.4). Full inventory and target layout:
-[../ui-redesign.md](../ui-redesign.md).
+[../refactor/ui-redesign.md](../refactor/ui-redesign.md).
 
 ## Decision
 
