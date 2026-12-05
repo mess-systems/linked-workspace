@@ -16,7 +16,7 @@ The editor SHALL size the canvas and the minimap to the physical pixels of the d
 
 - **WHEN** a user opens a diagram on a display with a device pixel ratio of 2 at zoom 100 percent
 - **THEN** node text and borders on the canvas are as sharp as the text in the HTML panels beside it
-- **AND** the sharpness metric of the canvas at ratio 2 is at least 50 percent of its value at ratio 1 on the same diagram and zoom
+- **AND** the sharpness metric of the canvas at ratio 2 is at least 50 percent of its value at ratio 1 on the same diagram and zoom (starting rule, calibrated on the first green run)
 
 #### Scenario: AC-2 Backing size matches the display
 
@@ -48,25 +48,27 @@ The editor SHALL size the canvas and the minimap to the physical pixels of the d
 
 ### Requirement: Geometry is aligned to device pixels
 
-The editor SHALL place strokes, shape edges and text baselines on whole device pixels at every zoom and SHALL NOT draw a label below a minimum legible size, as required by LW-FR-RND-009.
+The editor SHALL place strokes, shape edges and text baselines on whole device pixels at every zoom and SHALL NOT draw any canvas text whose computed font size is below 8 CSS pixels, as required by LW-FR-RND-009.
 
 #### Scenario: AC-7 No blur at 137 percent and after fit-to-view
 
-- **WHEN** the zoom is 137 percent, or the user triggers fit-to-view that gives a fractional scale, at a device pixel ratio of 2
+- **WHEN** fit-to-view produces a fractional scale of 137 percent, at a device pixel ratio of 2
 - **THEN** borders and text show no blur
-- **AND** the sharpness metric at zoom 137 percent is at least 50 percent of its value at zoom 100 percent
+- **AND** the sharpness metric at that zoom is at least 50 percent of its value at zoom 100 percent (starting rule, calibrated on the first green run)
 - **AND** border widths and shape edges are multiples of one device pixel
 
-#### Scenario: AC-8 Zoom steps are round
+#### Scenario: AC-8 Zoom steps are discrete and snap to 100 percent
 
 - **WHEN** the user zooms with the wheel or the zoom buttons
-- **THEN** the zoom moves between round steps and the zoom label shows a whole percent value
+- **THEN** the zoom moves between the discrete steps 50, 75, 100, 125, 150 and 200 percent (and further discrete steps if the 20 to 300 percent range needs them)
+- **AND** the zoom snaps to 100 percent
+- **AND** the zoom label shows a whole percent value
 
 #### Scenario: AC-9 Small labels are not drawn
 
-- **WHEN** the zoom is so low that a label font would be smaller than the minimum size
-- **THEN** that label is not drawn
-- **AND** the minimum size is read from one constant used by the test
+- **WHEN** the zoom is so low that a label font would be smaller than 8 CSS pixels
+- **THEN** that text is not drawn
+- **AND** the minimum size is the constant `MIN_LABEL_PX`, equal to 8 CSS pixels
 
 ### Requirement: Node text does not overlap
 
@@ -108,5 +110,6 @@ The repository SHALL produce PNG goldens and browser baselines with fonts stored
 
 - **WHEN** the fixture PNG is rendered with and without the system font directory visible
 - **THEN** the two images are identical within the golden tolerance
+- **AND** repository fonts are registered under private font-family aliases, so a system-installed font cannot shadow them
 - **AND** the CI workflow has no step that installs system fonts
 - **AND** the font files and their licence files are in the distribution

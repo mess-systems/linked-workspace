@@ -11,8 +11,8 @@
 ## 2. Pixel alignment and node layout (#12)
 
 - [ ] 2.1 Rounding helper to `1 / dpr` for coordinates, border widths and text baselines; apply to nodes, edges, shapes, grid, selection chrome
-- [ ] 2.2 Round zoom steps for wheel and buttons with a pull toward 100 percent (decision in design.md, open question)
-- [ ] 2.3 `MIN_LABEL_PX` constant and the rule that smaller labels are not drawn
+- [ ] 2.2 Discrete zoom steps for wheel and buttons (0.5, 0.75, 1, 1.25, 1.5, 2) that snap to 100 percent
+- [ ] 2.3 `MIN_LABEL_PX` constant equal to 8 CSS pixels; any canvas text below that size is not drawn
 - [ ] 2.4 Node text areas: title, subtitle and property line reserve; ellipsis inside the area (the `props: N` overlap)
 
 ## 3. Fonts (#12)
@@ -25,11 +25,11 @@
 ## 4. Baselines and tests (#12)
 
 - [ ] 4.1 Confirm the font roles against the Figma file (read only) and note any difference in design.md
-- [ ] 4.2 Headless renderer registers repository fonts (aliases if system copies shadow them); font directory passed by the caller
+- [ ] 4.2 Headless renderer and the canvas register repository fonts under private family aliases so system fonts cannot shadow them; font directory passed by the caller
 - [ ] 4.3 Re-shoot PNG goldens; remove the `fonts-dejavu-core` step from `.github/workflows/ci.yml`; update `docs/TOOLCHAIN.md` and the golden test comment
 - [ ] 4.4 Sharpness helper (variance of the Laplacian) and its calibrated thresholds
 - [ ] 4.5 Unit tests: pixel alignment at ratios 1, 1.5, 2; node text areas do not intersect at zoom 0.5, 1, 2; minimum label size
-- [ ] 4.6 E2E at device pixel ratios 1, 2 and 1.5: backing size of canvas and minimap, window resize, runtime ratio change, sharpness at zoom 100 and 137 percent, Russian and Chinese fixture with font checks, no Chinese file request without Chinese text, pointer and drag at every ratio
+- [ ] 4.6 E2E at device pixel ratios 1, 2 and 1.5: backing size of canvas and minimap, window resize, runtime ratio change, sharpness at zoom 100 percent and at a fit-to-view scale of 137 percent, discrete zoom steps and snap to 100 percent, Russian and Chinese fixture with font checks, no Chinese file request without Chinese text, pointer and drag at every ratio
 - [ ] 4.7 Update e2e helpers that treat `canvas.width` as CSS pixels
 - [ ] 4.8 Tag implementations with OpenFastTrace markers (`[impl->req~LW-FR-RND-008~1]` and so on) once the requirement files exist
 

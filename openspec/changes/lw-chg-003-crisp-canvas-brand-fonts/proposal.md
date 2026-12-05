@@ -7,9 +7,9 @@ On a display with a device pixel ratio above 1 the canvas is drawn at CSS resolu
 ## What Changes
 
 - Canvas and minimap backing stores follow the device pixel ratio. Drawing is redone when the ratio or the size changes, with no reload.
-- Zoom steps become round values; borders, coordinates and text baselines are aligned to whole device pixels; labels below a minimum size are not drawn.
+- Zoom moves in discrete steps (0.5, 0.75, 1, 1.25, 1.5, 2) and snaps to 100 percent; borders, coordinates and text baselines are aligned to whole device pixels; any text below 8 CSS pixels is not drawn.
 - A node title no longer overlaps the property line or the subtitle.
-- The canvas uses the brand fonts: IBM Plex Sans (titles, descriptions), IBM Plex Mono (meta lines), Noto Sans SC (Chinese, loaded on demand). Fonts are self-hosted with Cyrillic and with licence files. The canvas waits for font loading and redraws.
+- The canvas uses the brand fonts: IBM Plex Sans (titles, descriptions), IBM Plex Mono (meta lines), Noto Sans SC (Chinese, loaded on demand as about 190 `unicode-range` slices). Fonts are self-hosted with Cyrillic and with licence files, and are referenced under private font-family aliases so system fonts cannot shadow them. The canvas waits for font loading and redraws.
 - The DejaVu Sans Mono dependency is removed. PNG goldens and browser baselines use only fonts from the repository and are re-shot. CI no longer installs system fonts.
 - End-to-end checks at device pixel ratios 1, 2 and 1.5 and a sharpness metric (variance of the Laplacian).
 

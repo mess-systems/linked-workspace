@@ -32,8 +32,8 @@ A diagnosis run on 2026-12-05 confirmed the causes in a browser at device pixel 
 ### Pixel alignment and zoom
 
 - Coordinates and sizes of strokes and shape edges are rounded to `1 / dpr` CSS pixels by one helper. Border width is `max(1, round(width * scale * dpr)) / dpr`; odd device-pixel widths are offset by half a device pixel. Text baselines are rounded the same way.
-- Wheel and button zoom move between round steps (starting proposal: 0.5, 0.75, 1, 1.25, 1.5, 2, with the existing 0.2 to 3 range and a pull toward 1). Fit-to-view can still produce any scale, which is why geometry is rounded and not only the zoom.
-- A label whose computed font size is below `MIN_LABEL_PX` (starting value 8 CSS pixels, one constant) is not drawn.
+- Wheel and button zoom move between discrete steps (0.5, 0.75, 1, 1.25, 1.5, 2) and snap to 100 percent. The allowed range stays 0.2 to 3; any extra steps at the ends stay discrete (for example 0.25, 2.5, 3). Fit-to-view can still produce any scale, which is why geometry is rounded and not only the zoom. A sharpness check at a fit-to-view scale of 137 percent covers that case (137 percent is not a wheel or button step).
+- The constant `MIN_LABEL_PX` is 8 CSS pixels. Any canvas text whose computed font size is below that value is not drawn.
 
 ### Node text layout
 
@@ -43,19 +43,19 @@ A diagnosis run on 2026-12-05 confirmed the causes in a browser at device pixel 
 
 - Roles follow the Figma frames, which use IBM Plex Sans (Regular, Medium, SemiBold) and IBM Plex Mono (Regular, Medium): node titles Plex Sans 600, subtitles and descriptions Plex Sans 400, meta lines such as `props: N` Plex Mono 400 (500 for emphasis). The role mapping is confirmed against the Figma file, read only, before implementation (task 4.1).
 - Font stacks come from the brand tokens (`--font-sans`, `--font-mono`, `--font-zh` in `mess-systems/brand`), exposed from one module in `arch-render` instead of the fixed `DEFAULT_FONT`.
-- Files, all woff2 under OFL: IBM Plex Sans Cyrillic 400, 500, 600 (about 45 KB together) and IBM Plex Mono Cyrillic 400, 500 (about 17 KB), next to the existing Latin files (about 109 KB). Noto Sans SC 400 and 700 are replaced by the `unicode-range` slices from the `@fontsource/noto-sans-sc` package (97 slices per weight, 25 to 40 KB each, about 2.4 MB per weight on disk), so a page without Chinese text requests none and a page with Chinese text requests only the slices it needs. Net repository growth is about 2.5 MB. Licence files for IBM Plex and Noto Sans SC are copied next to the fonts and listed in `NOTICE`. `scripts/sync-brand-fonts.ts` generates the files and `fonts.css`.
+- Files, all woff2 under OFL: IBM Plex Sans Cyrillic 400, 500, 600 (about 45 KB together) and IBM Plex Mono Cyrillic 400, 500 (about 17 KB), next to the existing Latin files (about 109 KB). Noto Sans SC 400 and 700 are shipped as the `unicode-range` slices from the `@fontsource/noto-sans-sc` package (about 190 files: 97 slices per weight, 25 to 40 KB each, about 2.4 MB per weight on disk), not as one file per weight. A page without Chinese text requests none and a page with Chinese text requests only the slices it needs. Net repository growth is about 2.5 MB. Licence files for IBM Plex and Noto Sans SC are copied next to the fonts and listed in `NOTICE`. `scripts/sync-brand-fonts.ts` generates the files and `fonts.css`.
 - Before drawing, the client scans the text of the active view for Cyrillic and CJK characters, calls `document.fonts.load()` for the faces it needs with a sample of that text, and sets the redraw flag when the promises settle. A `loadingdone` listener covers faces that load later, for example after a label is edited to contain Chinese text.
 - The Chinese face is listed after the Latin face in the stack, so Latin and Cyrillic glyphs never come from Noto.
 
 ### Headless renderer and image baselines
 
 - The headless renderer registers the repository fonts explicitly (`GlobalFonts.registerFromPath` in `@napi-rs/canvas`, woff2 is accepted) and does not depend on system fonts. The font directory is passed in by the caller, so `check:boundaries` stays green.
-- If a system copy of IBM Plex or Noto on a developer machine shadows the registered one, the renderer registers the files under private family aliases and the stack for headless use is built from those aliases. LW-NFR-TST-006 is checked by rendering with and without the system font directory visible.
+- Repository fonts are always registered and referenced under private font-family aliases, not the public names IBM Plex Sans, IBM Plex Mono or Noto Sans SC, so a system-installed copy cannot shadow them on the canvas or in the headless renderer. The canvas font stack and the headless stack are built from those aliases. LW-NFR-TST-006 is checked by rendering with and without the system font directory visible.
 - PNG goldens are re-shot once with the repository fonts in the same pull request. The CI step that installs `fonts-dejavu-core` is removed, and `docs/TOOLCHAIN.md` and the golden test comment are updated.
 
 ### Verification
 
-- Sharpness metric: variance of the Laplacian of an element screenshot of the canvas, computed in a test helper. Thresholds are calibrated on the first green run; the starting rule is that ratio 2 is at least 50 percent of ratio 1 on the same fixture and zoom.
+- Sharpness metric: variance of the Laplacian of an element screenshot of the canvas, computed in a test helper. The starting rule is that the metric at device pixel ratio 2 is at least 50 percent of its value at ratio 1 on the same fixture and zoom. The numeric threshold is calibrated on the first green run and then frozen in the test.
 - End-to-end checks run at device pixel ratios 1, 2 and 1.5. A change of the ratio at runtime is emulated through the browser protocol device metrics override. Helpers that treat `canvas.width` as CSS pixels (for example `nodeCenter`) switch to the CSS size.
 - Not verified by the diagnosis and part of the acceptance run (task 5.2): a real 2x laptop display, Windows at 125 and 150 percent scaling, Safari and Firefox.
 
@@ -66,10 +66,7 @@ A diagnosis run on 2026-12-05 confirmed the causes in a browser at device pixel 
 - Plex Sans 600 for titles replaces `bold` (700), which has no Plex Sans file in the project. Chinese titles fall back to Noto Sans SC 700, so weight differs slightly between scripts.
 - The sharpness metric depends on the content of the fixture. It guards against regressions and does not prove absolute quality, which the acceptance run on real displays covers.
 
-## Open Questions
-
-- Zoom steps: discrete steps with a pull toward 100 percent (proposed) or smooth zoom with only geometry snapping. The maintainer decides in the pull request review.
-- `MIN_LABEL_PX` starting value 8 and which labels disappear first when it is crossed.
+The maintainer settled the former open questions on 2026-12-05: discrete zoom steps that snap to 100 percent, `MIN_LABEL_PX` of 8 CSS pixels with all smaller text hidden, Noto Sans SC as `unicode-range` slices (about 190 files), the starting sharpness rule above, and private font-family aliases so system fonts cannot shadow the repository files.
 
 ## Figma
 
