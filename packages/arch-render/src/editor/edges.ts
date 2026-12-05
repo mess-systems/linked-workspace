@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { RenderEdge, RenderNode } from '@linked-workspace/arch-core';
-import { DEFAULT_FONT } from './constants.js';
+import { MIN_LABEL_PX } from './constants.js';
+import { FONT_MONO } from './fonts.js';
+import { cssCanvasSize, devicePixelRatioOf, deviceBorderWidth, alignToDevicePx } from './device-pixel.js';
 import { computeEdgePath, edgePathEnd, edgePathEndAngle } from './edge-geometry.js';
 import { isRouteStale } from './edge-route.js';
 import { FLOW_ARROW_STYLES, resolveFlow } from './flow.js';
@@ -51,7 +53,8 @@ export function drawEdge(
     const miny = Math.min(sy, ty);
     const maxx = Math.max(sx + sw, tx + tw);
     const maxy = Math.max(sy + sh, ty + th);
-    if (isOffscreen(minx, miny, maxx - minx, maxy - miny, ctx.canvas?.width || Number.POSITIVE_INFINITY, ctx.canvas?.height || Number.POSITIVE_INFINITY, 48)) {
+    const css = cssCanvasSize(ctx);
+    if (isOffscreen(minx, miny, maxx - minx, maxy - miny, css.width, css.height, 48)) {
       return;
     }
   }
@@ -146,7 +149,9 @@ export function drawEdge(
   if (lod === 'full' && layerVis !== 'ghost' && edge.label) {
     const midX = path.labelX;
     let midY = path.labelY;
-    ctx.font = `${10 * viewport.scale}px ${DEFAULT_FONT}`;
+    const labelPx = 10 * viewport.scale;
+    if (labelPx < MIN_LABEL_PX) return;
+    ctx.font = `${labelPx}px ${FONT_MONO}`;
     const metrics = measureLabel(ctx, edge.label, viewport.scale);
     const labelW = metrics.width + 8 * viewport.scale;
     const labelH = 16 * viewport.scale;

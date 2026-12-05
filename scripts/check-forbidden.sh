@@ -46,6 +46,7 @@ allowed_domains=(
   json-schema.org
   lightpanda.io
   figma.com
+  scripts.sil.org
 )
 
 is_allowed_host() {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { readFile } from 'node:fs/promises';
-import { createCanvas } from '@napi-rs/canvas';
+import { join } from 'node:path';
+import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { renderDiagram } from '../editor/canvas.js';
 import { computeDiagramExportLayout } from '../editor/export.js';
 import { resolveRenderModel } from '../editor/render-view.js';
@@ -11,6 +12,13 @@ import { loadArchProject } from '@linked-workspace/arch-core';
 /** Optional render-time selectors. `viewId` chooses one view of an `ArchProject`. */
 export type HeadlessRenderOptions = {
   viewId?: string;
+  /**
+   * lw-chg-003 (LW-NFR-TST-006): directory with the repository font files and
+   * fonts-manifest.json (apps/workspace/public/fonts). When set, every file is
+   * registered under its PRIVATE alias from the manifest, so rendering does not
+   * depend on system fonts and cannot be shadowed by them.
+   */
+  fontsDir?: string;
   /** Composes `timeLayers` up to this id; omit or `'base'` for canonical present state. */
   timeLayerId?: 'base' | string;
   /** Layer ids to skip when composing (hidden layers). */
@@ -26,6 +34,7 @@ export async function renderArchJsonToPngBuffer(
   archJson: string,
   options?: HeadlessRenderOptions,
 ): Promise<Buffer> {
+  await registerRepositoryFonts(options?.fontsDir);
   const project = loadArchProject(archJson);
   const tl = options?.timeLayerId;
   const spec: RenderView =
@@ -63,4 +72,18 @@ export async function renderArchJsonFileToPngBuffer(
 ): Promise<Buffer> {
   const raw = await readFile(archJsonPath, { encoding: 'utf8' });
   return renderArchJsonToPngBuffer(raw, options);
+}
+
+let fontsRegisteredFor: string | null = null;
+
+/** Register all repository fonts under their private aliases (once per dir). */
+export async function registerRepositoryFonts(fontsDir?: string): Promise<void> {
+  if (!fontsDir || fontsRegisteredFor === fontsDir) return;
+  const manifest = JSON.parse(
+    await readFile(join(fontsDir, 'fonts-manifest.json'), 'utf8'),
+  ) as { file: string; family: string; weight: number }[];
+  for (const entry of manifest) {
+    GlobalFonts.registerFromPath(join(fontsDir, entry.file), entry.family);
+  }
+  fontsRegisteredFor = fontsDir;
 }

@@ -5,7 +5,7 @@ import { loadArchProject } from '@linked-workspace/arch-core';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
 import { prependDiagramImageAfterTitle, renderArchProjectToMarkdown } from '@linked-workspace/arch-export';
 import { markdownRelativeImageHref } from '@linked-workspace/arch-export/node';
-import { extractTarget, resolveTargetInput, resolveTargetOut, type ResolvedTarget } from '../target.js';
+import { extractTarget, resolveTargetInput, resolveTargetOut, type ResolvedTarget , repoRoot } from '../target.js';
 
 const USAGE =
   'Usage: bun run export:diagram-doc -- [--target <name>] --input <file.archjson> [--out <file.md>] [--png <file.png>] [--view <id>]\n' +
@@ -97,7 +97,7 @@ async function main(): Promise<void> {
   const rel = markdownRelativeImageHref(out, png);
   const combined = prependDiagramImageAfterTitle(body, rel);
 
-  const pngBuf = await renderArchJsonToPngBuffer(raw, { viewId: effectiveViewId });
+  const pngBuf = await renderArchJsonToPngBuffer(raw, { fontsDir: join(repoRoot(), 'apps/workspace/public/fonts'), viewId: effectiveViewId });
   await mkdir(dirname(png), { recursive: true });
   await mkdir(dirname(out), { recursive: true });
   await writeFile(png, pngBuf);

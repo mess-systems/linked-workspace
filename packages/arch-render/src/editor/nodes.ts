@@ -6,7 +6,9 @@ import {
   aspectForElementType,
 } from '@linked-workspace/arch-core';
 import type { RenderNode } from '@linked-workspace/arch-core';
-import { DEFAULT_FONT, NODE_HEIGHT, NODE_WIDTH } from './constants.js';
+import { MIN_LABEL_PX, NODE_HEIGHT, NODE_WIDTH } from './constants.js';
+import { FONT_MONO, FONT_SANS } from './fonts.js';
+import { alignToDevicePx, cssCanvasSize, deviceBorderWidth, devicePixelRatioOf, halfDeviceOffset } from './device-pixel.js';
 import { drawIcon } from './icons.js';
 import { isOffscreen, type DrawLod } from './lod.js';
 import { drawShapeCtx } from './shapes/index.js';
@@ -55,6 +57,47 @@ function resolveThemedStroke(
   return nodeStroke;
 }
 
+export type TextArea = { x: number; y: number; w: number; h: number };
+
+/**
+ * lw-chg-003 (AC-10): reserved text areas of a node — title on top, subtitle
+ * in what remains, property line in a strip at the bottom. The three areas
+ * never intersect; text that does not fit is ellipsized inside its area.
+ */
+export function nodeTextAreas(
+  pos: { x: number; y: number },
+  w: number,
+  h: number,
+  viewport: Viewport,
+  titlePx: number,
+  subPx: number,
+  includeProps: boolean,
+  hasProps: boolean,
+): { title: TextArea; subtitle: TextArea; props: TextArea } {
+  const padX = 12 * viewport.scale;
+  const padTop = 24 * viewport.scale;
+  const bottomPad = 8 * viewport.scale;
+  const propsReserve = includeProps && hasProps ? 14 * viewport.scale : 0;
+  const maxTextW = Math.max(8, w - padX * 2);
+  const textBottom = pos.y + h - bottomPad - propsReserve;
+  const titleH = Math.min(2 * titlePx * 1.25, Math.max(0, textBottom - (pos.y + padTop)));
+  const title: TextArea = { x: pos.x + padX, y: pos.y + padTop, w: maxTextW, h: titleH };
+  const subtitle: TextArea = {
+    x: pos.x + padX,
+    y: title.y + titleH,
+    w: maxTextW,
+    h: Math.max(0, textBottom - (title.y + titleH)),
+  };
+  const props: TextArea = {
+    x: pos.x + padX,
+    y: textBottom,
+    w: maxTextW,
+    h: pos.y + h - bottomPad - textBottom,
+  };
+  void subPx;
+  return { title, subtitle, props };
+}
+
 function drawNodeText(
   ctx: CanvasRenderingContext2D,
   node: RenderNode,
@@ -68,52 +111,64 @@ function drawNodeText(
   subColor: string,
   includeProps: boolean,
 ): void {
+  const dpr = devicePixelRatioOf(ctx);
   const padX = 12 * viewport.scale;
   const padTop = 24 * viewport.scale;
   const maxTextW = Math.max(8, w - padX * 2);
   const titleLineH = titlePx * 1.25;
   const subLineH = subPx * 1.3;
   const bottomPad = 8 * viewport.scale;
+  // lw-chg-003 (AC-10): the property line gets a reserved strip at the bottom;
+  // title and subtitle areas both end above it and never overlap it.
   const propsReserve = includeProps && node.properties && Object.keys(node.properties).length > 0
     ? 14 * viewport.scale
     : 0;
+  const textBottom = pos.y + h - bottomPad - propsReserve;
 
-  ctx.font = `bold ${titlePx}px ${DEFAULT_FONT}`;
-  ctx.fillStyle = titleColor;
-  const titleMaxLines = 2;
-  const titleLayout = layoutWrappedText(
-    ctx,
-    node.title || ' ',
-    maxTextW,
-    titleMaxLines,
-    titlePx * 0.55,
-  );
-  let y = pos.y + padTop;
-  for (const line of titleLayout.lines) {
-    ctx.fillText(line, pos.x + padX, y);
-    y += titleLineH;
+  // AC-9: no canvas text below MIN_LABEL_PX.
+  let titleEndY = pos.y + padTop;
+  if (titlePx >= MIN_LABEL_PX) {
+    ctx.font = `600 ${titlePx}px ${FONT_SANS}`;
+    ctx.fillStyle = titleColor;
+    const titleMaxLines = 2;
+    const titleLayout = layoutWrappedText(
+      ctx,
+      node.title || ' ',
+      maxTextW,
+      titleMaxLines,
+      titlePx * 0.55,
+    );
+    let y = alignToDevicePx(pos.y + padTop + titlePx * 0.8, dpr);
+    for (const line of titleLayout.lines) {
+      if (y - titlePx > textBottom - titleLineH) break;
+      ctx.fillText(line, pos.x + padX, y);
+      y += titleLineH;
+    }
+    titleEndY = y;
   }
 
   const subtitle = (node.subtitle ?? '').trim();
-  if (subtitle) {
-    const remaining = pos.y + h - bottomPad - propsReserve - y;
+  if (subtitle && subPx >= MIN_LABEL_PX) {
+    const remaining = textBottom - titleEndY;
     const maxSubLines = Math.max(1, Math.floor(remaining / subLineH));
-    ctx.font = `${subPx}px ${DEFAULT_FONT}`;
+    ctx.font = `${subPx}px ${FONT_SANS}`;
     ctx.fillStyle = subColor;
     const subLayout = layoutWrappedText(ctx, subtitle, maxTextW, maxSubLines, subPx * 0.55);
+    let y = titleEndY;
     for (const line of subLayout.lines) {
-      if (y + subLineH * 0.35 > pos.y + h - bottomPad - propsReserve) break;
-      ctx.fillText(line, pos.x + padX, y);
+      if (y + subLineH * 0.35 > textBottom) break;
+      ctx.fillText(line, pos.x + padX, alignToDevicePx(y, dpr));
       y += subLineH;
     }
   }
 
   if (includeProps) {
     const propCount = node.properties ? Object.keys(node.properties).length : 0;
-    if (propCount > 0) {
-      ctx.font = `${9 * viewport.scale}px ${DEFAULT_FONT}`;
+    const propsPx = 9 * viewport.scale;
+    if (propCount > 0 && propsPx >= MIN_LABEL_PX) {
+      ctx.font = `${propsPx}px ${FONT_MONO}`;
       ctx.fillStyle = getCanvasTheme().ok;
-      ctx.fillText(`props: ${propCount}`, pos.x + padX, pos.y + h - 10 * viewport.scale);
+      ctx.fillText(`props: ${propCount}`, pos.x + padX, alignToDevicePx(pos.y + h - 10 * viewport.scale, dpr));
     }
   }
 }
@@ -131,18 +186,21 @@ export function drawNode(
   const aspectDefaults = DEFAULT_ASPECT_PRESENTATION[aspect];
   const layer = theme.layer[aspect];
 
+  const dpr = devicePixelRatioOf(ctx);
   const pos = worldToScreen(viewport, node.x, node.y);
   const w = (node.width ?? NODE_WIDTH) * viewport.scale;
   const h = (node.height ?? NODE_HEIGHT) * viewport.scale;
-  const cw = ctx.canvas?.width || Number.POSITIVE_INFINITY;
-  const ch = ctx.canvas?.height || Number.POSITIVE_INFINITY;
-  if (isOffscreen(pos.x, pos.y, w, h, cw, ch)) return;
+  // lw-chg-003: align shape edges to whole device pixels.
+  pos.x = alignToDevicePx(pos.x, dpr);
+  pos.y = alignToDevicePx(pos.y, dpr);
+  const css = cssCanvasSize(ctx);
+  if (isOffscreen(pos.x, pos.y, w, h, css.width, css.height)) return;
 
   const kind = node.kind ?? aspectDefaults.kind;
   const visualColor = resolveThemedStroke(node.strokeColor, aspect, layer.stroke);
   const bodyFill = resolveThemedFill(node.bodyFill, aspect, layer.fill);
   const strokeColor = isSelected ? theme.selection : visualColor;
-  const lineWidth = (isSelected ? 2.5 : 1.5) * viewport.scale;
+  const lineWidth = deviceBorderWidth((isSelected ? 2.5 : 1.5) * viewport.scale, dpr);
   const titlePx = (node.fontSize ?? 13) * viewport.scale;
   const subPx = Math.max(9, (node.fontSize ?? 13) - 2) * viewport.scale;
 
@@ -201,12 +259,15 @@ export function drawNode(
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.stroke();
-    ctx.font = `600 ${12 * viewport.scale}px ${DEFAULT_FONT}`;
-    ctx.fillStyle = theme.labelOnNode;
-    const t = (node.title ?? '').trim().length > 0 ? node.title : ' ';
-    const maxW = Math.max(8, w - 30 * viewport.scale);
-    const layout = layoutWrappedText(ctx, t, maxW, 1, 12 * viewport.scale * 0.55);
-    ctx.fillText(layout.lines[0] ?? t, pos.x + 22 * viewport.scale, pos.y + 18 * viewport.scale);
+    const groupLabelPx = 12 * viewport.scale;
+    if (groupLabelPx >= MIN_LABEL_PX) {
+      ctx.font = `600 ${groupLabelPx}px ${FONT_SANS}`;
+      ctx.fillStyle = theme.labelOnNode;
+      const t = (node.title ?? '').trim().length > 0 ? node.title : ' ';
+      const maxW = Math.max(8, w - 30 * viewport.scale);
+      const layout = layoutWrappedText(ctx, t, maxW, 1, groupLabelPx * 0.55);
+      ctx.fillText(layout.lines[0] ?? t, pos.x + 22 * viewport.scale, alignToDevicePx(pos.y + 18 * viewport.scale, dpr));
+    }
     ctx.restore();
     return;
   }

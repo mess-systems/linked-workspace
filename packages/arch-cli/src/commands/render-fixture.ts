@@ -98,6 +98,8 @@ async function main(): Promise<void> {
     viewId,
     timeLayerId,
     skipTimeLayerIds,
+    // lw-chg-003: render with the repository fonts only (private aliases).
+    fontsDir: join(repoRoot, 'apps/workspace/public/fonts'),
   });
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, buf);

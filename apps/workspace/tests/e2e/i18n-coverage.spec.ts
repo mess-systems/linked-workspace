@@ -226,8 +226,8 @@ function states(): State[] {
           const n = w.collab.ui.spec.nodes.find((x) => x.id === gid)!;
           const { scale, offsetX, offsetY } = w.collab.ui;
           const toScreen = (wx: number, wy: number) => ({
-            x: rect.left + ((offsetX + wx * scale) * rect.width) / canvas.width,
-            y: rect.top + ((offsetY + wy * scale) * rect.height) / canvas.height,
+            x: rect.left + (offsetX + wx * scale),
+            y: rect.top + (offsetY + wy * scale),
           });
           const wpx = n.width ?? 180;
           const hpx = n.height ?? 57;

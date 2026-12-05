@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createCanvas } from '@napi-rs/canvas';
+import { registerRepositoryFonts } from '../headless/render.js';
 import { drawNode } from './nodes.js';
 import {
   DARK_CANVAS_THEME,
@@ -13,6 +16,9 @@ import type { RenderNode } from '@linked-workspace/arch-core';
 import type { Viewport } from './viewport.js';
 
 const AA_NORMAL = 4.5;
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const fontsDir = join(repoRoot, 'apps/workspace/public/fonts');
 
 describe('canvas theme contrast (WCAG AA)', () => {
   it('light: title and description meet AA on layer fills', () => {
@@ -40,7 +46,10 @@ describe('canvas theme contrast (WCAG AA)', () => {
 });
 
 describe('drawNode dark theme', () => {
-  it('renders a node with dark surface fill (not paper white)', () => {
+  it('renders a node with dark surface fill (not paper white)', async () => {
+    // Same path as the golden/headless renderer: private aliases from the
+    // repository fonts, no dependence on system fallbacks (AC-14 / LW-NFR-TST-006).
+    await registerRepositoryFonts(fontsDir);
     useDarkCanvasTheme();
     const canvas = createCanvas(240, 140);
     const ctx = canvas.getContext('2d');

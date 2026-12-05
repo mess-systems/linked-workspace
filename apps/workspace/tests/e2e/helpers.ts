@@ -97,9 +97,10 @@ export async function nodeCenter(page: Page, nodeId: string): Promise<{ x: numbe
     const bh = n.y + (n.height ?? 57) / 2;
     const sx = offsetX + bw * scale;
     const sy = offsetY + bh * scale;
+    // lw-chg-003: sx/sy are CSS pixels; the backing store is css * dpr.
     return {
-      x: rect.left + (sx * rect.width) / canvas.width,
-      y: rect.top + (sy * rect.height) / canvas.height,
+      x: rect.left + sx,
+      y: rect.top + sy,
     };
   }, nodeId);
 }
