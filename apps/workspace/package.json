@@ -15,5 +15,10 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0"
+  },
+  "exports": {
+    "./mcp": "./src/workspace/mcp.ts",
+    "./audit": "./src/workspace/audit.ts",
+    "./config": "./src/config.ts"
   }
 }

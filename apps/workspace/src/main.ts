@@ -124,7 +124,6 @@ const TEMPLATES_DIR = existsSync(path.join(appRoot, 'templates'))
   : path.join(workspace.repoRoot, 'apps', 'workspace', 'templates');
 await ensureDefaultIndex(workspace.pagesDir);
 const auditLog = new AuditLog(workspace.repoRoot ?? appRoot);
-const mcpProposals = new Map<string, unknown>();
 // LW-NFR-OPS-006: OTLP export is OFF unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
 const telemetry = new Telemetry(loadTelemetryConfig());
 
@@ -952,44 +951,160 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     }
   }
 
-  // LW-FR-AGT-005: MCP server (read-only; writes are proposals).
-  if (url.pathname === '/mcp' && req.method === 'POST') {
-    const principal = await auth.authenticate(req);
-    let raw: string;
+  // LW-FR-AGT-010: MCP server on the official SDK, Streamable HTTP at /mcp
+  // (POST plus the GET/DELETE of the transport). The SDK handles the
+  // initialization handshake; CORS (LW-NFR-SEC-006) applies to every method.
+  if (url.pathname === '/mcp') {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, cors);
+      res.end();
+      return true;
+    }
+    if (req.method !== 'POST' && req.method !== 'GET' && req.method !== 'DELETE') {
+      errJson(res, 405, 'method_not_allowed', 'Method not allowed');
+      return true;
+    }
+    let raw = '';
+    if (req.method === 'POST') {
+      try {
+        raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+      } catch {
+        errJson(res, 413, 'too_large', 'Body too large');
+        return true;
+      }
+    }
+    let parsedBody: unknown;
     try {
-      raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+      parsedBody = raw ? JSON.parse(raw) : undefined;
     } catch {
-      errJson(res, 413, 'too_large', 'Body too large');
+      errJson(res, 400, 'invalid_request', 'Invalid JSON');
       return true;
     }
     try {
-      const mcpReq = JSON.parse(raw) as import('./workspace/mcp.js').McpRequest;
-      const { handleMcpRequest } = await import('./workspace/mcp.js');
-      const principalForAudit = principal;
-      const mcpRes = await handleMcpRequest(
-        mcpReq,
-        workspace.archjsonDir,
-        workspace.pagesDir,
-        mcpProposals,
-        async (action, resource) => policy.allow({ action, principal, resource }),
+      const { createCanvasHttpHandler } = await import('./workspace/mcp.js');
+      const handler = createCanvasHttpHandler(
+        { archjsonDir: workspace.archjsonDir, pagesDir: workspace.pagesDir, auth, policy, audit: auditLog },
+        { headers: req.headers },
+        parsedBody,
+        MAX_AGENT_HTTP_BODY,
       );
-      const toolName = mcpReq.method === 'tools/call' ? String((mcpReq.params as Record<string, unknown>)?.name ?? '') : mcpReq.method;
-      // MCP write_model is a write-class operation: audit failure → 500.
-      if (toolName === 'write_model') {
-        if (!(await auditWrite(res, principalForAudit, `mcp:${toolName}`, `mcp:${toolName}`, 'mcp'))) return true;
-      } else {
-        try {
-          await auditLog.allow(principalForAudit, `mcp:${mcpReq.method}`, toolName, 'mcp');
-        } catch (err) {
-          console.error('[workspace] audit allow (mcp) failed', err);
-        }
-      }
-      res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
-      res.end(JSON.stringify(mcpRes));
+      const request = new Request(`http://127.0.0.1:${PORT}/mcp`, {
+        method: req.method,
+        headers: req.headers as HeadersInit,
+        body: req.method === 'POST' ? raw : undefined,
+      });
+      const response = await handler.fetch(request);
+      const headers: Record<string, string> = { ...cors };
+      response.headers.forEach((v, k) => {
+        headers[k] = v;
+      });
+      res.writeHead(response.status, headers);
+      res.end(Buffer.from(await response.arrayBuffer()));
     } catch (e) {
-      errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+      errJson(res, 500, 'server', e instanceof Error ? e.message : String(e));
     }
     return true;
+  }
+
+  // LW-FR-REV-005/006: proposal review endpoints (list, accept all, reject).
+  const proposalsMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/proposals(?:\/([^/]+)\/(accept|reject))?$/);
+  if (proposalsMatch) {
+    const modelId = decodeURIComponent(proposalsMatch[1]!);
+    const proposalId = proposalsMatch[2] ? decodeURIComponent(proposalsMatch[2]) : undefined;
+    const action = proposalsMatch[3] as 'accept' | 'reject' | undefined;
+    const { listProposals, readProposal, updateProposal, modelRevision, isProposalStale } = await import(
+      './workspace/proposals.js'
+    );
+    if (req.method === 'GET' && !proposalId) {
+      const principal = await authorizeRead(req, res, { kind: 'proposals', modelId });
+      if (!principal) return true;
+      const current = await modelRevision(workspace.archjsonDir, modelId);
+      const proposals = (await listProposals(workspace.archjsonDir, modelId)).map((p) => ({
+        ...p,
+        stale: isProposalStale(p, current),
+      }));
+      json(res, 200, { proposals });
+      return true;
+    }
+    if (req.method === 'POST' && proposalId && action) {
+      // Only a human principal with write access decides (AC-12).
+      const principal = await authorizeWrite(req, res, { kind: 'proposal', modelId, proposalId, operation: action });
+      if (!principal) return true;
+      if (principal.type !== 'human') {
+        try {
+          await auditLog.deny(principal, `proposal.${action}`, `proposal:${proposalId}`, 'api');
+        } catch (err) {
+          console.error('[workspace] audit deny (proposal) failed', err);
+        }
+        errJson(res, 403, 'forbidden', 'Only a human principal can accept or reject a proposal');
+        return true;
+      }
+      const proposal = await readProposal(workspace.archjsonDir, modelId, proposalId);
+      if (!proposal) {
+        errJson(res, 404, 'not_found', 'Proposal not found');
+        return true;
+      }
+      if (proposal.status !== 'pending') {
+        errJson(res, 409, 'conflict', `Proposal is ${proposal.status}`);
+        return true;
+      }
+      if (action === 'reject') {
+        await updateProposal(workspace.archjsonDir, modelId, proposalId, {
+          status: 'rejected',
+          decidedBy: { kind: principal.type, id: principal.id },
+          decidedAt: new Date().toISOString(),
+        });
+        try {
+          await auditLog.allow(principal, 'proposal.reject', `proposal:${proposalId}`, 'api');
+        } catch (err) {
+          console.error('[workspace] audit allow (proposal.reject) failed', err);
+        }
+        json(res, 200, { ok: true, id: proposalId, status: 'rejected' });
+        return true;
+      }
+      // accept: re-validate against the current model, then apply through the
+      // same save path as REV-002 (writeModel), and audit both principals.
+      const current = await modelRevision(workspace.archjsonDir, modelId);
+      if (isProposalStale(proposal, current)) {
+        errJson(res, 409, 'stale', 'Proposal is stale: the model moved on; a new proposal is needed');
+        return true;
+      }
+      const project = await readModel(workspace.archjsonDir, modelId);
+      if (!project) {
+        errJson(res, 404, 'not_found', 'Model not found');
+        return true;
+      }
+      try {
+        const { applyOperations, validateOperations } = await import('./workspace/canvas-ops.js');
+        const outcome = validateOperations(project, undefined, proposal.operations);
+        if (!outcome.ok) {
+          errJson(res, 409, 'conflict', `Proposal no longer validates: ${outcome.errors.map((e) => e.message).join('; ')}`);
+          return true;
+        }
+        const { preview } = applyOperations(project, undefined, proposal.operations);
+        await writeModel(workspace.archjsonDir, modelId, preview, principal.id);
+        await updateProposal(workspace.archjsonDir, modelId, proposalId, {
+          status: 'accepted',
+          decidedBy: { kind: principal.type, id: principal.id },
+          decidedAt: new Date().toISOString(),
+        });
+        const proposer: import('@linked-workspace/arch-access').Principal = {
+          type: proposal.provenance.principal.kind as 'human' | 'agent' | 'anonymous',
+          id: proposal.provenance.principal.id,
+          role: 'agent',
+          authenticated: false,
+        };
+        try {
+          await auditLog.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
+        } catch (err) {
+          console.error('[workspace] audit apply record failed', err);
+        }
+        json(res, 200, { ok: true, id: proposalId, status: 'accepted', project: preview });
+      } catch (e) {
+        errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+      }
+      return true;
+    }
   }
 
   const pageMatch = url.pathname.match(/^\/api\/pages\/(.+)$/);

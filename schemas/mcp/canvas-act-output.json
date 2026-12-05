@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mess.systems/schemas/linked-workspace/mcp/canvas-act-output.json",
+  "title": "canvas_act output",
+  "description": "Result of the canvas_act MCP tool (lw-chg-004-mcp-canvas-snapshot-act). The model file and the canvas are never changed by the call.",
+  "type": "object",
+  "required": ["proposalId", "status", "results", "preview", "conflicts"],
+  "additionalProperties": false,
+  "properties": {
+    "proposalId": { "type": "string", "minLength": 1 },
+    "status": { "type": "string", "enum": ["pending"] },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ok"],
+        "additionalProperties": false,
+        "properties": {
+          "ok": { "type": "boolean" },
+          "id": { "type": "string" },
+          "error": { "type": "string" }
+        }
+      }
+    },
+    "preview": {
+      "description": "The model after the proposal; passes the archjson schema.",
+      "type": "object"
+    },
+    "conflicts": { "type": "array", "items": { "type": "string" } }
+  }
+}

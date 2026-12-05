@@ -3,28 +3,71 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2022", "DOM"],
-    "types": ["bun"],
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "types": [
+      "bun"
+    ],
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
     "rootDir": ".",
     "baseUrl": ".",
     "paths": {
-      "@linked-workspace/arch-access": ["packages/arch-access/src/index.ts"],
-      "@linked-workspace/arch-core": ["packages/arch-core/src/index.ts"],
-      "@linked-workspace/arch-core/node": ["packages/arch-core/src/node.ts"],
-      "@linked-workspace/arch-import": ["packages/arch-import/src/index.ts"],
-      "@linked-workspace/arch-render": ["packages/arch-render/src/index.ts"],
-      "@linked-workspace/arch-render/headless": ["packages/arch-render/src/headless/render.ts"],
-      "@linked-workspace/arch-export": ["packages/arch-export/src/index.ts"],
-      "@linked-workspace/arch-export/node": ["packages/arch-export/src/node.ts"],
-      "@linked-workspace/arch-collab": ["packages/arch-collab/src/index.ts"],
-      "@linked-workspace/arch-agent": ["packages/arch-agent/src/index.ts"],
-      "@linked-workspace/arch-agent/node": ["packages/arch-agent/src/node.ts"],
-      "@linked-workspace/arch-cli": ["packages/arch-cli/src/cli.ts"]
+      "@linked-workspace/arch-access": [
+        "packages/arch-access/src/index.ts"
+      ],
+      "@linked-workspace/arch-core": [
+        "packages/arch-core/src/index.ts"
+      ],
+      "@linked-workspace/arch-core/node": [
+        "packages/arch-core/src/node.ts"
+      ],
+      "@linked-workspace/arch-import": [
+        "packages/arch-import/src/index.ts"
+      ],
+      "@linked-workspace/arch-render": [
+        "packages/arch-render/src/index.ts"
+      ],
+      "@linked-workspace/arch-render/headless": [
+        "packages/arch-render/src/headless/render.ts"
+      ],
+      "@linked-workspace/arch-export": [
+        "packages/arch-export/src/index.ts"
+      ],
+      "@linked-workspace/arch-export/node": [
+        "packages/arch-export/src/node.ts"
+      ],
+      "@linked-workspace/arch-collab": [
+        "packages/arch-collab/src/index.ts"
+      ],
+      "@linked-workspace/arch-agent": [
+        "packages/arch-agent/src/index.ts"
+      ],
+      "@linked-workspace/arch-agent/node": [
+        "packages/arch-agent/src/node.ts"
+      ],
+      "@linked-workspace/arch-cli": [
+        "packages/arch-cli/src/cli.ts"
+      ],
+      "@linked-workspace/workspace-app/mcp": [
+        "apps/workspace/src/workspace/mcp.ts"
+      ],
+      "@linked-workspace/workspace-app/audit": [
+        "apps/workspace/src/workspace/audit.ts"
+      ],
+      "@linked-workspace/workspace-app/config": [
+        "apps/workspace/src/config.ts"
+      ]
     },
     "resolveJsonModule": true
   },
-  "include": ["packages/**/*.ts", "apps/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]
+  "include": [
+    "packages/**/*.ts",
+    "apps/**/*.ts",
+    "scripts/**/*.ts",
+    "vitest.config.ts"
+  ]
 }
