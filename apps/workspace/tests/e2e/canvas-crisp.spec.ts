@@ -313,8 +313,16 @@ test(`[${CHANGE}/AC-12] no Noto Sans SC request without Chinese text; Chinese te
     return route.continue();
   });
   await openRoom(page, ROOM);
+  // Deterministic settle: canvas synced, fonts finished loading, and at
+  // least two animation frames drawn with the settled font set. Only then
+  // is "no Noto request" a stable assertion for an English-only room.
+  await page.waitForFunction(
+    () => (window as unknown as { __lwCanvasSynced?: boolean }).__lwCanvasSynced === true,
+  );
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(1500);
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
   expect(notoRequests).toHaveLength(0);
 
   // A room whose labels contain Chinese loads the Noto slices on demand.
