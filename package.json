@@ -23,7 +23,7 @@
     "collab:test:viewer": "bun scripts/collab-persona-proxy.ts --port 6183 --id viewer-eve --role viewer --type human",
     "check:boundaries": "bun scripts/check-boundaries.ts",
     "test": "bunx vitest run",
-    "verify": "bun run check:boundaries && bun run build && bun run test && bun run render:fixture",
+    "verify": "bun run check:boundaries && bun run build && bun run test && bun run render:fixture && bun run render:fixture:cloud",
     "validate:archjson": "bun packages/arch-cli/src/cli.ts validate:archjson",
     "agent:diagram": "bun packages/arch-cli/src/cli.ts agent:diagram",
     "render:fixture": "bun packages/arch-cli/src/cli.ts render:fixture",
@@ -35,7 +35,8 @@
     "sync:brand-tokens": "bun scripts/sync-brand-tokens.ts",
     "sync:brand-fonts": "bun scripts/sync-brand-fonts.ts",
     "check:brand-tokens": "bun scripts/sync-brand-tokens.ts --check",
-    "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test"
+    "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test",
+    "render:fixture:cloud": "bun packages/arch-cli/src/cli.ts render:fixture -- --input apps/workspace/templates/cloud-web-service/en.archjson --view default --out tools/out/render-fixture/cloud-web-service.png"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.58",
