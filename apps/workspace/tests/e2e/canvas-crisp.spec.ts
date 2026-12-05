@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // lw-chg-003-crisp-canvas-brand-fonts e2e: canvas/minimap backing size at
 // device pixel ratios 1, 1.5 and 2, runtime ratio change, resize, sharpness
-// metric (variance of the Laplacian), discrete zoom steps with snap to 100%,
+// metric (Laplacian of a physical-pixel snapshot), discrete zoom steps with snap to 100%,
 // brand fonts (Russian on Plex, Chinese on Noto slices, no CJK request without
 // CJK text), pointer behaviour at every ratio.
 import { expect, test, type Page } from '@playwright/test';
@@ -71,39 +71,70 @@ test.beforeAll(async () => {
   await api.dispose();
 });
 
-/** Variance of the Laplacian of the canvas, computed in the page. */
-async function sharpness(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const c = document.getElementById('canvas') as HTMLCanvasElement;
-    const off = document.createElement('canvas');
-    // Normalize to CSS pixels (like an element screenshot) so the metric is
-    // comparable across device pixel ratios.
-    off.width = c.clientWidth;
-    off.height = c.clientHeight;
-    const octx = off.getContext('2d')!;
-    octx.drawImage(c, 0, 0, off.width, off.height);
-    const d = octx.getImageData(0, 0, off.width, off.height).data;
-    const w = off.width;
-    const h = off.height;
-    const g = new Float32Array(w * h);
-    for (let i = 0; i < w * h; i++) {
-      g[i] = 0.299 * d[i * 4]! + 0.587 * d[i * 4 + 1]! + 0.114 * d[i * 4 + 2]!;
-    }
-    let sum = 0;
-    let sum2 = 0;
-    let n = 0;
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
-        const i = y * w + x;
-        const lap = 4 * g[i]! - g[i - 1]! - g[i + 1]! - g[i - w]! - g[i + w]!;
-        sum += lap;
-        sum2 += lap * lap;
-        n++;
+/** Sharpness of a physical-pixel snapshot of the canvas.
+ * The Laplacian is taken on a buffer of CSS size times devicePixelRatio (the
+ * grid the browser uses to present the element). If the backing store is only
+ * CSS-sized, that buffer is an upscale and the metric falls: the pre-fix defect.
+ * The returned value is variance(Laplacian) * dpr^2, so the same CSS drawing
+ * is comparable across ratios (the discrete 4-neighbour Laplacian shrinks as
+ * 1/dpr^2 on a finer grid). The frozen rule is still "ratio 2 is at least 50
+ * percent of ratio 1".
+ * mode `css-backing` forces the pre-fix store, then measures the snapshot.
+ */
+type Sharpness = { metric: number; raw: number; dpr: number };
+
+async function sharpness(page: Page, mode: 'physical' | 'css-backing' = 'physical'): Promise<Sharpness> {
+  return page.evaluate((kind) => {
+    const laplacian = (data: Uint8ClampedArray, w: number, h: number): number => {
+      const g = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        g[i] = 0.299 * data[i * 4]! + 0.587 * data[i * 4 + 1]! + 0.114 * data[i * 4 + 2]!;
       }
+      let sum = 0;
+      let sum2 = 0;
+      let n = 0;
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          const lap = 4 * g[i]! - g[i - 1]! - g[i + 1]! - g[i - w]! - g[i + w]!;
+          sum += lap;
+          sum2 += lap * lap;
+          n++;
+        }
+      }
+      const mean = sum / n;
+      return sum2 / n - mean * mean;
+    };
+    const c = document.getElementById('canvas') as HTMLCanvasElement;
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = Math.max(1, c.clientWidth);
+    const cssH = Math.max(1, c.clientHeight);
+    if (kind === 'css-backing') {
+      const copy = document.createElement('canvas');
+      copy.width = c.width;
+      copy.height = c.height;
+      copy.getContext('2d')!.drawImage(c, 0, 0);
+      c.width = cssW;
+      c.height = cssH;
+      c.getContext('2d')!.drawImage(copy, 0, 0, cssW, cssH);
     }
-    const mean = sum / n;
-    return sum2 / n - mean * mean;
-  });
+    const w = Math.max(1, Math.round(cssW * dpr));
+    const h = Math.max(1, Math.round(cssH * dpr));
+    let data: Uint8ClampedArray;
+    if (c.width === w && c.height === h) {
+      data = c.getContext('2d')!.getImageData(0, 0, w, h).data;
+    } else {
+      const off = document.createElement('canvas');
+      off.width = w;
+      off.height = h;
+      const octx = off.getContext('2d')!;
+      octx.imageSmoothingEnabled = true;
+      octx.drawImage(c, 0, 0, w, h);
+      data = octx.getImageData(0, 0, w, h).data;
+    }
+    const raw = laplacian(data, w, h);
+    return { metric: raw * dpr * dpr, raw, dpr };
+  }, mode);
 }
 
 async function backingSize(page: Page): Promise<{ canvas: { w: number; h: number; cssW: number; cssH: number; dpr: number }; minimap: { w: number; h: number; cssW: number; cssH: number } }> {
@@ -138,7 +169,7 @@ for (const dsf of [1, 2, 1.5]) {
 }
 
 test(`[${CHANGE}/AC-1] sharpness at dpr 2 is at least 50% of dpr 1 at zoom 100%`, async ({ browser }) => {
-  const grab = async (dsf: number) => {
+  const grab = async (dsf: number, mode: 'physical' | 'css-backing' = 'physical') => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: dsf });
     const page = await ctx.newPage();
     await openRoom(page, ROOM);
@@ -148,14 +179,24 @@ test(`[${CHANGE}/AC-1] sharpness at dpr 2 is at least 50% of dpr 1 at zoom 100%`
       w.collab.ui.dirty = true;
     });
     await page.waitForTimeout(300);
-    const v = await sharpness(page);
+    const v = await sharpness(page, mode);
     await ctx.close();
     return v;
   };
   const at1 = await grab(1);
   const at2 = await grab(2);
-  // calibrated on the first green run: ratio 2 keeps well above half of ratio 1
-  expect(at2).toBeGreaterThanOrEqual(0.5 * at1);
+  const broken = await grab(2, 'css-backing');
+  // frozen starting rule: ratio 2 is at least 50 percent of ratio 1.
+  // The css-backing figure must fall below that line (the pre-fix defect).
+  const line = (s: Sharpness) => `${s.metric.toFixed(2)} (raw ${s.raw.toFixed(2)})`;
+  console.log(
+    `AC-1 sharpness (physical px, var*dpr^2): dpr1=${line(at1)} dpr2=${line(at2)} ` +
+      `dpr2_css_backing=${line(broken)} threshold=${(0.5 * at1.metric).toFixed(2)}`,
+  );
+  expect(at2.metric, `dpr2 ${at2.metric} >= 50% of dpr1 ${at1.metric}`).toBeGreaterThanOrEqual(0.5 * at1.metric);
+  expect(broken.metric, `css-sized backing at dpr2 ${broken.metric} < 50% of dpr1 ${at1.metric}`).toBeLessThan(
+    0.5 * at1.metric,
+  );
 });
 
 test(`[${CHANGE}/AC-7] sharpness at a fit-to-view-like 137% scale is at least 50% of zoom 100% (dpr 2)`, async ({ browser }) => {
@@ -176,7 +217,13 @@ test(`[${CHANGE}/AC-7] sharpness at a fit-to-view-like 137% scale is at least 50
   });
   await page.waitForTimeout(300);
   const at100 = await sharpness(page);
-  expect(at137).toBeGreaterThanOrEqual(0.5 * at100);
+  console.log(
+    `AC-7 sharpness (physical px, var*dpr^2, dpr 2): zoom137=${at137.metric.toFixed(2)} (raw ${at137.raw.toFixed(2)}) ` +
+      `zoom100=${at100.metric.toFixed(2)} (raw ${at100.raw.toFixed(2)}) threshold=${(0.5 * at100.metric).toFixed(2)}`,
+  );
+  expect(at137.metric, `zoom 137% ${at137.metric} >= 50% of zoom 100% ${at100.metric}`).toBeGreaterThanOrEqual(
+    0.5 * at100.metric,
+  );
   await ctx.close();
 });
 
