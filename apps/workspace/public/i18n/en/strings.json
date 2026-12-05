@@ -472,5 +472,7 @@
   "settings.navGeneral": "General",
   "settings.navShortcuts": "Hotkeys",
   "settings.navAbout": "About",
-  "settings.navAria": "Settings sections"
+  "settings.navAria": "Settings sections",
+  "settings.maxTokens": "Maximum response tokens",
+  "settings.maxTokensPh": "unset (no cap)"
 }

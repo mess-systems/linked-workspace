@@ -74,3 +74,35 @@ test('L-08 settings: test connection OK, save, key write-only, dock updates, aut
   expect(await bad.text()).not.toContain('bad-key-12345');
   await api2.dispose();
 });
+
+test('C-02 settings Agent tab shows the max response tokens field (env-locked in e2e)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openRoom(page, ROOM);
+  await page.click('#btn-settings');
+  const modal = page.locator('#settings-modal');
+  await expect(modal).toHaveClass(/open/);
+  const field = page.locator('#set-max-tokens');
+  await expect(field).toBeVisible();
+  await expect(field).toHaveAttribute('type', 'number');
+  // Wait for load() to settle (env-provided base URL appears) before filling.
+  await expect(page.locator('#set-base-url')).toHaveValue(`${LLM_BASE}/v1`);
+  // The e2e server does not set AGENT_MAX_OUTPUT_TOKENS, so the field is
+  // editable and empty by default.
+  await expect(field).toBeEditable();
+  await expect(field).toHaveValue('');
+  // Save a cap via the UI and read it back from the summary (admin, 200).
+  await field.fill('2048');
+  await page.click('#set-save');
+  await expect(page.locator('#toast-region .toast-success')).toBeVisible();
+  await expect(field).toHaveValue('2048');
+  const api = await request.newContext({ baseURL: BASE });
+  const sum = await api.get('/api/settings/agent');
+  const body = await sum.json();
+  expect(body.maxOutputTokens).toBe(2048);
+  expect(body.fieldSources.maxOutputTokens).toBe('settings');
+  // Clear it again so other tests are unaffected.
+  await field.fill('');
+  await page.click('#set-save');
+  const sum2 = await (await api.get('/api/settings/agent')).json();
+  expect(sum2.maxOutputTokens).toBeNull();
+});

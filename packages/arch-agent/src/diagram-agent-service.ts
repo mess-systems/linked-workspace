@@ -22,6 +22,8 @@ export type DiagramAgentServiceOptions = {
   baseURL: string;
   apiKey: string;
   userId?: string;
+  /** Optional max_tokens cap for agent completions (C-02). */
+  maxOutputTokens?: number;
 };
 
 export type DiagramAgentServiceResponse = {
@@ -56,6 +58,7 @@ export class DiagramAgentService {
         baseURL: this.options.baseURL,
         apiKey: this.options.apiKey,
         userId: this.options.userId,
+        maxOutputTokens: this.options.maxOutputTokens,
         abortSignal: AbortSignal.timeout(this.options.timeoutMs),
         currentRoomProject,
         context: input.context,
@@ -95,6 +98,7 @@ export class DiagramAgentService {
           baseURL: this.options.baseURL,
           apiKey: this.options.apiKey,
           userId: this.options.userId,
+          maxOutputTokens: this.options.maxOutputTokens,
           abortSignal: signal,
           currentRoomProject,
           context: input.context,

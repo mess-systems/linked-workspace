@@ -74,3 +74,38 @@ describe('L-08 agent settings', () => {
     expect(redactProviderError('plain error', 'k')).toBe('plain error');
   });
 });
+
+describe('C-02 maxOutputTokens (AGENT_MAX_OUTPUT_TOKENS)', () => {
+  it('unset means no cap; settings value is applied; env wins; below 1024 raises to 1024', () => {
+    const eff = (env: Parameters<typeof effectiveAgentConfig>[0], file: Parameters<typeof effectiveAgentConfig>[1]) =>
+      effectiveAgentConfig(env, file);
+    expect(eff({}, {}).maxOutputTokens).toBeNull();
+    expect(eff({}, { maxOutputTokens: 2048 }).maxOutputTokens).toBe(2048);
+    expect(eff({ maxOutputTokens: '4096' }, { maxOutputTokens: 2048 }).maxOutputTokens).toBe(4096);
+    expect(eff({ maxOutputTokens: '4096' }, { maxOutputTokens: 2048 }).fieldSources.maxOutputTokens).toBe('env');
+    expect(eff({}, { maxOutputTokens: 512 }).maxOutputTokens).toBe(1024);
+    expect(eff({ maxOutputTokens: 'abc' }, { maxOutputTokens: 2048 }).maxOutputTokens).toBe(2048);
+    expect(eff({ maxOutputTokens: 'abc' }, {}).maxOutputTokens).toBeNull();
+  });
+
+  it('summary exposes the numeric value and source, never the key', async () => {
+    const dir = await seedDir();
+    await writeAgentSettingsFile(dir, { apiKey: 'marker-key-c02', maxOutputTokens: 8192 });
+    const sum = await agentSettingsSummary(dir, {});
+    expect(sum.maxOutputTokens).toBe(8192);
+    expect(sum.fieldSources.maxOutputTokens).toBe('settings');
+    expect(JSON.stringify(sum)).not.toContain('marker-key-c02');
+    const sumEnv = await agentSettingsSummary(dir, { maxOutputTokens: '16384' });
+    expect(sumEnv.maxOutputTokens).toBe(16384);
+    expect(sumEnv.fieldSources.maxOutputTokens).toBe('env');
+  });
+
+  it('PUT clears the cap with null and raises a small value to 1024', async () => {
+    const dir = await seedDir();
+    await writeAgentSettingsFile(dir, { maxOutputTokens: 2048 });
+    const cleared = await writeAgentSettingsFile(dir, { maxOutputTokens: null });
+    expect(cleared.maxOutputTokens).toBeUndefined();
+    const raised = await writeAgentSettingsFile(dir, { maxOutputTokens: 100 });
+    expect(raised.maxOutputTokens).toBe(1024);
+  });
+});

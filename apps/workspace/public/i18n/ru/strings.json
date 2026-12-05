@@ -472,5 +472,7 @@
   "settings.navGeneral": "Общие",
   "settings.navShortcuts": "Горячие клавиши",
   "settings.navAbout": "О программе",
-  "settings.navAria": "Разделы настроек"
+  "settings.navAria": "Разделы настроек",
+  "settings.maxTokens": "Максимум токенов ответа",
+  "settings.maxTokensPh": "не задан (без ограничения)"
 }

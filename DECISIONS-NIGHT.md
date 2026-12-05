@@ -42,4 +42,6 @@ Decisions taken when the mock/prompt did not specify a detail. Each entry: what,
 
 ## Batch 4 (visual components C 2026-12-05)
 
+30. **C-02 `AGENT_MAX_OUTPUT_TOKENS` / max response tokens field.** New optional setting (file field `maxOutputTokens` in `settings/agent.json`, env `AGENT_MAX_OUTPUT_TOKENS` wins per field like other `AGENT_*`). A set value is normalized to >= 1024; when set it is sent as `max_tokens`/`maxOutputTokens` on agent completions (`runDiagramAgent`/`streamText`), and the test-connection probe uses `max(1024, cap)`. Unset means no cap (unchanged behaviour). Settings Agent tab gets a number field (i18n 3 locales), read-only when env-provided; the API key stays write-only. Revert: drop the field from agent-settings.ts, the env var in config.ts/main.ts, and the maxOutputTokens pass-through in arch-agent.
+
 29. **C-01 cloud template is rendered by `render:fixture:cloud`.** New package script renders `apps/workspace/templates/cloud-web-service/en.archjson` (view `default`) to `tools/out/render-fixture/cloud-web-service.png`; the script is appended to `bun run verify` and added as a CI step after "Render fixture". The template stays in place so the `check-forbidden.sh` private-address excludes keep applying. Unit test asserts view `default` has 35 viewNodes / 50 viewEdges. Revert: remove the script, the verify suffix and the CI step.

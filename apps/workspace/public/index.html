@@ -590,6 +590,9 @@
         <label class="inspector-label" data-i18n="settings.apiKey" for="set-apikey">API key</label>
         <input type="password" id="set-apikey" autocomplete="off">
         <p class="settings-env-note" id="set-env-key" data-i18n="settings.envLocked" hidden>Set by the server environment</p>
+        <label class="inspector-label" data-i18n="settings.maxTokens" for="set-max-tokens">Maximum response tokens</label>
+        <input type="number" id="set-max-tokens" min="1024" step="1" data-i18n-placeholder="settings.maxTokensPh" placeholder="unset (no cap)">
+        <p class="settings-env-note" id="set-env-max-tokens" data-i18n="settings.envLocked" hidden>Set by the server environment</p>
         <div class="inspector-row" style="margin:8px 0">
           <button class="btn" id="set-test" type="button" data-i18n="settings.test">Test connection</button>
           <button class="btn btn-danger" id="set-delete-key" type="button" data-i18n="settings.deleteKey">Delete key</button>

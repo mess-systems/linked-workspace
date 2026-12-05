@@ -472,5 +472,7 @@
   "settings.navGeneral": "通用",
   "settings.navShortcuts": "快捷键",
   "settings.navAbout": "关于",
-  "settings.navAria": "设置分类"
+  "settings.navAria": "设置分类",
+  "settings.maxTokens": "最大响应令牌数",
+  "settings.maxTokensPh": "未设置（不限制）"
 }

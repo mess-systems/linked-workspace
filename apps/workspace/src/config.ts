@@ -29,6 +29,7 @@ const envSchema = z.object({
   AGENT_MODEL: z.string().min(1).optional(),
   AGENT_BASE_URL: z.string().min(1).optional(),
   AGENT_API_KEY: z.string().min(1).optional(),
+  AGENT_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().optional(),
   AGENT_USER_ID: z.string().min(1).optional(),
   AGENT_HTTP_TIMEOUT_MS: z.coerce.number().int().positive().default(600_000),
   AGENT_HTTP_MAX_BODY: z.coerce.number().int().positive().default(1_500_000),

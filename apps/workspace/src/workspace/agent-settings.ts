@@ -12,7 +12,18 @@ export type AgentSettingsFile = {
   baseUrl?: string;
   model?: string;
   apiKey?: string;
+  /** Optional cap sent as max_tokens on agent completions (C-02). */
+  maxOutputTokens?: number;
 };
+
+/** Normalize a configured cap: a set value is never below 1024 (reasoning models need headroom). */
+export function normalizeMaxOutputTokens(v: unknown): number | null {
+  if (v === undefined || v === null || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(String(v).trim());
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const rounded = Math.floor(n);
+  return rounded < 1024 ? 1024 : rounded;
+}
 
 export type AgentSettingsSource = 'env' | 'settings' | 'none';
 
@@ -20,9 +31,10 @@ export type AgentSettingsSummary = {
   baseUrl: string | null;
   model: string | null;
   hasKey: boolean;
+  maxOutputTokens: number | null;
   source: AgentSettingsSource;
   /** Per-field origin so the UI can lock env-provided fields. */
-  fieldSources: { baseUrl: AgentSettingsSource; model: AgentSettingsSource; apiKey: AgentSettingsSource };
+  fieldSources: { baseUrl: AgentSettingsSource; model: AgentSettingsSource; apiKey: AgentSettingsSource; maxOutputTokens: AgentSettingsSource };
 };
 
 export function settingsFilePath(archjsonDir: string): string {
@@ -37,6 +49,8 @@ export async function readAgentSettingsFile(archjsonDir: string): Promise<AgentS
     if (typeof parsed.baseUrl === 'string' && parsed.baseUrl.trim()) out.baseUrl = parsed.baseUrl.trim();
     if (typeof parsed.model === 'string' && parsed.model.trim()) out.model = parsed.model.trim();
     if (typeof parsed.apiKey === 'string' && parsed.apiKey) out.apiKey = parsed.apiKey;
+    const mt = normalizeMaxOutputTokens(parsed.maxOutputTokens);
+    if (mt !== null) out.maxOutputTokens = mt;
     return out;
   } catch {
     return {};
@@ -46,7 +60,7 @@ export async function readAgentSettingsFile(archjsonDir: string): Promise<AgentS
 /** Merge a patch into the settings file; empty apiKey keeps the stored key; deleteKey removes it. */
 export async function writeAgentSettingsFile(
   archjsonDir: string,
-  patch: { baseUrl?: string; model?: string; apiKey?: string; deleteKey?: boolean },
+  patch: { baseUrl?: string; model?: string; apiKey?: string; deleteKey?: boolean; maxOutputTokens?: number | string | null },
 ): Promise<AgentSettingsFile> {
   const file = await readAgentSettingsFile(archjsonDir);
   const next: AgentSettingsFile = { ...file };
@@ -62,6 +76,11 @@ export async function writeAgentSettingsFile(
   }
   if (patch.deleteKey) delete next.apiKey;
   else if (patch.apiKey !== undefined && patch.apiKey.length > 0) next.apiKey = patch.apiKey;
+  if (patch.maxOutputTokens !== undefined) {
+    const mt = normalizeMaxOutputTokens(patch.maxOutputTokens);
+    if (mt === null) delete next.maxOutputTokens;
+    else next.maxOutputTokens = mt;
+  }
   const path = settingsFilePath(archjsonDir);
   await mkdir(dirname(path), { recursive: true });
   // 0600: the file holds a secret.
@@ -69,13 +88,14 @@ export async function writeAgentSettingsFile(
   return next;
 }
 
-export type AgentEnvConfig = { baseUrl?: string; model?: string; apiKey?: string };
+export type AgentEnvConfig = { baseUrl?: string; model?: string; apiKey?: string; maxOutputTokens?: number | string };
 
 /** Effective config: env wins per field over the settings file. */
 export function effectiveAgentConfig(env: AgentEnvConfig, file: AgentSettingsFile): {
   baseUrl: string | null;
   model: string | null;
   apiKey: string | null;
+  maxOutputTokens: number | null;
   fieldSources: AgentSettingsSummary['fieldSources'];
 } {
   const pick = (envVal: string | undefined, fileVal: string | undefined) =>
@@ -83,11 +103,15 @@ export function effectiveAgentConfig(env: AgentEnvConfig, file: AgentSettingsFil
   const baseUrl = pick(env.baseUrl, file.baseUrl);
   const model = pick(env.model, file.model);
   const apiKey = pick(env.apiKey, file.apiKey);
+  const envMt = normalizeMaxOutputTokens(env.maxOutputTokens);
+  const fileMt = normalizeMaxOutputTokens(file.maxOutputTokens);
+  const maxOutputTokens = envMt !== null ? { value: envMt, source: 'env' as const } : fileMt !== null ? { value: fileMt, source: 'settings' as const } : { value: null, source: 'none' as const };
   return {
     baseUrl: baseUrl.value,
     model: model.value,
     apiKey: apiKey.value,
-    fieldSources: { baseUrl: baseUrl.source, model: model.source, apiKey: apiKey.source },
+    maxOutputTokens: maxOutputTokens.value,
+    fieldSources: { baseUrl: baseUrl.source, model: model.source, apiKey: apiKey.source, maxOutputTokens: maxOutputTokens.source },
   };
 }
 
@@ -99,6 +123,7 @@ export function agentSettingsSummary(archjsonDir: string, env: AgentEnvConfig): 
       baseUrl: eff.baseUrl,
       model: eff.model,
       hasKey: eff.apiKey !== null,
+      maxOutputTokens: eff.maxOutputTokens,
       source: eff.fieldSources.apiKey !== 'none' || eff.fieldSources.model !== 'none' || eff.fieldSources.baseUrl !== 'none'
         ? (eff.fieldSources.model === 'env' || eff.fieldSources.baseUrl === 'env' || eff.fieldSources.apiKey === 'env' ? 'env' : 'settings')
         : 'none',
