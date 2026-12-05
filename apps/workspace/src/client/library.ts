@@ -106,6 +106,18 @@ export function installLibrary(collab: CollabContext): void {
       });
       list.appendChild(item);
     }
+    // C-07 (Figma 46:1750): static nesting-rules note under the cloud presets.
+    const note = document.createElement('div');
+    note.className = 'library-note';
+    note.setAttribute('data-testid', 'cloud-nesting-rules');
+    const noteTitle = document.createElement('div');
+    noteTitle.className = 'library-note-title';
+    noteTitle.textContent = tr('library.cloudNestingTitle');
+    const noteBody = document.createElement('p');
+    noteBody.className = 'library-note-body';
+    noteBody.textContent = tr('library.cloudNestingBody');
+    note.append(noteTitle, noteBody);
+    list.appendChild(note);
 
     if (project.elements.length === 0) {
       empty.hidden = false;

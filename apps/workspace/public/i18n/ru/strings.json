@@ -193,6 +193,8 @@
   "toast.templateCreated": "Модель создана из шаблона",
   "cmd.newFromTemplate": "Создать из шаблона…",
   "library.cloudGroup": "Облако (нейтрально)",
+  "library.cloudNestingTitle": "Правила вложенности",
+  "library.cloudNestingBody": "Подсеть лежит только в сети, виртуальная машина только в подсети, зона только в регионе.",
   "cloud.preset.subnet": "Подсеть",
   "cloud.preset.loadBalancer": "Балансировщик",
   "cloud.preset.vm": "ВМ",
