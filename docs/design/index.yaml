@@ -63,7 +63,7 @@ items:
     node: "37:436"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=37-436
     requirements: [LW-FR-EDT-006]
-    status: in-review
+    status: ready-for-dev
     figma_dev_status: null
     figma_version: null
     change: lw-chg-001-inspector
@@ -72,7 +72,10 @@ items:
       - "PR #4 (7d24dc6), item L-06: multi-edit and a dock inspector shipped, but the single-object inspector is incomplete"
       - "apps/workspace/tests/e2e/multi-edit.spec.ts (mixed values, shared fill/font)"
       - "apps/workspace/src/client/ui/inspector-panel.ts and apps/workspace/public/index.html: title and description are read-only; documentation, labels and properties are missing"
-    note: "Stay in-review: remaining fields are the lw-chg-001-inspector / issue #6 work. Do not set ready-for-dev until the maintainer says yes for this frame."
+    approved_by: Pavel
+    approved_at: 2026-12-05
+    approved_via: chat
+    note: "Maintainer approved Ready for dev in chat on 2026-12-05, for this frame only. The Figma connector rejected writing node.devStatus (set node.devStatus is not yet supported). The frame is a top-level FRAME on page 34:4, so it is eligible; the Dev Mode badge in Figma was not changed. figma_version is unset because the Plugin API does not expose the current file version id, and no named version was created."
   - id: LW-UI-005
     title: "Agent dock: not configured"
     node: "39:417"
