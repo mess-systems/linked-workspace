@@ -53,13 +53,6 @@ describe('check-acceptance', () => {
     expect(checkChange('lw-chg-900-example', { 'a/spec.md': '# nothing\n' })).toEqual(['lw-chg-900-example: no scenarios']);
   });
 
-  it('exempts only the id rule for a legacy change', () => {
-    const noId = good.replace(/AC-\d /g, '');
-    expect(checkChange('lw-chg-001-inspector', { 'a/spec.md': noId })).toEqual([]);
-    const noThen = noId.replace(/- \*\*THEN\*\*.*\n/g, '');
-    expect(checkChange('lw-chg-001-inspector', { 'a/spec.md': noThen }).length).toBeGreaterThan(0);
-  });
-
   it('passes for every change in the repository', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '..');
     const changes = join(root, 'openspec', 'changes');

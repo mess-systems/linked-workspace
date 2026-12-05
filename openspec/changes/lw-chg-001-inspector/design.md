@@ -32,3 +32,13 @@ Node and edge popovers (LW-UI-001, LW-UI-002) already edit some fields. The insp
 ## Requirements
 
 - LW-FR-EDT-006 (Should, v0.2)
+
+## Open Questions
+
+These are gaps in the approved text, not new decisions. Implementation must not invent answers; record the choice in the pull request.
+
+1. Which editing surface owns which action when both the popover and the inspector can change the same field (see Risks / Trade-offs).
+2. How the type field is presented: a list of catalog types only, or a field that rejects a value after the user enters it. The design says the field offers only catalog types and that free text is not accepted; the existing scenario still says the user "enters" a type.
+3. How mixed values are labelled in the multi-selection panel (the wording and layout are in LW-UI-004).
+4. What happens when the user edits a field that is mixed across the selection: whether the new value is written to every selected object is not stated.
+5. How labels and properties are edited (add, remove, empty values). The requirement only says that those fields are edited and stored.
