@@ -29,4 +29,4 @@ The editor edits nodes and edges through popovers, but not every inspector field
 - Requirements: LW-FR-EDT-006
 - Design: LW-UI-004
 - Milestone: v0.2.0
-- Issues: none yet
+- Issues: #6

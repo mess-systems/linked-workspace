@@ -11,6 +11,9 @@
 # - figma_version is the Figma file version id the design was checked against; null = not checked yet.
 # - requirements lists LW-FR/LW-NFR ids from mess-systems/requirements. The initial mapping
 #   of 2026-12-05 is a first pass and needs maintainer review.
+# - evidence lists files or tests on main that show the frame is already implemented.
+#   Statuses synced 2026-12-05 from PR #4 (commit 7d24dc6, batches L and B). Batch C is
+#   unmerged and is not counted as implemented.
 # - After editing this file run `bun run plan:next` and commit docs/plan/NEXT.md.
 
 figma_file: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI
@@ -21,31 +24,40 @@ items:
     node: "37:145"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=37-145
     requirements: [LW-FR-EDT-001, LW-FR-EDT-006]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), items B-02 and B-08"
+      - "apps/workspace/tests/e2e/popups-viewport.spec.ts (open, Esc, dirty-form confirm, header with Esc hint)"
   - id: LW-UI-002
     title: "Relation edit popover"
     node: "37:260"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=37-260
     requirements: [LW-FR-EDT-001, LW-FR-EDT-006]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), items B-02 and B-08"
+      - "apps/workspace/tests/e2e/popups-viewport.spec.ts (dirty edge popup Esc confirm; click-outside; canvas keys blocked)"
   - id: LW-UI-003
     title: "Color picker"
     node: "37:378"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=37-378
     requirements: [LW-FR-EDT-004]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item A8 / B-08"
+      - "apps/workspace/tests/e2e/color-picker.spec.ts (live preview, swatches from tokens, one undo step, Enter/Escape)"
   - id: LW-UI-004
     title: "Multi-edit and single inspector"
     node: "37:436"
@@ -55,167 +67,231 @@ items:
     figma_dev_status: null
     figma_version: null
     change: lw-chg-001-inspector
-    issues: []
+    issues: [6]
+    evidence:
+      - "PR #4 (7d24dc6), item L-06: multi-edit and a dock inspector shipped, but the single-object inspector is incomplete"
+      - "apps/workspace/tests/e2e/multi-edit.spec.ts (mixed values, shared fill/font)"
+      - "apps/workspace/src/client/ui/inspector-panel.ts and apps/workspace/public/index.html: title and description are read-only; documentation, labels and properties are missing"
+    note: "Stay in-review: remaining fields are the lw-chg-001-inspector / issue #6 work. Do not set ready-for-dev until the maintainer says yes for this frame."
   - id: LW-UI-005
     title: "Agent dock: not configured"
     node: "39:417"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=39-417
     requirements: [LW-FR-AGT-001]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item L-09"
+      - "apps/workspace/src/client/ui/agent-state.test.ts (unconfigured when the agent is disabled)"
+      - "apps/workspace/public/index.html #agent-disabled / data-agent-state=unconfigured"
   - id: LW-UI-006
     title: "Agent dock: empty"
     node: "39:466"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=39-466
     requirements: [LW-FR-AGT-002]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item L-09"
+      - "apps/workspace/tests/e2e/agent-dock.spec.ts (empty state, suggestion chips, input)"
   - id: LW-UI-007
     title: "Agent dock: thinking"
     node: "39:538"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=39-538
     requirements: [LW-FR-AGT-002]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item L-09"
+      - "apps/workspace/tests/e2e/agent-dock.spec.ts (thinking, Stop, return to empty)"
   - id: LW-UI-008
     title: "Agent dock: draft"
     node: "39:595"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=39-595
     requirements: [LW-FR-AGT-002, LW-FR-REV-002]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item L-09"
+      - "apps/workspace/tests/e2e/agent-dock.spec.ts (draft, proposal summary, Apply and Discard)"
   - id: LW-UI-009
     title: "Agent dock: error"
     node: "39:680"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=39-680
     requirements: [LW-FR-AGT-003]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item L-09"
+      - "apps/workspace/tests/e2e/agent-dock.spec.ts (fail401 and fail500, error card, Retry, key not echoed)"
   - id: LW-UI-010
     title: "Settings: Agent tab"
     node: "40:652"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=40-652
     requirements: [LW-FR-AGT-001]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), items L-08 and B-09"
+      - "apps/workspace/tests/e2e/settings-agent.spec.ts (test connection, save, write-only key)"
+      - "apps/workspace/tests/e2e/i18n-coverage.spec.ts (settings-agent-tab)"
   - id: LW-UI-011
     title: "Save history"
     node: "40:739"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=40-739
     requirements: [LW-FR-REV-004, LW-FR-DAT-002]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), items L-07 and B-09 (history moved to the dock tab)"
+      - "apps/workspace/tests/e2e/history-panel.spec.ts (rows, summaries, rollback dialog)"
   - id: LW-UI-012
     title: "Canvas context menu"
     node: "40:827"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=40-827
     requirements: [LW-FR-EDT-002, LW-FR-EDT-005]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item B-08"
+      - "apps/workspace/tests/e2e/popups-viewport.spec.ts (Delete as danger, separator)"
+      - "apps/workspace/tests/e2e/small-viewports.spec.ts (L-11 context menu stays in window)"
   - id: LW-UI-013
     title: "Node type list"
     node: "40:932"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=40-932
     requirements: [LW-FR-EDT-001, LW-FR-META-002]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item B-08"
+      - "apps/workspace/tests/e2e/popups-viewport.spec.ts (search filter on #node-type-search)"
+      - "apps/workspace/tests/e2e/i18n-coverage.spec.ts (node-type-dropdown)"
   - id: LW-UI-014
     title: "View overflow menu"
     node: "40:1045"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=40-1045
     requirements: [LW-FR-EDT-002]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item B-08"
+      - "apps/workspace/tests/e2e/popups-viewport.spec.ts (Clear/Delete as danger, separator before them)"
+      - "apps/workspace/tests/e2e/small-viewports.spec.ts (L-11 #view-menu)"
   - id: LW-UI-015
     title: "Keyboard shortcuts help"
     node: "41:924"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=41-924
     requirements: [LW-FR-EDT-003]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item L-04"
+      - "apps/workspace/tests/e2e/shortcuts-l04.spec.ts (help ? localized in RU and zh-CN)"
+      - "apps/workspace/tests/e2e/sidebar-toggle.spec.ts (Ctrl+B, also listed in the help registry)"
   - id: LW-UI-016
     title: "Confirmation dialog"
     node: "41:1046"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=41-1046
     requirements: []
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), items L-02, L-03, B-02"
+      - "apps/workspace/tests/e2e/dialogs-toast.spec.ts (Promote: Esc cancels, Enter confirms)"
+      - "apps/workspace/tests/e2e/clear-view-i18n.spec.ts (clear-view confirm in RU and zh-CN)"
   - id: LW-UI-017
     title: "Toast: info, success, error"
     node: "41:1071"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=41-1071
     requirements: []
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), items L-02 and B-05"
+      - "apps/workspace/src/client/ui/toast.ts (kinds info, success, error)"
+      - "apps/workspace/tests/e2e/dialogs-toast.spec.ts (.toast-error)"
+      - "apps/workspace/tests/e2e/history-panel.spec.ts and settings-agent.spec.ts (.toast-success)"
+      - "apps/workspace/tests/e2e/i18n-coverage.spec.ts (toast-info, toast-error)"
   - id: LW-UI-018
     title: "Editor with collapsed sidebar"
     node: "42:4"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=42-4
     requirements: [LW-FR-EDT-002]
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), items L-05 and B-07"
+      - "apps/workspace/tests/e2e/sidebar-toggle.spec.ts (Ctrl+B, rail 48px, dock 360px)"
   - id: LW-UI-019
     title: "Cloud template: nested containers"
     node: "42:138"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=42-138
     requirements: []
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item L-10"
+      - "apps/workspace/tests/e2e/template-cloud.spec.ts (35 elements, 2 zones, 6 subnets, Fit in 1280x720)"
   - id: LW-UI-020
     title: "Cloud template: element palette"
     node: "46:1528"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=46-1528
     requirements: []
-    status: in-review
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: null
     issues: []
+    evidence:
+      - "PR #4 (7d24dc6), item L-10"
+      - "apps/workspace/src/client/library.ts and cloud-presets.ts (data-testid cloud-preset-*)"
+      - "apps/workspace/tests/e2e/i18n-coverage.spec.ts opens the Library dock; there is no dedicated click-preset e2e yet"
   - id: LW-UI-021
     title: "Read-only mode"
     node: null          # no frame yet; the design starts in Figma
@@ -225,4 +301,6 @@ items:
     figma_dev_status: null
     figma_version: null
     change: lw-chg-002-read-only-mode
-    issues: []
+    issues: [7]
+    evidence: []
+    note: "No Figma frame yet. Draw it only after the maintainer approves a Figma write, then ready-for-dev only after an explicit yes for this frame."
