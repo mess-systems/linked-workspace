@@ -82,6 +82,12 @@ describe('agent skills', () => {
       join(root, 'AGENTS.local.example.md'),
       join(root, 'CLAUDE.md'),
       join(root, '.agents', 'README.md'),
+      join(root, '.github', 'pull_request_template.md'),
+      join(root, '.github', 'release.yml'),
+      join(root, 'docs', 'acceptance-and-release.md'),
+      join(root, 'docs', 'adr', 'ADR-018-acceptance-and-release-notes.md'),
+      join(root, 'openspec', 'README.md'),
+      join(root, 'openspec', 'config.yaml'),
       ...markdownFiles(skillsDir),
     ];
     for (const f of files) expect(LONG_DASH.test(readFileSync(f, 'utf8')), f).toBe(false);

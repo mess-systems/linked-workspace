@@ -40,6 +40,9 @@ jobs:
       - name: Check docs/plan/NEXT.md is up to date
         run: bun run check:plan
 
+      - name: Check acceptance scenario ids
+        run: bun run check:acceptance
+
       - name: Build
         run: bun run build
 

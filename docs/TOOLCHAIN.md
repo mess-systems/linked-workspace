@@ -11,6 +11,7 @@ bun run build             # tsc declarations + esbuild browser/headless bundles
 bun run test              # Vitest, including the browser-bundle regression guard
 bun run check:boundaries  # package import boundaries + no-env-in-libraries
 bun run verify            # boundaries + build + test + render:fixture
+bun run preview           # review stand: build + fixture data, foreground (docs/acceptance-and-release.md)
 ./demo.sh                 # validate, render, short-lived server, tests
 ```
 

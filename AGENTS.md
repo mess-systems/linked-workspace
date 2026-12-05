@@ -14,6 +14,8 @@ bun run verify            # boundaries + build + test + render:fixture
 bun run test
 bun run check:boundaries
 bun run build
+bun run preview            # review stand: build + fixture data, foreground, http://127.0.0.1:8180/ (PORT=... to change)
+bun run check:acceptance  # AC ids in OpenSpec changes
 
 bun run validate:archjson -- --target demo mess-systems.archjson
 bun run render:fixture    # tools/out/render-fixture/fixture.png
@@ -79,6 +81,16 @@ Rules for agents:
 - Decisions that the change does not settle go into `DECISIONS-NIGHT.md` (what, why, how to revert). A lasting decision becomes an ADR.
 - Push and open a pull request only when the task says so, and only after `bun run verify` and `bun run test:e2e` are green. Never force-push, never merge, never rewrite history that was pushed.
 - A check that fails is fixed at its cause. Do not weaken, skip or delete a test to get green.
+
+## Acceptance and releases
+
+Details: [`docs/acceptance-and-release.md`](docs/acceptance-and-release.md), decision record [ADR-018](docs/adr/ADR-018-acceptance-and-release-notes.md).
+
+- Every OpenSpec change states acceptance scenarios in user terms with stable ids (`#### Scenario: AC-1 ...`). Tests carry `[<change>/AC-n]` in their titles.
+- The pull request body follows [`.github/pull_request_template.md`](.github/pull_request_template.md), and your final report is that same body. Fill every section. Leave the scenario checkboxes unticked.
+- The maintainer starts the review stand with `bun run preview` and walks through the scenarios. **Merging the pull request is the acceptance.** There is no other sign-off step.
+- Every pull request carries one type label (`feature`, `fix`, `docs`, `ci`, `chore`), the milestone, and requirement ids in the body (`Requirements: LW-FR-...`). Release notes are grouped by them. Do not create labels or milestones yourself; ask.
+- Do not invent behavior that a scenario does not state. A gap is an open question in `design.md`.
 
 ## Skills and local notes
 

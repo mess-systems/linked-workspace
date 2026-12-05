@@ -14,7 +14,13 @@ rules:
   proposal:
     - Include a "## Traceability" section with Status, Requirements, Design, Milestone and Issues lines.
     - Status is one of proposed, approved, in-progress, done. An agent writes proposed; the maintainer approves.
+  specs:
+    - 'Write every scenario under a heading of the form "#### Scenario: AC-<n> <short title>", numbered from 1 within the change. The id is stable: never renumber or reuse it. Tests and the pull request cite it as <change-name>/AC-<n>.'
+    - 'Use bullets "- **WHEN** ..." and "- **THEN** ..." (and "- **AND** ..." when needed). Write in user terms, what a person does and sees. No selectors and no implementation names.'
+    - 'Cover every acceptance sentence of the requirement with at least one scenario. Add no behaviour that the requirement does not state. Record gaps as open questions in design.md.'
   design:
-    - Include a "## Figma" section listing LW-UI IDs with node URLs, and a "## Requirements" section listing LW-FR/LW-NFR IDs.
+    - 'Include a "## Figma" section listing LW-UI IDs with node URLs, and a "## Requirements" section listing LW-FR/LW-NFR IDs.'
+    - 'Include an "## Open Questions" section for everything the requirement or the design does not settle. Write "None." when there is nothing.'
   tasks:
-    - One task group per GitHub issue once issues exist; reference the issue number in the group title.
+    - 'One task group per GitHub issue once issues exist; reference the issue number in the group title.'
+    - 'State how each task is verified and cite the AC ids it covers.'
