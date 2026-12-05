@@ -14,6 +14,8 @@ bun run verify            # boundaries + build + test + render:fixture
 bun run test
 bun run check:boundaries
 bun run build
+bun run preview            # review stand: build + fixture data, foreground, http://127.0.0.1:8180/ (PORT=... to change)
+bun run check:acceptance  # AC ids in OpenSpec changes
 
 bun run validate:archjson -- --target demo mess-systems.archjson
 bun run render:fixture    # tools/out/render-fixture/fixture.png
@@ -39,6 +41,8 @@ Workspace data: `DATA_DIR=...` or `bun run start -- --target demo`. Demo data: [
 - Repository language is English: code, comments, documentation, commit messages and pull requests. Russian and Chinese appear only in localization catalogs and localized templates.
 - Licence: AGPL-3.0-only for code, CC BY 4.0 for documentation. New TypeScript files get an SPDX header.
 - Commit with a Developer Certificate of Origin (`git commit -s`).
+- Never print or store tokens, keys or passwords in code, logs, reports, commits or test snapshots.
+- User-visible UI follows the checklist in `.agents/skills/implement-change/references/ui-checklist.md`: plain-language text, strings in all three locales through the i18n catalogs, colours from tokens, no native `alert`/`confirm`/`prompt`, keyboard access, `data-testid`, e2e through `forEachViewport`.
 
 ## Work intake
 
@@ -73,6 +77,35 @@ Rules for agents:
 - When a pull request implements a design, set its index status to `implemented` in the same pull request.
 - After editing `docs/design/index.yaml` or a proposal's Traceability section, run `bun run plan:next` and commit `docs/plan/NEXT.md`. CI runs `bun run check:plan`.
 - Releases, tags and published release notes are made by a person.
+- Dependencies change only through the `add-dependency` skill. `bun.lock` must resolve only from the public registry; CI runs `bun run check:lockfile`.
+- Decisions that the change does not settle go into `DECISIONS-NIGHT.md` (what, why, how to revert). A lasting decision becomes an ADR.
+- Push and open a pull request only when the task says so, and only after `bun run verify` and `bun run test:e2e` are green. Never force-push, never merge, never rewrite history that was pushed.
+- A check that fails is fixed at its cause. Do not weaken, skip or delete a test to get green.
+
+## Acceptance and releases
+
+Details: [`docs/acceptance-and-release.md`](docs/acceptance-and-release.md), decision record [ADR-018](docs/adr/ADR-018-acceptance-and-release-notes.md).
+
+- Every OpenSpec change states acceptance scenarios in user terms with stable ids (`#### Scenario: AC-1 ...`). Tests carry `[<change>/AC-n]` in their titles.
+- The pull request body follows [`.github/pull_request_template.md`](.github/pull_request_template.md), and your final report is that same body. Fill every section. Leave the scenario checkboxes unticked.
+- The maintainer starts the review stand with `bun run preview` and walks through the scenarios. **Merging the pull request is the acceptance.** There is no other sign-off step.
+- Every pull request carries one type label (`feature`, `fix`, `docs`, `ci`, `chore`), the milestone, and requirement ids in the body (`Requirements: LW-FR-...`). Release notes are grouped by them. Do not create labels or milestones yourself; ask.
+- Do not invent behavior that a scenario does not state. A gap is an open question in `design.md`.
+
+## Skills and local notes
+
+The prompt for a task is short: "take issue #N and follow AGENTS.md". The procedures live in the repository, not in a private prompt. Layout and sources: [`.agents/README.md`](.agents/README.md).
+
+| When | Read |
+|---|---|
+| Implementing an issue or a change | [`.agents/skills/implement-change/SKILL.md`](.agents/skills/implement-change/SKILL.md) |
+| Adding, removing or upgrading a package, or touching `bun.lock` | [`.agents/skills/add-dependency/SKILL.md`](.agents/skills/add-dependency/SKILL.md) |
+| Implementing or polishing UI that has a Figma frame | [`.agents/skills/visual-check-against-frame/SKILL.md`](.agents/skills/visual-check-against-frame/SKILL.md) |
+| After every agent run that had problems | [`.agents/skills/batch-retro/SKILL.md`](.agents/skills/batch-retro/SKILL.md) |
+
+Retro rule: when a run goes wrong, the fix goes into the repository (a CI check, a skill, or a short rule here) through a small pull request. Do not rely on a longer prompt next time.
+
+Local notes: if `AGENTS.local.md` exists in the repository root, read it at the start of a task. It is gitignored and holds one developer's environment (registry mirror, secret manager, ports, machine notes). Template: [`AGENTS.local.example.md`](AGENTS.local.example.md). Never copy values from it into tracked files.
 
 ## Scope
 - Change only the paths named in the task. Shared files (schema/, scripts/, CI, lockfiles, deploy/) are out of scope unless the task names them.

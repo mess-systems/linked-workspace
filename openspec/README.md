@@ -12,4 +12,23 @@ Rules:
 - Change status lives in the `## Traceability` section of `proposal.md`: `proposed → approved → in-progress → done`, then the change is archived after the release. Agents write `proposed`; the maintainer approves in the pull request.
 - After changing a proposal status run `bun run plan:next` and commit `docs/plan/NEXT.md`.
 
+## Acceptance scenarios
+
+Every change states how a person accepts it, as scenarios in the OpenSpec format inside its delta specs (`changes/<name>/specs/<capability>/spec.md`):
+
+```markdown
+#### Scenario: AC-1 Create element in read-only mode
+
+- **WHEN** a user without write access activates the create-element button
+- **THEN** no element is created and the button shows why
+```
+
+- The heading is `#### Scenario: AC-<n> <short title>`. Numbers start at 1 within a change and are never renumbered or reused. The full reference is `<change-name>/AC-<n>`, for example `lw-chg-002-read-only-mode/AC-1`.
+- Write in user terms: what a person does and sees. Cover every acceptance sentence of the requirement. Add nothing the requirement does not say; put gaps in the `## Open Questions` section of `design.md`.
+- Tests carry the reference in their title, for example `[lw-chg-002-read-only-mode/AC-1] create button is disabled`. The pull request lists every scenario with steps and the expected result (`.github/pull_request_template.md`).
+- `bun run check:acceptance` checks the format. It also runs inside `bun run test`.
+- `lw-chg-001-inspector` was approved before scenario ids existed. It is the only change exempt from the id rule, until the maintainer decides to add ids to it.
+
+See [docs/acceptance-and-release.md](../docs/acceptance-and-release.md) for the review stand, the acceptance rule and release notes.
+
 Validate locally with `npx @fission-ai/openspec validate --all --strict` (run it outside the repository root or with a global install, because npx inside this workspace trips over the `overrides` field).
