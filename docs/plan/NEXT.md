@@ -31,8 +31,8 @@ None.
 |---|---|---|
 | exploring | 1 | LW-UI-021 |
 | in-review | 0 | none |
-| ready-for-dev | 2 | LW-UI-004, LW-UI-022 |
-| implemented | 19 | LW-UI-001, LW-UI-002, LW-UI-003, LW-UI-005, LW-UI-006, LW-UI-007, LW-UI-008, LW-UI-009, LW-UI-010, LW-UI-011, LW-UI-012, LW-UI-013, LW-UI-014, LW-UI-015, LW-UI-016, LW-UI-017, LW-UI-018, LW-UI-019, LW-UI-020 |
+| ready-for-dev | 1 | LW-UI-004 |
+| implemented | 20 | LW-UI-001, LW-UI-002, LW-UI-003, LW-UI-005, LW-UI-006, LW-UI-007, LW-UI-008, LW-UI-009, LW-UI-010, LW-UI-011, LW-UI-012, LW-UI-013, LW-UI-014, LW-UI-015, LW-UI-016, LW-UI-017, LW-UI-018, LW-UI-019, LW-UI-020, LW-UI-022 |
 | superseded | 0 | none |
 
 Designs without a requirement: LW-UI-016, LW-UI-017, LW-UI-019, LW-UI-020.
