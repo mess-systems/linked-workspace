@@ -9,7 +9,7 @@ and follows [plan.md](plan.md) step by step, one commit per step.
 | [assessment.md](assessment.md) | Current state: strengths, blockers, technical debt, duplication, boundary problems |
 | [target-architecture.md](target-architecture.md) | Target packages, data model, auth/policy/AI seams, configuration, deployment shape |
 | [ui-redesign.md](ui-redesign.md) | Full action inventory and the new screen layout, design system, shortcuts, states |
-| [adr/](adr/) | One ADR per significant decision (R-series, scoped to this refactor) |
+| [../adr/](../adr/) | One ADR per significant decision: ADR-006 to ADR-015 (formerly a separate refactor series ADR-001 to ADR-010, see the [ADR index](../adr/README.md)) |
 | [plan.md](plan.md) | Ordered steps with done-criteria, verification protocol and risks |
 
 Constraints carried through every document:

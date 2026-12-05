@@ -5,11 +5,11 @@ boundaries; explicit seams for authentication, policy and the AI gateway; 12-fac
 configuration; a modular client and server; one deployment artifact that composes
 with external infrastructure instead of embedding it.
 
-Decisions are recorded in [adr/](adr/). This document describes the resulting shape.
+Decisions are recorded in [../adr/](../adr/) as ADR-006 to ADR-015. This document describes the resulting shape.
 
 ## 1. Package layout and responsibilities
 
-Names keep the `arch-` prefix (existing ADR-002). All packages are private workspace
+Names keep the `arch-` prefix (existing product decision ADR-002). All packages are private workspace
 packages under the `@linked-workspace/` scope. **Imports use package names only**
 (`@linked-workspace/arch-core`); deep relative imports across packages and re-export
 shims are deleted. Each package exposes a single `src/index.ts` public API.
@@ -84,7 +84,7 @@ flowchart TD
 The schema in `arch-core` is the single contract. Changes from today:
 
 - **No `version` field.** The format is whatever the schema accepts; there is no
-  version negotiation, no migration, no v1/v2 vocabulary anywhere (ADR-001).
+  version negotiation, no migration, no v1/v2 vocabulary anywhere (ADR-006).
 - Elements, relations, views, optional `timeLayers`, presentation defaults — unchanged
   semantics (they are good).
 - **Canonical element types only.** Legacy aliases (`SERVICE`, `DATABASE`, `QUEUE`,
@@ -106,7 +106,7 @@ One document shape: `meta`, `elements`, `relations`, `views`, `timeLayers`.
 The flat `nodes`/`edges` maps, `upgradeWireToV2`, `hasLegacyFlatContent` and the
 duplicate write paths are deleted. `meta` keeps UI session state (active view, active
 layer, compare mode, project name) without a version marker. Old LevelDB data is not
-migrated — dev persistence directories are disposable (ADR-001).
+migrated — dev persistence directories are disposable (ADR-006).
 
 `y-arch-sync.ts` splits into focused modules inside `arch-collab`:
 
@@ -123,7 +123,7 @@ migrated — dev persistence directories are disposable (ADR-001).
 
 The Base slice becomes directly editable (add/move/delete write baseline records);
 time layers remain optional evolution overlays with the existing delta semantics.
-The prototype rule "no edits on Base" is dropped (ADR-008, ui-redesign.md section 6).
+The prototype rule "no edits on Base" is dropped (ADR-013, ui-redesign.md section 6).
 
 ## 3. Seams
 
@@ -144,7 +144,7 @@ Selection via `AUTH_MODE=no-auth|proxy-headers|oidc`. HS256 shared-secret JWT an
 mTLS-CN paths are removed from the app (the gateway terminates those). The OIDC
 adapter is implemented with `node:crypto` (no new dependency) and tested against
 locally generated keys; wiring a live Keycloak is deployment configuration, not app
-code (ADR-004).
+code (ADR-009).
 
 ### 3.2 Policy (`arch-access`)
 
@@ -163,7 +163,7 @@ interface PolicyEngine {
 
 **Every entry point goes through the same check**: REST reads/writes (models, pages),
 WS join/write, agent runs, snapshot, whoami. This closes the current hole where REST
-writes bypass policy. Example Rego moves to `deploy/opa/` (ADR-005, ADR-009).
+writes bypass policy. Example Rego moves to `deploy/opa/` (ADR-010, ADR-014).
 
 ### 3.3 AI gateway (`arch-agent`)
 
@@ -174,7 +174,7 @@ composition root builds these from `AGENT_BASE_URL`, `AGENT_API_KEY`, `AGENT_MOD
 the agent is off and the UI shows it. In the contour, `AGENT_BASE_URL` points at
 agentgateway (LLM/MCP traffic only); the app never talks to Keycloak/APISIX/OPA
 directly — it only sees their effects through the seams above. A future MCP server
-reuses the same configuration pattern (ADR-006).
+reuses the same configuration pattern (ADR-011).
 
 ## 4. Configuration (12-factor)
 
@@ -289,6 +289,6 @@ external is required.
 ## 8. What does not change
 
 - Bun + TypeScript + Zod + Yjs + esbuild + vitest + `@napi-rs/canvas` + Vercel AI SDK
-  (ADR-002 explains why keeping them is the justified choice).
+  (ADR-007 explains why keeping them is the justified choice).
 - The single-process model, files-on-disk persistence, proposal-only agent,
   fictional demo fixtures, brand token source and sync workflow, DCO/SPDX/licensing.

@@ -1,6 +1,7 @@
-# ADR-006. 12-factor configuration and the AI gateway seam
+# ADR-011. 12-factor configuration and the AI gateway seam
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
+Former ID: refactor series ADR-006 (`docs/refactor/adr/ADR-006-config-and-ai-gateway.md`), renumbered on 2026-12-05.
 
 ## Context
 

@@ -1,0 +1,31 @@
+# Categories for GitHub's automatically generated release notes (Generate release notes).
+# Docs: "Automatically generated release notes" in the GitHub documentation.
+# The categories must match scripts/release-notes-lib.ts; scripts/release-notes.test.ts checks it.
+changelog:
+  exclude:
+    labels:
+      - skip-release-notes
+  categories:
+    - title: Breaking changes
+      labels:
+        - breaking
+    - title: Features
+      labels:
+        - feature
+        - enhancement
+    - title: Fixes
+      labels:
+        - fix
+        - bug
+    - title: Documentation
+      labels:
+        - docs
+        - documentation
+    - title: CI and maintenance
+      labels:
+        - ci
+        - chore
+        - dependencies
+    - title: Other changes
+      labels:
+        - "*"

@@ -45,6 +45,7 @@ allowed_domains=(
   developercertificate.org
   json-schema.org
   lightpanda.io
+  figma.com
 )
 
 is_allowed_host() {

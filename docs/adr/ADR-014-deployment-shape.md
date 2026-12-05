@@ -1,6 +1,7 @@
-# ADR-009. Deployment: app artifact only, infrastructure by configuration
+# ADR-014. Deployment: app artifact only, infrastructure by configuration
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
+Former ID: refactor series ADR-009 (`docs/refactor/adr/ADR-009-deployment-shape.md`), renumbered on 2026-12-05.
 
 ## Context
 

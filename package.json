@@ -35,6 +35,12 @@
     "sync:brand-tokens": "bun scripts/sync-brand-tokens.ts",
     "sync:brand-fonts": "bun scripts/sync-brand-fonts.ts",
     "check:brand-tokens": "bun scripts/sync-brand-tokens.ts --check",
+    "plan:next": "bun scripts/plan-next.ts",
+    "check:plan": "bun scripts/plan-next.ts --check",
+    "check:lockfile": "bun scripts/check-lockfile.ts",
+    "check:acceptance": "bun scripts/check-acceptance.ts",
+    "preview": "bun scripts/preview.ts",
+    "release:notes": "bun scripts/release-notes.ts",
     "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test",
     "render:fixture:cloud": "bun packages/arch-cli/src/cli.ts render:fixture -- --input apps/workspace/templates/cloud-web-service/en.archjson --view default --out tools/out/render-fixture/cloud-web-service.png"
   },

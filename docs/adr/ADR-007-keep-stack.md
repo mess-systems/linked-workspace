@@ -1,6 +1,7 @@
-# ADR-002. Keep the stack: Bun, TypeScript, Zod, Yjs
+# ADR-007. Keep the stack: Bun, TypeScript, Zod, Yjs
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
+Former ID: refactor series ADR-002 (`docs/refactor/adr/ADR-002-keep-stack.md`), renumbered on 2026-12-05.
 
 ## Context
 
@@ -38,7 +39,7 @@ boundaries, dual format), not caused by the stack. Each piece earns its place:
   and gains nothing the seam refactor needs. Rejected.
 - **React/Svelte client**: component model helps, but a full rewrite of 5k lines of
   canvas logic adds risk and bundle weight; modular vanilla TS achieves the same
-  separation (ADR-007). Rejected.
+  separation (ADR-012). Rejected.
 - **Automerge / Liveblocks**: CRDT swap or hosted collab; no benefit over the working
   Yjs stack, and hosted contradicts self-hosting. Rejected.
 - **tldraw/Excalidraw as canvas base**: generic whiteboards, wrong data model

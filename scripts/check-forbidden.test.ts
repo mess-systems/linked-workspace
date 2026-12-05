@@ -70,6 +70,7 @@ describe('check-forbidden.sh', () => {
         'http://localhost:8080/',
         'https://gateway.ai.corp.svc.mess.systems/v1',
         'https://www.w3.org/2000/svg',
+        'https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=37-436',
         'http://internal-service:8181/',
       ].join('\n');
       writeFileSync(join(dir, 'ok.txt'), ok);

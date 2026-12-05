@@ -1,6 +1,7 @@
-# ADR-007. Modularize client and server without a framework
+# ADR-012. Modularize client and server without a framework
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
+Former ID: refactor series ADR-007 (`docs/refactor/adr/ADR-007-modularize-app.md`), renumbered on 2026-12-05.
 
 ## Context
 
@@ -23,8 +24,8 @@ Split into modules with explicit interfaces (target-architecture.md section 5):
 - `arch-collab` splits into doc-shape / project-binding / view-ops / time-layer-ops /
   composite-ops / session-state.
 
-No UI framework is introduced (ADR-002). The split is behaviour-preserving except
-where the UI ADR-008 explicitly changes things; each split step keeps build+tests
+No UI framework is introduced (ADR-007). The split is behaviour-preserving except
+where the UI ADR-013 explicitly changes things; each split step keeps build+tests
 green.
 
 ## Risks
@@ -39,6 +40,6 @@ green.
 
 ## Alternatives
 
-- Rewrite the client in React/Svelte: see ADR-002; rejected.
+- Rewrite the client in React/Svelte: see ADR-007; rejected.
 - Keep one file and add regions/comments: does not fix testability or ownership;
   rejected.

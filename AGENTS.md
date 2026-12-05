@@ -14,6 +14,8 @@ bun run verify            # boundaries + build + test + render:fixture
 bun run test
 bun run check:boundaries
 bun run build
+bun run preview            # review stand: build + fixture data, foreground, http://127.0.0.1:8180/ (PORT=... to change)
+bun run check:acceptance  # AC ids in OpenSpec changes
 
 bun run validate:archjson -- --target demo mess-systems.archjson
 bun run render:fixture    # tools/out/render-fixture/fixture.png
@@ -34,11 +36,76 @@ Workspace data: `DATA_DIR=...` or `bun run start -- --target demo`. Demo data: [
 - TypeScript, Bun, Vitest. Keep tests next to the code they cover.
 - Examples and fixtures use only the fictional mess.systems organisation and the domains `mess.systems` and `example.com`.
 - Do not add real hostnames, IP addresses, secret paths, access groups or names of other organisations.
-- The type catalog in `metamodel/` is a list of type names and layers, not specification text. Do not add specification documentation to the tree.
+- The type catalog in `metamodel/` is a list of type names and layers, not specification text. Do not copy text from the ArchiMate specification or any other third-party standard into the tree. This rule is about third-party standards only: feature specifications of linked-workspace itself belong in `openspec/` (see "Work intake").
 - Agent changes to a model are proposals. A person applies them.
 - Repository language is English: code, comments, documentation, commit messages and pull requests. Russian and Chinese appear only in localization catalogs and localized templates.
 - Licence: AGPL-3.0-only for code, CC BY 4.0 for documentation. New TypeScript files get an SPDX header.
 - Commit with a Developer Certificate of Origin (`git commit -s`).
+- Never print or store tokens, keys or passwords in code, logs, reports, commits or test snapshots.
+- User-visible UI follows the checklist in `.agents/skills/implement-change/references/ui-checklist.md`: plain-language text, strings in all three locales through the i18n catalogs, colours from tokens, no native `alert`/`confirm`/`prompt`, keyboard access, `data-testid`, e2e through `forEachViewport`.
+
+## Work intake
+
+How a person or an agent finds what to do next. Decision record: [docs/adr/ADR-016](docs/adr/ADR-016-requirements-design-spec-workflow.md).
+
+Reading order:
+
+1. [`docs/plan/NEXT.md`](docs/plan/NEXT.md): ready, in-progress and blocked changes with their blockers. It is generated; never edit it by hand.
+2. The GitHub issue for the task, when one exists. Start coding only from a change listed under "Ready to implement".
+3. The OpenSpec change in `openspec/changes/<name>/`: `proposal.md` (Traceability: status, requirements, design, milestone, issues), `design.md`, `tasks.md`, delta specs.
+4. The requirements it names, by ID, in [mess-systems/requirements](https://github.com/mess-systems/requirements/tree/main/requirements/linked-workspace), and the designs it names, by `LW-UI-NNN`, through [`docs/design/index.yaml`](docs/design/index.yaml) (Figma node URL).
+
+Source of truth:
+
+| Artifact | ID | Where |
+|---|---|---|
+| Requirement | `LW-FR-<AREA>-NNN`, `LW-NFR-<AREA>-NNN` | mess-systems/requirements (English) |
+| Design | `LW-UI-NNN` (Figma frame name starts with it) | Figma file `linked-workspace-editor-UI`, indexed in `docs/design/index.yaml` |
+| Feature specification | OpenSpec change name | `openspec/changes/` (canonical; Figma Specs are drafts only) |
+| Decision | `ADR-NNN`, one series | `docs/adr/` (new records use MADR 4.0, `docs/adr/template.md`) |
+| Night-run decision | numbered entry | `DECISIONS-NIGHT.md`; a lasting decision becomes an ADR |
+| Task | GitHub issue | GitHub Issues |
+| Release | `vX.Y.Z` | GitHub Milestones (plan), Releases and tags (fact) |
+
+Rules for agents:
+
+- New or changed behaviour starts as an OpenSpec change with status `proposed`. Only the maintainer moves it to `approved`.
+- Reference requirements and designs by ID. Do not restate requirement text as a second registry. In code and tests, tag implementations with OpenFastTrace markers such as `[impl->req~LW-FR-EDT-006~1]` once the requirement exists as a template file.
+- Never raise a requirement status above `proposed`.
+- "Ready for dev" in Figma is set by an agent only after the maintainer's explicit yes for that frame in chat. Without that yes, do not set or clear any Dev Mode status. Mirror an approved status in `docs/design/index.yaml`.
+- Figma writes of any kind (renames, frames, Dev resources) need the maintainer's explicit approval.
+- When a pull request implements a design, set its index status to `implemented` in the same pull request.
+- After editing `docs/design/index.yaml` or a proposal's Traceability section, run `bun run plan:next` and commit `docs/plan/NEXT.md`. CI runs `bun run check:plan`.
+- Releases, tags and published release notes are made by a person.
+- Dependencies change only through the `add-dependency` skill. `bun.lock` must resolve only from the public registry; CI runs `bun run check:lockfile`.
+- Decisions that the change does not settle go into `DECISIONS-NIGHT.md` (what, why, how to revert). A lasting decision becomes an ADR.
+- Push and open a pull request only when the task says so, and only after `bun run verify` and `bun run test:e2e` are green. Never force-push, never merge, never rewrite history that was pushed.
+- A check that fails is fixed at its cause. Do not weaken, skip or delete a test to get green.
+
+## Acceptance and releases
+
+Details: [`docs/acceptance-and-release.md`](docs/acceptance-and-release.md), decision record [ADR-018](docs/adr/ADR-018-acceptance-and-release-notes.md).
+
+- Every OpenSpec change states acceptance scenarios in user terms with stable ids (`#### Scenario: AC-1 ...`). Tests carry `[<change>/AC-n]` in their titles.
+- The pull request body follows [`.github/pull_request_template.md`](.github/pull_request_template.md), and your final report is that same body. Fill every section. Leave the scenario checkboxes unticked.
+- The maintainer starts the review stand with `bun run preview` and walks through the scenarios. **Merging the pull request is the acceptance.** There is no other sign-off step.
+- Every pull request carries one type label (`feature`, `fix`, `docs`, `ci`, `chore`), the milestone, and requirement ids in the body (`Requirements: LW-FR-...`). Release notes are grouped by them. Do not create labels or milestones yourself; ask.
+- Do not invent behavior that a scenario does not state. A gap is an open question in `design.md`.
+
+## Skills and local notes
+
+The prompt for a task is short: "take issue #N and follow AGENTS.md". The procedures live in the repository, not in a private prompt. Layout and sources: [`.agents/README.md`](.agents/README.md).
+
+| When | Read |
+|---|---|
+| Implementing an issue or a change | [`.agents/skills/implement-change/SKILL.md`](.agents/skills/implement-change/SKILL.md) |
+| Adding, removing or upgrading a package, or touching `bun.lock` | [`.agents/skills/add-dependency/SKILL.md`](.agents/skills/add-dependency/SKILL.md) |
+| Implementing or polishing UI that has a Figma frame | [`.agents/skills/visual-check-against-frame/SKILL.md`](.agents/skills/visual-check-against-frame/SKILL.md) |
+| After every agent run that had problems | [`.agents/skills/batch-retro/SKILL.md`](.agents/skills/batch-retro/SKILL.md) |
+
+Retro rule: when a run goes wrong, the fix goes into the repository (a CI check, a skill, or a short rule here) through a small pull request. Do not rely on a longer prompt next time.
+
+Local notes: if `AGENTS.local.md` exists in the repository root, read it at the start of a task. It is gitignored and holds one developer's environment (registry mirror, secret manager, ports, machine notes). Template: [`AGENTS.local.example.md`](AGENTS.local.example.md). Never copy values from it into tracked files.
 
 ## Scope
 - Change only the paths named in the task. Shared files (schema/, scripts/, CI, lockfiles, deploy/) are out of scope unless the task names them.

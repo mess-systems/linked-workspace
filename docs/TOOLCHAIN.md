@@ -11,6 +11,7 @@ bun run build             # tsc declarations + esbuild browser/headless bundles
 bun run test              # Vitest, including the browser-bundle regression guard
 bun run check:boundaries  # package import boundaries + no-env-in-libraries
 bun run verify            # boundaries + build + test + render:fixture
+bun run preview           # review stand: build + fixture data, foreground (docs/acceptance-and-release.md)
 ./demo.sh                 # validate, render, short-lived server, tests
 ```
 
@@ -32,6 +33,11 @@ BUN_CONFIG_REGISTRY=https://registry.npmjs.org NPM_CONFIG_USERCONFIG= bun instal
 
 `scripts/check-forbidden.sh` verifies the lockfile hosts and scans the tree (and, with
 `--history`, the git history) for private hosts, paths and secrets.
+
+`bun run check:lockfile` (also a CI step) verifies that every package in `bun.lock` has a tarball URL on
+`https://registry.npmjs.org/` that matches its name and version, and a sha512 integrity. On a pull request it
+compares against the base branch, lists added and removed packages, and fails when the same version changes its
+integrity. The `add-dependency` skill in `.agents/skills/` describes the full procedure.
 
 Project conventions for agents and contributors are in [AGENTS.md](../AGENTS.md) and
 [`.cursor/rules/`](../.cursor/rules/). Deployment is covered in [deployment.md](deployment.md).
