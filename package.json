@@ -23,7 +23,7 @@
     "collab:test:viewer": "bun scripts/collab-persona-proxy.ts --port 6183 --id viewer-eve --role viewer --type human",
     "check:boundaries": "bun scripts/check-boundaries.ts",
     "test": "bunx vitest run",
-    "verify": "bun run check:boundaries && bun run build && bun run test && bun run render:fixture",
+    "verify": "bun run check:boundaries && bun run build && bun run test && bun run render:fixture && bun run render:fixture:cloud",
     "validate:archjson": "bun packages/arch-cli/src/cli.ts validate:archjson",
     "agent:diagram": "bun packages/arch-cli/src/cli.ts agent:diagram",
     "render:fixture": "bun packages/arch-cli/src/cli.ts render:fixture",
@@ -41,7 +41,8 @@
     "check:acceptance": "bun scripts/check-acceptance.ts",
     "preview": "bun scripts/preview.ts",
     "release:notes": "bun scripts/release-notes.ts",
-    "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test"
+    "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test",
+    "render:fixture:cloud": "bun packages/arch-cli/src/cli.ts render:fixture -- --input apps/workspace/templates/cloud-web-service/en.archjson --view default --out tools/out/render-fixture/cloud-web-service.png"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.58",
@@ -51,6 +52,7 @@
     "@napi-rs/canvas": "^0.1.99",
     "ai": "^6.0.174",
     "lib0": "0.2.117",
+    "lucide": "^1.88.0",
     "ws": "^8.18.1",
     "y-leveldb": "^0.2.0",
     "y-protocols": "1.0.7",

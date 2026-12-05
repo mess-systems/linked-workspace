@@ -193,6 +193,8 @@
   "toast.templateCreated": "Model created from template",
   "cmd.newFromTemplate": "New from template…",
   "library.cloudGroup": "Cloud (neutral)",
+  "library.cloudNestingTitle": "Nesting rules",
+  "library.cloudNestingBody": "A subnet lives only in a network, a VM only in a subnet, a zone only in a region.",
   "cloud.preset.subnet": "Subnet",
   "cloud.preset.loadBalancer": "Load balancer",
   "cloud.preset.vm": "VM",
@@ -472,5 +474,7 @@
   "settings.navGeneral": "General",
   "settings.navShortcuts": "Hotkeys",
   "settings.navAbout": "About",
-  "settings.navAria": "Settings sections"
+  "settings.navAria": "Settings sections",
+  "settings.maxTokens": "Maximum response tokens",
+  "settings.maxTokensPh": "unset (no cap)"
 }

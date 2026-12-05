@@ -2,6 +2,7 @@
 /** Workspace shell: nav + wiki pages; coordinates with the collab canvas. */
 import { installHistoryPanel } from './history-ui.js';
 import { toastApi } from './ui/toast.js';
+import { setIcon } from './ui/icons.js';
 import { humanizeError, promptDialog } from './ui/dialogs.js';
 import { currentLang, tr } from './i18n.js';
 
@@ -220,7 +221,7 @@ async function refreshNav(): Promise<void> {
         del.className = 'nav-item-delete';
         del.title = `Delete page "${p.title}"`;
         del.setAttribute('aria-label', `Delete page ${p.title}`);
-        del.textContent = '×';
+        setIcon(del, 'x', 14);
         del.addEventListener('click', (ev) => {
           ev.preventDefault();
           ev.stopPropagation();

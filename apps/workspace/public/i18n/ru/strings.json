@@ -193,6 +193,8 @@
   "toast.templateCreated": "Модель создана из шаблона",
   "cmd.newFromTemplate": "Создать из шаблона…",
   "library.cloudGroup": "Облако (нейтрально)",
+  "library.cloudNestingTitle": "Правила вложенности",
+  "library.cloudNestingBody": "Подсеть лежит только в сети, виртуальная машина только в подсети, зона только в регионе.",
   "cloud.preset.subnet": "Подсеть",
   "cloud.preset.loadBalancer": "Балансировщик",
   "cloud.preset.vm": "ВМ",
@@ -472,5 +474,7 @@
   "settings.navGeneral": "Общие",
   "settings.navShortcuts": "Горячие клавиши",
   "settings.navAbout": "О программе",
-  "settings.navAria": "Разделы настроек"
+  "settings.navAria": "Разделы настроек",
+  "settings.maxTokens": "Максимум токенов ответа",
+  "settings.maxTokensPh": "не задан (без ограничения)"
 }

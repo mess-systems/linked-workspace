@@ -14,8 +14,9 @@ type Summary = {
   baseUrl: string | null;
   model: string | null;
   hasKey: boolean;
+  maxOutputTokens: number | null;
   source: 'env' | 'settings' | 'none';
-  fieldSources: { baseUrl: string; model: string; apiKey: string };
+  fieldSources: { baseUrl: string; model: string; apiKey: string; maxOutputTokens: string };
 };
 
 function $(id: string): HTMLElement | null {
@@ -74,7 +75,12 @@ export function installSettings(collab: CollabContext): void {
       key.placeholder = s.hasKey ? tr('settings.keySet') : '';
       key.readOnly = s.fieldSources.apiKey === 'env';
     }
-    for (const [id, field] of [['set-env-base-url', 'baseUrl'], ['set-env-model', 'model'], ['set-env-key', 'apiKey']] as const) {
+    const maxTokens = $('set-max-tokens') as HTMLInputElement | null;
+    if (maxTokens) {
+      maxTokens.value = s.maxOutputTokens !== null ? String(s.maxOutputTokens) : '';
+      maxTokens.readOnly = s.fieldSources.maxOutputTokens === 'env';
+    }
+    for (const [id, field] of [['set-env-base-url', 'baseUrl'], ['set-env-model', 'model'], ['set-env-key', 'apiKey'], ['set-env-max-tokens', 'maxOutputTokens']] as const) {
       const el = $(id);
       if (el) el.hidden = s.fieldSources[field] !== 'env';
     }
@@ -119,10 +125,11 @@ export function installSettings(collab: CollabContext): void {
       const baseUrl = ($('set-base-url') as HTMLInputElement).value.trim();
       const model = ($('set-model') as HTMLInputElement).value.trim();
       const apiKey = ($('set-apikey') as HTMLInputElement).value;
+      const maxTokensRaw = ($('set-max-tokens') as HTMLInputElement).value.trim();
       const res = await fetchJson<{ ok?: boolean; settings?: Summary }>('/api/settings/agent', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ baseUrl, model, apiKey }),
+        body: JSON.stringify({ baseUrl, model, apiKey, maxOutputTokens: maxTokensRaw === '' ? null : maxTokensRaw }),
       });
       if (res.status !== 200) {
         toastApi.error(res.status === 403 ? tr('settings.adminOnly') : humanizeError(res.body));

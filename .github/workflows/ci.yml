@@ -52,6 +52,9 @@ jobs:
       - name: Render fixture
         run: bun run render:fixture
 
+      - name: Render cloud template fixture
+        run: bun run render:fixture:cloud
+
       - name: Check brand tokens
         run: |
           git clone --depth 1 https://github.com/mess-systems/brand.git /tmp/mess-systems-brand

@@ -33,6 +33,8 @@ export type RunDiagramAgentOptions = {
   baseURL?: string;
   apiKey?: string;
   maxSteps?: number;
+  /** Optional cap sent as max_tokens (C-02); unset means no cap. */
+  maxOutputTokens?: number;
   /** Abort long runs (e.g. HTTP client disconnect / panel Stop button). */
   abortSignal?: AbortSignal;
   /**
@@ -128,6 +130,7 @@ export async function runDiagramAgent(options: RunDiagramAgentOptions): Promise<
     tools,
     stopWhen: stepCountIs(maxSteps),
     abortSignal: options.abortSignal,
+    ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
   });
 
   let archProject: ArchProject | undefined;
@@ -211,6 +214,7 @@ export async function runDiagramAgentStream(
     tools,
     stopWhen: stepCountIs(maxSteps),
     abortSignal: options.abortSignal,
+    ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
   });
 
   onEvent({ type: 'status', phase: 'running' });

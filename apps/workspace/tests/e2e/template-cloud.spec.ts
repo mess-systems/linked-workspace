@@ -118,3 +118,17 @@ test('L-10 palette command "New from template" (EN) creates a model with English
   expect(byId.get('lb')?.name).toBe('Load Balancer');
   await api.dispose();
 });
+
+test('C-07 Library cloud section shows the nesting-rules note (Figma 46:1750)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openRoom(page, ROOM);
+  await page.click('#btn-library');
+  await expect(page.locator('#library-panel')).toBeVisible();
+  const note = page.locator('[data-testid="cloud-nesting-rules"]');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('Nesting rules');
+  await expect(note).toContainText('subnet lives only in a network');
+  // Cloud presets are above the note.
+  const preset = page.locator('[data-testid="cloud-preset-subnet"]');
+  await expect(preset).toBeVisible();
+});

@@ -193,6 +193,8 @@
   "toast.templateCreated": "已从模板创建模型",
   "cmd.newFromTemplate": "从模板新建…",
   "library.cloudGroup": "云（中立）",
+  "library.cloudNestingTitle": "嵌套规则",
+  "library.cloudNestingBody": "子网只能放在网络内，虚拟机只能放在子网内，可用区只能放在区域内。",
   "cloud.preset.subnet": "子网",
   "cloud.preset.loadBalancer": "负载均衡器",
   "cloud.preset.vm": "虚拟机",
@@ -472,5 +474,7 @@
   "settings.navGeneral": "通用",
   "settings.navShortcuts": "快捷键",
   "settings.navAbout": "关于",
-  "settings.navAria": "设置分类"
+  "settings.navAria": "设置分类",
+  "settings.maxTokens": "最大响应令牌数",
+  "settings.maxTokensPh": "未设置（不限制）"
 }

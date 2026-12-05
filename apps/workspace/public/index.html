@@ -41,7 +41,7 @@
     <span class="crumb-sep">/</span>
     <select id="view-select" class="crumb-view" data-i18n-title="view.selectTitle" data-i18n-aria-label="view.selectAria" title="Active view" aria-label="Active view"></select>
     <div class="menu-wrap">
-      <button class="btn btn-icon crumb-menu" id="btn-view-menu" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-title="view.menu" title="View menu">⋯</button>
+      <button class="btn btn-icon crumb-menu" id="btn-view-menu" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-title="view.menu" title="View menu" data-icon="ellipsis"></button>
       <div class="dropdown menu" id="view-menu" role="menu" hidden>
         <button class="dropdown-item" id="btn-view-new" type="button" role="menuitem" data-i18n="view.new">New view…</button>
         <button class="dropdown-item" id="btn-view-rename" type="button" role="menuitem" data-i18n="view.rename">Rename</button>
@@ -91,27 +91,27 @@
       <option value="ru">RU</option>
       <option value="zh-CN">中文</option>
     </select>
-    <button class="btn btn-icon" id="btn-settings" type="button" data-i18n-title="menu.settings" data-i18n-aria-label="menu.settings" title="Settings" aria-label="Settings">⚙</button>
-    <button class="btn btn-icon" id="btn-help" type="button" data-i18n-title="help.title" data-i18n-aria-label="help.aria" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+    <button class="btn btn-icon" id="btn-settings" type="button" data-i18n-title="menu.settings" data-i18n-aria-label="menu.settings" title="Settings" aria-label="Settings" data-icon="settings"></button>
+    <button class="btn btn-icon" id="btn-help" type="button" data-i18n-title="help.title" data-i18n-aria-label="help.aria" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" data-icon="circle-help"></button>
   </header>
 
   <!-- ======================= Sidebar (240px) ======================= -->
   <nav id="workspace-nav" data-i18n-aria-label="nav.aria" aria-label="Workspace">
     <header class="nav-header">
-      <button class="btn btn-icon btn-sm" type="button" id="btn-toggle-nav" aria-expanded="true" aria-controls="workspace-nav" data-i18n-title="nav.toggle" title="Collapse sidebar (Ctrl+B)">«</button>
+      <button class="btn btn-icon btn-sm" type="button" id="btn-toggle-nav" aria-expanded="true" aria-controls="workspace-nav" data-i18n-title="nav.toggle" title="Collapse sidebar (Ctrl+B)" data-icon="panel-left-close"></button>
     </header>
     <div class="nav-section">
       <div class="nav-section-head">
         <h3 class="label" data-i18n="nav.pages">Pages</h3>
-        <button class="btn btn-icon btn-sm" type="button" id="btn-new-page" data-i18n-title="page.new" data-i18n-aria-label="page.newAria" title="New wiki page" aria-label="New page">+</button>
+        <button class="btn btn-icon btn-sm" type="button" id="btn-new-page" data-i18n-title="page.new" data-i18n-aria-label="page.newAria" title="New wiki page" aria-label="New page" data-icon="plus"></button>
       </div>
       <div id="nav-pages"></div>
       <div class="nav-section-head">
         <h3 class="label" data-i18n="nav.models">Models</h3>
         <span class="nav-head-actions">
-          <button class="btn btn-icon btn-sm" type="button" id="btn-refresh-nav" data-i18n-title="nav.refresh" data-i18n-aria-label="nav.refresh" title="Refresh navigation" aria-label="Refresh navigation">↻</button>
+          <button class="btn btn-icon btn-sm" type="button" id="btn-refresh-nav" data-i18n-title="nav.refresh" data-i18n-aria-label="nav.refresh" title="Refresh navigation" aria-label="Refresh navigation" data-icon="refresh-cw"></button>
           <span class="menu-wrap">
-            <button class="btn btn-icon btn-sm" type="button" id="btn-models-menu" aria-haspopup="true" aria-expanded="false" data-i18n-title="menu.models" title="Models menu">⋯</button>
+            <button class="btn btn-icon btn-sm" type="button" id="btn-models-menu" aria-haspopup="true" aria-expanded="false" data-i18n-title="menu.models" title="Models menu" data-icon="ellipsis"></button>
             <div class="dropdown menu" id="models-menu" role="menu" hidden></div>
           </span>
         </span>
@@ -186,11 +186,11 @@
         <button type="button" id="sel-route-auto" data-i18n="route.auto" data-i18n-title="route.autoTitle" title="Auto-route this connector" hidden>Auto</button>
         <button type="button" id="sel-route-manual" data-i18n="route.manual" data-i18n-title="route.manualTitle" title="Edit path (drag waypoints)" hidden>Edit path</button>
         <span class="toolbar-sep"></span>
-        <button type="button" class="btn btn-icon" id="btn-sel-group" data-i18n-title="sel.groupTitle" data-i18n-aria-label="sel.groupAria" title="Group (Ctrl+G)" aria-label="Group">⬚</button>
-        <button type="button" class="btn btn-icon" id="btn-sel-promote" data-i18n-title="sel.promoteTitle" data-i18n-aria-label="sel.promoteAria" title="Promote" aria-label="Promote" disabled>⇪</button>
-        <button type="button" class="btn btn-icon" id="btn-sel-duplicate" data-i18n-title="sel.duplicateTitle" data-i18n-aria-label="sel.duplicateAria" title="Duplicate (Ctrl+D)" aria-label="Duplicate">⧉</button>
-        <button type="button" class="btn btn-icon" id="btn-sel-edit" data-i18n-title="sel.editTitle" data-i18n-aria-label="sel.editAria" title="Edit" aria-label="Edit">✎</button>
-        <button type="button" class="btn btn-icon btn-danger" id="btn-sel-delete" data-i18n-title="sel.deleteTitle" data-i18n-aria-label="sel.deleteAria" title="Delete" aria-label="Delete">×</button>
+        <button type="button" class="btn btn-icon" id="btn-sel-group" data-i18n-title="sel.groupTitle" data-i18n-aria-label="sel.groupAria" title="Group (Ctrl+G)" aria-label="Group" data-icon="group"></button>
+        <button type="button" class="btn btn-icon" id="btn-sel-promote" data-i18n-title="sel.promoteTitle" data-i18n-aria-label="sel.promoteAria" title="Promote" aria-label="Promote" disabled data-icon="combine"></button>
+        <button type="button" class="btn btn-icon" id="btn-sel-duplicate" data-i18n-title="sel.duplicateTitle" data-i18n-aria-label="sel.duplicateAria" title="Duplicate (Ctrl+D)" aria-label="Duplicate" data-icon="copy"></button>
+        <button type="button" class="btn btn-icon" id="btn-sel-edit" data-i18n-title="sel.editTitle" data-i18n-aria-label="sel.editAria" title="Edit" aria-label="Edit" data-icon="pencil"></button>
+        <button type="button" class="btn btn-icon btn-danger" id="btn-sel-delete" data-i18n-title="sel.deleteTitle" data-i18n-aria-label="sel.deleteAria" title="Delete" aria-label="Delete" data-icon="x"></button>
       </div>
       <div id="sel-color-palette" hidden>
         <div class="swatches" id="sel-color-swatches"></div>
@@ -198,30 +198,30 @@
       </div>
 
       <div id="zoom-block" data-i18n-aria-label="zoom.aria" aria-label="Zoom">
-        <button class="btn btn-icon" id="btn-zoom-out" data-i18n-title="zoom.outTitle" data-i18n-aria-label="zoom.outAria" type="button" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
+        <button class="btn btn-icon" id="btn-zoom-out" data-i18n-title="zoom.outTitle" data-i18n-aria-label="zoom.outAria" type="button" title="Zoom out (-)" aria-label="Zoom out" data-icon="minus"></button>
         <button class="btn mono" id="zoom-label" data-i18n-title="zoom.resetTitle" type="button" title="Reset zoom (0)">100%</button>
-        <button class="btn btn-icon" id="btn-zoom-in" data-i18n-title="zoom.inTitle" data-i18n-aria-label="zoom.inAria" type="button" title="Zoom in (+)" aria-label="Zoom in">+</button>
+        <button class="btn btn-icon" id="btn-zoom-in" data-i18n-title="zoom.inTitle" data-i18n-aria-label="zoom.inAria" type="button" title="Zoom in (+)" aria-label="Zoom in" data-icon="plus"></button>
         <span class="toolbar-sep"></span>
-        <button class="btn btn-icon" id="btn-fit" data-i18n-title="zoom.fitTitle" data-i18n-aria-label="zoom.fitAria" title="Fit view (F)" aria-label="Fit view">⤢</button>
+        <button class="btn btn-icon" id="btn-fit" data-i18n-title="zoom.fitTitle" data-i18n-aria-label="zoom.fitAria" title="Fit view (F)" aria-label="Fit view" data-icon="maximize-2"></button>
       </div>
 
       <canvas id="minimap" width="180" height="120" data-i18n-title="minimap.title" title="Minimap — click or drag to move the viewport"></canvas>
 
       <div id="tool-island" data-i18n-aria-label="island.aria" aria-label="Tools">
-        <button class="btn btn-icon active" id="btn-select" data-i18n-title="tool.selectTitle" data-i18n-aria-label="tool.selectAria" title="Select (V)" aria-label="Select">➤</button>
-        <button class="btn btn-icon" id="btn-connect" data-i18n-title="tool.connectTitle" data-i18n-aria-label="tool.connectAria" title="Connect (C)" aria-label="Connect">⇢</button>
+        <button class="btn btn-icon active" id="btn-select" data-i18n-title="tool.selectTitle" data-i18n-aria-label="tool.selectAria" title="Select (V)" aria-label="Select" data-icon="mouse-pointer-2"></button>
+        <button class="btn btn-icon" id="btn-connect" data-i18n-title="tool.connectTitle" data-i18n-aria-label="tool.connectAria" title="Connect (C)" aria-label="Connect" data-icon="arrow-right"></button>
         <div class="menu-wrap">
           <button class="btn" id="btn-add-node" data-i18n-title="tool.addNodeTitle" title="Add node (N)" data-i18n="island.node">Node ▾</button>
           <div class="dropdown" id="node-type-dropdown" hidden></div>
         </div>
         <span class="toolbar-sep"></span>
-        <button class="btn btn-icon" id="btn-undo" data-i18n-title="tool.undoTitle" data-i18n-aria-label="tool.undoAria" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
-        <button class="btn btn-icon" id="btn-redo" data-i18n-title="tool.redoTitle" data-i18n-aria-label="tool.redoAria" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
+        <button class="btn btn-icon" id="btn-undo" data-i18n-title="tool.undoTitle" data-i18n-aria-label="tool.undoAria" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled data-icon="undo-2"></button>
+        <button class="btn btn-icon" id="btn-redo" data-i18n-title="tool.redoTitle" data-i18n-aria-label="tool.redoAria" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled data-icon="redo-2"></button>
         <span class="toolbar-sep"></span>
-        <button class="btn btn-icon" id="btn-create-group" data-i18n-title="island.groupTitle" data-i18n-aria-label="island.groupAria" type="button" title="Group (Ctrl+G)" aria-label="Group">⬚</button>
-        <button class="btn btn-icon" id="btn-promote-grouping" data-i18n-title="island.promoteTitle" data-i18n-aria-label="island.promoteAria" type="button" title="Promote (needs a group)" aria-label="Promote" disabled>⇪</button>
+        <button class="btn btn-icon" id="btn-create-group" data-i18n-title="island.groupTitle" data-i18n-aria-label="island.groupAria" type="button" title="Group (Ctrl+G)" aria-label="Group" data-icon="group"></button>
+        <button class="btn btn-icon" id="btn-promote-grouping" data-i18n-title="island.promoteTitle" data-i18n-aria-label="island.promoteAria" type="button" title="Promote (needs a group)" aria-label="Promote" disabled data-icon="combine"></button>
         <span class="toolbar-sep"></span>
-        <button class="btn btn-icon" id="btn-auto-layout" data-i18n-title="island.layoutTitle" data-i18n-aria-label="island.layoutAria" type="button" title="Auto layout" aria-label="Auto layout">⋮⋯</button>
+        <button class="btn btn-icon" id="btn-auto-layout" data-i18n-title="island.layoutTitle" data-i18n-aria-label="island.layoutAria" type="button" title="Auto layout" aria-label="Auto layout" data-icon="layout-dashboard"></button>
         <span class="seg" role="group" data-i18n-aria-label="route.aria" aria-label="Edge routing">
           <button class="seg-btn active" id="btn-routing-curve" data-i18n="route.curve" data-i18n-title="route.curveTitle" type="button" title="Curved edges">Curve</button>
           <button class="seg-btn" id="btn-routing-elbow" data-i18n="route.elbow" data-i18n-title="route.elbowTitle" type="button" title="Elbow edges">Elbow</button>
@@ -241,9 +241,9 @@
             </select>
           </div>
         </div>
-        <button class="btn btn-icon" id="btn-library" data-i18n-title="island.libraryTitle" data-i18n-aria-label="island.libraryAria" title="Library (L)" aria-label="Library">▤</button>
+        <button class="btn btn-icon" id="btn-library" data-i18n-title="island.libraryTitle" data-i18n-aria-label="island.libraryAria" title="Library (L)" aria-label="Library" data-icon="library"></button>
         <div class="menu-wrap">
-          <button class="btn btn-icon" id="btn-display-menu" data-i18n-title="island.displayTitle" data-i18n-aria-label="island.displayAria" type="button" aria-haspopup="true" aria-expanded="false" title="Display: grid, snap, map, legend" aria-label="Display">👁</button>
+          <button class="btn btn-icon" id="btn-display-menu" data-i18n-title="island.displayTitle" data-i18n-aria-label="island.displayAria" type="button" aria-haspopup="true" aria-expanded="false" title="Display: grid, snap, map, legend" aria-label="Display" data-icon="eye"></button>
           <div class="dropdown menu" id="display-menu" role="menu" hidden>
             <button class="dropdown-item" id="btn-grid" data-i18n="display.grid" type="button" role="menuitem">Grid <kbd>G</kbd></button>
             <button class="dropdown-item" id="btn-snap" data-i18n="display.snap" type="button" role="menuitem">Snap <kbd>Alt</kbd></button>
@@ -274,7 +274,7 @@
           <button type="button" class="dock-tab" role="tab" data-dock-tab="inspector" data-i18n="dock.inspector">Inspector</button>
           <button type="button" class="dock-tab" role="tab" data-dock-tab="history" data-i18n="history.title">History</button>
         </div>
-        <button id="dock-close" data-i18n-aria-label="dock.close" aria-label="Close dock">&times;</button>
+        <button id="dock-close" data-i18n-aria-label="dock.close" aria-label="Close dock" data-icon="x"></button>
       </header>
 
       <section id="agent-panel" class="dock-pane" role="tabpanel" data-i18n-aria-label="dock.agentAria" aria-label="Diagram agent" data-agent-state="unconfigured">
@@ -422,7 +422,7 @@
       <span class="popup-title" data-i18n="popup.node.title">Node</span>
       <span class="popup-head-spacer"></span>
       <span class="kbd">Esc</span>
-      <button type="button" class="popup-close" id="edit-close" data-i18n-aria-label="dialog.close" aria-label="Close">×</button>
+      <button type="button" class="popup-close" id="edit-close" data-i18n-aria-label="dialog.close" aria-label="Close" data-icon="x"></button>
     </div>
     <div id="edit-origin" class="popup-origin"></div>
     <label for="edit-title" data-i18n="edit.title">Title</label>
@@ -501,7 +501,7 @@
       <span class="popup-title" data-i18n="popup.edge.title">Edge</span>
       <span class="popup-head-spacer"></span>
       <span class="kbd">Esc</span>
-      <button type="button" class="popup-close" id="edge-close" data-i18n-aria-label="dialog.close" aria-label="Close">×</button>
+      <button type="button" class="popup-close" id="edge-close" data-i18n-aria-label="dialog.close" aria-label="Close" data-icon="x"></button>
     </div>
     <div id="edge-origin" class="popup-origin"></div>
     <label for="edge-relation-type" data-i18n="edge.relationType">Relation type</label>
@@ -590,6 +590,9 @@
         <label class="inspector-label" data-i18n="settings.apiKey" for="set-apikey">API key</label>
         <input type="password" id="set-apikey" autocomplete="off">
         <p class="settings-env-note" id="set-env-key" data-i18n="settings.envLocked" hidden>Set by the server environment</p>
+        <label class="inspector-label" data-i18n="settings.maxTokens" for="set-max-tokens">Maximum response tokens</label>
+        <input type="number" id="set-max-tokens" min="1024" step="1" data-i18n-placeholder="settings.maxTokensPh" placeholder="unset (no cap)">
+        <p class="settings-env-note" id="set-env-max-tokens" data-i18n="settings.envLocked" hidden>Set by the server environment</p>
         <div class="inspector-row" style="margin:8px 0">
           <button class="btn" id="set-test" type="button" data-i18n="settings.test">Test connection</button>
           <button class="btn btn-danger" id="set-delete-key" type="button" data-i18n="settings.deleteKey">Delete key</button>

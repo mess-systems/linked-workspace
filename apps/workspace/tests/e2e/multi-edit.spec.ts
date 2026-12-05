@@ -3,6 +3,7 @@
 // selected at once (one undo step), second client sees the synced change.
 import { expect, test } from '@playwright/test';
 import { openRoom, seedModel } from './helpers.js';
+import { forEachViewport } from './viewports.js';
 
 const ROOM = 'l06-room';
 
@@ -99,4 +100,75 @@ test('L-06 mixed values show "mixed" and the field is untouched until changed', 
     w.collab.openDock('inspector');
   });
   await expect(page.locator('#inspector-mixed')).toBeVisible();
+});
+
+// C-06: the core multi-edit flow at three viewport sizes (the two-client sync
+// case above stays on a single viewport). Mixed values, fill + font applied to
+// the whole selection, one undo per change, and the inspector panel stays
+// inside the window with its controls clickable.
+forEachViewport('C-06 multi-edit core (mixed, fill, font, undo, panel fits)', async ({ viewport, page }) => {
+  await openRoom(page, ROOM);
+
+  await page.keyboard.press('Control+a');
+  await page.evaluate(() => {
+    const w = (window as unknown as { __lw: { collab: { openDock: (t: string) => void } } }).__lw;
+    w.collab.openDock('inspector');
+  });
+  await expect(page.locator('#inspector-panel')).toHaveClass(/active/);
+  await expect(page.locator('#inspector-mixed')).toBeVisible();
+
+  // Fill applies to the whole selection.
+  await page.click('#insp-fill');
+  await expect(page.locator('#sel-color-palette')).toBeVisible();
+  await page.evaluate(() => {
+    const inp = document.getElementById('sel-color-custom') as HTMLInputElement;
+    inp.value = '#3366cc';
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.locator('#sel-color-palette')).toBeHidden();
+  const fills = await page.evaluate(() => {
+    const w = (window as unknown as { __lw: { collab: { ui: { spec: { nodes: { bodyFill?: string }[] } } } } }).__lw;
+    return w.collab.ui.spec.nodes.map((n) => n.bodyFill ?? null);
+  });
+  expect(fills).toEqual(['#3366cc', '#3366cc', '#3366cc']);
+
+  // Label size applies to the whole selection.
+  await page.selectOption('#insp-font', '16');
+  const sizes = await page.evaluate(() => {
+    const w = (window as unknown as { __lw: { collab: { ui: { spec: { nodes: { fontSize?: number }[] } } } } }).__lw;
+    return w.collab.ui.spec.nodes.map((n) => n.fontSize ?? null);
+  });
+  expect(sizes).toEqual([16, 16, 16]);
+
+  // A single undo reverts the whole selection for that change.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('Control+z');
+  const sizesAfter = await page.evaluate(() => {
+    const w = (window as unknown as { __lw: { collab: { ui: { spec: { nodes: { fontSize?: number }[] } } } } }).__lw;
+    return w.collab.ui.spec.nodes.map((n) => n.fontSize ?? null);
+  });
+  expect(sizesAfter).toEqual([null, null, null]);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('Control+z');
+  const fillsAfter = await page.evaluate(() => {
+    const w = (window as unknown as { __lw: { collab: { ui: { spec: { nodes: { bodyFill?: string }[] } } } } }).__lw;
+    return w.collab.ui.spec.nodes.map((n) => n.bodyFill ?? null);
+  });
+  expect(fillsAfter).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF']);
+
+  // Panel and its controls stay inside the viewport at this size.
+  const panel = await page.locator('#inspector-panel').boundingBox();
+  expect(panel).not.toBeNull();
+  expect(panel!.x).toBeGreaterThanOrEqual(0);
+  expect(panel!.y).toBeGreaterThanOrEqual(0);
+  expect(panel!.x + panel!.width).toBeLessThanOrEqual(viewport.width);
+  expect(panel!.y + panel!.height).toBeLessThanOrEqual(viewport.height);
+  for (const sel of ['#insp-fill', '#insp-font']) {
+    const b = await page.locator(sel).boundingBox();
+    expect(b).not.toBeNull();
+    expect(b!.x).toBeGreaterThanOrEqual(0);
+    expect(b!.y).toBeGreaterThanOrEqual(0);
+    expect(b!.x + b!.width).toBeLessThanOrEqual(viewport.width);
+    expect(b!.y + b!.height).toBeLessThanOrEqual(viewport.height);
+  }
 });

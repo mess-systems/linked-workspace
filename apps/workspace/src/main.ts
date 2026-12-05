@@ -141,7 +141,7 @@ function rebuildAgentService(): void {
     const { effectiveAgentConfig, readAgentSettingsFile } = await import('./workspace/agent-settings.js');
     const file = await readAgentSettingsFile(workspace.archjsonDir);
     const eff = effectiveAgentConfig(
-      { baseUrl: AGENT_BASE_URL || undefined, model: process.env.AGENT_MODEL || undefined, apiKey: AGENT_API_KEY || undefined },
+      { baseUrl: AGENT_BASE_URL || undefined, model: process.env.AGENT_MODEL || undefined, apiKey: AGENT_API_KEY || undefined, maxOutputTokens: process.env.AGENT_MAX_OUTPUT_TOKENS || undefined },
       file,
     );
     agentService =
@@ -153,6 +153,7 @@ function rebuildAgentService(): void {
             baseURL: eff.baseUrl,
             apiKey: eff.apiKey,
             userId: process.env.AGENT_USER_ID,
+            maxOutputTokens: eff.maxOutputTokens ?? undefined,
           })
         : null;
   })();
@@ -665,6 +666,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         model?: string;
         apiKey?: string;
         deleteKey?: boolean;
+        maxOutputTokens?: number | string | null;
       };
       const changedFields = Object.keys(body).filter((k) => body[k as keyof typeof body] !== undefined);
       const { writeAgentSettingsFile } = await import('./workspace/agent-settings.js');
@@ -1045,11 +1047,12 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
   return false;
 }
 
-function envAgentConfig(): { baseUrl?: string; model?: string; apiKey?: string } {
+function envAgentConfig(): { baseUrl?: string; model?: string; apiKey?: string; maxOutputTokens?: string } {
   return {
     baseUrl: process.env.AGENT_BASE_URL || undefined,
     model: process.env.AGENT_MODEL || undefined,
     apiKey: process.env.AGENT_API_KEY || undefined,
+    maxOutputTokens: process.env.AGENT_MAX_OUTPUT_TOKENS || undefined,
   };
 }
 
@@ -1096,7 +1099,7 @@ type AgentTestResult = {
 /** L-08: probe {baseUrl}/models, then a minimal chat completion (no small max_tokens). */
 async function testAgentConnection(
   archjsonDir: string,
-  env: { baseUrl?: string; model?: string; apiKey?: string },
+  env: { baseUrl?: string; model?: string; apiKey?: string; maxOutputTokens?: string },
   form: { baseUrl?: string; model?: string; apiKey?: string },
 ): Promise<AgentTestResult> {
   const { effectiveAgentConfig, readAgentSettingsFile, redactProviderError } = await import('./workspace/agent-settings.js');
@@ -1130,7 +1133,9 @@ async function testAgentConnection(
       return { ok: false, latencyMs: latencyMs(), modelFound: false, errorKind: 'model' };
     }
     // Minimal chat completion to prove the key/model work end-to-end. No
-    // max_tokens cap below 1024 — reasoning models need headroom.
+    // max_tokens cap below 1024 (reasoning models need headroom); a configured
+    // cap (C-02) raises the probe to that cap when it is higher.
+    const cap = Math.max(1024, eff.maxOutputTokens ?? 0);
     const chat = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
@@ -1140,7 +1145,7 @@ async function testAgentConnection(
       body: JSON.stringify({
         model: model || payload.data?.[0]?.id || '',
         messages: [{ role: 'user', content: 'ping' }],
-        max_tokens: 1024,
+        max_tokens: cap,
       }),
       signal: ctrl.signal,
     });

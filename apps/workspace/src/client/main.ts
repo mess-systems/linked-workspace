@@ -3,6 +3,7 @@ import { mountCollabFromDocument } from './collab-app.js';
 import { mountWorkspaceShell } from './shell.js';
 import { initThemeControls } from './theme.js';
 import { initI18n } from './i18n.js';
+import { initIcons } from './ui/icons.js';
 
 const g = globalThis as unknown as {
   ArchDiagramWorkspace?: { mount: () => void };
@@ -14,6 +15,11 @@ function mount(): void {
     initThemeControls();
   } catch (err) {
     console.error('[arch] theme controls failed to mount:', err);
+  }
+  try {
+    initIcons(document);
+  } catch (err) {
+    console.error('[arch] icon injection failed to mount:', err);
   }
   try {
     void initI18n();

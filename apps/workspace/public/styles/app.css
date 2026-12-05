@@ -428,6 +428,18 @@ select:focus, input:focus, textarea:focus {
   border-radius: var(--radius-sm);
 }
 .lib-item:hover:not(:disabled) { background: var(--bg-subtle); color: var(--text-link); }
+.library-note {
+  margin: var(--space-2) var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+.library-note-title {
+  font: var(--type-label); letter-spacing: var(--type-label-tracking);
+  text-transform: uppercase; color: var(--text-secondary);
+}
+.library-note-body { margin: var(--space-1) 0 0; font: var(--type-small); color: var(--text-secondary); }
 
 .popup, .dropdown, .modal {
   background: var(--bg-surface);

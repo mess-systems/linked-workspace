@@ -12,6 +12,7 @@
         "@napi-rs/canvas": "^0.1.99",
         "ai": "^6.0.174",
         "lib0": "0.2.117",
+        "lucide": "^1.88.0",
         "ws": "^8.18.1",
         "y-leveldb": "^0.2.0",
         "y-protocols": "1.0.7",
@@ -410,6 +411,8 @@
     "loupe": ["loupe@3.2.1", "https://registry.npmjs.org/loupe/-/loupe-3.2.1.tgz", {}, "sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ=="],
 
     "ltgt": ["ltgt@2.2.1", "https://registry.npmjs.org/ltgt/-/ltgt-2.2.1.tgz", {}, "sha512-AI2r85+4MquTw9ZYqabu4nMwy9Oftlfa/e/52t9IjtfG+mGBbTNdAoZ3RQKLHR6r0wQnwZnPIEh/Ya6XTWAKNA=="],
+
+    "lucide": ["lucide@1.88.0", "https://registry.npmjs.org/lucide/-/lucide-1.88.0.tgz", {}, "sha512-Dxp2j4fuvfYSrjOtQj+xMAN45fhSGbiajM3xrwXy9rO5D09W+e1/8IMgIBNSZnHuS/7RcTWGgeeL4SyfuLCfeA=="],
 
     "magic-string": ["magic-string@0.30.21", "https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
 
