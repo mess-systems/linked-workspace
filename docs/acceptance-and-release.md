@@ -43,7 +43,7 @@ Flow:
 1. Merge the pull requests of the milestone. Check that none is missing a label or requirement ids.
 2. Draft the notes grouped by requirement id: `bun run release:notes -- --milestone v0.2.0 --out RELEASE-NOTES-v0.2.0.md` (needs the GitHub CLI, signed in). The output is a draft. Edit it.
 3. Create the GitHub Release for the tag. Use "Generate release notes" for the category list (configured in [`.github/release.yml`](../.github/release.yml)) and paste or merge the per-requirement section from the draft.
-4. Close the milestone. Archive the shipped OpenSpec changes (`openspec/changes/archive/`).
+4. Close the milestone. OpenSpec changes are not archived here: a merge-ready change is archived in its implementation pull request (`Status: done`, `openspec archive`, `bun run plan:next`). See [openspec/README.md](../openspec/README.md).
 
 Labels that do not exist yet can be created once by the maintainer:
 
