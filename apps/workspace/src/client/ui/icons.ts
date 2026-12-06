@@ -110,14 +110,12 @@ export function prependIcon(el: HTMLElement, name: IconName, size = 16): void {
  */
 export function initTopBarIcons(root: ParentNode = document): void {
   const save = root.querySelector<HTMLElement>('#btn-save');
-  if (save) prependIcon(save, 'check');
+  if (save) prependIcon(save, 'save');
   const imp = root.querySelector<HTMLElement>('#btn-import');
   if (imp) prependIcon(imp, 'upload');
   const exp = root.querySelector<HTMLElement>('#btn-export-menu');
   if (exp) {
     prependIcon(exp, 'download');
-    const label = exp.querySelector('span, .label');
-    void label;
     if (!exp.querySelector('.lw-icon-chevron')) {
       const chev = icon('chevron-down', 14);
       chev.classList.add('lw-icon-chevron');

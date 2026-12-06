@@ -28,6 +28,7 @@ import { installCommandPalette } from './ui/command-palette.js';
 import { matchShortcut } from './ui/shortcuts.js';
 import { applyPatchToSelection, type SelectionPatchTarget } from './ui/multi-edit.js';
 import { runCommand } from './ui/commands.js';
+import { icon as makeIcon } from './ui/icons.js';
 import { installAgent } from './agent.js';
 import { ARCHIMATE_NEW_TYPES, ASPECT_LABELS, ASPECT_ORDER } from './aspects.js';
 import { installLibrary } from './library.js';
@@ -626,6 +627,14 @@ export function mountCollabFromDocument(): void {
     const dot = document.getElementById('save-dot');
     if (label) label.textContent = modelSaved ? tr('status.saved') : tr('save.button');
     if (dot) dot.hidden = modelSaved;
+    // lw-chg-018: the save icon follows the state (LW-UI-023).
+    const saveBtn = document.getElementById('btn-save');
+    if (saveBtn) {
+      const old = saveBtn.querySelector('svg.lw-icon');
+      const el = makeIcon(modelSaved ? 'check' : 'save', 16);
+      if (old) old.replaceWith(el);
+      else saveBtn.insertBefore(el, saveBtn.firstChild);
+    }
   }
 
   /** Group/Promote are always visible; disabled when the action does not apply. */
