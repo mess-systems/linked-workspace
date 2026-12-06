@@ -143,7 +143,7 @@ export class SessionCore {
       try {
         const stub = this.env.ADMISSION.get(this.env.ADMISSION.idFromName('admission'));
         await stub.fetch(
-          new Request('https://admission.internal/rpc', {
+          new Request('https://admission.example.com/rpc', {
             method: 'POST',
             body: JSON.stringify({ op: 'end', sessionId: name, now: Date.now(), reason: 'alarm' }),
           }),

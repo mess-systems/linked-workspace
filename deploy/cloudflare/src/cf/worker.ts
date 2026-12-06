@@ -22,7 +22,7 @@ class DoAdmission implements Admission {
   constructor(private stub: FetcherLike) {}
 
   private async call<T>(op: AdmissionOp): Promise<T> {
-    const res = await this.stub.fetch(new Request('https://admission.internal/rpc', { method: 'POST', body: JSON.stringify(op) }));
+    const res = await this.stub.fetch(new Request('https://admission.example.com/rpc', { method: 'POST', body: JSON.stringify(op) }));
     return (await res.json()) as T;
   }
 
