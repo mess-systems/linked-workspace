@@ -1,6 +1,6 @@
 # Roadmap
 
-linked-workspace is a self-hosted architecture workspace: live collaborative diagrams, a file-based model, and a Markdown wiki in one process. This first version is a working prototype, not a release. There is no public hosted instance.
+linked-workspace is a self-hosted architecture workspace: live collaborative diagrams, a file-based model, and a Markdown wiki in one process. This first version is a working prototype, not a release. A public demo runs at https://demo.mess.systems (temporary, isolated visitor sessions; see [ADR-020](docs/adr/ADR-020-public-demo-on-cloudflare.md)).
 
 Already in this tree: the canvas, the wiki, `.archjson` models, headless export, compose import, an optional diagram agent that only proposes changes, an optional policy overlay, and the mess.systems brand (light / dark / system themes).
 
@@ -11,4 +11,4 @@ Planned next, in this order:
 3. An MCP server (read-only by default; writes are proposals) and export to commonly used interchange formats.
 4. A model of mess.systems itself, kept in a separate repository, as the first full user of the product.
 
-A public demo, if it is ever published, waits on those safety steps and on an explicit decision. See [docs/adr](docs/adr).
+The public demo at https://demo.mess.systems runs with isolated session containers, a start check and a cost ceiling in code. Publishing your own instance still waits on the safety steps above and on an explicit decision. See [docs/adr](docs/adr) and [docs/demo-operations.md](docs/demo-operations.md).
