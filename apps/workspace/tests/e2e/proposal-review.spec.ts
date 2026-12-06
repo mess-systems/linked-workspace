@@ -96,6 +96,11 @@ forEachViewport(`[${CHANGE}/AC-9] reviewer sees provenance as plain text next to
   await expect(detail.locator('.proposal-op-row')).toHaveCount(4);
   await expect(page.getByTestId('proposal-accept')).toBeEnabled();
   await expect(page.getByTestId('proposal-reject')).toBeEnabled();
+  // Accept all and Reject sit in one row, as in the frame.
+  const a = await page.getByTestId('proposal-accept').boundingBox();
+  const r = await page.getByTestId('proposal-reject').boundingBox();
+  expect(Math.abs(a!.y - r!.y)).toBeLessThan(2);
+  expect(r!.x).toBeGreaterThan(a!.x + a!.width - 1);
 });
 
 test(`[${CHANGE}/AC-11] reject keeps the model byte for byte as before`, async ({ page }) => {

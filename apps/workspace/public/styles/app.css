@@ -1064,9 +1064,5 @@ select:focus, input:focus, textarea:focus {
 .proposal-op-badge.proposal-op-remove { border-color: var(--status-danger); color: var(--status-danger); }
 .proposal-op-text { font: 400 12px/1.4 var(--font-sans); color: var(--text-primary); word-break: break-word; flex: 1; }
 .proposal-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-top: auto; }
-.proposal-actions .btn-row, .proposal-actions { flex-direction: column; }
-.proposal-actions > .btn { width: auto; }
-#proposal-detail .proposal-actions .btn { align-self: flex-start; }
-.proposal-actions { flex-direction: column; }
-.proposal-actions > button { margin-right: var(--space-2); }
+.proposal-actions-row { display: flex; flex-direction: row; gap: var(--space-2); }
 .proposal-hint { font: 400 11px/1.4 var(--font-sans); color: var(--text-secondary); }

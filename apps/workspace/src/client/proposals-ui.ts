@@ -214,7 +214,9 @@ export function installProposalsPanel(getModelId: () => string): void {
     reject.disabled = dis;
     accept.addEventListener('click', () => void decide(p.id, 'accept'));
     reject.addEventListener('click', () => void decide(p.id, 'reject'));
-    actions.append(accept, reject);
+    const row = el('div', 'proposal-actions-row');
+    row.append(accept, reject);
+    actions.appendChild(row);
     const hint = el('p', 'proposal-hint', 'proposal-hint');
     hint.textContent = p.stale ? tr('proposals.staleHint') : !canEdit ? tr('proposals.rightsHint') : tr('proposals.hint');
     actions.appendChild(hint);
