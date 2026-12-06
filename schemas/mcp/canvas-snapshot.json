@@ -76,9 +76,12 @@
         "containers": { "type": "array", "items": { "type": "object" } },
         "compositeSymbols": { "type": "array", "items": { "type": "object" } },
         "presentationDefaults": { "type": "object" },
-        "aspectPresentation": { "type": "object" }
+        "viewNodes": { "type": "array", "items": { "type": "object" } },
+        "viewEdges": { "type": "array", "items": { "type": "object" } }
       }
     },
+    "presentationDefaults": { "type": "object", "description": "Project-level presentation defaults." },
+    "aspectPresentation": { "type": "object", "description": "Project-level per-aspect presentation defaults." },
     "catalog": {
       "type": "object",
       "required": ["elements", "relations"],

@@ -5,7 +5,7 @@ Depends on: `lw-chg-010-stable-ids-structured-errors`. Start only when these are
 ## 1. Implementation
 
 - [x] 1.1 Full snapshot with `include`; schema update (verified by AC-1)
-- [ ] 1.2 Round-trip utility and test over all fixtures (verified by AC-2)
+- [x] 1.2 Round-trip utility and test over all fixtures (verified by AC-2)
 - [ ] 1.3 Lifecycle tools and `dryRun`, SDK tests on both transports (verified by AC-3, AC-4 and AC-5)
 - [ ] 1.4 `initialize` instructions (verified by AC-6)
 - [ ] 1.5 README tool reference

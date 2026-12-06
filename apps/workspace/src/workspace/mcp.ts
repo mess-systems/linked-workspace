@@ -168,9 +168,12 @@ const snapshotOutputSchema = z.object({
       containers: z.array(z.record(z.string(), z.unknown())).optional(),
       compositeSymbols: z.array(z.record(z.string(), z.unknown())).optional(),
       presentationDefaults: z.record(z.string(), z.unknown()).optional(),
-      aspectPresentation: z.record(z.string(), z.unknown()).optional(),
+      viewNodes: z.array(z.record(z.string(), z.unknown())).optional(),
+      viewEdges: z.array(z.record(z.string(), z.unknown())).optional(),
     })
     .optional(),
+  presentationDefaults: z.record(z.string(), z.unknown()).optional(),
+  aspectPresentation: z.record(z.string(), z.unknown()).optional(),
   catalog: z.object({ elements: z.array(z.string()), relations: z.array(z.string()) }).optional(),
   operations: z.array(z.string()),
   pendingProposals: z.array(
@@ -357,13 +360,18 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
       ...(view.edgeRouting !== undefined ? { edgeRouting: view.edgeRouting } : {}),
       ...(view.containers !== undefined ? { containers: view.containers } : {}),
       ...(view.compositeSymbols !== undefined ? { compositeSymbols: view.compositeSymbols } : {}),
-      ...(view.presentationDefaults !== undefined
-        ? { presentationDefaults: view.presentationDefaults }
-        : project.presentationDefaults !== undefined
-          ? { presentationDefaults: project.presentationDefaults }
-          : {}),
-      ...(project.aspectPresentation !== undefined ? { aspectPresentation: project.aspectPresentation } : {}),
+      ...(view.presentationDefaults !== undefined ? { presentationDefaults: view.presentationDefaults } : {}),
+      // Full view projections so snapshotToArchjson can round-trip (AC-2).
+      viewNodes: view.viewNodes,
+      viewEdges: view.viewEdges,
     };
+    // Project-level presentation lives beside the view so round-trip can restore it.
+    if (project.presentationDefaults !== undefined) {
+      snapshot.presentationDefaults = project.presentationDefaults;
+    }
+    if (project.aspectPresentation !== undefined) {
+      snapshot.aspectPresentation = project.aspectPresentation;
+    }
   }
   return { kind: 'ok' as const, snapshot };
 }

@@ -4,7 +4,7 @@
  * Batch 1: AC-1 full snapshot. Later batches add AC-2..AC-6 here or nearby.
  */
 import { describe, expect, it } from 'vitest';
-import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,9 +13,15 @@ import type { AddressInfo } from 'node:net';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
 import { createAuthProvider, createPolicyEngine } from '@linked-workspace/arch-access';
-import { parseArchProjectValue, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
+import {
+  loadArchProject,
+  parseArchProjectValue,
+  stringifyArchProject,
+  type ArchProject,
+} from '@linked-workspace/arch-core';
 import { AuditLog } from './audit.js';
 import { createCanvasHttpHandler, type CanvasMcpDeps } from './mcp.js';
+import { snapshotToArchjson, type CanvasSnapshot } from './snapshot-to-archjson.js';
 
 const CHANGE = 'lw-chg-013-mcp-lifecycle-and-full-snapshot';
 const REPO_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
@@ -143,6 +149,17 @@ async function withModel(body: string, fn: (client: Client) => Promise<void>): P
   }
 }
 
+/** Model-body fields used for snapshot equality (drop ephemeral pending list). */
+function snapshotBody(snap: CanvasSnapshot): string {
+  const { pendingProposals: _p, operations: _o, revision: _r, ...body } = snap;
+  return JSON.stringify(body);
+}
+
+/** Canonical model body: stringify then re-parse so `$schema` key order is stable. */
+function canonicalBody(project: ArchProject): string {
+  return stringifyArchProject(loadArchProject(stringifyArchProject(project)));
+}
+
 describe('lw-chg-013-mcp-lifecycle-and-full-snapshot', () => {
   it(`[${CHANGE}/AC-1] full snapshot returns labels, tags, documentation, containers and matches schema`, async () => {
     const project = makeFullSnapshotProject();
@@ -167,5 +184,55 @@ describe('lw-chg-013-mcp-lifecycle-and-full-snapshot', () => {
       expect(snap.catalog).toBeTruthy();
       expect(validateAgainst(SNAPSHOT_SCHEMA, snap), JSON.stringify(snap, null, 2)).toBeNull();
     });
+  });
+
+  it(`[${CHANGE}/AC-2] snapshotToArchjson round-trip is byte-stable on every workspace archjson fixture`, async () => {
+    const fixtureDir = join(REPO_ROOT, 'tools/fixtures/workspace/archjson');
+    const files = (await readdir(fixtureDir)).filter((f) => f.endsWith('.archjson')).sort();
+    expect(files.length).toBeGreaterThan(0);
+
+    for (const file of files) {
+      const raw = await readFile(join(fixtureDir, file), 'utf8');
+      const original = loadArchProject(raw);
+      const modelId = file.replace(/\.archjson$/, '');
+      const dir = await mkdtemp(join(tmpdir(), 'lw-013-rt-'));
+      const archjsonDir = join(dir, 'archjson');
+      const pagesDir = join(dir, 'pages');
+      await mkdir(archjsonDir, { recursive: true });
+      await mkdir(pagesDir, { recursive: true });
+      await writeFile(join(archjsonDir, `${modelId}.archjson`), stringifyArchProject(original), 'utf8');
+      const deps: CanvasMcpDeps = {
+        archjsonDir,
+        pagesDir,
+        auth: createAuthProvider({ mode: 'no-auth' }),
+        policy: createPolicyEngine({ mode: 'allow-all' }),
+        audit: new AuditLog(dir),
+      };
+      const http = await startHttpServer(deps);
+      const client = new Client(
+        { name: 'lw-test-client', version: '1.0.0' },
+        { versionNegotiation: { mode: { pin: '2026-07-28' } } } as never,
+      );
+      await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${http.port}/mcp`)));
+      try {
+        const viewId = original.views[0]!.id;
+        const res1 = await client.callTool({ name: 'canvas_snapshot', arguments: { modelId, viewId } });
+        expect(res1.isError, `${file} snapshot1`).toBeFalsy();
+        const snap1 = res1.structuredContent as CanvasSnapshot;
+        const rebuilt = snapshotToArchjson(snap1, original.views.length > 1 ? original : undefined);
+        // Canonical save form matches the original; reconstructed document validates.
+        expect(canonicalBody(rebuilt), file).toBe(canonicalBody(original));
+        loadArchProject(stringifyArchProject(rebuilt));
+        await writeFile(join(archjsonDir, `${modelId}.archjson`), stringifyArchProject(rebuilt), 'utf8');
+        const res2 = await client.callTool({ name: 'canvas_snapshot', arguments: { modelId, viewId } });
+        expect(res2.isError, `${file} snapshot2`).toBeFalsy();
+        const snap2 = res2.structuredContent as CanvasSnapshot;
+        expect(snapshotBody(snap2), file).toBe(snapshotBody(snap1));
+      } finally {
+        await client.close();
+        await http.close();
+        await rm(dir, { recursive: true, force: true });
+      }
+    }
   });
 });
