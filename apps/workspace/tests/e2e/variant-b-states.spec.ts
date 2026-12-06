@@ -5,7 +5,8 @@ import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { nodeCenter, openRoom, seedModel, setTheme, lw } from './helpers.js';
 
-const SHOTS = 'docs/screenshots/variant-b';
+// Side-effect shots for local visual checks; never rewrite docs/screenshots/.
+const SHOTS = 'test-results/screenshots/variant-b';
 
 test.beforeAll(async () => {
   mkdirSync(SHOTS, { recursive: true });
