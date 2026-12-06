@@ -8,7 +8,7 @@
  */
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, statSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -118,7 +118,8 @@ const MESSAGE_SYNC = 0;
 const MESSAGE_YJS_SYNC_STEP1 = 0;
 const PING_TIMEOUT_MS = 30000;
 
-const PORT = Number(process.env.PORT ?? process.env.COLLAB_PORT ?? 8080);
+/** Mutable so PORT=0 can be replaced with the OS-assigned port after listen. */
+let PORT = Number(process.env.PORT ?? process.env.COLLAB_PORT ?? 8080);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.join(here, '..');
 const repoRootGuess = path.join(appRoot, '../..');
@@ -1732,6 +1733,19 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
+  const addr = server.address();
+  if (addr && typeof addr === 'object' && typeof addr.port === 'number') {
+    PORT = addr.port;
+  }
+  // Test helper: write the bound port after listen (supports PORT=0).
+  const portFile = process.env.LW_TEST_PORT_FILE?.trim();
+  if (portFile) {
+    try {
+      writeFileSync(portFile, String(PORT), 'utf8');
+    } catch (err) {
+      console.error('[workspace] failed to write LW_TEST_PORT_FILE', err);
+    }
+  }
   console.log(`[workspace] ${workspace.name}`);
   console.log(`[workspace] models: ${workspace.archjsonDir}`);
   console.log(`[workspace] pages:  ${workspace.pagesDir}`);

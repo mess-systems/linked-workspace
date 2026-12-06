@@ -9,7 +9,8 @@ import { z } from 'zod';
 import type { AuthConfig, PolicyConfig } from '@linked-workspace/arch-access';
 
 const envSchema = z.object({
-  PORT: z.coerce.number().int().positive().default(8080),
+  // 0 means bind an ephemeral port (OS-assigned); the listen callback updates it.
+  PORT: z.coerce.number().int().nonnegative().default(8080),
   PERSISTENCE_DIR: z.string().min(1).optional(),
   LINKED_WORKSPACE_REPO_ROOT: z.string().min(1).optional(),
   WORKSPACE_AUTOSAVE_MS: z.coerce.number().int().nonnegative().default(2500),

@@ -10,6 +10,11 @@ describe('loadServerConfig', () => {
     expect(c.PORT).toBe(8080);
   });
 
+  it('allows PORT=0 for an ephemeral bind', () => {
+    const c = loadServerConfig({ PORT: '0' });
+    expect(c.PORT).toBe(0);
+  });
+
   it('rejects an empty required auth mode', () => {
     expect(() => loadServerConfig({ AUTH_MODE: '' })).toThrow(/AUTH_MODE/);
   });

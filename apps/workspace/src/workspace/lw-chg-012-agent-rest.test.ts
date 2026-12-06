@@ -37,7 +37,7 @@ describe(`${CHANGE} agent REST`, () => {
       const project = sample();
       await writeModel(archjsonDir, 'guarded', project, 'seed');
       const before = await readFile(join(archjsonDir, 'guarded.archjson'), 'utf8');
-      await withWorkspaceServer(dataDir, async (base) => {
+      await withWorkspaceServer(dataDir, async ({ base }) => {
         for (const call of [
           () => fetch(`${base}/api/models/guarded`, {
             method: 'PUT',
@@ -98,7 +98,7 @@ describe(`${CHANGE} agent REST`, () => {
         },
         status: 'pending',
       });
-      await withWorkspaceServer(dataDir, async (base) => {
+      await withWorkspaceServer(dataDir, async ({ base }) => {
         for (const action of ['accept', 'reject'] as const) {
           const res = await fetch(`${base}/api/models/guarded/proposals/${proposal.id}/${action}`, {
             method: 'POST',

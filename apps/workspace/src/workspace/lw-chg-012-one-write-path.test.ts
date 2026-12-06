@@ -18,7 +18,11 @@ import {
 import { createProposal, modelRevision, revisionOfProject } from './proposals.js';
 import { listHistoryWithDiffs } from './history.js';
 import { readModel, writeModel } from './models.js';
-import { withWorkspaceServer, WORKSPACE_REPO_ROOT } from './test-support/with-server.js';
+import {
+  openHydratedRoom,
+  withWorkspaceServer,
+  WORKSPACE_REPO_ROOT,
+} from './test-support/with-server.js';
 
 const CHANGE = 'lw-chg-012-one-write-path';
 const STALE_REVISION = 'sha256:0000000000000000000000000000000000000000000000000000000000000000';
@@ -37,26 +41,6 @@ async function uiSessionCookie(base: string): Promise<string> {
   const match = single!.match(/lw_ui=[^;]+/);
   expect(match).toBeTruthy();
   return match![0]!;
-}
-
-/** Open a room over WebSocket so the process hydrates the Y.Doc. */
-async function openRoom(base: string, modelId: string): Promise<WebSocket> {
-  const url = new URL(base);
-  const ws = new WebSocket(`ws://${url.host}/${encodeURIComponent(modelId)}`);
-  await new Promise<void>((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('ws open timeout')), 10_000);
-    ws.addEventListener('open', () => {
-      clearTimeout(t);
-      resolve();
-    });
-    ws.addEventListener('error', (ev) => {
-      clearTimeout(t);
-      reject(ev);
-    });
-  });
-  // Allow hydrateRoomFromDisk to finish before writes.
-  await new Promise((r) => setTimeout(r, 300));
-  return ws;
 }
 
 function sample(name: string): ArchProject {
@@ -105,11 +89,11 @@ describe(`${CHANGE} write path`, () => {
       const current = revisionOfProject(base);
       const beforeFile = await readFile(join(archjsonDir, 'm.archjson'), 'utf8');
 
-      await withWorkspaceServer(dataDir, async (httpBase) => {
-        const cookie = await uiSessionCookie(httpBase);
-        const ws = await openRoom(httpBase, 'm');
+      await withWorkspaceServer(dataDir, async (server) => {
+        const cookie = await uiSessionCookie(server.base);
+        const ws = await openHydratedRoom(server, 'm');
         try {
-          const stale = await fetch(`${httpBase}/api/models/m`, {
+          const stale = await fetch(`${server.base}/api/models/m`, {
             method: 'PUT',
             headers: {
               'Content-Type': 'application/json',
@@ -128,7 +112,7 @@ describe(`${CHANGE} write path`, () => {
           expect(await readFile(join(archjsonDir, 'm.archjson'), 'utf8')).toBe(beforeFile);
 
           // If the stale write had mutated the open room, this If-Match would 409.
-          const ok = await fetch(`${httpBase}/api/models/m`, {
+          const ok = await fetch(`${server.base}/api/models/m`, {
             method: 'PUT',
             headers: {
               'Content-Type': 'application/json',
@@ -158,9 +142,9 @@ describe(`${CHANGE} write path`, () => {
       await writeModel(archjsonDir, 'solo', base, 'seed');
       const next = nextDoc(base, 'solo-next');
 
-      await withWorkspaceServer(dataDir, async (httpBase) => {
-        const cookie = await uiSessionCookie(httpBase);
-        const res = await fetch(`${httpBase}/api/models/solo`, {
+      await withWorkspaceServer(dataDir, async ({ base }) => {
+        const cookie = await uiSessionCookie(base);
+        const res = await fetch(`${base}/api/models/solo`, {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
@@ -178,7 +162,7 @@ describe(`${CHANGE} write path`, () => {
         expect(opened!.elements.some((e) => e.id === 'el-c')).toBe(true);
         expect(body.revision).toBe(revisionOfProject(opened!));
 
-        const get = await fetch(`${httpBase}/api/models/solo`);
+        const get = await fetch(`${base}/api/models/solo`);
         expect(get.status).toBe(200);
         const got = (await get.json()) as ArchProject;
         expect(got.name).toBe('solo-next');
@@ -215,10 +199,10 @@ describe(`${CHANGE} write path`, () => {
         status: 'pending',
       });
 
-      await withWorkspaceServer(dataDir, async (httpBase) => {
-        const cookie = await uiSessionCookie(httpBase);
+      await withWorkspaceServer(dataDir, async ({ base }) => {
+        const cookie = await uiSessionCookie(base);
         const acceptRes = await fetch(
-          `${httpBase}/api/models/accept-copy/proposals/${proposal.id}/accept`,
+          `${base}/api/models/accept-copy/proposals/${proposal.id}/accept`,
           {
             method: 'POST',
             headers: { Cookie: cookie },
@@ -230,7 +214,7 @@ describe(`${CHANGE} write path`, () => {
         const acceptedProject = accepted.project
           ?? (await readModel(archjsonDir, 'accept-copy'))!;
 
-        const importRes = await fetch(`${httpBase}/api/models/import-copy/import`, {
+        const importRes = await fetch(`${base}/api/models/import-copy/import`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -289,10 +273,10 @@ describe(`${CHANGE} write path`, () => {
       const base = sample('export-me');
       await writeModel(archjsonDir, 'export-me', base, 'seed');
 
-      await withWorkspaceServer(dataDir, async (httpBase) => {
-        const cookie = await uiSessionCookie(httpBase);
+      await withWorkspaceServer(dataDir, async ({ base }) => {
+        const cookie = await uiSessionCookie(base);
         const archRes = await fetch(
-          `${httpBase}/api/models/export-me/export?format=archjson`,
+          `${base}/api/models/export-me/export?format=archjson`,
           { headers: { Cookie: cookie } },
         );
         expect(archRes.status).toBe(200);
@@ -300,7 +284,7 @@ describe(`${CHANGE} write path`, () => {
         expect(() => loadArchProject(archText)).not.toThrow();
 
         const mdRes = await fetch(
-          `${httpBase}/api/models/export-me/export?format=markdown&view=default`,
+          `${base}/api/models/export-me/export?format=markdown&view=default`,
           { headers: { Cookie: cookie } },
         );
         expect(mdRes.status).toBe(200);
@@ -308,7 +292,7 @@ describe(`${CHANGE} write path`, () => {
         expect(md).toContain('Default');
 
         const pngRes = await fetch(
-          `${httpBase}/api/models/export-me/export?format=png&view=default`,
+          `${base}/api/models/export-me/export?format=png&view=default`,
           { headers: { Cookie: cookie } },
         );
         expect(pngRes.status).toBe(200);
