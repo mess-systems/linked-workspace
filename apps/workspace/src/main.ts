@@ -33,6 +33,7 @@ import { listModels, readModel, writeModel } from './workspace/models.js';
 import { modelNotFound } from './workspace/errors.js';
 import { listHistoryWithDiffs, readSnapshot, rollbackTo } from './workspace/history.js';
 import { instantiateTemplate, listTemplates } from './workspace/templates.js';
+import { applyModelWrite, type WritePathDeps } from './workspace/write-path.js';
 import {
   deletePage,
   ensureDefaultIndex,
@@ -358,6 +359,22 @@ async function auditWrite(
     errJson(res, 500, 'INTERNAL', 'Audit log write failed');
     return false;
   }
+}
+
+/** Shared write-path deps: room-first via the in-process Yjs docs map. */
+function writePathDeps(): WritePathDeps {
+  return {
+    archjsonDir: workspace.archjsonDir,
+    audit: auditLog,
+    getRoom: (modelId) => docs.get(modelId) as YDoc | undefined,
+  };
+}
+
+function ifMatchOf(req: IncomingMessage): string | null {
+  const raw = req.headers['if-match'];
+  if (typeof raw !== 'string') return null;
+  const v = raw.trim();
+  return v.length > 0 ? v : null;
 }
 
 function sendReadonly(conn: WebSocket, payload: Uint8Array): void {
@@ -743,14 +760,17 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     }
     const lang = body.lang ?? 'en';
     try {
-      const newId = await instantiateTemplate(TEMPLATES_DIR, workspace.archjsonDir, tplId, lang, principal.id, body.name);
-      if (!newId) {
+      const created = await instantiateTemplate(TEMPLATES_DIR, writePathDeps(), tplId, lang, principal, body.name);
+      if (!created) {
         errJson(res, 404, 'NOT_FOUND', 'Template not found', { hint: 'List templates with GET /api/templates.' });
         return true;
       }
-      if (!(await auditWrite(res, principal, 'template.instantiate', `template:${tplId} -> model:${newId}`, 'api')))
-        return true;
-      json(res, 200, { ok: true, id: newId });
+      json(res, 200, {
+        ok: true,
+        id: created.id,
+        applied: created.applied,
+        revision: created.revision,
+      });
     } catch (e) {
       const we = (e as { workspaceError?: { code: string; message: string; hint?: string; details?: Record<string, unknown>; doc?: string } }).workspaceError;
       if (we) {
@@ -767,7 +787,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     return true;
   }
 
-  const modelMatch = url.pathname.match(/^\/api\/models\/([^/]+)(?:\/(save)?)?$/);
+  const modelMatch = url.pathname.match(/^\/api\/models\/([^/]+)(?:\/(save|import)?)?$/);
   if (modelMatch) {
     const modelId = decodeURIComponent(modelMatch[1]!);
     const action = modelMatch[2];
@@ -794,8 +814,58 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       }
       try {
         const project = loadArchProject(raw);
-        await writeModel(workspace.archjsonDir, modelId, project, principal.id);
-        json(res, 200, { ok: true, id: modelId });
+        const written = await applyModelWrite(writePathDeps(), {
+          modelId,
+          project,
+          principal,
+          ifMatch: ifMatchOf(req),
+          auditAction: 'put',
+          auditSource: 'api',
+        });
+        if (!written.ok) {
+          errJson(res, written.status, written.error.code, written.error.message, {
+            hint: written.error.hint,
+            details: written.error.details,
+            doc: written.error.doc,
+          });
+          return true;
+        }
+        json(res, 200, { ok: true, id: modelId, applied: written.applied, revision: written.revision });
+      } catch (e) {
+        errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
+      }
+      return true;
+    }
+
+    if (req.method === 'POST' && action === 'import') {
+      const principal = await authorizeWrite(req, res, { kind: 'model', modelId, operation: 'import' });
+      if (!principal) return true;
+      let raw: string;
+      try {
+        raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+      } catch {
+        errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
+        return true;
+      }
+      try {
+        const project = loadArchProject(raw);
+        const written = await applyModelWrite(writePathDeps(), {
+          modelId,
+          project,
+          principal,
+          ifMatch: ifMatchOf(req),
+          auditAction: 'import',
+          auditSource: 'api',
+        });
+        if (!written.ok) {
+          errJson(res, written.status, written.error.code, written.error.message, {
+            hint: written.error.hint,
+            details: written.error.details,
+            doc: written.error.doc,
+          });
+          return true;
+        }
+        json(res, 200, { ok: true, id: modelId, applied: written.applied, revision: written.revision });
       } catch (e) {
         errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
       }
@@ -817,10 +887,30 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
           const body = JSON.parse(bodyRaw) as { project?: unknown };
           if (body.project !== undefined) {
             const project = parseArchProjectValue(body.project);
-            await writeModel(workspace.archjsonDir, modelId, project, principal.id);
-            if (!(await auditWrite(res, principal, 'save', `model:${modelId}`, 'api'))) return true;
+            const written = await applyModelWrite(writePathDeps(), {
+              modelId,
+              project,
+              principal,
+              ifMatch: ifMatchOf(req),
+              auditAction: 'save',
+              auditSource: 'api',
+            });
+            if (!written.ok) {
+              errJson(res, written.status, written.error.code, written.error.message, {
+                hint: written.error.hint,
+                details: written.error.details,
+                doc: written.error.doc,
+              });
+              return true;
+            }
             void telemetry.recordSave(crypto.randomUUID(), modelId);
-            json(res, 200, { ok: true, id: modelId, project });
+            json(res, 200, {
+              ok: true,
+              id: modelId,
+              project: written.project,
+              applied: written.applied,
+              revision: written.revision,
+            });
             return true;
           }
         }
@@ -829,9 +919,30 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
           errJson(res, 404, 'NOT_FOUND', 'Room not loaded in memory; open the diagram first', { hint: 'Open the diagram in the editor first.' });
           return true;
         }
-        await saveRoomToDisk(ydoc, workspace.archjsonDir, modelId, principal.id);
-        if (!(await auditWrite(res, principal, 'save', `model:${modelId}`, 'ui'))) return true;
-        json(res, 200, { ok: true, id: modelId, project: archProjectFromYDoc(ydoc) });
+        const project = archProjectFromYDoc(ydoc);
+        const written = await applyModelWrite(writePathDeps(), {
+          modelId,
+          project,
+          principal,
+          ifMatch: ifMatchOf(req),
+          auditAction: 'save',
+          auditSource: 'ui',
+        });
+        if (!written.ok) {
+          errJson(res, written.status, written.error.code, written.error.message, {
+            hint: written.error.hint,
+            details: written.error.details,
+            doc: written.error.doc,
+          });
+          return true;
+        }
+        json(res, 200, {
+          ok: true,
+          id: modelId,
+          project: written.project,
+          applied: written.applied,
+          revision: written.revision,
+        });
       } catch (e) {
         errJson(res, 500, 'INTERNAL', e instanceof Error ? e.message : String(e));
       }
@@ -1055,25 +1166,29 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       if (!principal) return true;
       const { decideProposal } = await import('./workspace/proposal-decide.js');
       const result = await decideProposal(
-        { archjsonDir: workspace.archjsonDir, policy, audit: auditLog },
+        {
+          archjsonDir: workspace.archjsonDir,
+          policy,
+          audit: auditLog,
+          getRoom: (id) => docs.get(id) as YDoc | undefined,
+        },
         principal,
         modelId,
         proposalId,
         action,
       );
       if (!result.ok) {
-        errJson(res, result.status, result.code, result.message);
+        errJson(res, result.status, result.code, result.message, { details: result.details });
         return true;
       }
-      // REV-002 path: when the room is open, apply to the live Yjs document too.
-      if (result.ok && result.status === 'accepted' && result.project) {
-        const ydoc = docs.get(modelId) as YDoc | undefined;
-        if (ydoc) {
-          ensureDocShape(ydoc);
-          replaceProjectInYDoc(ydoc, result.project);
-        }
-      }
-      json(res, 200, { ok: true, id: proposalId, status: result.status, ...(result.project ? { project: result.project } : {}) });
+      json(res, 200, {
+        ok: true,
+        id: proposalId,
+        status: result.status,
+        ...(result.project ? { project: result.project } : {}),
+        ...(result.applied ? { applied: result.applied } : {}),
+        ...(result.revision ? { revision: result.revision } : {}),
+      });
       return true;
     }
   }
