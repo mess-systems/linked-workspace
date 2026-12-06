@@ -20,6 +20,7 @@ Read this file first, then the change, then the requirement and design it links.
 | [lw-chg-016-agent-events-and-idempotency](../../openspec/changes/lw-chg-016-agent-events-and-idempotency/proposal.md) | LW-FR-AGT-017 | none | v0.2.0 | #32 |
 | [lw-chg-017-agent-docs-and-conformance](../../openspec/changes/lw-chg-017-agent-docs-and-conformance/proposal.md) | LW-FR-AGT-005, LW-FR-AGT-001, LW-FR-AGT-017 | LW-UI-005 | v0.2.0 | #33 |
 | [lw-chg-018-button-icons](../../openspec/changes/lw-chg-018-button-icons/proposal.md) | LW-FR-EDT-002 | LW-UI-023 | v0.2.0 | #37 |
+| [lw-chg-019-public-demo-cloudflare](../../openspec/changes/lw-chg-019-public-demo-cloudflare/proposal.md) | LW-NFR-SEC-006, LW-NFR-SEC-007, LW-NFR-OPS-004, LW-NFR-OPS-005 | LW-UI-025, LW-UI-026, LW-UI-027, LW-UI-028, LW-UI-029, LW-UI-030, LW-UI-031, LW-UI-032, LW-UI-033, LW-UI-034 | v0.2.0 | #44 |
 
 ## In progress
 
@@ -31,7 +32,6 @@ None.
 |---|---|---|---|---|
 | [lw-chg-002-read-only-mode](../../openspec/changes/lw-chg-002-read-only-mode/proposal.md) | LW-FR-EDT-009 | LW-UI-021 | v0.2.0 | change not approved; LW-UI-021 has no Figma frame yet |
 | [lw-chg-009-proposal-partial-accept](../../openspec/changes/lw-chg-009-proposal-partial-accept/proposal.md) | LW-FR-REV-007 | LW-UI-022 | v0.2.0 | change not approved; no GitHub issue yet |
-| [lw-chg-019-public-demo-cloudflare](../../openspec/changes/lw-chg-019-public-demo-cloudflare/proposal.md) | LW-NFR-SEC-006, LW-NFR-SEC-007, LW-NFR-OPS-004, LW-NFR-OPS-005 | LW-UI-025, LW-UI-026, LW-UI-027, LW-UI-028, LW-UI-029, LW-UI-030, LW-UI-031, LW-UI-032, LW-UI-033, LW-UI-034 | v0.2.0 | no GitHub issue yet |
 
 ## Designs
 

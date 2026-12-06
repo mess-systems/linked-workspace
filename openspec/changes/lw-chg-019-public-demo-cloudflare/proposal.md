@@ -38,5 +38,5 @@ See `design.md` and `tasks.md`.
 - Requirements: LW-NFR-SEC-006, LW-NFR-SEC-007, LW-NFR-OPS-004, LW-NFR-OPS-005
 - Design: LW-UI-025, LW-UI-026, LW-UI-027, LW-UI-028, LW-UI-029, LW-UI-030, LW-UI-031, LW-UI-032, LW-UI-033, LW-UI-034
 - Milestone: v0.2.0
-- Issues: none yet
+- Issues: #44
 - Approval: the maintainer decided on 2026-12-06 (chat) to run the demo on Cloudflare Containers, to use the address `demo.mess.systems`, and to set a spend ceiling of 5 US dollars a month above the subscription. This pull request is the approval PR of ADR-016: merging it by the maintainer records the approval of this text. No requirement covers a hosted demo yet (the requirement set lists a public hosted service as out of scope); the listed requirements are the existing ones the demo must keep, and the missing requirement is Open Question 1. Decisions of 2026-12-06 (chat): the host is for linked-workspace only, the tool is Wrangler, and `https://llm.example.com/v1` is the example address everywhere. The frames LW-UI-025 to LW-UI-034 were drawn under the same-day rule; no Figma Dev Mode status was set.
