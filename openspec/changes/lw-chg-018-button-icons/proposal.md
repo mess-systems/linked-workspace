@@ -30,9 +30,10 @@ See `design.md` and `tasks.md`.
 
 ## Traceability
 
-- Status: approved
+- Status: done
 - Requirements: LW-FR-EDT-002
 - Design: LW-UI-023
 - Milestone: v0.2.0
 - Issues: #37
 - Approval: approved by the maintainer under his standing permission of 2026-12-06 (chat, for mess-systems/linked-workspace on that day). Merging this pull request records it. No Figma Dev Mode status was set for this change.
+- Done: implemented in PR #46 (merged).

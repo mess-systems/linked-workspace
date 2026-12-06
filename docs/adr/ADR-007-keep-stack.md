@@ -1,7 +1,7 @@
 # ADR-007. Keep the stack: Bun, TypeScript, Zod, Yjs
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
-Former ID: refactor series ADR-002 (`docs/refactor/adr/ADR-002-keep-stack.md`), renumbered on 2026-12-05.
+Former ID: refactor series ADR-002, renumbered on 2026-12-05.
 
 ## Context
 

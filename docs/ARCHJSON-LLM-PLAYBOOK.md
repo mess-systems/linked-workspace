@@ -159,7 +159,7 @@ Optional: run **`bun run test`** before committing anything that changes fixture
 |------|------|-----|
 | 1 | **`scripts/validate-archjson.ts`** wrapping `loadArchProject` | Repeatable CI/local check; clearer than ad hoc `bun -e`. |
 | 2 | **JSON Schema** export from Zod (e.g. `zod-to-json-schema` on `archProjectSchema`) | IDE autocomplete and validators without running Bun. |
-| 3 | **Small MCP server**: `validate_archjson`, `list_element_types`, optional `render_png` | Shared API for Cursor, agents, and other clients. |
+| 3 | The workspace MCP server (`canvas_snapshot`, `canvas_act`, and the lifecycle tools in [ADR-019](adr/ADR-019-mcp-canvas-server-and-mcp-app.md) and `schemas/mcp/`) | Agents already share this contract; do not revive the removed `read_model` / `validate_archjson` / `write_model` names. |
 | 4 | **RAG bundle** over `ARCH-DIAGRAM-MODEL-FOR-AI.md` + curated fixtures | Local LLMs stay aligned when the schema evolves. |
 | 5 | **LoRA / fine-tune** | **Last resort**: expensive to label and maintain; schema changes break stale weights—prefer validation loop + few-shot + RAG. |
 

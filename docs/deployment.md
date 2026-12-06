@@ -3,7 +3,7 @@
 linked-workspace is one Bun process serving the UI, wiki, model API and Yjs sync.
 External infrastructure — an identity provider, an HTTP gateway, an LLM/MCP gateway
 and a policy decision point — is **not** part of the application image. It is reached
-through configuration and adapters (see `docs/refactor/target-architecture.md`).
+through configuration and adapters (see [ADR-014](adr/ADR-014-deployment-shape.md)).
 
 ## Local development (no external services)
 

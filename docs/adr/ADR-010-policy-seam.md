@@ -1,7 +1,7 @@
 # ADR-010. Policy seam: allow-all default, OPA adapter
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
-Former ID: refactor series ADR-005 (`docs/refactor/adr/ADR-005-policy-seam.md`), renumbered on 2026-12-05.
+Former ID: refactor series ADR-005, renumbered on 2026-12-05.
 
 ## Context
 
