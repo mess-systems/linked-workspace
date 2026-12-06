@@ -13,6 +13,7 @@ bun run test              # Vitest, including the browser-bundle regression guar
 bun run check:boundaries  # package import boundaries + no-env-in-libraries
 bun run verify            # boundaries + build + test + render:fixture
 bun run preview           # review stand: build + fixture data, foreground (docs/acceptance-and-release.md)
+bun run screenshots       # refresh docs/screenshots (light and dark README gallery)
 ./demo.sh                 # validate, render, short-lived server, tests
 ```
 

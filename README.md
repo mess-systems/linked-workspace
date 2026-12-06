@@ -135,13 +135,52 @@ Packages: `arch-core`, `arch-render`, `arch-export`, `arch-import`, `arch-collab
 
 ## Themes
 
-The UI follows the [mess.systems brand](https://github.com/mess-systems/brand): light and dark themes, system preference by default, and a System / Light / Dark switch in the sidebar. PNG/SVG export uses the light palette by default. Details and contrast notes: [docs/branding.md](docs/branding.md).
+The UI follows the [mess.systems brand](https://github.com/mess-systems/brand): light and dark themes, system preference by default, and a System / Light / Dark switch in the sidebar. PNG/SVG export uses the light palette by default. Details and contrast notes: [docs/branding.md](docs/branding.md). Refresh the gallery with `bun run screenshots`.
 
-| Light | Dark |
-|---|---|
-| ![Welcome light](docs/screenshots/welcome-light.png) | ![Welcome dark](docs/screenshots/welcome-dark.png) |
-| ![Canvas light](docs/screenshots/canvas-light.png) | ![Canvas dark](docs/screenshots/canvas-dark.png) |
-| ![Wiki light](docs/screenshots/wiki-light.png) | ![Wiki dark](docs/screenshots/wiki-dark.png) |
+<table>
+  <tr>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/welcome-dark.png">
+        <img src="docs/screenshots/welcome-light.png" alt="Welcome page in the workspace wiki">
+      </picture>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/canvas-dark.png">
+        <img src="docs/screenshots/canvas-light.png" alt="Architecture canvas with the system context view">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/editing-dark.png">
+        <img src="docs/screenshots/editing-light.png" alt="Inspector open on a selected element">
+      </picture>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/wiki-dark.png">
+        <img src="docs/screenshots/wiki-light.png" alt="Wiki page with links and literal code tokens">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/export-dark.png">
+        <img src="docs/screenshots/export-light.png" alt="Export menu open on the canvas">
+      </picture>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
+        <img src="docs/screenshots/review-light.png" alt="Proposal review panel with a pending agent change">
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Documentation
 
