@@ -20,15 +20,15 @@ import {
 } from '@linked-workspace/arch-core';
 import type { EvidenceItem, ProposalOperation } from './proposals.js';
 
-export const CANVAS_OPERATIONS = ['add_element', 'update_element', 'add_relation', 'remove', 'place'] as const;
+export const CANVAS_OPERATIONS = ['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout'] as const;
 export type CanvasOperationName = (typeof CANVAS_OPERATIONS)[number];
+
+export type OperationResult = { ok: boolean; id?: string; error?: string; warnings?: { code: string; ref: string; message: string }[] };
 
 export const SOURCE_KINDS = ['agent', 'collector', 'import', 'human'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 export const EVIDENCE_KINDS = ['trace', 'k8s-event', 'sso-client', 'repo-file', 'requirement', 'manual'] as const;
-
-export type OperationResult = { ok: boolean; id?: string; error?: string };
 
 export type ValidationOutcome =
   | { ok: true; results: OperationResult[] }
@@ -102,10 +102,27 @@ function validateOperation(
       if (typeof op.ref !== 'string' || (!tempIds.has(op.ref) && !project.elements.some((e) => e.id === op.ref))) {
         return fail(`unknown element ref "${op.ref ?? ''}"`);
       }
-      if (!isFiniteNumber(op.x) || !isFiniteNumber(op.y)) return fail('x and y are required numbers');
+      // lw-chg-011: place accepts either x/y or a strategy with an anchor.
+      const hasStrategy = op.strategy !== undefined;
+      if (!hasStrategy && (!isFiniteNumber(op.x) || !isFiniteNumber(op.y))) {
+        return fail('x and y are required numbers, or use a strategy with an anchor');
+      }
+      if (hasStrategy) {
+        const strategies = ['below', 'right', 'inside', 'row', 'grid'];
+        if (!strategies.includes(op.strategy as string)) return fail(`strategy must be one of ${strategies.join(', ')}`);
+        if (typeof op.anchor !== 'string' || op.anchor.length === 0) return fail('anchor is required with a strategy');
+        if (op.strategy === 'row' || op.strategy === 'grid') {
+          if (!Array.isArray(op.refs) || op.refs.length === 0) return fail(`refs is required for strategy "${op.strategy}"`);
+        }
+      }
       if (op.w !== undefined && (!isFiniteNumber(op.w) || op.w <= 0)) return fail('w must be a positive number');
       if (op.h !== undefined && (!isFiniteNumber(op.h) || op.h <= 0)) return fail('h must be a positive number');
       void viewId;
+      return null;
+    }
+    case 'auto_layout': {
+      // lw-chg-011: auto_layout arranges the nodes of a view or one container.
+      if (op.container !== undefined && typeof op.container !== 'string') return fail('container must be a string');
       return null;
     }
     default:
@@ -195,16 +212,130 @@ export function applyOperations(
       }
       case 'place': {
         const id = resolveRef(op.ref!);
+        const gap = op.gap ?? 40;
+        let x = op.x ?? 0;
+        let y = op.y ?? 0;
+        // lw-chg-011: strategy-based placement relative to an anchor.
+        if (op.strategy && op.anchor) {
+          const anchorVn = view.viewNodes.find((n) => n.elementId === resolveRef(op.anchor!));
+          if (anchorVn) {
+            const aw = anchorVn.width ?? 160;
+            const ah = anchorVn.height ?? 64;
+            switch (op.strategy) {
+              case 'below':
+                x = anchorVn.x;
+                y = anchorVn.y + ah + gap;
+                break;
+              case 'right':
+                x = anchorVn.x + aw + gap;
+                y = anchorVn.y;
+                break;
+              case 'inside': {
+                const pad = 24;
+                x = anchorVn.x + pad;
+                y = anchorVn.y + pad;
+                // First free slot: scan a simple grid inside the anchor.
+                let placed = false;
+                for (let row = 0; row < 10 && !placed; row++) {
+                  for (let col = 0; col < 10 && !placed; col++) {
+                    const cx = anchorVn.x + pad + col * (160 + gap);
+                    const cy = anchorVn.y + pad + row * (64 + gap);
+                    if (cx + 160 > anchorVn.x + aw - pad || cy + 64 > anchorVn.y + ah - pad) continue;
+                    const overlaps = view.viewNodes.some((n) => {
+                      if (n.elementId === id || n.elementId === anchorVn.elementId) return false;
+                      const nw = n.width ?? 160;
+                      const nh = n.height ?? 64;
+                      return x < n.x + nw && x + 160 > n.x && y < n.y + nh && y + 64 > n.y;
+                    });
+                    if (!overlaps) {
+                      x = cx;
+                      y = cy;
+                      placed = true;
+                    }
+                  }
+                }
+                break;
+              }
+              case 'row': {
+                const refs = (op.refs ?? []).map(resolveRef);
+                refs.forEach((r, i) => {
+                  const rvn = view.viewNodes.find((n) => n.elementId === r);
+                  if (rvn) {
+                    rvn.x = anchorVn.x + i * (160 + gap);
+                    rvn.y = anchorVn.y;
+                  }
+                });
+                break;
+              }
+              case 'grid': {
+                const refs = (op.refs ?? []).map(resolveRef);
+                const cols = Math.ceil(Math.sqrt(refs.length));
+                refs.forEach((r, i) => {
+                  const rvn = view.viewNodes.find((n) => n.elementId === r);
+                  if (rvn) {
+                    rvn.x = anchorVn.x + (i % cols) * (160 + gap);
+                    rvn.y = anchorVn.y + Math.floor(i / cols) * (64 + gap);
+                  }
+                });
+                break;
+              }
+            }
+          }
+        }
         let vn = view.viewNodes.find((n) => n.elementId === id);
         if (!vn) {
-          vn = { elementId: id, x: op.x!, y: op.y! };
+          vn = { elementId: id, x, y };
           view.viewNodes.push(vn);
         }
-        vn.x = op.x!;
-        vn.y = op.y!;
+        vn.x = x;
+        vn.y = y;
         if (op.w !== undefined) vn.width = op.w;
         if (op.h !== undefined) vn.height = op.h;
         results.push({ ok: true, id });
+        break;
+      }
+      case 'auto_layout': {
+        // lw-chg-011: simple auto layout — arrange nodes in a grid, respecting
+        // containers (nodes inside a container are laid out within it).
+        const gap = 40;
+        const nodes = view.viewNodes;
+        const containers = nodes.filter((n) => {
+          const el = next.elements.find((e) => e.id === n.elementId);
+          return el && (el.type as string).toUpperCase().includes('GROUPING');
+        });
+        const inside = new Set<string>();
+        for (const c of containers) {
+          for (const n of nodes) {
+            if (n === c) continue;
+            const cx = (n.x + (n.width ?? 160) / 2);
+            const cy = (n.y + (n.height ?? 64) / 2);
+            if (cx > c.x && cx < c.x + (c.width ?? 160) && cy > c.y && cy < c.y + (c.height ?? 64)) {
+              inside.add(n.elementId);
+            }
+          }
+        }
+        const topLevel = nodes.filter((n) => !inside.has(n.elementId) && !containers.includes(n));
+        topLevel.forEach((n, i) => {
+          const cols = Math.ceil(Math.sqrt(topLevel.length));
+          n.x = (i % cols) * (160 + gap);
+          n.y = Math.floor(i / cols) * (64 + gap);
+        });
+        // Resize containers to fit their children.
+        for (const c of containers) {
+          const children = nodes.filter((n) => inside.has(n.elementId) &&
+            n.x >= c.x && n.y >= c.y && n.x < c.x + (c.width ?? 160) && n.y < c.y + (c.height ?? 64));
+          if (children.length > 0) {
+            const minX = Math.min(...children.map((n) => n.x));
+            const minY = Math.min(...children.map((n) => n.y));
+            const maxX = Math.max(...children.map((n) => n.x + (n.width ?? 160)));
+            const maxY = Math.max(...children.map((n) => n.y + (n.height ?? 64)));
+            c.x = minX - 24;
+            c.y = minY - 24;
+            c.width = maxX - minX + 48;
+            c.height = maxY - minY + 48;
+          }
+        }
+        results.push({ ok: true });
         break;
       }
     }

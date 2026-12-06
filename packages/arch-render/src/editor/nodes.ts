@@ -77,7 +77,13 @@ export function nodeTextAreas(
   const padX = 12 * viewport.scale;
   const padTop = 24 * viewport.scale;
   const bottomPad = 8 * viewport.scale;
-  const propsReserve = includeProps && hasProps ? 14 * viewport.scale : 0;
+  // lw-chg-011 (AC-1): title first — drop the props strip when it does not fit.
+  const propsStripH = 14 * viewport.scale;
+  const titleNeedsH = padTop + titlePx * 1.25 + bottomPad;
+  let propsReserve = includeProps && hasProps ? propsStripH : 0;
+  if (includeProps && hasProps && h < titleNeedsH + propsStripH) {
+    propsReserve = 0;
+  }
   const maxTextW = Math.max(8, w - padX * 2);
   const textBottom = pos.y + h - bottomPad - propsReserve;
   const titleH = Math.min(2 * titlePx * 1.25, Math.max(0, textBottom - (pos.y + padTop)));
@@ -120,9 +126,16 @@ function drawNodeText(
   const bottomPad = 8 * viewport.scale;
   // lw-chg-003 (AC-10): the property line gets a reserved strip at the bottom;
   // title and subtitle areas both end above it and never overlap it.
-  const propsReserve = includeProps && node.properties && Object.keys(node.properties).length > 0
-    ? 14 * viewport.scale
-    : 0;
+  // lw-chg-011 (AC-1): title first — when the title line, the paddings and the
+  // property line do not all fit, the property line is dropped first; the
+  // title is always drawn (truncated per LW-FR-RND-010, never removed).
+  const hasProps = includeProps && node.properties !== undefined && Object.keys(node.properties).length > 0;
+  const propsStripH = 14 * viewport.scale;
+  const titleNeedsH = padTop + titleLineH + bottomPad;
+  let propsReserve = hasProps ? propsStripH : 0;
+  if (hasProps && h < titleNeedsH + propsStripH) {
+    propsReserve = 0;
+  }
   const textBottom = pos.y + h - bottomPad - propsReserve;
 
   // AC-9: no canvas text below MIN_LABEL_PX.
