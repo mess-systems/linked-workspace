@@ -142,6 +142,11 @@ const AGENT_API_KEY = process.env.AGENT_API_KEY ?? '';
 /** L-08: agent service is rebuilt from env + settings file on every change. */
 let agentService: DiagramAgentService | null = null;
 function rebuildAgentService(): void {
+  // lw-chg-019: in demo mode the built-in agent stays off even when AGENT_* is set.
+  if (config.DEMO_MODE === '1') {
+    agentService = null;
+    return;
+  }
   void (async () => {
     const { effectiveAgentConfig, readAgentSettingsFile } = await import('./workspace/agent-settings.js');
     const file = await readAgentSettingsFile(workspace.archjsonDir);
@@ -701,7 +706,20 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       opaEnabled: policy.enabled,
       agentEnabled: Boolean(agentService),
       agentModel: effectiveAgent().model,
+      demoMode: config.DEMO_MODE === '1',
+      ...(config.DEMO_MODE === '1'
+        ? { sourceRef: config.SOURCE_REF ?? null, demoMcpUrl: config.DEMO_MCP_URL ?? null }
+        : {}),
     });
+    return true;
+  }
+
+  // lw-chg-019: in demo mode the agent settings and diagram routes answer not found.
+  if (config.DEMO_MODE === '1' &&
+      (url.pathname === '/api/settings/agent' ||
+        url.pathname === '/api/settings/agent/test' ||
+        url.pathname === '/api/agent/diagram')) {
+    errJson(res, 404, 'NOT_FOUND', 'Not found', { hint: 'The diagram agent is off in demo mode. Connect your own agent through the MCP address of the session.' });
     return true;
   }
 

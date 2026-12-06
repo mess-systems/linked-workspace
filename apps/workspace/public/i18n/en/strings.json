@@ -515,5 +515,20 @@
   "inspector.documentation": "Documentation",
   "inspector.tags": "Labels (comma separated)",
   "inspector.properties": "Properties (key=value per line)",
-  "inspector.typeRejected": "That type is not in the catalog, so it was not saved."
+  "inspector.typeRejected": "That type is not in the catalog, so it was not saved.",
+  "demo.connectAgent": "Connect agent",
+  "demo.connectAgentTitle": "Connect your own agent through the session MCP address",
+  "demo.sessionBadge": "Demo session",
+  "demo.footer.tag": "Public demo",
+  "demo.footer.data": "data is temporary, shown only to you",
+  "demo.footer.licence": "AGPL-3.0-only",
+  "demo.footer.source": "Source code",
+  "demo.panel.title": "Connect your agent",
+  "demo.panel.body": "Give this address to an MCP client. It works for this session only and stops working when the session ends.",
+  "demo.panel.mcpAddress": "MCP address",
+  "demo.panel.exampleConfig": "Example client configuration",
+  "demo.panel.agentOff": "The built-in agent is off in the demo. Your own agent proposes changes, and you review them here.",
+  "demo.panel.copyAddress": "Copy address",
+  "demo.panel.copyConfig": "Copy configuration",
+  "demo.panel.copied": "Copied"
 }

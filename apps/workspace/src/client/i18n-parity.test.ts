@@ -23,6 +23,7 @@ function isBrandish(en: string): boolean {
 /** Keys whose value is intentionally identical in all locales (brand, tech, placeholders). */
 const ALLOW_SAME = new Set([
   'app.title', 'brand.title', 'toast.error.generic', 'settings.baseUrl', 'export.mermaid', 'export.markdown', 'edge.labelPlaceholder', 'settings.baseUrlPh', 'settings.modelPh',
+  'demo.footer.licence', // licence identifier, not translated
 ]);
 
 describe('L-12 i18n parity', () => {

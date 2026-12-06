@@ -515,5 +515,20 @@
   "inspector.documentation": "文档",
   "inspector.tags": "标签（逗号分隔）",
   "inspector.properties": "属性（每行 key=value）",
-  "inspector.typeRejected": "该类型不在目录中，因此未保存。"
+  "inspector.typeRejected": "该类型不在目录中，因此未保存。",
+  "demo.connectAgent": "连接代理",
+  "demo.connectAgentTitle": "通过会话的 MCP 地址连接您自己的代理",
+  "demo.sessionBadge": "演示会话",
+  "demo.footer.tag": "公开演示",
+  "demo.footer.data": "数据为临时数据，仅对您可见",
+  "demo.footer.licence": "AGPL-3.0-only",
+  "demo.footer.source": "源代码",
+  "demo.panel.title": "连接您的代理",
+  "demo.panel.body": "将此地址提供给 MCP 客户端。它仅在本次会话期间有效，会话结束后即失效。",
+  "demo.panel.mcpAddress": "MCP 地址",
+  "demo.panel.exampleConfig": "客户端配置示例",
+  "demo.panel.agentOff": "演示中内置代理已关闭。您自己的代理会提出修改建议，由您在此审核。",
+  "demo.panel.copyAddress": "复制地址",
+  "demo.panel.copyConfig": "复制配置",
+  "demo.panel.copied": "已复制"
 }

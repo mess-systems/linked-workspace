@@ -515,5 +515,20 @@
   "inspector.documentation": "Документация",
   "inspector.tags": "Метки (через запятую)",
   "inspector.properties": "Свойства (key=value построчно)",
-  "inspector.typeRejected": "Такого типа нет в каталоге, поэтому он не сохранён."
+  "inspector.typeRejected": "Такого типа нет в каталоге, поэтому он не сохранён.",
+  "demo.connectAgent": "Подключить агента",
+  "demo.connectAgentTitle": "Подключите своего агента через MCP-адрес сессии",
+  "demo.sessionBadge": "Демо-сессия",
+  "demo.footer.tag": "Публичное демо",
+  "demo.footer.data": "данные временны и видны только вам",
+  "demo.footer.licence": "AGPL-3.0-only",
+  "demo.footer.source": "Исходный код",
+  "demo.panel.title": "Подключите своего агента",
+  "demo.panel.body": "Передайте этот адрес MCP-клиенту. Он работает только для этой сессии и перестаёт работать, когда сессия заканчивается.",
+  "demo.panel.mcpAddress": "MCP-адрес",
+  "demo.panel.exampleConfig": "Пример конфигурации клиента",
+  "demo.panel.agentOff": "Встроенный агент в демо выключен. Ваш собственный агент предлагает изменения, а вы проверяете их здесь.",
+  "demo.panel.copyAddress": "Копировать адрес",
+  "demo.panel.copyConfig": "Копировать конфигурацию",
+  "demo.panel.copied": "Скопировано"
 }

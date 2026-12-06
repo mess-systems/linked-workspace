@@ -34,7 +34,14 @@ const envSchema = z.object({
   AGENT_USER_ID: z.string().min(1).optional(),
   AGENT_HTTP_TIMEOUT_MS: z.coerce.number().int().positive().default(600_000),
   AGENT_HTTP_MAX_BODY: z.coerce.number().int().positive().default(1_500_000),
+
+  DEMO_MODE: z.enum(['0', '1']).default('0'),
+  SOURCE_REF: z.string().min(1).optional(),
+  DEMO_MCP_URL: z.string().min(1).optional(),
 });
+
+/** A full or abbreviated commit id, or a release tag such as v0.2.0. */
+const SOURCE_REF_PATTERN = /^(v?\d+\.\d+\.\d+|[0-9a-f]{7,40})$/i;
 
 export type ServerConfig = z.infer<typeof envSchema> & {
   auth: AuthConfig;
@@ -79,6 +86,12 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     };
   } else {
     policy = { mode: 'allow-all' };
+  }
+
+  // lw-chg-019: demo mode shows the AGPL source offer of the running version,
+  // so it refuses to start without a valid SOURCE_REF (LW-NFR-OPS-004).
+  if (c.DEMO_MODE === '1' && (!c.SOURCE_REF || !SOURCE_REF_PATTERN.test(c.SOURCE_REF))) {
+    fail('DEMO_MODE=1 requires SOURCE_REF (a full or abbreviated commit id, or a release tag)');
   }
 
   return { ...c, auth, policy };
