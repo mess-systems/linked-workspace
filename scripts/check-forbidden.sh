@@ -49,6 +49,8 @@ allowed_domains=(
   scripts.sil.org
   docs.renovatebot.com
   eslint.org
+  man7.org
+  nodejs.org
 )
 
 is_allowed_host() {

@@ -97,6 +97,8 @@ export const DEFAULT_URL_HOSTS = [
   'openspec.dev',
   'adr.github.io',
   'eslint.org',
+  'nodejs.org',
+  'man7.org',
 ];
 
 export const DEFAULT_IGNORE = [

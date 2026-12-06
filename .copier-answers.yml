@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier. Never edit this file by hand: run `copier update`.
-_commit: v0.1.0
+_commit: v0.2.0
 _src_path: gh:mess-systems/app-factory
 factory_repo: mess-systems/app-factory
 has_ui: true

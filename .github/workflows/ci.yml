@@ -40,6 +40,9 @@ jobs:
       - name: Check acceptance scenario ids
         run: bun run check:acceptance
 
+      - name: Archive check
+        run: bun run check:archive
+
       - name: Check skills and agent context
         run: bun run check:skills
 

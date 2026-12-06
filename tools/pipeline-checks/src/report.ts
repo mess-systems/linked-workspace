@@ -1,11 +1,12 @@
 /**
  * Structure check for the coding agent's final report (AGENT-REPORT-<change>.md, the pull request body).
  * It checks that the report is complete and honest in form: sections present, template hints removed,
- * scenario checkboxes left to the reviewer, every item has a status, and a stale todo cannot hide in the table.
+ * scenario checkboxes left to the reviewer, every item has a status, a stale todo cannot hide in the table, and the
+ * friction log (the detours of the run) is filled or says "none".
  */
 import { readFileSync } from 'node:fs';
 
-const REQUIRED_HEADINGS = ['## Change', '## How to verify', '### Acceptance scenarios', '## Checks run', '## Deviations from the spec', '## Known limitations and follow-ups', '## Implementation items'];
+const REQUIRED_HEADINGS = ['## Change', '## How to verify', '### Acceptance scenarios', '## Checks run', '## Deviations from the spec', '## Known limitations and follow-ups', '## Friction log', '## Implementation items'];
 const STATUSES = new Set(['done', 'partial', 'blocked']);
 
 export function checkReport(text: string): string[] {
@@ -17,6 +18,16 @@ export function checkReport(text: string): string[] {
   const scenarios = text.split(/^### Acceptance scenarios\s*$/m)[1]?.split(/^## /m)[0] ?? '';
   if (/^\s*-\s*\[[xX]\]/m.test(scenarios)) problems.push('scenario checkboxes must stay unticked: the reviewer ticks them');
   if (!/^\s*-\s*\[ \]\s*\*\*[^*]+\/AC-\d+\*\*/m.test(scenarios)) problems.push('no acceptance scenario entry found (expected "- [ ] **<change>/AC-1** ...")');
+
+  const friction = text.split(/^## Friction log\s*$/m)[1]?.split(/^## /m)[0];
+  if (friction !== undefined) {
+    const frictionRows = friction.split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*-/.test(l) && !/^\|\s*Detour\b/i.test(l));
+    if (frictionRows.length === 0 && !/^\s*none\b/im.test(friction)) problems.push('Friction log is empty: list each detour in the table, or write "none"');
+    for (const row of frictionRows) {
+      const cells = row.split('|').slice(1, -1).map((c) => c.trim());
+      if (cells.length < 4 || cells.slice(0, 4).some((c) => c === '')) problems.push(`Friction log row "${cells[0] ?? '?'}": give what broke, the time lost, the cause and the guardrail that would prevent it`);
+    }
+  }
 
   const items = text.split(/^## Implementation items\s*$/m)[1] ?? '';
   const rows = items.split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*-/.test(l) && !/^\|\s*Item\s*\|/i.test(l));

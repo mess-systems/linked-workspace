@@ -2,15 +2,22 @@
 
 Canonical feature specifications for linked-workspace live here, in the [OpenSpec](https://github.com/Fission-AI/OpenSpec) layout (`schema: spec-driven`, CLI `@fission-ai/openspec`). Figma Specs may hold drafts next to a frame, but the text in this directory is the one that counts. See [ADR-016](../docs/adr/ADR-016-requirements-design-spec-workflow.md).
 
-- `specs/`: current, accepted behaviour by capability. Empty until the first change is archived.
-- `changes/<name>/`: a proposed change: `proposal.md`, `design.md`, `tasks.md` and delta specs in `specs/`.
-- `changes/archive/`: changes that shipped.
+- `specs/`: current, accepted behaviour by capability, filled when a change is archived.
+- `changes/<name>/`: a proposed or in-flight change: `proposal.md`, `design.md`, `tasks.md` and delta specs in `specs/`.
+- `changes/archive/YYYY-MM-DD-<name>/`: a change that has been archived (the date is the day of the archive).
 
 Rules:
 
 - A change references requirements (`LW-FR-*`, `LW-NFR-*` in [mess-systems/requirements](https://github.com/mess-systems/requirements/tree/main/requirements/linked-workspace)) and designs (`LW-UI-*` in [`docs/design/index.yaml`](../docs/design/index.yaml)) by ID. The delta specs restate only the scenarios needed to verify the change; the requirement registry stays the source of the requirement text.
-- Change status lives in the `## Traceability` section of `proposal.md`: `proposed → approved → in-progress → done`, then the change is archived after the release. Agents write `proposed`; the maintainer approves in the pull request.
-- After changing a proposal status run `bun run plan:next` and commit `docs/plan/NEXT.md`.
+- Change status lives in the `## Traceability` section of `proposal.md`: `proposed → approved → in-progress → done`. Agents write `proposed`; the maintainer approves in a separate pull request. When the implementation pull request is merge-ready, set `Status` to `done` and archive the change in that same pull request (not later, and not at release or milestone close):
+
+```bash
+# from outside the repository root, or with a global openspec (`npx` inside a workspace can fail on the `overrides` field)
+npx @fission-ai/openspec@2.3.0 archive <change-name> --yes
+bun run plan:next
+```
+
+  Add `--skip-specs` only when the change has no capability delta. Commit the moved change, the updated `specs/` and `docs/plan/NEXT.md`. `bun run check:archive` fails if a change whose `Status` is `done` is still under `openspec/changes/`.
 
 ## Acceptance scenarios
 

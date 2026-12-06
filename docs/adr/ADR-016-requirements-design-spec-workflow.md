@@ -34,7 +34,7 @@ Source of truth per artifact:
 |---|---|---|
 | Requirement | `LW-FR-<AREA>-NNN`, `LW-NFR-<AREA>-NNN` | mess-systems/requirements (English) |
 | Design (screen or state) | `LW-UI-NNN` | Figma file `linked-workspace-editor-UI`; indexed in [`docs/design/index.yaml`](../design/index.yaml) |
-| Feature specification | OpenSpec change name | [`openspec/changes/`](../../openspec/) |
+| Feature specification | OpenSpec change name | in-flight: [`openspec/changes/`](../../openspec/); accepted behaviour after archive: [`openspec/specs/`](../../openspec/specs/) |
 | Decision | `ADR-NNN` (one series) | [`docs/adr/`](README.md), MADR 4.0 for new records |
 | Task | GitHub issue | GitHub Issues |
 | Release | `vX.Y.Z` | GitHub Milestones (plan), Releases and tags (fact) |
@@ -46,6 +46,7 @@ Further rules:
 * The "Ready for dev" status in Figma is set by an agent only after the maintainer's explicit approval of that frame. The repository records "implemented" in `docs/design/index.yaml` when the pull request is merged.
 * The `LW-*` requirement set is kept in English, like this repository.
 * Links go from volatile to stable: code and changes reference requirements and designs; requirements do not list issues.
+* A merge-ready change is archived in its implementation pull request (`Status: done`, then `npx @fission-ai/openspec@2.3.0 archive <id> --yes` and `bun run plan:next`). Archiving is not postponed to milestone close or the release. `bun run check:archive` fails if a done change is still under `openspec/changes/`.
 
 ### Consequences
 

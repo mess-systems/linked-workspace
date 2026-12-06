@@ -9,7 +9,7 @@ flowchart LR
   N --> X[Prompt for the coding agent]
   X --> B[Branch off fresh main, work, AGENT-REPORT]
   B --> S[Scrub: check:all]
-  S --> PR[Pull request from the template]
+  S --> PR[Pull request: archive the change, template body]
   PR --> V[Acceptance: bun run preview, merge]
   V --> Rel[Release]
   Rel --> T[batch-retro]
@@ -26,12 +26,12 @@ Step by step, with the artifact each step produces and who may do it:
 | 4. Approval | a pull request that only sets `Status: approved` | | maintainer |
 | 5. Plan | `docs/plan/NEXT.md` from `bun run plan:next` | | generated, never edited by hand |
 | 6. Prompt | short prompt for the coding agent | [prompts/agent-prompt.md](prompts/agent-prompt.md) | maintainer |
-| 7. Work | branch off fresh main, commits, `AGENT-REPORT-<change>.md`, no push by the agent unless the task says so | skill `implement-change` | coding agent |
+| 7. Work | branch off fresh main, commits, `AGENT-REPORT-<change>.md`, no push by the agent unless the task says so. When merge-ready: `Status: done`, `openspec archive`, `bun run plan:next`, in the same pull request | skill `implement-change` | coding agent |
 | 8. Scrub | `bun run check:all` and a look at the findings before anything is pushed | | maintainer or agent, findings shown to the maintainer |
-| 9. Pull request | body from `.github/pull_request_template.md` and one type label | | the pushed branch's owner |
+| 9. Pull request | body from `.github/pull_request_template.md` and one type label; the change is already archived in this branch | | the pushed branch's owner |
 | 10. Acceptance | `bun run preview`, walk through the scenarios, merge | | maintainer; merging is the acceptance |
 | 11. Release | milestone, tag by a person, draft release from `.github/workflows/release.yml`, notes by requirement with `bun run release:notes` | | maintainer |
-| 12. Retro | lessons promoted to the strongest guardrail | skill `batch-retro` | maintainer with the agent |
+| 12. Retro | lessons promoted to the strongest guardrail, starting from the report's Friction log | skill `batch-retro` | maintainer with the agent |
 
 Labels used by release notes: `feature`, `fix`, `docs`, `ci`, `chore`, `breaking`, `skip-release-notes`. Create them once:
 

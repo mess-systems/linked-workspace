@@ -12,12 +12,14 @@ bun run start -- --target demo
 ./demo.sh                 # validate, render, short-lived server, tests
 bun run verify            # boundaries + lint + build + test + render:fixture
 bun run lint
-bun run check:all         # forbidden (both scanners), lockfile, acceptance, plan, skills, thresholds, boundaries
+bun run check:all         # forbidden (both scanners), lockfile, acceptance, archive, plan, skills, thresholds, boundaries
 bun run test
 bun run check:boundaries
+bun run check:archive     # done OpenSpec changes must be under openspec/changes/archive/
 bun run build
 bun run preview            # review stand: build + fixture data, foreground, http://127.0.0.1:8180/ (PORT=... to change)
 bun run check:acceptance  # AC ids in OpenSpec changes (skips proposal-only status proposed)
+bun run plan:next          # regenerate docs/plan/NEXT.md
 
 bun run validate:archjson -- --target demo mess-systems.archjson
 bun run render:fixture    # tools/out/render-fixture/fixture.png
@@ -48,6 +50,7 @@ Workspace data: `DATA_DIR=...` or `bun run start -- --target demo`. Demo data: [
 - `tools/pipeline-checks/`, `pipeline/` and the factory skills come from [mess-systems/app-factory](https://github.com/mess-systems/app-factory) (`.copier-answers.yml`). Project settings of the checks live in `pipeline/forbidden.json`. Change the rest in the factory and take it with `copier update`; decision: [ADR-021](docs/adr/ADR-021-adopt-app-factory-template.md).
 - Never print or store tokens, keys or passwords in code, logs, reports, commits or test snapshots.
 - User-visible UI follows the checklist in `.agents/skills/implement-change/references/ui-checklist.md`: plain-language text, strings in all three locales through the i18n catalogs, colours from tokens, no native `alert`/`confirm`/`prompt`, keyboard access, `data-testid`, e2e through `forEachViewport`.
+- A test run does not change tracked files. Tests write to an ignored folder; stored files (screenshots in `docs/`, golden images) change only through an explicit script. `bun run check:clean-tree` after the tests fails when a run left a change.
 
 ## Work intake
 
@@ -75,6 +78,7 @@ Source of truth:
 Rules for agents:
 
 - New or changed behaviour starts as an OpenSpec change with status `proposed`. Only the maintainer moves it to `approved`.
+- A change that is merge-ready is archived in the same pull request: set `Status` to `done`, run `npx @fission-ai/openspec@2.3.0 archive <id> --yes`, then `bun run plan:next`. CI fails if a done change is still under `openspec/changes/`.
 - Reference requirements and designs by ID. Do not restate requirement text as a second registry. In code and tests, tag implementations with OpenFastTrace markers such as `[impl->req~LW-FR-EDT-006~1]` once the requirement exists as a template file.
 - Never raise a requirement status above `proposed`.
 - "Ready for dev" in Figma is set by an agent only after the maintainer's explicit yes for that frame in chat. Without that yes, do not set or clear any Dev Mode status. Mirror an approved status in `docs/design/index.yaml`.
@@ -91,7 +95,7 @@ Rules for agents:
 
 Details: [`docs/acceptance-and-release.md`](docs/acceptance-and-release.md), decision record [ADR-018](docs/adr/ADR-018-acceptance-and-release-notes.md).
 
-- Every OpenSpec change states acceptance scenarios in user terms with stable ids (`#### Scenario: AC-1 ...`). Tests carry `[<change>/AC-n]` in their titles.
+- Every OpenSpec change states acceptance scenarios in user terms with stable ids (`#### Scenario: AC-1 ...` with WHEN and THEN). Tests carry `[<change>/AC-n]` in their titles.
 - The pull request body follows [`.github/pull_request_template.md`](.github/pull_request_template.md), and your final report is that same body. Fill every section. Leave the scenario checkboxes unticked.
 - The maintainer starts the review stand with `bun run preview` and walks through the scenarios. **Merging the pull request is the acceptance.** There is no other sign-off step.
 - Every pull request carries one type label (`feature`, `fix`, `docs`, `ci`, `chore`), the milestone, and requirement ids in the body (`Requirements: LW-FR-...`). Release notes are grouped by them. Do not create labels or milestones yourself; ask.
