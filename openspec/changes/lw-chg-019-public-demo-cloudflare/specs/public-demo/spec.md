@@ -8,12 +8,12 @@ Acceptance scenarios of `lw-chg-019-public-demo-cloudflare` for `public-demo`. S
 
 ### Requirement: Start a private session
 
-The public demo SHALL give each visitor a private, writable copy of the sample workspace after a successful human check.
+The public demo SHALL give each visitor a private, writable copy of the sample workspace (an example AWS serverless web application) after a successful human check.
 
 #### Scenario: AC-1 Start a session
 
 - **WHEN** a visitor opens the demo address, passes the check and presses "Start demo"
-- **THEN** the editor opens with the sample workspace (the fictional mess.systems model and its pages)
+- **THEN** the editor opens with the sample workspace of the demo: the model "Serverless web app" (an example AWS architecture) and its English pages
 - **AND** the visitor can edit an element and the change is shown on the canvas
 
 #### Scenario: AC-2 Start is refused without a valid check
@@ -124,8 +124,16 @@ The public demo SHALL show the AGPL-3.0-only source offer for the running versio
 - **THEN** it names the public demo at `https://demo.mess.systems`, says that data is temporary, that the agent is off and that no sign-in is needed
 - **AND** it no longer says that no hosted service exists, and it still warns against publishing a self-run instance without authentication
 
-#### Scenario: AC-18 README example address
+#### Scenario: AC-18 One example address, no internal gateway in the repository
 
-- **WHEN** a reader looks for an example of the agent address in the README
-- **THEN** the example is `https://llm.example.com/v1`
-- **AND** the README contains no address of an internal gateway
+- **WHEN** a reader or a tool looks through every tracked file of the repository for an example of the agent API address
+- **THEN** the example is `https://llm.example.com/v1` wherever one appears, including the README, `AGENTS.md`, `.env.example`, `deploy/compose.example.yml` and the ADRs
+- **AND** no tracked file contains the address of the former internal gateway example (the test builds that string from parts, so the test file does not contain it either)
+
+#### Scenario: AC-19 The sample workspace is the AWS example
+
+- **WHEN** a visitor starts a session
+- **THEN** the canvas shows the model "Serverless web app" with exactly these elements: Web user (Business Actor), Amazon CloudFront (Technology Service), Amazon API Gateway (Technology Interface), AWS Lambda (Node), Amazon S3 (Technology Service), Amazon DynamoDB (System Software) and orders-api.zip (Artifact)
+- **AND** it shows six relations, each labelled with its protocol or its meaning, as in the frames LW-UI-033 and LW-UI-034
+- **AND** all names, labels and wiki pages of the sample workspace are in English and use only example addresses
+- **AND** the model passes the validation of the model CLI against the example type catalog

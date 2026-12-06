@@ -67,7 +67,7 @@ services:
     ports:
       - "8082:8080"
     environment:
-      AGENTGATEWAY_UPSTREAM: "${LLM_UPSTREAM:-https://gateway.ai.corp.svc.mess.systems/v1}"
+      AGENTGATEWAY_UPSTREAM: "${LLM_UPSTREAM:-https://llm.example.com/v1}"
 
   opa:
     image: openpolicyagent/opa:1.4.2

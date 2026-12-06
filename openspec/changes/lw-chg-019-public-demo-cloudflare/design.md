@@ -10,7 +10,7 @@ Facts used below were read on 2026-12-06 from developers.cloudflare.com. They ar
 
 **Goals:**
 
-- A visitor presses one button and gets a private, writable copy of the sample workspace, with live canvas, wiki, proposals and MCP.
+- A visitor presses one button and gets a private, writable copy of the sample workspace (an example AWS serverless web application), with live canvas, wiki, proposals and MCP.
 - A bot cannot start containers: a Turnstile check guards the start button, and the server-side check cannot be skipped.
 - Running cost is bounded by code, because the platform has no hard cap for Containers compute (see "Spend controls").
 - The AGPL-3.0-only source offer is visible in the running demo and points to the exact version that runs.
@@ -77,7 +77,7 @@ Both leave at least 2 USD of the 5 USD for Worker requests, Durable Object durat
 
 - Scheduling policy `durable_object`, image `base` built from the repository `Dockerfile` with the repository root as build context, `linux/amd64`.
 - `ctx.container.start({ image, instance, enableInternet: false, env })`, with no outbound intercepts. With `enableInternet: false` only intercepted HTTP(S) can leave the container, so with no intercept nothing leaves ([outbound traffic](https://developers.cloudflare.com/containers/configuration/outbound-traffic/)).
-- Environment: `AUTH_MODE=no-auth`, `POLICY_MODE=allow-all`, `DEMO_MODE=1`, `SOURCE_REF`, `DEMO_MCP_URL`, `PORT=8080`. No `AGENT_*`, no secret of any kind.
+- Environment: `AUTH_MODE=no-auth`, `POLICY_MODE=allow-all`, `DEMO_MODE=1`, `SOURCE_REF`, `DEMO_MCP_URL`, `DATA_DIR=/data/demo-workspace`, `PORT=8080`. No `AGENT_*`, no secret of any kind.
 - The disk comes fresh from the image after every stop, so the sample data resets without code ([FAQ](https://developers.cloudflare.com/containers/faq/)).
 - Observability is configured at a sampling rate that keeps log ingestion inside the included usage; container logs use Observability pricing from 2026-12-01.
 
@@ -89,9 +89,36 @@ Both leave at least 2 USD of the 5 USD for Worker requests, Durable Object durat
 - The deploy script (task 5.1) sets `SOURCE_REF` from `git rev-parse HEAD` and refuses to build when the tree has uncommitted changes or the commit is not an ancestor of `origin/main`, so the link always resolves to what runs.
 - Strings go through the existing i18n catalogs (en, ru, zh-CN).
 
+### Sample workspace of the demo
+
+The demo does not start from the fictional mess.systems model of `tools/fixtures/workspace` (that fixture stays the default seed of the normal image and of the tests). The maintainer decided on 2026-12-06 that the example should be a cloud application architecture on AWS. The demo seeds `/data/demo-workspace` from a new fixture, `tools/fixtures/demo-workspace/` (task 2.5), and the Worker starts the container with `DATA_DIR=/data/demo-workspace`. The disk is fresh after every stop, so every session starts from it (AC-4).
+
+The model is called "Serverless web app" (project name in the top bar of the frames). Element types come from the example type catalog `metamodel/archimate-3.2.json`; service names follow the AWS names (Amazon CloudFront, Amazon API Gateway, AWS Lambda, Amazon S3, Amazon DynamoDB).
+
+| Element | Type | Role in the example |
+|---|---|---|
+| Web user | `BUSINESS_ACTOR` | Opens the site in a browser |
+| Amazon CloudFront | `TECHNOLOGY_SERVICE` | Content delivery in front of the site and the API |
+| Amazon S3 | `TECHNOLOGY_SERVICE` | Static files of the web app |
+| Amazon API Gateway | `TECHNOLOGY_INTERFACE` | HTTP entry point of the API |
+| AWS Lambda | `NODE` | Runs the API code |
+| Amazon DynamoDB | `SYSTEM_SOFTWARE` | Stores application data |
+| orders-api.zip | `ARTIFACT` | The packaged function deployed to AWS Lambda |
+
+| From | To | Label | Relation type |
+|---|---|---|---|
+| Web user | Amazon CloudFront | HTTPS | `FLOW` |
+| Amazon CloudFront | Amazon API Gateway | HTTPS | `FLOW` |
+| Amazon CloudFront | Amazon S3 | HTTPS | `FLOW` |
+| Amazon API Gateway | AWS Lambda | Invoke | `TRIGGERING` |
+| orders-api.zip | AWS Lambda | Deployed to | `ASSOCIATION` |
+| AWS Lambda | Amazon DynamoDB | HTTPS | `FLOW` |
+
+The relation types are the intended ones; if the validator of the catalog rejects a type for a pair of element types, the implementer picks an allowed type and keeps the label. The layout is the one in the frames: a row of Web user, Amazon CloudFront, Amazon API Gateway and AWS Lambda, Amazon S3 under Amazon CloudFront, and orders-api.zip above and Amazon DynamoDB below AWS Lambda, so that nothing is hidden by the "Connect your agent" panel. The wiki has an English index page and an overview page that describe the example and embed its view. Names and addresses are examples only; no real account, region or resource identifier appears. AC-19 tests the content.
+
 ### Where the code lives
 
-`deploy/cloudflare/` is a workspace package. `src/core/` holds the platform-neutral logic: session and MCP tokens, the Admission ledger over a small SQL interface, the Turnstile verifier behind an interface, the request router. `src/cf/` holds the thin adapters: the two Durable Object classes, the bindings and the container calls. `wrangler.jsonc`, `Dockerfile` references, `deploy.sh`, `smoke.sh` and the runbook live next to them. Dev dependencies (`wrangler`, `@cloudflare/workers-types`) are added through the `add-dependency` skill; `bun.lock` keeps resolving only from the public registry. Wrangler is used rather than the newer `cf` CLI because the repository already uses Bun scripts and Wrangler supports the `durable_object` policy; Open Question 5 asks to confirm.
+`deploy/cloudflare/` is a workspace package. `src/core/` holds the platform-neutral logic: session and MCP tokens, the Admission ledger over a small SQL interface, the Turnstile verifier behind an interface, the request router. `src/cf/` holds the thin adapters: the two Durable Object classes, the bindings and the container calls. `wrangler.jsonc`, `Dockerfile` references, `deploy.sh`, `smoke.sh` and the runbook live next to them. Dev dependencies (`wrangler`, `@cloudflare/workers-types`) are added through the `add-dependency` skill; `bun.lock` keeps resolving only from the public registry. Wrangler is used rather than the newer `cf` CLI because the repository already uses Bun scripts and Wrangler supports the `durable_object` policy. The maintainer confirmed Wrangler on 2026-12-06; the `cf` CLI is reconsidered when it is stable.
 
 ### Tests (no placeholders)
 
@@ -156,7 +183,22 @@ or in the dashboard: Workers & Pages, the Worker, Settings, Domains & Routes, Ad
 
 ## Figma
 
-None. The start page, the status pages ("full", "paused", "ended", "check failed"), the "Connect your agent" panel and the footer have no frame yet. Frames come first (task 0.1). The maintainer's rule of 2026-12-06 lets the agent draw a missing frame and use it at once, under ADR-016 and `AGENTS.md`: Figma writes only in the file `linked-workspace-editor-UI`, and "Ready for dev" is the maintainer's.
+Frames drawn on 2026-12-06 under the maintainer's same-day rule (UI without a ready frame is drawn and used at once, under ADR-016 and `AGENTS.md`). They are in the file `linked-workspace-editor-UI`, page "Public demo 2026-12-06" (`98:92`), with English text and example addresses only. The maintainer set "Ready for dev" on all ten frames on 2026-12-06; the agent does not change that status. The editor frames show the sample model above (LW-UI-033, LW-UI-034). Local components on that page: `demo/PageTopBar` (`99:4`), `demo/FooterStrip` (`99:24`), `demo/TurnstileBox` (`100:76`, states Verifying, Success, Failed) and `demo/StatusCard` (`100:45`). PNG copies of the frames are kept outside the repository.
+
+| Design | Frame | Node | Covers |
+|---|---|---|---|
+| LW-UI-025 | Start page with Turnstile | `102:666` | AC-1, AC-2 |
+| LW-UI-026 | Start page, check failed | `102:716` | AC-2 |
+| LW-UI-027 | Status: starting | `101:616` | AC-1 (cold start, progress) |
+| LW-UI-028 | Status: session ended | `101:660` | AC-6, AC-7 |
+| LW-UI-029 | Status: demo is full | `101:704` | AC-5 |
+| LW-UI-030 | Status: too many starts | `101:748` | AC-8 |
+| LW-UI-031 | Status: paused until next month | `101:792` | AC-9 (also the manual pause switch) |
+| LW-UI-032 | Status: not configured | `101:836` | AC-11 |
+| LW-UI-033 | Editor with the demo footer and the Connect agent button | `102:256` | AC-13, AC-15 |
+| LW-UI-034 | Editor with the Connect your agent panel open | `102:798` (panel `102:930`) | AC-14 |
+
+Notes for the implementation: the editor frames are copies of `42:4`, so the Russian labels of the editor (menus, status bar) are the app's own i18n strings; the demo parts, the project name and the example diagram are new and in English. The built-in Agent button is replaced by "Connect agent". "Paused" has one frame because the spec has one page for the monthly budget (AC-9); the manual `DEMO_PAUSED` switch uses the same page. The start page and status page copy is a first draft; the English strings are final only once the catalogs (Open Question 8) are chosen.
 
 ## Requirements
 
@@ -168,10 +210,10 @@ None. The start page, the status pages ("full", "paused", "ended", "check failed
 ## Open Questions
 
 1. **No requirement covers a hosted demo.** The requirement set lists "a public service that mess.systems hosts for other people's models" as out of scope, and nothing says how a demo instance is run. Proposal: a new operations requirement in `mess-systems/requirements` (a demo instance isolates visitors, has no outbound network, shows the AGPL source offer) and a security requirement for the start check and the cost ceiling. Ids are the maintainer's to reserve. This change lists no new id until then.
-2. **Frames.** Who draws the five missing frames, and in what order relative to the code? Proposed: the agent that drafts the pull request for task group 0, under the 2026-12-06 rule.
-3. **Other places with `https://gateway.ai.corp.svc.mess.systems/v1`.** The task names the README only. The same string is in `AGENTS.md`, `.env.example`, `deploy/compose.example.yml`, ADR-004 (as the thing to contrast with `llm.mess.systems`) and ADR-005, and in a fixture of `scripts/check-forbidden.test.ts`. Proposal: replace it with `https://llm.example.com/v1` everywhere except the test fixture, in the same pull request. AC-18 covers the README only until the maintainer says yes; then AC-19 is added for the rest.
-4. **Naming standard.** README and ADR-002 reserve `linked-workspace.x.mess.systems` for a demo. The maintainer chose `demo.mess.systems`. ADR-020 (task 6.1) records the choice. Is `demo.mess.systems` meant for linked-workspace only, or as the shared demo host of all products (then the next demo needs another name, for example `linked-workspace.demo.mess.systems`)?
-5. **Tooling.** Wrangler with `wrangler.jsonc` (this design) or the new `cf` CLI with `cloudflare.config.ts` (Cloudflare recommends `cf` for new projects, and it needs a beta Vite plugin)? Proposal: Wrangler now, migrate when `cf` is stable.
+2. **Frames.** Closed on 2026-12-06: drawn as LW-UI-025 to LW-UI-034 (see "Figma").
+3. **Other places with the old internal gateway address.** Closed on 2026-12-06: the maintainer said to replace it everywhere. Done in the approval pull request for this decision; AC-18 now covers the whole repository.
+4. **Naming standard.** Closed on 2026-12-06: `demo.mess.systems` is for linked-workspace only for now. ADR-020 records it and replaces the `linked-workspace.x.mess.systems` reservation in README, ADR-002 and ADR-004.
+5. **Tooling.** Closed on 2026-12-06: Wrangler with `wrangler.jsonc`.
 6. **Instance type and disk.** `basic` or `standard-1`, and does the image fit the instance disk ("image size: same as instance disk space")? Decided by task 1.1.
 7. **Budget calendar.** The ledger counts a UTC calendar month. Cloudflare counts a billing period that starts when the subscription began. Align the ledger to the subscription day, or leave it as is?
 8. **Start page language.** English only, or reuse the en, ru and zh-CN catalogs of the editor? Proposal: the catalogs, chosen by `Accept-Language`.

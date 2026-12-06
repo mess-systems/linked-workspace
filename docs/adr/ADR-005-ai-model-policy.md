@@ -12,7 +12,7 @@ Organisations use different models: external services, AI gateways, their own in
 
 ## Decision
 
-- The product supports any OpenAI-compatible API (Chat Completions). Address, model and key are set in the instance configuration. Example: `https://gateway.ai.corp.svc.mess.systems/v1`.
+- The product supports any OpenAI-compatible API (Chat Completions). Address, model and key are set in the instance configuration. Example: `https://llm.example.com/v1`.
 - The product does not ship addresses or keys of specific providers by default. Without configuration, AI features are off and the rest of the product works.
 - The recommended way to connect is through the contour's AI gateway, which is responsible for keys, usage accounting and logging. A direct connection to a provider is allowed.
 - The agent does not apply changes itself: every change is shown as a proposal and applied after a person confirms it. An auto-apply mode is not in the first phases.
