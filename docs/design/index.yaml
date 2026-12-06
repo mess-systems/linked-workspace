@@ -363,12 +363,13 @@ items:
     node: "102:666"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=102-666
     requirements: []
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/pages.ts renderStartPage; deploy/cloudflare/src/core/demo-ac.test.ts (AC-2); apps/workspace/tests/e2e/lw-chg-019-demo.spec.ts (AC-1 start page)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -378,12 +379,13 @@ items:
     node: "102:716"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=102-716
     requirements: []
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/pages.ts check-failed state; deploy/cloudflare/src/core/demo-ac.test.ts (AC-2 refused starts)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -393,12 +395,13 @@ items:
     node: "101:616"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-616
     requirements: []
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/pages.ts renderStatusPage starting; deploy/cloudflare/src/dev-server.ts cold-start flow"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -408,12 +411,13 @@ items:
     node: "101:660"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-660
     requirements: []
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/router.ts ended status (410); deploy/cloudflare/src/core/demo-ac.test.ts (AC-6/AC-7 session end)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -423,12 +427,13 @@ items:
     node: "101:704"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-704
     requirements: []
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/router.ts full status (503 + Retry-After); demo-ac.test.ts (AC-5 session cap)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -438,12 +443,13 @@ items:
     node: "101:748"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-748
     requirements: []
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/router.ts too-many-starts (429); demo-ac.test.ts (AC-8 burst/daily limits)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -453,12 +459,13 @@ items:
     node: "101:792"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-792
     requirements: []
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "DEMO_PAUSED handling in deploy/cloudflare/src/core/router.ts; demo-ac.test.ts (AC-9 monthly budget pause)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -468,12 +475,13 @@ items:
     node: "101:836"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-836
     requirements: []
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "missing-secrets 503 not-configured in deploy/cloudflare/src/core/router.ts; demo-ac.test.ts (AC-11)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -483,12 +491,13 @@ items:
     node: "102:256"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=102-256
     requirements: []
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "apps/workspace/src/client/demo.ts footer and Connect agent button; apps/workspace/tests/e2e/lw-chg-019-demo.spec.ts (AC-15 footer, three viewports)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -498,12 +507,13 @@ items:
     node: "102:798"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=102-798
     requirements: []
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "apps/workspace/src/client/demo.ts connect-agent panel with the session MCP address; e2e lw-chg-019-demo.spec.ts (AC-14)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
