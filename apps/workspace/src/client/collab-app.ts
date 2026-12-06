@@ -583,6 +583,8 @@ export function mountCollabFromDocument(): void {
   const SAVE_FLAG_ORIGIN = 'lw:save-flag';
   const meta = metaMap(ydoc) as Y.Map<unknown>;
   let modelSaved = meta.get('modelSaved') !== false;
+  let savePhase: 'idle' | 'saving' | 'failed' = 'idle';
+  let refreshSaveIcon = (): void => {};
   const setSavedFlag = (saved: boolean): void => {
     ydoc.transact(() => {
       meta.set('modelSaved', saved);
@@ -594,8 +596,17 @@ export function mountCollabFromDocument(): void {
   });
   // The shell's Save button persists to disk itself; on success it fires this
   // event so the shared flag (and thus every client's Save UI) turns Saved.
+  window.addEventListener('lw:model-save-start', () => {
+    savePhase = 'saving';
+    refreshSaveIcon();
+  });
   window.addEventListener('lw:model-saved', () => {
+    savePhase = 'idle';
     setSavedFlag(true);
+  });
+  window.addEventListener('lw:model-save-failed', () => {
+    savePhase = 'failed';
+    refreshSaveIcon();
   });
 
   // Local edits (plain transact / undo manager) mark the model unsaved;
@@ -605,7 +616,9 @@ export function mountCollabFromDocument(): void {
   ydoc.on('update', (_u, origin) => {
     if (origin === SAVE_FLAG_ORIGIN || origin === META_ORIGIN || !syncedOnce) return;
     if (origin === null || origin === undoManager) {
+      if (savePhase !== 'saving') savePhase = 'idle';
       if (meta.get('modelSaved') !== false) setSavedFlag(false);
+      else refreshSaveIcon();
     }
   });
 
@@ -625,17 +638,24 @@ export function mountCollabFromDocument(): void {
   function updateSaveUi(): void {
     const label = document.getElementById('save-label');
     const dot = document.getElementById('save-dot');
-    if (label) label.textContent = modelSaved ? tr('status.saved') : tr('save.button');
-    if (dot) dot.hidden = modelSaved;
-    // lw-chg-018: the save icon follows the state (LW-UI-023).
+    const labelKey = savePhase === 'failed' ? 'save.failed' : savePhase === 'saving' ? 'save.saving' : modelSaved ? 'status.saved' : 'save.button';
+    if (label) label.textContent = tr(labelKey);
+    if (dot) dot.hidden = modelSaved || savePhase !== 'idle';
+    // lw-chg-018: the save icon follows the state (LW-UI-023). Replace the svg
+    // only when the icon name changes, so a saved model paints check first.
     const saveBtn = document.getElementById('btn-save');
     if (saveBtn) {
+      const name = savePhase === 'saving' ? 'loader-circle' : savePhase === 'failed' ? 'circle-alert' : modelSaved ? 'check' : 'save';
       const old = saveBtn.querySelector('svg.lw-icon');
-      const el = makeIcon(modelSaved ? 'check' : 'save', 16);
-      if (old) old.replaceWith(el);
-      else saveBtn.insertBefore(el, saveBtn.firstChild);
+      if (old?.getAttribute('data-icon') !== name) {
+        const el = makeIcon(name, 16);
+        if (old) old.replaceWith(el);
+        else saveBtn.insertBefore(el, saveBtn.firstChild);
+      }
     }
   }
+  refreshSaveIcon = updateSaveUi;
+  updateSaveUi();
 
   /** Group/Promote are always visible; disabled when the action does not apply. */
   function updateGroupPromoteUi(): void {
@@ -693,6 +713,8 @@ export function mountCollabFromDocument(): void {
 
   /** Flush Yjs room state to `.archjson` immediately (composites are not always in LevelDB yet). */
   function requestPersistToDisk(): void {
+    savePhase = 'saving';
+    refreshSaveIcon();
     setSavedFlag(false);
     const room = getRoomName();
     let project: ArchProject;
@@ -711,12 +733,17 @@ export function mountCollabFromDocument(): void {
         if (!res.ok) {
           const detail = await res.text().catch(() => '');
           console.error('[collab] persist failed', res.status, detail);
+          savePhase = 'failed';
+          refreshSaveIcon();
         } else {
+          savePhase = 'idle';
           setSavedFlag(true);
         }
       })
       .catch((err) => {
         console.error('[collab] persist failed', err);
+        savePhase = 'failed';
+        refreshSaveIcon();
       });
   }
 

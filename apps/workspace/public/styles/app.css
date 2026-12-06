@@ -740,6 +740,14 @@ select:focus, input:focus, textarea:focus {
 .crumb-menu { font-size: 16px; line-height: 1; }
 .topbar-sep { width: 1px; height: 20px; background: var(--border-default); }
 #btn-save { display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: normal; font-family: var(--font-sans); font-size: 13px; }
+#topbar .btn:has(> .lw-icon),
+.popup-row .btn:has(> .lw-icon),
+#agent-proposal-actions .btn:has(> .lw-icon),
+#agent-error .btn:has(> .lw-icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .save-dot {
   width: 7px; height: 7px; border-radius: var(--radius-full);
   background: var(--brand-signal); display: inline-block;
@@ -827,7 +835,7 @@ select:focus, input:focus, textarea:focus {
   box-shadow: 0 4px 16px color-mix(in srgb, var(--bg-inverse) 12%, transparent);
 }
 #tool-island .btn { min-width: 32px; min-height: 32px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
-#tool-island .btn:not(.btn-icon) { font-family: var(--font-sans); font-size: 13px; text-transform: none; letter-spacing: normal; padding: 0 10px; height: 35px; }
+#tool-island .btn:not(.btn-icon) { font-family: var(--font-sans); font-size: 13px; text-transform: none; letter-spacing: normal; padding: 0 10px; height: 35px; gap: 6px; }
 #tool-island .toolbar-sep { height: 20px; align-self: center; }
 #tool-island .menu-wrap .dropdown { top: auto; bottom: calc(100% + 8px); left: 0; }
 #layer-menu { min-width: 220px; }
@@ -1076,7 +1084,25 @@ select:focus, input:focus, textarea:focus {
 }
 #btn-proposals .btn-count[hidden] { display: none; }
 
-/* Narrow windows: drop the product word next to the logo so the top bar fits 1024 px. */
+/* Narrow windows: drop the product word, and the Import and Export labels,
+   so the top bar fits 1024 px. Icons, title and the label text stay. */
 @media (max-width: 1100px) {
+  #topbar { gap: 4px; }
+  #topbar .btn { padding-left: 8px; padding-right: 8px; }
+  #topbar .crumb-view { max-width: 160px; }
   #topbar .product-name { display: none; }
+  #btn-import,
+  #btn-export-menu { position: relative; }
+  #btn-import > [data-i18n],
+  #btn-export-menu > [data-i18n] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
 }

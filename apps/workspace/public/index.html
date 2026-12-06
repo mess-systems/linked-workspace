@@ -215,7 +215,7 @@
         <button class="btn btn-icon active" id="btn-select" data-i18n-title="tool.selectTitle" data-i18n-aria-label="tool.selectAria" title="Select (V)" aria-label="Select" data-icon="mouse-pointer-2"></button>
         <button class="btn btn-icon" id="btn-connect" data-i18n-title="tool.connectTitle" data-i18n-aria-label="tool.connectAria" title="Connect (C)" aria-label="Connect" data-icon="arrow-right"></button>
         <div class="menu-wrap">
-          <button class="btn" id="btn-add-node" data-i18n-title="tool.addNodeTitle" title="Add node (N)" data-i18n="island.node">Node ▾</button>
+          <button class="btn" id="btn-add-node" type="button" data-i18n-title="tool.addNodeTitle" title="Add node (N)"><span data-i18n="island.node">Node</span></button>
           <div class="dropdown" id="node-type-dropdown" hidden></div>
         </div>
         <span class="toolbar-sep"></span>
@@ -232,7 +232,7 @@
         </span>
         <span class="toolbar-sep"></span>
         <div class="menu-wrap">
-          <button class="btn" id="btn-layer-menu" data-i18n-title="layer.menuTitle" type="button" aria-haspopup="true" aria-expanded="false" title="Layer"><span data-i18n="layer.label">Layer:</span> <span id="layer-label">Base</span> ▾</button>
+          <button class="btn" id="btn-layer-menu" data-i18n-title="layer.menuTitle" type="button" aria-haspopup="true" aria-expanded="false" title="Layer"><span data-i18n="layer.label">Layer:</span> <span id="layer-label">Base</span></button>
           <div class="dropdown menu" id="layer-menu" role="menu" hidden>
             <div id="time-layer-buttons"></div>
             <button class="dropdown-item" type="button" id="btn-time-layer-new" role="menuitem" data-i18n="layer.new">+ Layer</button>
@@ -291,7 +291,7 @@
           <p id="agent-error-text"></p>
           <details id="agent-error-details"><summary data-i18n="agent.errorDetails">Technical details</summary><pre id="agent-error-detail-text"></pre></details>
           <div class="inspector-row">
-            <button class="btn btn-sm" id="agent-retry" type="button" data-testid="agent-retry" data-i18n="agent.retry">Retry</button>
+            <button class="btn btn-sm" id="agent-retry" type="button" data-testid="agent-retry"><span data-i18n="agent.retry">Retry</span></button>
             <button class="btn btn-sm" id="agent-error-settings" type="button" data-i18n="agent.openSettings" hidden>Open settings</button>
           </div>
         </div>
@@ -305,8 +305,8 @@
         <div id="agent-proposal-bar" data-testid="agent-proposal-bar">
           <div id="agent-proposal-summary" data-testid="agent-proposal-summary"></div>
           <div id="agent-proposal-actions">
-            <button class="btn btn-sm" id="agent-apply" type="button" data-testid="agent-apply" data-i18n="apply.button">Apply</button>
-            <button class="btn btn-sm" id="agent-discard" type="button" data-testid="agent-discard" data-i18n="reject.button">Discard</button>
+            <button class="btn btn-sm" id="agent-apply" type="button" data-testid="agent-apply"><span data-i18n="apply.button">Apply</span></button>
+            <button class="btn btn-sm" id="agent-discard" type="button" data-testid="agent-discard"><span data-i18n="reject.button">Discard</span></button>
             <button class="btn btn-sm" id="agent-preview-toggle" data-i18n-title="agent.previewTitle" type="button" data-testid="agent-preview-toggle" title="Toggle ghost preview on the canvas">Preview on</button>
           </div>
         </div>
@@ -476,7 +476,7 @@
     <textarea id="edit-properties" rows="3"></textarea>
     <div class="popup-row">
       <button class="btn" id="edit-save" data-i18n="edit.save">Save</button>
-      <button class="btn btn-danger" id="edit-delete" data-i18n="edit.delete">Delete</button>
+      <button class="btn btn-danger" id="edit-delete" type="button"><span data-i18n="edit.delete">Delete</span></button>
       <button class="btn" id="edit-cancel" data-i18n="dialog.cancel">Cancel</button>
     </div>
   </div>
@@ -544,7 +544,7 @@
     <textarea id="edge-properties" rows="2">{}</textarea>
     <div class="popup-row">
       <button class="btn" id="edge-save" data-i18n="edit.save">Save</button>
-      <button class="btn btn-danger" id="edge-delete" data-i18n="edit.delete">Delete</button>
+      <button class="btn btn-danger" id="edge-delete" type="button"><span data-i18n="edit.delete">Delete</span></button>
       <button class="btn" id="edge-cancel" data-i18n="dialog.cancel">Cancel</button>
     </div>
   </div>

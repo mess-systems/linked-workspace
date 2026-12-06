@@ -42,3 +42,26 @@ The top bar shows Save, Import, Export and Agent as text only, while the Figma f
 ## Open Questions
 
 None. If implementation needs a decision that is not here, record it in `DECISIONS-NIGHT.md` and in the report.
+
+## Audit of text buttons on page 34:4
+
+Compared on 2026-12-06. A text button gets an icon only when its frame draws one beside the label.
+
+| Frame | Control | Icon in the frame | App |
+|---|---|---|---|
+| 92:3068 | Saved | check | `#btn-save` check when saved |
+| 92:3069 | Import | upload | `#btn-import` upload |
+| 92:3070 | Export | download and chevron | `#btn-export-menu` |
+| 92:3071 | Agent | bot | `#btn-agent` |
+| 42:99 | Node | plus and chevron | `#btn-add-node` |
+| 42:112 | Layer | layers and chevron | `#btn-layer-menu` |
+| 92:3065 | view name | chevron only | `#view-select` is a native select |
+| 37:235 | Delete | trash | `#edit-delete` and `#edge-delete` |
+| 37:250 | Save in the node popup | none | `#edit-save` stays text |
+| 37:243 | Cancel | none | `#edit-cancel` stays text |
+| 37:486 | Group | group mark | already icon-only `#btn-create-group` and `#btn-sel-group` |
+| 39:651 | Apply | check | `#agent-apply` |
+| 39:658 | Discard | x | `#agent-discard` |
+| 39:711 | Retry | refresh | `#agent-retry` |
+
+No other text button on the sampled frames (cancel, popup save, view select) draws a leading icon. Save states that the frames do not draw (unsaved, saving, failed) are decision 39.

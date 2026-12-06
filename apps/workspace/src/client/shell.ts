@@ -526,6 +526,7 @@ export function mountWorkspaceShell(): void {
   $('btn-save')?.addEventListener('click', () => {
     void (async () => {
       const room = ($('room-input') as HTMLInputElement | null)?.value?.trim() || 'sample';
+      window.dispatchEvent(new CustomEvent('lw:model-save-start'));
       try {
         await fetchJson(`/api/models/${encodeURIComponent(room)}/save`, { method: 'POST' });
         // Tell the collab canvas the model is persisted, so the shared
@@ -541,6 +542,7 @@ export function mountWorkspaceShell(): void {
         }
         await refreshNav();
       } catch (e) {
+        window.dispatchEvent(new CustomEvent('lw:model-save-failed'));
         toastApi.error(humanizeError(e));
       }
     })();
