@@ -62,10 +62,10 @@ class DoSessionFactory implements SessionFactory {
   async create(sessionId: string, env: SessionEnv): Promise<SessionHandle> {
     const ns = this.env.SESSION;
     const stub = ns.get(ns.idFromName(sessionId)) as unknown as FetcherLike;
-    await stub.fetch(new Request('https://session.internal/init', { method: 'POST', body: JSON.stringify(env) }));
+    await stub.fetch(new Request('https://session.example.com/init', { method: 'POST', body: JSON.stringify(env) }));
     return {
       ready: async () => {
-        const res = await stub.fetch(new Request('https://session.internal/ready'));
+        const res = await stub.fetch(new Request('https://session.example.com/ready'));
         const body = (await res.json()) as { ready?: boolean };
         return body.ready === true;
       },

@@ -87,7 +87,7 @@ describe('lw-chg-019 SessionDO core', () => {
 
     const deadline = Date.now() + 20 * 60 * 1000;
     await core.fetch(
-      new Request('https://session.internal/init', {
+      new Request('https://session.example.com/init', {
         method: 'POST',
         body: JSON.stringify({
           mcpUrl: 'https://demo.example.com/mcp/sess-ac12.mac',
@@ -98,7 +98,7 @@ describe('lw-chg-019 SessionDO core', () => {
       }),
     );
     // first real request starts the container
-    const res = await core.fetch(new Request('https://session.internal/api/workspace'));
+    const res = await core.fetch(new Request('https://session.example.com/api/workspace'));
     expect(res.status).toBe(200);
 
     expect(calls.start).toBeDefined();
