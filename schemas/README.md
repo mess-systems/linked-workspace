@@ -21,7 +21,7 @@ A document is rejected (and never rewritten) when it:
 1. Has a `$schema` value other than the published URI of this revision.
 2. Uses a flat `nodes`/`edges` shape instead of `elements`/`relations`/`views`.
 3. Puts coordinates or sizes (`x`, `y`, `width`, `height`) inside an `element` or
-   `relation` — layout belongs only to `views[].viewNodes`.
+   `relation` - layout belongs only to `views[].viewNodes`.
 4. Has a relation `source`/`target` that is not an existing element id.
 5. Has a `viewNode.elementId` or `viewEdge.relationId` that does not resolve in the
    composed state (baseline plus the selected time layers).

@@ -18,7 +18,7 @@ New package `arch-access` owns the `Principal` type and an `AuthProvider` port:
 - **no-auth** (default, `AUTH_MODE=no-auth`): local principal, full access; the
   one-command dev mode needs nothing external.
 - **proxy-headers** (`AUTH_MODE=proxy-headers`): trusts `X-Principal-Id/Role/Type`
-  only when explicitly enabled — for APISIX, which terminates OIDC and injects
+  only when explicitly enabled - for APISIX, which terminates OIDC and injects
   identity headers.
 - **oidc** (`AUTH_MODE=oidc`): verifies RS256 bearer JWTs against JWKS
   (`OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL`), maps claims to Principal.
