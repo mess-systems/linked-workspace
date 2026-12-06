@@ -619,8 +619,7 @@ async function serveStatic(reqPath: string, res: ServerResponse): Promise<boolea
   const full = path.normalize(path.join(PUBLIC_DIR, pathname.replace(/^\//, '')));
   const rel = path.relative(PUBLIC_DIR, full);
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
-    errJson(res, 403, "FORBIDDEN", "Forbidden");
-    res.end('Forbidden');
+    errJson(res, 403, 'FORBIDDEN', 'Forbidden');
     return true;
   }
   if (path.extname(full).toLowerCase() === '.html' && existsSync(full)) {
@@ -735,7 +734,13 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
       return true;
     }
-    const body = JSON.parse(bodyRaw || '{}') as { lang?: string; name?: string };
+    let body: { lang?: string; name?: string };
+    try {
+      body = JSON.parse(bodyRaw || '{}') as { lang?: string; name?: string };
+    } catch {
+      errJson(res, 400, 'VALIDATION_FAILED', 'Invalid JSON', { hint: 'Send a JSON body such as {"lang":"en","name":"My model"}.' });
+      return true;
+    }
     const lang = body.lang ?? 'en';
     try {
       const newId = await instantiateTemplate(TEMPLATES_DIR, workspace.archjsonDir, tplId, lang, principal.id, body.name);
