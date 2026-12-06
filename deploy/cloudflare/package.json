@@ -5,6 +5,7 @@
   "description": "Public demo of linked-workspace on Cloudflare: Worker, Admission and Session Durable Objects, one container per session.",
   "scripts": {
     "dev": "wrangler dev",
+    "dev:local": "bun src/dev-server.ts",
     "deploy:dry-run": "wrangler deploy --dry-run"
   },
   "devDependencies": {
