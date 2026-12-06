@@ -6,7 +6,7 @@ Leave the scenario checkboxes unticked: they are for the reviewer. Merging this 
 
 ## Change
 
-- Issue: Refs #
+- Issue: Closes #
 - OpenSpec change: `lw-chg-...`
 - Requirements: LW-FR-... <!-- comma separated ids; release notes group pull requests by these -->
 - Design frames: LW-UI-... <!-- ids from docs/design/index.yaml, or "none" -->

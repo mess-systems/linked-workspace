@@ -37,7 +37,7 @@ If it is under **Blocked**, stop and report the blockers exactly as `NEXT.md` pr
 
 ## 4. Work
 
-- Do the tasks of `tasks.md` in order. One commit per task item. Commit style `feat(ui): ...`, `fix(...)`, `test(...)`, `docs(...)`, `chore(...)`, in English, body names the item or `Refs #N`, signed off (`git commit -s`, with your own git identity).
+- Do the tasks of `tasks.md` in order. One commit per task item. Commit style `feat(ui): ...`, `fix(...)`, `test(...)`, `docs(...)`, `chore(...)`, in English, body names the item or `Closes #N`, signed off (`git commit -s`, with your own git identity).
 - Never rewrite history that was pushed (no amend, rebase or force-push).
 - Change only the paths the change names. Shared files (`schemas/`, `scripts/`, CI, lockfiles, `deploy/`) are out of scope unless the task names them. If a check can only pass by editing out-of-scope files, stop and report.
 - Decisions the spec does not cover go into `DECISIONS-NIGHT.md`: what was decided, why, how to revert. Continue the numbering.
@@ -78,7 +78,7 @@ A number that a test compares against (a sharpness ratio, a size budget, a timin
 2. If the work implements a design frame, set its `status` to `implemented` in `docs/design/index.yaml` with evidence (test or source paths), run `bun run plan:next`, and commit `docs/plan/NEXT.md`. Leave `figma_dev_status` alone.
 3. Do not change the change's own `Status` line. If it should move to `in-progress` or `done`, say so in the pull request.
 4. Fill in the pull request body from [`.github/pull_request_template.md`](../../../.github/pull_request_template.md), completely: ids, the one command that starts the review stand (`bun run preview`), steps and expected result for every `AC-n`, screenshots per viewport next to the Figma frame link, deviations from the spec with the reason, known limitations. Leave the scenario checkboxes unticked; the maintainer ticks them. Ask for one type label (`feature`, `fix`, `docs`, `ci`, `chore`) and the milestone in the report; do not create labels.
-5. Push and open the pull request only when the task asks. Normal push, no force. Title and body in English; link the issue (`Refs #N`, or `Closes #N` only when the change is fully done); list files changed outside the named paths. Wait for CI. Never merge: the maintainer's merge is the acceptance of the scenarios.
+5. Push and open the pull request only when the task asks. Normal push, no force. Title and body in English; link the issue with `Closes #N`; list files changed outside the named paths. Wait for CI. Never merge: the maintainer's merge is the acceptance of the scenarios.
 6. The final report is that same filled-in body. Follow [references/report-template.md](references/report-template.md), write it to `AGENT-REPORT-<change>.md` (not committed), check its form with `bun tools/pipeline-checks/bin/pipeline-checks.ts report AGENT-REPORT-<change>.md`, and paste it in the final reply. Never print tokens or keys in logs, reports or snapshots.
 7. Fill the Friction log of the report: every detour of the run, with what broke, the time lost, the cause and the guardrail that would have prevented it. Write "none" when the run had no detours. Do not attach or paste raw agent logs.
 8. When something went wrong during the run, finish with the `batch-retro` skill.

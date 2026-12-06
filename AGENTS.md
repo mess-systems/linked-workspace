@@ -95,6 +95,7 @@ Details: [`docs/acceptance-and-release.md`](docs/acceptance-and-release.md), dec
 - The pull request body follows [`.github/pull_request_template.md`](.github/pull_request_template.md), and your final report is that same body. Fill every section. Leave the scenario checkboxes unticked.
 - The maintainer starts the review stand with `bun run preview` and walks through the scenarios. **Merging the pull request is the acceptance.** There is no other sign-off step.
 - Every pull request carries one type label (`feature`, `fix`, `docs`, `ci`, `chore`), the milestone, and requirement ids in the body (`Requirements: LW-FR-...`). Release notes are grouped by them. Do not create labels or milestones yourself; ask.
+- Every pull request that implements a GitHub issue names it with `Closes #N` (not `Refs #N`).
 - Do not invent behavior that a scenario does not state. A gap is an open question in `design.md`.
 
 ## Skills and local notes
