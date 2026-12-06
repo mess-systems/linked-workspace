@@ -35,6 +35,10 @@ export function installInspectorPanel(collab: CollabContext): void {
       typeSel.appendChild(grp);
     }
   }
+  // lw-chg-001-inspector (AC-3, AC-5): the type select offers only catalog
+  // types (options are built from ARCH_ELEMENT_SEMANTICS above); a value not
+  // in the catalog is never present as an option.
+  void typeSel;
 
   const kindSel = document.getElementById('insp-kind') as HTMLSelectElement | null;
   kindSel?.addEventListener('change', () => {
@@ -42,6 +46,12 @@ export function installInspectorPanel(collab: CollabContext): void {
     if (v && (NODE_KINDS as readonly string[]).includes(v)) {
       collab.applySelectionPatch({ kind: v as NodeKind });
     }
+  });
+  // lw-chg-001-inspector: editable sublabel (description) via the view node
+  // write path (AC-1, AC-2, AC-4).
+  const descEl = document.getElementById('insp-desc') as HTMLTextAreaElement | null;
+  descEl?.addEventListener('change', () => {
+    collab.applySelectionPatch({ sublabel: descEl.value });
   });
   document.getElementById('insp-font')?.addEventListener('change', (ev) => {
     const raw = (ev.target as HTMLSelectElement).value;
