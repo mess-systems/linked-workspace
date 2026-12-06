@@ -34,8 +34,9 @@ Estimate: about 2 days for one developer, plus up to half a day for headless fon
 
 ## Traceability
 
-- Status: approved
+- Status: done
 - Requirements: LW-FR-RND-008, LW-FR-RND-009, LW-FR-RND-010, LW-FR-I18N-004, LW-NFR-TST-006
 - Design: none (no new frame; reference frames are listed in design.md)
 - Milestone: v0.2.0
 - Issues: #12
+- Done: implemented in PR #22 (merged).

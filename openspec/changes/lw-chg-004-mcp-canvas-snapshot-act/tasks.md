@@ -55,5 +55,5 @@ No GitHub issue exists yet. When it does, put its number into the group titles a
 
 ## 10. Close out
 
-- [ ] 10.1 Mark the change done and regenerate `docs/plan/NEXT.md`
+- [x] 10.1 Mark the change done and regenerate `docs/plan/NEXT.md`
 - [ ] 10.2 Update the coverage rows of the nine requirements of this change in mess-systems/requirements

@@ -40,5 +40,5 @@
 
 ## 6. Close out
 
-- [ ] 6.1 Mark the change done and regenerate `docs/plan/NEXT.md`
+- [x] 6.1 Mark the change done and regenerate `docs/plan/NEXT.md`
 - [ ] 6.2 Update the coverage rows of the five requirements in mess-systems/requirements
