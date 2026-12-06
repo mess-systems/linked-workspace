@@ -510,5 +510,10 @@
   "proposals.op.update_element": "Changed",
   "proposals.op.remove": "Removed",
   "proposals.op.place": "Changed",
-  "error.duplicateName": "A model with this name already exists."
+  "error.duplicateName": "A model with this name already exists.",
+  "inspector.selectedCount": "{count} selected",
+  "inspector.documentation": "Documentation",
+  "inspector.tags": "Labels (comma separated)",
+  "inspector.properties": "Properties (key=value per line)",
+  "inspector.typeRejected": "That type is not in the catalog, so it was not saved."
 }

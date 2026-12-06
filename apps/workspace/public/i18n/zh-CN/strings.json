@@ -510,5 +510,10 @@
   "proposals.op.update_element": "已更改",
   "proposals.op.remove": "已移除",
   "proposals.op.place": "已更改",
-  "error.duplicateName": "已存在同名模型。"
+  "error.duplicateName": "已存在同名模型。",
+  "inspector.selectedCount": "已选择 {count} 项",
+  "inspector.documentation": "文档",
+  "inspector.tags": "标签（逗号分隔）",
+  "inspector.properties": "属性（每行 key=value）",
+  "inspector.typeRejected": "该类型不在目录中，因此未保存。"
 }

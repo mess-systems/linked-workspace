@@ -436,6 +436,8 @@ export function mountCollabFromDocument(): void {
     requestPersistToDisk,
     applySelectionPatch,
     applySelectionTypeForSelection,
+    applySelectionElementPatch,
+    applySelectionRelationPatch,
     openColorPalette,
     viewport,
     requireWriteAccess,
@@ -1575,7 +1577,7 @@ export function mountCollabFromDocument(): void {
    * changes when the user touches it.
    */
   function applySelectionPatch(patch: Partial<ViewNode>): void {
-    if (!canEditCanvas() && ui.selected.size === 0) return;
+    if (!canEditCanvas() || ui.selected.size === 0) return;
     const targets: SelectionPatchTarget[] = [];
     for (const id of ui.selected) {
       const n = ui.spec.nodes.find((x) => x.id === id);
@@ -1597,17 +1599,28 @@ export function mountCollabFromDocument(): void {
 
   /** L-06: type change for a multi-selection — per-element, same validation as single. */
   function applySelectionTypeForSelection(type: ArchElementType): void {
-    if (!canEditCanvas()) return;
+    if (!canEditCanvas() || ui.selected.size === 0) return;
+    if (!(type in ARCH_ELEMENT_SEMANTICS)) return;
     const tl = getActiveTimeLayerId(ydoc);
-    for (const id of ui.selected) {
-      const n = ui.spec.nodes.find((x) => x.id === id);
-      if (!n || !isSemanticElementNode(n)) continue;
-      try {
-        upsertElementPatchInTimeLayer(ydoc, tl, n.archElementId ?? n.id, { type });
-      } catch (err) {
-        toastApi.error(humanizeError(err));
+    const project = tl === 'base' ? archProjectFromYDoc(ydoc) : null;
+    ydoc.transact(() => {
+      for (const id of ui.selected) {
+        const n = ui.spec.nodes.find((x) => x.id === id);
+        if (!n || !isSemanticElementNode(n)) continue;
+        const elementId = n.archElementId ?? n.id;
+        try {
+          if (tl === 'base') {
+            const current = project?.elements.find((e) => e.id === elementId);
+            if (!current) continue;
+            yWriteElement(ydoc, { ...current, type });
+          } else {
+            upsertElementPatchInTimeLayer(ydoc, tl, elementId, { type });
+          }
+        } catch (err) {
+          toastApi.error(humanizeError(err));
+        }
       }
-    }
+    });
   }
 
   function applySelectionType(type: ArchElementType): void {
@@ -1618,6 +1631,68 @@ export function mountCollabFromDocument(): void {
     } catch (err) {
       toastApi.error(humanizeError(err));
     }
+  }
+
+  /** Merge an inspector patch onto a baseline element. Empty optional fields are cleared. */
+  function mergeElementPatch(
+    current: ArchElement,
+    patch: Partial<{ name: string; description?: string; documentation?: string; tags?: string[]; properties?: Record<string, string> }>,
+  ): ArchElement {
+    const next: ArchElement = { ...current, ...patch };
+    if (patch.documentation === '') delete next.documentation;
+    if (patch.description === '') delete next.description;
+    if (patch.tags && patch.tags.length === 0) delete next.tags;
+    if (patch.properties && Object.keys(patch.properties).length === 0) delete next.properties;
+    return next;
+  }
+
+  /** lw-chg-001: patch element-level fields (name, description, ...) on every selected element. */
+  function applySelectionElementPatch(
+    patch: Partial<{ name: string; description?: string; documentation?: string; tags?: string[]; properties?: Record<string, string> }>,
+  ): void {
+    if (!canEditCanvas() || ui.selected.size === 0) return;
+    const tl = getActiveTimeLayerId(ydoc);
+    const project = tl === 'base' ? archProjectFromYDoc(ydoc) : null;
+    ydoc.transact(() => {
+      for (const id of ui.selected) {
+        const n = ui.spec.nodes.find((x) => x.id === id);
+        if (!n || !isSemanticElementNode(n)) continue;
+        const elementId = n.archElementId ?? n.id;
+        try {
+          if (tl === 'base') {
+            const current = project?.elements.find((e) => e.id === elementId);
+            if (!current) continue;
+            yWriteElement(ydoc, mergeElementPatch(current, patch));
+          } else {
+            upsertElementPatchInTimeLayer(ydoc, tl, elementId, patch);
+          }
+        } catch (err) {
+          toastApi.error(humanizeError(err));
+        }
+      }
+    });
+  }
+
+  /** lw-chg-001 AC-2: patch relation fields (label, properties) on every selected edge. */
+  function applySelectionRelationPatch(patch: { label?: string; properties?: Record<string, string> }): void {
+    if (!canEditCanvas() || ui.selected.size === 0) return;
+    const tl = getActiveTimeLayerId(ydoc);
+    ydoc.transact(() => {
+      for (const id of ui.selected) {
+        const e = ui.spec.edges.find((x) => x.id === id);
+        if (!e) continue;
+        const relId = e.archRelationId ?? e.id;
+        try {
+          if (tl === 'base') {
+            yPatchRelation(ydoc, relId, { label: patch.label, properties: patch.properties });
+          } else {
+            patchRelationAddInTimeLayer(ydoc, tl, relId, { label: patch.label, properties: patch.properties });
+          }
+        } catch (err) {
+          toastApi.error(humanizeError(err));
+        }
+      }
+    });
   }
 
   function buildSelTypeSelect(): void {

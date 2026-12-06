@@ -510,5 +510,10 @@
   "proposals.op.update_element": "Изменено",
   "proposals.op.remove": "Удалено",
   "proposals.op.place": "Изменено",
-  "error.duplicateName": "Модель с таким именем уже существует."
+  "error.duplicateName": "Модель с таким именем уже существует.",
+  "inspector.selectedCount": "Выбрано: {count}",
+  "inspector.documentation": "Документация",
+  "inspector.tags": "Метки (через запятую)",
+  "inspector.properties": "Свойства (key=value построчно)",
+  "inspector.typeRejected": "Такого типа нет в каталоге, поэтому он не сохранён."
 }

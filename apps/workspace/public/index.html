@@ -350,6 +350,7 @@
             <p class="inspector-mixed" id="inspector-mixed" data-i18n="inspector.mixed" hidden>Mixed values</p>
             <label class="inspector-label" data-i18n="inspector.type" for="insp-type">Type</label>
             <select id="insp-type"></select>
+            <p id="insp-type-reason" data-i18n="inspector.typeRejected" hidden>That type is not in the catalog, so it was not saved.</p>
             <label class="inspector-label" data-i18n="inspector.shape" for="insp-kind">Shape</label>
             <select id="insp-kind">
               <option value="">auto</option>
@@ -373,9 +374,16 @@
             </select>
             <div id="inspector-single" hidden>
               <label class="inspector-label" data-i18n="inspector.title" for="insp-title">Title</label>
-              <input type="text" id="insp-title" readonly>
+              <p id="insp-title-mixed" data-i18n="inspector.mixed" hidden>Mixed values: changing a field applies to all selected.</p>
+              <input type="text" id="insp-title" data-testid="insp-title">
               <label class="inspector-label" data-i18n="inspector.description" for="insp-desc">Description</label>
-              <textarea id="insp-desc" rows="2" readonly></textarea>
+              <textarea id="insp-desc" rows="2" data-testid="insp-desc"></textarea>
+              <label class="inspector-label" data-i18n="inspector.documentation" for="insp-doc">Documentation</label>
+              <textarea id="insp-doc" rows="3" data-testid="insp-doc"></textarea>
+              <label class="inspector-label" data-i18n="inspector.tags" for="insp-tags">Labels (comma separated)</label>
+              <input type="text" id="insp-tags" data-testid="insp-tags">
+              <label class="inspector-label" data-i18n="inspector.properties" for="insp-props">Properties (key=value per line)</label>
+              <textarea id="insp-props" rows="3" data-testid="insp-props"></textarea>
             </div>
           </div>
         </div>
