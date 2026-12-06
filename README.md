@@ -85,12 +85,18 @@ The workspace speaks the Model Context Protocol, revision 2026-07-28
 bun run mess-arch -- mcp -- --workspace /path/to/workspace
 ```
 
-Two canvas tools:
+Canvas and lifecycle tools:
 
-- `canvas_snapshot`: one view of one model: revision, catalog types, layout, the operations you may use, pending proposals. Read-only.
-- `canvas_act`: validates a list of operations (`add_element`, `add_relation`, `update_element`, `remove`, `place`) against the schema and the catalog and creates **one proposal** with a preview. It never changes the `.archjson` file or the canvas; a person accepts or rejects it in the editor's Proposal review panel.
+- `canvas_snapshot`: full view of one model (elements with tags and documentation, relations with labels, layout with container membership, view metadata, catalog, allowed operations, pending proposals). Gate fields with `include`; omit `include` for all. Read-only.
+- `list_models`: models the caller may read (`id`, `name`, `views`, `revision`). Read-only.
+- `get_model`: the whole document, or one view with the same fidelity as `canvas_snapshot` when `viewId` is set. Read-only.
+- `proposal_list` / `proposal_get`: proposal status (`open` / `accepted` / `rejected`), `stale`, author, client, decision and timestamps. Read-only.
+- `validate_operations`: same validation and preview as `canvas_act`, creates nothing. Needs edit access.
+- `canvas_act`: validates operations and creates **one proposal** with a preview. With `dryRun: true`, returns the preview only and creates no proposal. Never changes the `.archjson` file or the canvas; a person accepts or rejects in the Proposal review panel.
 
-Access levels `read` and `edit` come from the policy engine: without `edit`, `canvas_act` is not listed and a direct call is denied like a canvas write. MCP sessions without an authenticated principal are `agent` principals and may propose, but only a `human` accepts. Every proposal carries its provenance (principal, MCP client name/version, source kind, reason, evidence, confidence) and is stored as a file under `.proposals/<modelId>/` next to the model, visible in git. At most 20 open proposals per principal (`OPEN_PROPOSAL_LIMIT`, see `docs/deployment.md`).
+`initialize` returns instructions that name this workspace, list models, and describe the propose-then-review workflow.
+
+Access levels `read` and `edit` come from the policy engine: without `edit`, `canvas_act` and `validate_operations` are not listed and a direct call is denied like a canvas write. MCP sessions without an authenticated principal are `agent` principals and may propose, but only a `human` accepts. Every proposal carries its provenance (principal, MCP client name/version, source kind, reason, evidence, confidence) and is stored as a file under `.proposals/<modelId>/` next to the model, visible in git. At most 20 open proposals per principal (`OPEN_PROPOSAL_LIMIT`, see `docs/deployment.md`).
 
 ## Model ids and error format
 

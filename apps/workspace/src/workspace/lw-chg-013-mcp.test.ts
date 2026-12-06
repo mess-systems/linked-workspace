@@ -463,4 +463,15 @@ describe('lw-chg-013-mcp-lifecycle-and-full-snapshot', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it(`[${CHANGE}/AC-6] initialize instructions name the workspace and propose-then-review workflow`, async () => {
+    const project = makeFullSnapshotProject();
+    await withModel(stringifyArchProject(project), async (client) => {
+      const instructions = client.getInstructions();
+      expect(instructions && instructions.length > 0).toBe(true);
+      expect(instructions).toMatch(/linked-workspace/);
+      expect(instructions!.toLowerCase()).toMatch(/propose|proposal/);
+      expect(instructions!.toLowerCase()).toMatch(/review|accept/);
+    });
+  });
 });

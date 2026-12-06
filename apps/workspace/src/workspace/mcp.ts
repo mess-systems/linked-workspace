@@ -724,11 +724,27 @@ async function handleValidateOperations(
   return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
 }
 
+/** Build initialize instructions: workspace name, model list, propose-then-review. */
+export async function buildMcpInstructions(deps: CanvasMcpDeps): Promise<string> {
+  const models = await listModels(deps.archjsonDir);
+  const modelLines =
+    models.length === 0
+      ? '- (no models yet)'
+      : models.map((m) => `- ${m.id} (${m.name})`).join('\n');
+  return [
+    `You are connected to the ${MCP_SERVER_NAME} workspace MCP server.`,
+    'Models in this workspace:',
+    modelLines,
+    'Workflow: explore with list_models, get_model and canvas_snapshot; validate with validate_operations or canvas_act dryRun; propose changes with canvas_act; a human reviews and accepts or rejects the proposal. Do not expect canvas_act to change the live model by itself.',
+  ].join('\n');
+}
+
 /** Build one MCP server instance for one serving unit (one HTTP request or one stdio connection). */
 export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Session): Promise<Server> {
+  const instructions = await buildMcpInstructions(deps);
   const server = new Server(
     { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
-    { capabilities: { tools: {} } },
+    { capabilities: { tools: {} }, instructions },
   );
 
   const canRead = await deps.policy.allow({
