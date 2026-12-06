@@ -512,5 +512,6 @@
   "inspector.selectedCount": "{count} selected",
   "inspector.documentation": "Documentation",
   "inspector.tags": "Labels (comma separated)",
-  "inspector.properties": "Properties (key=value per line)"
+  "inspector.properties": "Properties (key=value per line)",
+  "inspector.typeRejected": "That type is not in the catalog, so it was not saved."
 }

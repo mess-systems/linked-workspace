@@ -6,6 +6,7 @@
  * and the field is left untouched until the user changes it.
  */
 import type { ArchElementType, RenderNode } from '@linked-workspace/arch-core';
+import { archProjectFromYDoc } from '@linked-workspace/arch-collab';
 import { tr } from '../i18n.js';
 import { aspectLabel, typeLabel } from '../type-labels.js';
 import {
@@ -17,6 +18,28 @@ import { ARCHIMATE_NEW_TYPES, ASPECT_LABELS, ASPECT_ORDER } from '../aspects.js'
 import { parseSyntheticCompositeDiagramId } from '@linked-workspace/arch-render';
 import type { CollabContext } from '../context.js';
 import { mixedField } from './multi-edit.js';
+
+function edgesOnly(collab: CollabContext): boolean {
+  const { ui } = collab;
+  if (ui.selected.size === 0) return false;
+  const edgeIds = [...ui.selected].filter((id) => ui.spec.edges.some((e) => e.id === id));
+  return edgeIds.length === ui.selected.size;
+}
+
+function parsePropLines(raw: string): Record<string, string> {
+  const props: Record<string, string> = {};
+  for (const line of raw.split('\n')) {
+    const eq = line.indexOf('=');
+    if (eq > 0) props[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+  }
+  return props;
+}
+
+function formatPropLines(props: Record<string, string> | undefined): string {
+  return Object.entries(props ?? {})
+    .map(([k, v]) => `${k}=${v}`)
+    .join('\n');
+}
 
 export function installInspectorPanel(collab: CollabContext): void {
   const typeSel = document.getElementById('insp-type') as HTMLSelectElement | null;
@@ -36,7 +59,8 @@ export function installInspectorPanel(collab: CollabContext): void {
     }
   }
   // lw-chg-001-inspector (AC-3, AC-5): the type select offers only catalog
-  // types (options are built from ARCH_ELEMENT_SEMANTICS above); a value not
+  // types. A value outside the catalog is not saved, and the inspector shows
+  // why. A catalog type is saved through the selection type handler.
   // lw-chg-001-inspector (AC-1, AC-2): title edits the element name through
   // the semantic write path, or the relation label when an edge is selected.
   const titleEl = document.getElementById('insp-title') as HTMLInputElement | null;
@@ -68,12 +92,9 @@ export function installInspectorPanel(collab: CollabContext): void {
   });
   const propsEl = document.getElementById('insp-props') as HTMLTextAreaElement | null;
   propsEl?.addEventListener('change', () => {
-    const props: Record<string, string> = {};
-    for (const line of propsEl.value.split('\n')) {
-      const eq = line.indexOf('=');
-      if (eq > 0) props[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
-    }
-    collab.applySelectionElementPatch({ properties: props });
+    const props = parsePropLines(propsEl.value);
+    if (edgesOnly(collab)) collab.applySelectionRelationPatch({ properties: props });
+    else collab.applySelectionElementPatch({ properties: props });
   });
 
   const kindSel = document.getElementById('insp-kind') as HTMLSelectElement | null;
@@ -90,7 +111,14 @@ export function installInspectorPanel(collab: CollabContext): void {
   });
   typeSel?.addEventListener('change', () => {
     const v = typeSel.value as ArchElementType | '';
-    if (v) collab.applySelectionTypeForSelection?.(v);
+    const reason = document.getElementById('insp-type-reason');
+    if (!v) return;
+    if (!(v in ARCH_ELEMENT_SEMANTICS)) {
+      if (reason) reason.hidden = false;
+      return;
+    }
+    if (reason) reason.hidden = true;
+    collab.applySelectionTypeForSelection?.(v);
   });
   document.getElementById('insp-fill')?.addEventListener('click', (ev) => {
     ev.stopPropagation();
@@ -152,7 +180,52 @@ export function renderInspectorPanel(collab: CollabContext): void {
     fonts === undefined && semantic.some((n) => n.fontSize);
   if (mixedEl) mixedEl.hidden = !anyMixed;
 
-  const key = `${nodes.length}:${types ?? 'mix'}:${kinds ?? 'mix'}:${fills ?? 'mix'}:${strokes ?? 'mix'}:${fonts ?? 'mix'}:${nodes[0]?.id ?? ''}`;
+  let project: ReturnType<typeof archProjectFromYDoc> | null = null;
+  try {
+    project = archProjectFromYDoc(collab.ydoc);
+  } catch {
+    project = null;
+  }
+  const elementOf = (n: RenderNode) =>
+    project?.elements.find((e) => e.id === (n.archElementId ?? n.id));
+  const selectedElements = semantic
+    .map((n) => elementOf(n))
+    .filter((e): e is NonNullable<ReturnType<typeof elementOf>> => !!e);
+  const nameValue = mixedField(selectedElements.map((e) => e.name));
+  const descValue = mixedField(selectedElements.map((e) => e.description ?? ''));
+  const docValue = mixedField(selectedElements.map((e) => e.documentation ?? ''));
+  const tagsValue = mixedField(selectedElements.map((e) => (e.tags ?? []).join(', ')));
+  const propsValue = mixedField(selectedElements.map((e) => formatPropLines(e.properties)));
+  const edgeOnly = nodes.length === 0 && edges.length > 0;
+  const rels = edgeOnly
+    ? edges
+        .map((edge) => project?.relations.find((r) => r.id === (edge.archRelationId ?? edge.id)))
+        .filter((r): r is NonNullable<typeof r> => !!r)
+    : [];
+  const relLabel = mixedField(rels.map((r) => r.label ?? ''));
+  const relProps = mixedField(rels.map((r) => formatPropLines(r.properties)));
+  const titleMixed = edgeOnly ? edges.length > 1 && relLabel === undefined : semantic.length > 1 && nameValue === undefined;
+  const titleText = edgeOnly ? (relLabel ?? '') : (nameValue ?? '');
+  const descText = edgeOnly ? '' : (descValue ?? '');
+  const docText = edgeOnly ? '' : (docValue ?? '');
+  const tagsText = edgeOnly ? '' : (tagsValue ?? '');
+  const propsText = edgeOnly ? (relProps ?? '') : (propsValue ?? '');
+  const descMixed = !edgeOnly && semantic.length > 1 && descValue === undefined;
+  const docMixed = !edgeOnly && semantic.length > 1 && docValue === undefined;
+  const tagsMixed = !edgeOnly && semantic.length > 1 && tagsValue === undefined;
+  const propsMixed = edgeOnly ? edges.length > 1 && relProps === undefined : semantic.length > 1 && propsValue === undefined;
+
+  const key = [
+    nodes.map((n) => n.id).sort().join(','),
+    edges.map((e) => e.id).sort().join(','),
+    types ?? 'mix',
+    kinds ?? 'mix',
+    titleMixed ? 'mix' : titleText,
+    descMixed ? 'mix' : descText,
+    docMixed ? 'mix' : docText,
+    tagsMixed ? 'mix' : tagsText,
+    propsMixed ? 'mix' : propsText,
+  ].join('|');
   if (key === lastKey) return;
   lastKey = key;
 
@@ -173,24 +246,25 @@ export function renderInspectorPanel(collab: CollabContext): void {
   if (strokeBtn) strokeBtn.textContent = strokes ? `○ ${strokes}` : '○';
 
   if (singleBox && titleEl && descEl) {
-    const single = nodes.length === 1 ? nodes[0]! : null;
-    const singleEdge = nodes.length === 0 && edges.length === 1 ? edges[0]! : null;
-    singleBox.hidden = !single && !singleEdge;
-    if (single) {
-      titleEl.value = single.title;
-      descEl.value = single.subtitle;
-      // lw-chg-001 AC-4: documentation, tags and properties from the render node.
-      const el = (single as unknown as { description?: string; documentation?: string; tags?: string[]; properties?: Record<string, string> });
-      if (docEl2) docEl2.value = el.documentation ?? '';
-      if (tagsEl2) tagsEl2.value = (el.tags ?? []).join(', ');
-      if (propsEl2) propsEl2.value = Object.entries(el.properties ?? {}).map(([k, v]) => `${k}=${v}`).join('\n');
-    } else if (singleEdge) {
-      // lw-chg-001 AC-2: relation label shown in the title field.
-      titleEl.value = singleEdge.label ?? '';
-      descEl.value = '';
-      if (docEl2) docEl2.value = '';
-      if (tagsEl2) tagsEl2.value = '';
-      if (propsEl2) propsEl2.value = Object.entries(singleEdge.properties ?? {}).map(([k, v]) => `${k}=${v}`).join('\n');
+    const showFields = semantic.length > 0 || edgeOnly;
+    singleBox.hidden = !showFields;
+    const titleMixedEl = document.getElementById('insp-title-mixed');
+    if (titleMixedEl) titleMixedEl.hidden = !titleMixed;
+    const setField = (
+      el: HTMLInputElement | HTMLTextAreaElement | null,
+      value: string,
+      mixed: boolean,
+    ) => {
+      if (!el || document.activeElement === el) return;
+      el.value = mixed ? '' : value;
+      el.placeholder = mixed ? tr('inspector.mixed') : '';
+    };
+    if (showFields) {
+      setField(titleEl, titleText, titleMixed);
+      setField(descEl, descText, descMixed);
+      setField(docEl2, docText, docMixed);
+      setField(tagsEl2, tagsText, tagsMixed);
+      setField(propsEl2, propsText, propsMixed);
     }
   }
   // lw-chg-001 AC-6: show how many objects are selected when more than one.

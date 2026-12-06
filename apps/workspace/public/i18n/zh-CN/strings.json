@@ -512,5 +512,6 @@
   "inspector.selectedCount": "已选择 {count} 项",
   "inspector.documentation": "文档",
   "inspector.tags": "标签（逗号分隔）",
-  "inspector.properties": "属性（每行 key=value）"
+  "inspector.properties": "属性（每行 key=value）",
+  "inspector.typeRejected": "该类型不在目录中，因此未保存。"
 }
