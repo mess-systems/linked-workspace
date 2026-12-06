@@ -61,3 +61,16 @@ export function checkChange(name: string, specs: Record<string, string>): string
   if (total === 0) problems.push(`${name}: no scenarios`);
   return problems;
 }
+
+/**
+ * Proposal-only drafts (Status: proposed, no spec deltas, no tasks.md) are
+ * skipped by check:acceptance. Status comes from proposal.md Traceability
+ * (same source as plan-next). Specs and tasks arrive after approval (ADR-016).
+ */
+export function isProposalOnlyExempt(
+  status: string | null | undefined,
+  hasSpecDeltas: boolean,
+  hasTasks: boolean,
+): boolean {
+  return status === 'proposed' && !hasSpecDeltas && !hasTasks;
+}

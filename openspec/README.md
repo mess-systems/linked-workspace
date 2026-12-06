@@ -26,7 +26,7 @@ Every change states how a person accepts it, as scenarios in the OpenSpec format
 - The heading is `#### Scenario: AC-<n> <short title>`. Numbers start at 1 within a change and are never renumbered or reused. The full reference is `<change-name>/AC-<n>`, for example `lw-chg-002-read-only-mode/AC-1`.
 - Write in user terms: what a person does and sees. Cover every acceptance sentence of the requirement. Add nothing the requirement does not say; put gaps in the `## Open Questions` section of `design.md`.
 - Tests carry the reference in their title, for example `[lw-chg-002-read-only-mode/AC-1] create button is disabled`. The pull request lists every scenario with steps and the expected result (`.github/pull_request_template.md`).
-- `bun run check:acceptance` checks the format. It also runs inside `bun run test`.
+- `bun run check:acceptance` checks the format. It skips a change whose Traceability Status is `proposed` and which has no spec deltas and no `tasks.md` (proposal-only drafts under ADR-016). It also runs inside `bun run test`.
 - `lw-chg-001-inspector` now uses the same `AC-<n>` ids as every other change.
 
 See [docs/acceptance-and-release.md](../docs/acceptance-and-release.md) for the review stand, the acceptance rule and release notes.

@@ -3,7 +3,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkChange, parseScenarios } from './check-acceptance-lib.js';
+import { checkChange, isProposalOnlyExempt, parseScenarios } from './check-acceptance-lib.js';
+import { parseProposal } from './plan-next-lib.js';
 
 const good = `# Spec
 
@@ -53,20 +54,51 @@ describe('check-acceptance', () => {
     expect(checkChange('lw-chg-900-example', { 'a/spec.md': '# nothing\n' })).toEqual(['lw-chg-900-example: no scenarios']);
   });
 
+  it('skips a proposal-only change with status proposed', () => {
+    expect(isProposalOnlyExempt('proposed', false, false)).toBe(true);
+    expect(checkChange('lw-chg-900-example', {})).toEqual(['lw-chg-900-example: no scenarios']);
+  });
+
+  it('does not skip proposed when specs or tasks exist', () => {
+    expect(isProposalOnlyExempt('proposed', true, false)).toBe(false);
+    expect(isProposalOnlyExempt('proposed', false, true)).toBe(false);
+    expect(checkChange('lw-chg-900-example', { 'a/spec.md': '# nothing\n' })).toEqual([
+      'lw-chg-900-example: no scenarios',
+    ]);
+  });
+
+  it('does not skip approved proposal-only changes', () => {
+    expect(isProposalOnlyExempt('approved', false, false)).toBe(false);
+    expect(checkChange('lw-chg-900-example', {})).toEqual(['lw-chg-900-example: no scenarios']);
+  });
+
   it('passes for every change in the repository', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '..');
     const changes = join(root, 'openspec', 'changes');
     const problems: string[] = [];
     for (const e of readdirSync(changes, { withFileTypes: true })) {
       if (!e.isDirectory() || e.name === 'archive') continue;
+      const changeDir = join(changes, e.name);
       const specs: Record<string, string> = {};
-      const dir = join(changes, e.name, 'specs');
+      const dir = join(changeDir, 'specs');
       if (existsSync(dir)) {
         for (const cap of readdirSync(dir, { withFileTypes: true })) {
           const f = join(dir, cap.name, 'spec.md');
           if (cap.isDirectory() && existsSync(f)) specs[`${cap.name}/spec.md`] = readFileSync(f, 'utf8');
         }
       }
+      const proposalPath = join(changeDir, 'proposal.md');
+      let status: string | null = null;
+      if (existsSync(proposalPath)) {
+        try {
+          status = parseProposal(e.name, readFileSync(proposalPath, 'utf8')).status;
+        } catch {
+          status = null;
+        }
+      }
+      const hasSpecDeltas = Object.keys(specs).length > 0;
+      const hasTasks = existsSync(join(changeDir, 'tasks.md'));
+      if (isProposalOnlyExempt(status, hasSpecDeltas, hasTasks)) continue;
       problems.push(...checkChange(e.name, specs));
     }
     expect(problems).toEqual([]);

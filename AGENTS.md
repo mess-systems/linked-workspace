@@ -15,7 +15,7 @@ bun run test
 bun run check:boundaries
 bun run build
 bun run preview            # review stand: build + fixture data, foreground, http://127.0.0.1:8180/ (PORT=... to change)
-bun run check:acceptance  # AC ids in OpenSpec changes
+bun run check:acceptance  # AC ids in OpenSpec changes (skips proposal-only status proposed)
 
 bun run validate:archjson -- --target demo mess-systems.archjson
 bun run render:fixture    # tools/out/render-fixture/fixture.png
