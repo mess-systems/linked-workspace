@@ -106,10 +106,14 @@ export async function authenticateHeaders(
   return auth.authenticate({ headers } as never);
 }
 
+const SNAPSHOT_INCLUDE = ['elements', 'relations', 'layout', 'view', 'catalog'] as const;
+const snapshotIncludeSchema = z.enum(SNAPSHOT_INCLUDE);
+
 const snapshotInputSchema = z.object({
   modelId: z.string().min(1),
   viewId: z.string().min(1).optional(),
-  include: z.array(z.enum(['elements', 'relations', 'layout', 'catalog'])).optional(),
+  /** Omitted means the full snapshot (all include keys). */
+  include: z.array(snapshotIncludeSchema).optional(),
 });
 
 const snapshotOutputSchema = z.object({
@@ -123,15 +127,51 @@ const snapshotOutputSchema = z.object({
         type: z.string(),
         name: z.string(),
         description: z.string().optional(),
+        documentation: z.string().optional(),
+        tags: z.array(z.string()).optional(),
         properties: z.record(z.string(), z.string()).optional(),
       }),
     )
     .optional(),
   relations: z
-    .array(z.object({ id: z.string(), type: z.string(), source: z.string(), target: z.string() }))
+    .array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        source: z.string(),
+        target: z.string(),
+        label: z.string().optional(),
+        properties: z.record(z.string(), z.string()).optional(),
+      }),
+    )
     .optional(),
-  layout: z.array(z.object({ ref: z.string(), x: z.number(), y: z.number(), w: z.number().optional(), h: z.number().optional() })).optional(),
-  catalog: z.object({ elements: z.array(z.string()), relations: z.array(z.string()) }),
+  layout: z
+    .array(
+      z.object({
+        ref: z.string(),
+        x: z.number(),
+        y: z.number(),
+        w: z.number().optional(),
+        h: z.number().optional(),
+        /** Innermost view container that contains this node's center, when any. */
+        container: z.string().optional(),
+      }),
+    )
+    .optional(),
+  view: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      description: z.string().optional(),
+      style: z.number().optional(),
+      edgeRouting: z.string().optional(),
+      containers: z.array(z.record(z.string(), z.unknown())).optional(),
+      compositeSymbols: z.array(z.record(z.string(), z.unknown())).optional(),
+      presentationDefaults: z.record(z.string(), z.unknown()).optional(),
+      aspectPresentation: z.record(z.string(), z.unknown()).optional(),
+    })
+    .optional(),
+  catalog: z.object({ elements: z.array(z.string()), relations: z.array(z.string()) }).optional(),
   operations: z.array(z.string()),
   pendingProposals: z.array(
     z.object({ id: z.string(), author: z.object({ kind: z.string(), id: z.string() }), status: z.string() }),
@@ -228,6 +268,23 @@ async function mcpModelNotFound(deps: CanvasMcpDeps): Promise<WorkspaceError> {
   return modelNotFound(models.map((m) => ({ id: m.id, name: m.name })));
 }
 
+/** Innermost view container whose bounds contain the node center, if any. */
+function containerOfNode(
+  containers: NonNullable<ArchProject['views'][number]['containers']> | undefined,
+  vn: { x: number; y: number; width?: number; height?: number },
+): string | undefined {
+  if (!containers || containers.length === 0) return undefined;
+  const cx = vn.x + (vn.width ?? 160) / 2;
+  const cy = vn.y + (vn.height ?? 64) / 2;
+  let best: { id: string; area: number } | undefined;
+  for (const c of containers) {
+    if (cx < c.x || cy < c.y || cx > c.x + c.width || cy > c.y + c.height) continue;
+    const area = c.width * c.height;
+    if (!best || area < best.area) best = { id: c.id, area };
+  }
+  return best?.id;
+}
+
 async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infer<typeof snapshotInputSchema>) {
   const project = await readModel(deps.archjsonDir, args.modelId);
   if (!project) return { kind: 'error' as const, error: await mcpModelNotFound(deps) };
@@ -237,7 +294,8 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
     resource: { kind: 'mcp', tool: 'canvas_act' },
   });
   const view = findView(project, args.viewId);
-  const include = new Set(args.include ?? ['elements', 'relations', 'layout', 'catalog']);
+  // lw-chg-013: omitted include means the full snapshot (all keys).
+  const include = new Set(args.include ?? [...SNAPSHOT_INCLUDE]);
   const revision = revisionOfProject(project);
   const pending = (await listProposals(deps.archjsonDir, args.modelId))
     .filter((p) => p.status === 'pending')
@@ -250,30 +308,62 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
     modelId: args.modelId,
     viewId: view.id,
     revision,
-    catalog: catalogTypes,
     operations: canEdit ? [...CANVAS_OPERATIONS] : [],
     pendingProposals: pending,
   };
+  if (include.has('catalog')) {
+    snapshot.catalog = catalogTypes;
+  }
   if (include.has('elements')) {
     snapshot.elements = project.elements.map((e) => ({
       id: e.id,
       type: e.type,
       name: e.name,
       ...(e.description !== undefined ? { description: e.description } : {}),
+      ...(e.documentation !== undefined ? { documentation: e.documentation } : {}),
+      ...(e.tags !== undefined ? { tags: e.tags } : {}),
       ...(e.properties !== undefined ? { properties: e.properties } : {}),
     }));
   }
   if (include.has('relations')) {
-    snapshot.relations = project.relations.map((r) => ({ id: r.id, type: r.type, source: r.source, target: r.target }));
+    snapshot.relations = project.relations.map((r) => ({
+      id: r.id,
+      type: r.type,
+      source: r.source,
+      target: r.target,
+      ...(r.label !== undefined ? { label: r.label } : {}),
+      ...(r.properties !== undefined ? { properties: r.properties } : {}),
+    }));
   }
   if (include.has('layout')) {
-    snapshot.layout = view.viewNodes.map((vn) => ({
-      ref: vn.elementId,
-      x: vn.x,
-      y: vn.y,
-      ...(vn.width !== undefined ? { w: vn.width } : {}),
-      ...(vn.height !== undefined ? { h: vn.height } : {}),
-    }));
+    snapshot.layout = view.viewNodes.map((vn) => {
+      const container = containerOfNode(view.containers, vn);
+      return {
+        ref: vn.elementId,
+        x: vn.x,
+        y: vn.y,
+        ...(vn.width !== undefined ? { w: vn.width } : {}),
+        ...(vn.height !== undefined ? { h: vn.height } : {}),
+        ...(container !== undefined ? { container } : {}),
+      };
+    });
+  }
+  if (include.has('view')) {
+    snapshot.view = {
+      id: view.id,
+      name: view.name,
+      ...(view.description !== undefined ? { description: view.description } : {}),
+      ...(view.style !== undefined ? { style: view.style } : {}),
+      ...(view.edgeRouting !== undefined ? { edgeRouting: view.edgeRouting } : {}),
+      ...(view.containers !== undefined ? { containers: view.containers } : {}),
+      ...(view.compositeSymbols !== undefined ? { compositeSymbols: view.compositeSymbols } : {}),
+      ...(view.presentationDefaults !== undefined
+        ? { presentationDefaults: view.presentationDefaults }
+        : project.presentationDefaults !== undefined
+          ? { presentationDefaults: project.presentationDefaults }
+          : {}),
+      ...(project.aspectPresentation !== undefined ? { aspectPresentation: project.aspectPresentation } : {}),
+    };
   }
   return { kind: 'ok' as const, snapshot };
 }
@@ -284,7 +374,7 @@ function toolDescriptors(canEdit: boolean) {
     name: 'canvas_snapshot',
     title: 'Canvas snapshot',
     description:
-      'One view of one model: revision, catalog types, layout, the operations this caller may use, and pending proposals. Read-only.',
+      'Full view of one model: elements (with tags and documentation), relations (with labels), layout with container membership, view metadata, catalog, allowed operations, and pending proposals. Gate fields with include; omit include for all. Read-only.',
     inputSchema: z.toJSONSchema(snapshotInputSchema) as { type: 'object'; [k: string]: unknown },
   };
   const act = {
