@@ -34,6 +34,7 @@ import { modelNotFound } from './workspace/errors.js';
 import { listHistoryWithDiffs, readSnapshot, rollbackTo } from './workspace/history.js';
 import { instantiateTemplate, listTemplates } from './workspace/templates.js';
 import { applyModelWrite, type WritePathDeps } from './workspace/write-path.js';
+import { buildModelExport, type ExportFormat } from './workspace/model-export.js';
 import {
   deletePage,
   ensureDefaultIndex,
@@ -784,6 +785,49 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
 
   if (url.pathname === '/api/models' && req.method === 'GET') {
     json(res, 200, { models: await listModels(workspace.archjsonDir) });
+    return true;
+  }
+
+  const exportMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/export$/);
+  if (exportMatch && req.method === 'GET') {
+    const modelId = decodeURIComponent(exportMatch[1]!);
+    const principal = await authorizeRead(req, res, { kind: 'model', modelId, operation: 'export' });
+    if (!principal) return true;
+    const format = (url.searchParams.get('format') ?? '') as ExportFormat | '';
+    if (format !== 'archjson' && format !== 'markdown' && format !== 'png') {
+      errJson(res, 400, 'VALIDATION_FAILED', 'Missing or unknown format', {
+        hint: 'Use format=archjson, format=markdown or format=png.',
+      });
+      return true;
+    }
+    try {
+      const exported = await buildModelExport(
+        workspace.archjsonDir,
+        modelId,
+        format,
+        url.searchParams.get('view'),
+        path.join(PUBLIC_DIR, 'fonts'),
+      );
+      if (!exported.ok) {
+        if (exported.error.code === 'MODEL_NOT_FOUND') {
+          await errModelNotFound(res, workspace.archjsonDir);
+        } else {
+          errJson(res, exported.status, exported.error.code, exported.error.message, {
+            hint: exported.error.hint,
+            details: exported.error.details,
+          });
+        }
+        return true;
+      }
+      res.writeHead(200, {
+        'Content-Type': exported.contentType,
+        'Content-Disposition': `attachment; filename="${exported.filename}"`,
+        ...agentCorsHeaders(),
+      });
+      res.end(exported.body);
+    } catch (e) {
+      errJson(res, 500, 'INTERNAL', e instanceof Error ? e.message : String(e));
+    }
     return true;
   }
 

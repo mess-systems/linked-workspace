@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * lw-chg-012-one-write-path acceptance tests for the shared write path
- * (AC-2, AC-3, AC-4). UI scenarios AC-1 and AC-8 are Playwright e2e.
+ * (AC-2, AC-3, AC-4) and HTTP export (AC-5). UI scenarios AC-1 and AC-8 are
+ * Playwright e2e.
  */
 import { describe, expect, it } from 'vitest';
-import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createPolicyEngine, type Principal } from '@linked-workspace/arch-access';
 import {
@@ -15,6 +19,7 @@ import {
   archProjectFromYDoc,
 } from '@linked-workspace/arch-collab';
 import {
+  loadArchProject,
   parseArchProjectValue,
   stringifyArchProject,
   type ArchProject,
@@ -22,10 +27,13 @@ import {
 import type { Doc as YDoc } from 'yjs';
 import { AuditLog } from './audit.js';
 import { listHistoryWithDiffs } from './history.js';
+import { buildModelExport, type ExportFormat } from './model-export.js';
 import { readModel, writeModel } from './models.js';
 import { createProposal, modelRevision, revisionOfProject } from './proposals.js';
 import { decideProposal } from './proposal-decide.js';
 import { applyModelWrite, type WritePathDeps } from './write-path.js';
+
+const FONTS_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '../../public/fonts');
 
 const CHANGE = 'lw-chg-012-one-write-path';
 const HUMAN: Principal = { type: 'human', id: 'alice', role: 'admin', authenticated: true };
@@ -202,6 +210,49 @@ describe(`${CHANGE} write path`, () => {
       const lines = audit.trim().split('\n').map((l) => JSON.parse(l) as { action: string; result: string });
       expect(lines.some((r) => r.action === 'apply_proposal' && r.result === 'allow')).toBe(true);
       expect(lines.some((r) => r.action === 'import' && r.result === 'allow')).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it(`[${CHANGE}/AC-5] export over HTTP returns valid archjson, markdown with the view name, and a non-empty PNG`, async () => {
+    const { dir, archjsonDir } = await setup();
+    try {
+      const base = sample('export-me');
+      await writeModel(archjsonDir, 'export-me', base, HUMAN.id);
+      const server: Server = createServer(async (req, res) => {
+        const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+        const format = url.searchParams.get('format') as ExportFormat;
+        const exported = await buildModelExport(archjsonDir, 'export-me', format, url.searchParams.get('view'), FONTS_DIR);
+        if (!exported.ok) {
+          res.writeHead(exported.status, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(exported.error));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': exported.contentType });
+        res.end(exported.body);
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const port = (server.address() as AddressInfo).port;
+      try {
+        const archRes = await fetch(`http://127.0.0.1:${port}/export?format=archjson`);
+        expect(archRes.status).toBe(200);
+        const archText = await archRes.text();
+        expect(() => loadArchProject(archText)).not.toThrow();
+
+        const mdRes = await fetch(`http://127.0.0.1:${port}/export?format=markdown&view=default`);
+        expect(mdRes.status).toBe(200);
+        const md = await mdRes.text();
+        expect(md).toContain('Default');
+
+        const pngRes = await fetch(`http://127.0.0.1:${port}/export?format=png&view=default`);
+        expect(pngRes.status).toBe(200);
+        const png = Buffer.from(await pngRes.arrayBuffer());
+        expect(png.byteLength).toBeGreaterThan(100);
+        expect(png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
