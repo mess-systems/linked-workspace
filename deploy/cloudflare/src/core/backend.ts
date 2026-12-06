@@ -42,7 +42,7 @@ export interface ProcessBackendOptions {
  * integration tests and by the local dev server (`bun deploy/cloudflare/src/dev-server.ts`).
  */
 export class ProcessBackend implements SessionFactory {
-  private procs = new Map<string, { proc: ChildProcess; port: number; dataDir: string }>();
+  private procs = new Map<string, { proc: ChildProcess; port: number; dataDir: string; persistenceDir: string }>();
 
   constructor(private opts: ProcessBackendOptions) {}
 
@@ -50,12 +50,15 @@ export class ProcessBackend implements SessionFactory {
     const port = await this.opts.freePort();
     const dataDir = await mkdtemp(join(tmpdir(), 'lw-demo-session-'));
     await cp(this.opts.demoWorkspaceDir, dataDir, { recursive: true });
+    // Per-session persistence: a shared LevelDB dir would lock across processes.
+    const persistenceDir = await mkdtemp(join(tmpdir(), 'lw-demo-yjs-'));
     const proc = spawn('bun', [join(this.opts.repoRoot, 'apps/workspace/src/main.ts')], {
       env: {
         ...process.env,
         LD_LIBRARY_PATH: '/usr/lib:/lib',
         PORT: String(port),
         DATA_DIR: dataDir,
+        PERSISTENCE_DIR: persistenceDir,
         LINKED_WORKSPACE_REPO_ROOT: this.opts.repoRoot,
         AUTH_MODE: 'no-auth',
         POLICY_MODE: 'allow-all',
@@ -66,7 +69,11 @@ export class ProcessBackend implements SessionFactory {
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    this.procs.set(sessionId, { proc, port, dataDir });
+    // Drain the pipes: an unread pipe buffer would block the session server.
+    const tag = `[lw-demo-session ${sessionId.slice(0, 8)}]`;
+    proc.stdout?.on('data', (chunk: Buffer) => process.stdout.write(chunk.toString().split('\n').filter(Boolean).map((l) => `${tag} ${l}\n`).join('')));
+    proc.stderr?.on('data', (chunk: Buffer) => process.stderr.write(chunk.toString().split('\n').filter(Boolean).map((l) => `${tag} ${l}\n`).join('')));
+    this.procs.set(sessionId, { proc, port, dataDir, persistenceDir });
     const base = `http://127.0.0.1:${port}`;
     const fetchFn = this.opts.fetchFn ?? fetch;
     const isReady = async (): Promise<boolean> => {
@@ -111,6 +118,7 @@ export class ProcessBackend implements SessionFactory {
     this.procs.delete(sessionId);
     entry.proc.kill('SIGTERM');
     await rm(entry.dataDir, { recursive: true, force: true }).catch(() => undefined);
+    await rm(entry.persistenceDir, { recursive: true, force: true }).catch(() => undefined);
   }
 
   async destroyAll(): Promise<void> {

@@ -51,7 +51,7 @@ export interface RouterDeps {
   verifier: TurnstileVerifier;
   burst: BurstLimiter;
   sessions: SessionFactory;
-  /** Local test mode: pre-fill a fixed check token on the start page. */
+  /** Local test mode: pre-fill a fixed check token on the start page and accept it repeatedly. */
   testToken?: string;
 }
 
@@ -138,8 +138,12 @@ export function createRouter(deps: RouterDeps): Router {
     const token = await readStartToken(req);
     // AC-2: no token, wrong token, expired token or a reused token all refuse the start.
     if (!token) return startPage(req, true);
-    const tokenHash = await sha256Hex(token);
-    if (!(await admission.consumeToken(tokenHash, now))) return startPage(req, true);
+    // Local test mode only: the pre-filled test token may start several sessions.
+    const isTestToken = deps.testToken !== undefined && token === deps.testToken;
+    if (!isTestToken) {
+      const tokenHash = await sha256Hex(token);
+      if (!(await admission.consumeToken(tokenHash, now))) return startPage(req, true);
+    }
 
     const verification = await deps.verifier.verify(token, ip);
     if (!verification.success || verification.hostname !== config.demoHost) return startPage(req, true);
