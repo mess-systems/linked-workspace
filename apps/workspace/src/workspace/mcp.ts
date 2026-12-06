@@ -35,6 +35,7 @@ import {
   validateProvenance,
   type OperationResult,
 } from './canvas-ops.js';
+import { validateLayout } from './layout-validation.js';
 import {
   countOpenProposals,
   createProposal,
@@ -145,7 +146,7 @@ const evidenceSchema = z.object({
 });
 
 const operationSchema = z.object({
-  op: z.enum(['add_element', 'update_element', 'add_relation', 'remove', 'place']),
+  op: z.enum(['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout']),
   tempId: z.string().regex(/^[A-Za-z0-9._-]+$/).optional(),
   type: z.string().min(1).optional(),
   name: z.string().min(1).max(200).optional(),
@@ -158,6 +159,11 @@ const operationSchema = z.object({
   y: z.number().optional(),
   w: z.number().positive().optional(),
   h: z.number().positive().optional(),
+  strategy: z.enum(['below', 'right', 'inside', 'row', 'grid']).optional(),
+  anchor: z.string().min(1).optional(),
+  gap: z.number().optional(),
+  refs: z.array(z.string().min(1)).max(200).optional(),
+  container: z.string().min(1).optional(),
   confidence: z.number().min(0).max(1).optional(),
   evidence: z.array(evidenceSchema).max(50).optional(),
 });
@@ -285,7 +291,7 @@ function toolDescriptors(canEdit: boolean) {
     name: 'canvas_act',
     title: 'Canvas act (proposal)',
     description:
-      'Validate a list of operations against the schema and the catalog and create ONE proposal. Never changes the model file or the canvas; a person accepts it in the review panel.',
+      'Validate a list of operations against the schema and the catalog and create ONE proposal. Operations: add_element, update_element, add_relation, remove, place (x/y, or strategy below, right, inside, row, grid with anchor, gap and refs), and auto_layout (optional container). Never changes the model file or the canvas; a person accepts it in the review panel.',
     inputSchema: z.toJSONSchema(actInputSchema) as { type: 'object'; [k: string]: unknown },
     outputSchema: z.toJSONSchema(actOutputSchema) as { type: 'object'; [k: string]: unknown },
   };
@@ -348,9 +354,7 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
     return toolErrorShape({ code: 'VALIDATION_FAILED', message: `canvas_act rejected, no proposal created. ${detail}`, hint: 'Fix the operations and retry.', details: { results: outcome.results } });
   }
 
-  const { preview, results } = applyOperations(project, args.viewId, args.operations as ProposalOperation[]);
-  // lw-chg-011: layout warnings next to the preview.
-  const { validateLayout } = await import('./layout-validation.js');
+  const { preview, results } = await applyOperations(project, args.viewId, args.operations as ProposalOperation[]);
   const warnings = validateLayout(preview, args.viewId);
   const proposal = await createProposal(deps.archjsonDir, {
     modelId: args.modelId,

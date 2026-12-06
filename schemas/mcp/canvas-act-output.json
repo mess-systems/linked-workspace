@@ -9,7 +9,8 @@
     "status",
     "results",
     "preview",
-    "conflicts"
+    "conflicts",
+    "warnings"
   ],
   "additionalProperties": false,
   "properties": {
@@ -40,6 +41,18 @@
           },
           "error": {
             "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "ref", "message"],
+              "properties": {
+                "code": { "type": "string" },
+                "ref": { "type": "string" },
+                "message": { "type": "string" }
+              }
+            }
           }
         }
       }

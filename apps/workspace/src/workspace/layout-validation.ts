@@ -6,8 +6,8 @@
  * (NODE_OVERLAP), nodes outside their container (OUTSIDE_CONTAINER) and
  * nodes outside the view bounds (OUTSIDE_VIEW).
  *
- * Containers use the real view model: view.containers[] (ContainerSpec),
- * not a type heuristic.
+ * Containers are view.containers[] plus GROUPING view nodes, which is how
+ * the cloud template nests regions, networks, zones and subnets.
  */
 import { findView, type ArchProject } from '@linked-workspace/arch-core';
 
@@ -47,16 +47,33 @@ export function validateLayout(project: ArchProject, viewId: string | undefined)
   }));
 
   const elementById = new Map(project.elements.map((e) => [e.id, e]));
+  const groupingIds = new Set(
+    project.elements.filter((e) => e.type === 'GROUPING').map((e) => e.id),
+  );
 
-  // Real container model: view.containers[] (ContainerSpec), not a type heuristic.
-  const containers = (view.containers ?? []).map((c) => ({
-    id: c.id,
-    label: c.label,
-    x: c.x,
-    y: c.y,
-    w: c.width,
-    h: c.height,
-  }));
+  // Spec containers, plus GROUPING view nodes (the nesting the cloud template draws).
+  const specIds = new Set((view.containers ?? []).map((c) => c.id));
+  const containers = [
+    ...(view.containers ?? []).map((c) => ({
+      id: c.id,
+      label: c.label,
+      x: c.x,
+      y: c.y,
+      w: c.width,
+      h: c.height,
+    })),
+    ...nodes
+      .filter((n) => groupingIds.has(n.ref) && !specIds.has(n.ref))
+      .map((n) => ({
+        id: n.ref,
+        label: elementById.get(n.ref)?.name ?? n.ref,
+        x: n.x,
+        y: n.y,
+        w: n.w,
+        h: n.h,
+      })),
+  ];
+  const containerNodeIds = new Set(containers.map((c) => c.id));
 
   for (const n of nodes) {
     const el = elementById.get(n.ref);
@@ -71,22 +88,23 @@ export function validateLayout(project: ArchProject, viewId: string | undefined)
     }
   }
 
-  // NODE_OVERLAP: pairwise check, but a node fully inside a container is not
-  // an overlap with that container.
-  const containerRects = containers.map((c) => ({ ...c }));
+  // NODE_OVERLAP: pairwise check. A container that fully contains a node is
+  // not an overlap with that node. Sibling overlaps still count.
+  const fullyContains = (
+    outer: { x: number; y: number; w: number; h: number },
+    inner: { x: number; y: number; w: number; h: number },
+  ) => inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
       if (!rectsOverlap(nodes[i]!, nodes[j]!)) continue;
       const a = nodes[i]!;
       const b = nodes[j]!;
-      // Skip if one is inside a view container that fully contains the other.
-      let skipped = false;
-      for (const c of containerRects) {
-        const aIn = a.x >= c.x && a.y >= c.y && a.x + a.w <= c.x + c.w && a.y + a.h <= c.y + c.h;
-        const bIn = b.x >= c.x && b.y >= c.y && b.x + b.w <= c.x + c.w && b.y + b.h <= c.y + c.h;
-        if (aIn && bIn) { skipped = true; break; }
-      }
-      if (skipped) continue;
+      const aIsContainer = containerNodeIds.has(a.ref);
+      const bIsContainer = containerNodeIds.has(b.ref);
+      if (aIsContainer && fullyContains(a, b)) continue;
+      if (bIsContainer && fullyContains(b, a)) continue;
+      // A frame overlapping a node is the container relationship, not two peers.
+      if (aIsContainer !== bIsContainer) continue;
       const ni = elementById.get(a.ref)?.name ?? a.ref;
       const nj = elementById.get(b.ref)?.name ?? b.ref;
       warnings.push({
@@ -97,23 +115,27 @@ export function validateLayout(project: ArchProject, viewId: string | undefined)
     }
   }
 
-  // OUTSIDE_CONTAINER: a node whose center is inside a container rect must be
-  // fully inside it.
+  // OUTSIDE_CONTAINER: when a node's center sits in one or more frames, it must
+  // be fully inside at least one of them (its parent). A node that only clips
+  // a nested frame while staying inside a larger one is not outside.
   for (const n of nodes) {
-    for (const c of containers) {
-      const cx = n.x + n.w / 2;
-      const cy = n.y + n.h / 2;
-      if (cx > c.x && cx < c.x + c.w && cy > c.y && cy < c.y + c.h) {
-        if (n.x < c.x || n.y < c.y || n.x + n.w > c.x + c.w || n.y + n.h > c.y + c.h) {
-          const nname = elementById.get(n.ref)?.name ?? n.ref;
-          warnings.push({
-            code: 'OUTSIDE_CONTAINER',
-            ref: n.ref,
-            message: `Node "${nname}" is only partly inside container "${c.label}".`,
-          });
-        }
-      }
-    }
+    const cx = n.x + n.w / 2;
+    const cy = n.y + n.h / 2;
+    const hosts = containers.filter((c) => {
+      if (n.ref === c.id) return false;
+      if (n.w * n.h >= c.w * c.h) return false;
+      return cx > c.x && cx < c.x + c.w && cy > c.y && cy < c.y + c.h;
+    });
+    if (hosts.length === 0) continue;
+    const insideSome = hosts.some((c) => fullyContains(c, n));
+    if (insideSome) continue;
+    const tightest = hosts.reduce((best, c) => (c.w * c.h < best.w * best.h ? c : best));
+    const nname = elementById.get(n.ref)?.name ?? n.ref;
+    warnings.push({
+      code: 'OUTSIDE_CONTAINER',
+      ref: n.ref,
+      message: `Node "${nname}" is only partly inside container "${tightest.label}".`,
+    });
   }
 
   // OUTSIDE_VIEW: when the view declares bounds, nodes must be inside them.
