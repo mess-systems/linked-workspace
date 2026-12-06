@@ -6,7 +6,7 @@ Order: 0, then 1 and 2 in parallel, then 3, 4, 5, 6, 7. Each group may be its ow
 
 ## 0. Frames
 
-- [x] 0.1 Draw the missing frames in the Figma file `linked-workspace-editor-UI`: start page with the check, status pages (full, paused, session ended, check failed), "Connect your agent" panel, demo footer. Add them to `docs/design/index.yaml` with new `LW-UI-NNN` ids. Writes only in that file, under the 2026-12-06 rule; "Ready for dev" stays with the maintainer. Done: LW-UI-025 to LW-UI-034 on the page "Public demo 2026-12-06", node ids in `design.md` (supports AC-1, AC-5, AC-9, AC-14, AC-15).
+- [x] 0.1 Draw the missing frames in the Figma file `linked-workspace-editor-UI`: start page with the check, status pages (full, paused, session ended, check failed), "Connect your agent" panel, demo footer. Add them to `docs/design/index.yaml` with new `LW-UI-NNN` ids. Writes only in that file, under the 2026-12-06 rule; "Ready for dev" stays with the maintainer. Done: LW-UI-025 to LW-UI-034 on the page "Public demo 2026-12-06", node ids in `design.md`; the editor frames show the AWS example workspace (supports AC-1, AC-5, AC-9, AC-14, AC-15).
 
 ## 1. Measure before choosing (#44)
 
@@ -18,12 +18,13 @@ Order: 0, then 1 and 2 in parallel, then 3, 4, 5, 6, 7. Each group may be its ow
 - [ ] 2.2 Agent off in demo mode: no Agent button, dock or settings; agent settings and agent diagram routes answer not found. Verified by AC-13 (e2e with `DEMO_MODE=1` and `AGENT_*` set).
 - [ ] 2.3 Footer with AGPL-3.0-only and the permanent source link, i18n in en, ru and zh-CN, no overflow at the three standard viewports. Verified by AC-15 (e2e).
 - [ ] 2.4 "Connect your agent" panel showing `DEMO_MCP_URL` with a copy button (hidden when the variable is unset). Verified by AC-14 (e2e reads the address from the panel).
+- [ ] 2.5 Sample workspace of the demo: `tools/fixtures/demo-workspace/` with the model "Serverless web app" (elements and relations of `design.md`) and English wiki pages `index.md` and `overview.md`, example addresses only. The `Dockerfile` also copies it to `/data/demo-workspace` (the default seed of the normal image is unchanged) and the Worker sets `DATA_DIR=/data/demo-workspace`. Verified by AC-19 (a vitest test reads the fixture, checks the elements, types, relations and labels, and runs the model validation of the CLI) and by AC-4.
 
 ## 3. Worker core, platform neutral (#44)
 
 - [ ] 3.1 `deploy/cloudflare/src/core/`: session and MCP tokens, cookie, Turnstile verifier interface, Admission ledger over a SQL interface, request router, header filtering. Verified by AC-1, AC-2, AC-3, AC-11.
 - [ ] 3.2 Ledger rules: session cap, idle and maximum length with an injected clock, per-address burst and daily limits (addresses stored as a keyed hash, removed after two days), monthly budget with reservation and refund, release of expired leases. Verified by AC-5, AC-6, AC-7, AC-8, AC-9, AC-10.
-- [ ] 3.3 `ProcessBackend` for tests: one real workspace server process per session on a free port, sample data copied per session. Verified by AC-4 and AC-14 (a made-up address never reaches a backend).
+- [ ] 3.3 `ProcessBackend` for tests: one real workspace server process per session on a free port, the demo sample workspace of task 2.5 copied per session. Verified by AC-4 and AC-14 (a made-up address never reaches a backend).
 - [ ] 3.4 Integration tests against the real router, the real SQLite ledger, the real workspace server and a local Siteverify server that implements the documented request and response. Each test title carries `[lw-chg-019-public-demo-cloudflare/AC-n]`.
 
 ## 4. Cloudflare adapter and configuration (#44)
@@ -47,7 +48,7 @@ Order: 0, then 1 and 2 in parallel, then 3, 4, 5, 6, 7. Each group may be its ow
 
 ## 7. Tests and close out
 
-- [ ] 7.1 Every scenario AC-1 to AC-18 has a test whose title carries `[lw-chg-019-public-demo-cloudflare/AC-n]`. UI scenarios are Playwright e2e; the others are integration tests as in `design.md`. No placeholder tests: a test that asserts only that something exists or that `true` is true does not count, and a scenario without a real test is reported as not done.
+- [ ] 7.1 Every scenario AC-1 to AC-19 has a test whose title carries `[lw-chg-019-public-demo-cloudflare/AC-n]`. UI scenarios are Playwright e2e; the others are integration tests as in `design.md`. No placeholder tests: a test that asserts only that something exists or that `true` is true does not count, and a scenario without a real test is reported as not done.
 - [ ] 7.2 `bun run verify`, `bun run test:e2e`, `bun run check:plan`, `bun run check:acceptance`, `bash scripts/check-forbidden.sh` and `bun run check:lockfile` pass.
 - [ ] 7.3 **AGENT-REPORT is mandatory.** Write `AGENT-REPORT-lw-chg-019-public-demo-cloudflare.md` from `.github/pull_request_template.md` (not committed), paste it as the pull request body and as the final reply. A pull request without it, or with unticked-but-claimed scenarios, is not accepted. Report every changed file outside the named paths.
 - [ ] 7.4 Pull request description lists every scenario with steps, expected result and test title.

@@ -10,7 +10,7 @@ Facts used below were read on 2026-12-06 from developers.cloudflare.com. They ar
 
 **Goals:**
 
-- A visitor presses one button and gets a private, writable copy of the sample workspace, with live canvas, wiki, proposals and MCP.
+- A visitor presses one button and gets a private, writable copy of the sample workspace (an example AWS serverless web application), with live canvas, wiki, proposals and MCP.
 - A bot cannot start containers: a Turnstile check guards the start button, and the server-side check cannot be skipped.
 - Running cost is bounded by code, because the platform has no hard cap for Containers compute (see "Spend controls").
 - The AGPL-3.0-only source offer is visible in the running demo and points to the exact version that runs.
@@ -77,7 +77,7 @@ Both leave at least 2 USD of the 5 USD for Worker requests, Durable Object durat
 
 - Scheduling policy `durable_object`, image `base` built from the repository `Dockerfile` with the repository root as build context, `linux/amd64`.
 - `ctx.container.start({ image, instance, enableInternet: false, env })`, with no outbound intercepts. With `enableInternet: false` only intercepted HTTP(S) can leave the container, so with no intercept nothing leaves ([outbound traffic](https://developers.cloudflare.com/containers/configuration/outbound-traffic/)).
-- Environment: `AUTH_MODE=no-auth`, `POLICY_MODE=allow-all`, `DEMO_MODE=1`, `SOURCE_REF`, `DEMO_MCP_URL`, `PORT=8080`. No `AGENT_*`, no secret of any kind.
+- Environment: `AUTH_MODE=no-auth`, `POLICY_MODE=allow-all`, `DEMO_MODE=1`, `SOURCE_REF`, `DEMO_MCP_URL`, `DATA_DIR=/data/demo-workspace`, `PORT=8080`. No `AGENT_*`, no secret of any kind.
 - The disk comes fresh from the image after every stop, so the sample data resets without code ([FAQ](https://developers.cloudflare.com/containers/faq/)).
 - Observability is configured at a sampling rate that keeps log ingestion inside the included usage; container logs use Observability pricing from 2026-12-01.
 
@@ -88,6 +88,33 @@ Both leave at least 2 USD of the 5 USD for Worker requests, Durable Object durat
 - The footer shows "AGPL-3.0-only" linked to `https://github.com/mess-systems/linked-workspace/blob/<SOURCE_REF>/LICENSE` and "Source code" linked to `https://github.com/mess-systems/linked-workspace/tree/<SOURCE_REF>`. A commit id is a permanent link; a tag is also accepted once releases exist. This is the AGPL-3.0 section 13 offer for a modified version used over a network, kept simple by always showing it in demo mode.
 - The deploy script (task 5.1) sets `SOURCE_REF` from `git rev-parse HEAD` and refuses to build when the tree has uncommitted changes or the commit is not an ancestor of `origin/main`, so the link always resolves to what runs.
 - Strings go through the existing i18n catalogs (en, ru, zh-CN).
+
+### Sample workspace of the demo
+
+The demo does not start from the fictional mess.systems model of `tools/fixtures/workspace` (that fixture stays the default seed of the normal image and of the tests). The maintainer decided on 2026-12-06 that the example should be a cloud application architecture on AWS. The demo seeds `/data/demo-workspace` from a new fixture, `tools/fixtures/demo-workspace/` (task 2.5), and the Worker starts the container with `DATA_DIR=/data/demo-workspace`. The disk is fresh after every stop, so every session starts from it (AC-4).
+
+The model is called "Serverless web app" (project name in the top bar of the frames). Element types come from the example type catalog `metamodel/archimate-3.2.json`; service names follow the AWS names (Amazon CloudFront, Amazon API Gateway, AWS Lambda, Amazon S3, Amazon DynamoDB).
+
+| Element | Type | Role in the example |
+|---|---|---|
+| Web user | `BUSINESS_ACTOR` | Opens the site in a browser |
+| Amazon CloudFront | `TECHNOLOGY_SERVICE` | Content delivery in front of the site and the API |
+| Amazon S3 | `TECHNOLOGY_SERVICE` | Static files of the web app |
+| Amazon API Gateway | `TECHNOLOGY_INTERFACE` | HTTP entry point of the API |
+| AWS Lambda | `NODE` | Runs the API code |
+| Amazon DynamoDB | `SYSTEM_SOFTWARE` | Stores application data |
+| orders-api.zip | `ARTIFACT` | The packaged function deployed to AWS Lambda |
+
+| From | To | Label | Relation type |
+|---|---|---|---|
+| Web user | Amazon CloudFront | HTTPS | `FLOW` |
+| Amazon CloudFront | Amazon API Gateway | HTTPS | `FLOW` |
+| Amazon CloudFront | Amazon S3 | HTTPS | `FLOW` |
+| Amazon API Gateway | AWS Lambda | Invoke | `TRIGGERING` |
+| orders-api.zip | AWS Lambda | Deployed to | `ASSOCIATION` |
+| AWS Lambda | Amazon DynamoDB | HTTPS | `FLOW` |
+
+The relation types are the intended ones; if the validator of the catalog rejects a type for a pair of element types, the implementer picks an allowed type and keeps the label. The layout is the one in the frames: a row of Web user, Amazon CloudFront, Amazon API Gateway and AWS Lambda, Amazon S3 under Amazon CloudFront, and orders-api.zip above and Amazon DynamoDB below AWS Lambda, so that nothing is hidden by the "Connect your agent" panel. The wiki has an English index page and an overview page that describe the example and embed its view. Names and addresses are examples only; no real account, region or resource identifier appears. AC-19 tests the content.
 
 ### Where the code lives
 
@@ -156,7 +183,7 @@ or in the dashboard: Workers & Pages, the Worker, Settings, Domains & Routes, Ad
 
 ## Figma
 
-Frames drawn on 2026-12-06 under the maintainer's same-day rule (UI without a ready frame is drawn and used at once, under ADR-016 and `AGENTS.md`). They are in the file `linked-workspace-editor-UI`, page "Public demo 2026-12-06" (`98:92`), with English text and example addresses only. "Ready for dev" is not set; it stays with the maintainer. Local components on that page: `demo/PageTopBar` (`99:4`), `demo/FooterStrip` (`99:24`), `demo/TurnstileBox` (`100:76`, states Verifying, Success, Failed) and `demo/StatusCard` (`100:45`). PNG copies of the frames are kept outside the repository.
+Frames drawn on 2026-12-06 under the maintainer's same-day rule (UI without a ready frame is drawn and used at once, under ADR-016 and `AGENTS.md`). They are in the file `linked-workspace-editor-UI`, page "Public demo 2026-12-06" (`98:92`), with English text and example addresses only. The maintainer set "Ready for dev" on all ten frames on 2026-12-06; the agent does not change that status. The editor frames show the sample model above (LW-UI-033, LW-UI-034). Local components on that page: `demo/PageTopBar` (`99:4`), `demo/FooterStrip` (`99:24`), `demo/TurnstileBox` (`100:76`, states Verifying, Success, Failed) and `demo/StatusCard` (`100:45`). PNG copies of the frames are kept outside the repository.
 
 | Design | Frame | Node | Covers |
 |---|---|---|---|
@@ -171,7 +198,7 @@ Frames drawn on 2026-12-06 under the maintainer's same-day rule (UI without a re
 | LW-UI-033 | Editor with the demo footer and the Connect agent button | `102:256` | AC-13, AC-15 |
 | LW-UI-034 | Editor with the Connect your agent panel open | `102:798` (panel `102:930`) | AC-14 |
 
-Notes for the implementation: the editor frames are copies of `42:4`, so their Russian labels are the app's own i18n strings; only the demo parts are new. The built-in Agent button is replaced by "Connect agent". "Paused" has one frame because the spec has one page for the monthly budget (AC-9); the manual `DEMO_PAUSED` switch uses the same page. The start page and status page copy is a first draft; the English strings are final only once the catalogs (Open Question 8) are chosen.
+Notes for the implementation: the editor frames are copies of `42:4`, so the Russian labels of the editor (menus, status bar) are the app's own i18n strings; the demo parts, the project name and the example diagram are new and in English. The built-in Agent button is replaced by "Connect agent". "Paused" has one frame because the spec has one page for the monthly budget (AC-9); the manual `DEMO_PAUSED` switch uses the same page. The start page and status page copy is a first draft; the English strings are final only once the catalogs (Open Question 8) are chosen.
 
 ## Requirements
 

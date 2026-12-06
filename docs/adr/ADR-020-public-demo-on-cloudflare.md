@@ -43,6 +43,7 @@ The details:
 * **Licence offer.** In demo mode the server requires `SOURCE_REF` and shows a footer that names AGPL-3.0-only and links to the licence text and the source of the running commit. The deploy script refuses a tree that is not published.
 * **Cost ceiling by code.** The Admission object caps running sessions, session length, starts per address, and container minutes per month. Dashboard alerts and the spending limit for Workers are extra, not the only control.
 * **Agent.** The built-in agent is off in the demo. A visitor connects their own agent to the session's own MCP address.
+* **Sample workspace.** Every session starts from an example AWS serverless web app (model "Serverless web app", in English), not from the fictional mess.systems model of the normal fixture. The maintainer chose a cloud architecture as the example on 2026-12-06 (AC-19).
 * **Example address.** Every example of an agent API address in the repository is `https://llm.example.com/v1`. No internal gateway address appears in any tracked file (AC-18 of the change checks the whole repository).
 
 ### Consequences
@@ -56,7 +57,7 @@ The details:
 
 ### Confirmation
 
-The scenarios AC-1 to AC-18 of `lw-chg-019-public-demo-cloudflare`, each with a test whose title carries the scenario id: start check, isolation, cap, idle and maximum session length, per-address limits, monthly budget, missing secrets, no outbound internet, agent off, own MCP address, footer with the source offer, refusal to deploy an unpublished version, README text and the example address. What only the real platform can prove (a real container start, no outbound internet, the Custom Domain) is checked by the smoke script after the maintainer's approval and reported as a manual line, never as a ticked scenario.
+The scenarios AC-1 to AC-19 of `lw-chg-019-public-demo-cloudflare`, each with a test whose title carries the scenario id: start check, isolation, cap, idle and maximum session length, per-address limits, monthly budget, missing secrets, no outbound internet, agent off, own MCP address, footer with the source offer, refusal to deploy an unpublished version, README text, the example address and the sample workspace. What only the real platform can prove (a real container start, no outbound internet, the Custom Domain) is checked by the smoke script after the maintainer's approval and reported as a manual line, never as a ticked scenario.
 
 ## Pros and Cons of the Options
 
