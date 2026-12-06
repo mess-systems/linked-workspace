@@ -36,6 +36,10 @@ const CLI_COMMANDS: Record<string, CommandTarget> = {
     script: 'apps/workspace/src/main.ts',
     usage: 'start [--target <name>]  (unified workspace on :8080)',
   },
+  mcp: {
+    script: 'packages/arch-cli/src/commands/mcp.ts',
+    usage: 'mcp -- --workspace <dir>  (MCP canvas server over stdio: canvas_snapshot, canvas_act)',
+  },
 };
 
 function repoRootFromCliFile(): string {

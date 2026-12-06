@@ -1,145 +1,441 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * MCP server (LW-FR-AGT-005): read-only by default; writes are proposals.
+ * MCP canvas server (lw-chg-004-mcp-canvas-snapshot-act, LW-FR-AGT-010..014,
+ * LW-FR-ACC-009): built on the official MCP TypeScript SDK
+ * (`@modelcontextprotocol/server` 2.x, MCP specification revision 2026-07-28).
  *
- * Exposes JSON-RPC 2.0 methods over HTTP at /mcp:
- *   tools/list       → read_model, validate_archjson
- *   tools/call       → read_model returns the model JSON;
- *                      validate_archjson checks a document against the schema;
- *                      write_model returns a proposal id (never writes the file).
+ * Transports:
+ *   - Streamable HTTP at /mcp in the workspace process (see main.ts);
+ *   - stdio via `mess-arch mcp --workspace <dir>` (serveMcpStdio).
+ *
+ * Tools: `canvas_snapshot` (one view + revision + catalog + allowed
+ * operations + pending proposals) and `canvas_act` (validate operations,
+ * create ONE proposal file; never changes the model or the canvas). The old
+ * hand-written tools read_model / validate_archjson / write_model are removed;
+ * a call to a removed name is an unknown-tool error from the SDK.
+ *
+ * Provenance: the principal comes from the AuthProvider (an MCP session
+ * without an authenticated principal is an `agent` principal whose id is the
+ * client name), the client name/version from the MCP initialization envelope.
+ * The caller cannot set either.
  */
-import { loadArchProject, parseArchProjectValue } from '@linked-workspace/arch-core';
+import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
+import { findView, type ArchProject } from '@linked-workspace/arch-core';
+import { z } from 'zod/v4';
 import { readModel } from './models.js';
-import { readPage } from './pages.js';
+import { type AuditLog } from './audit.js';
+import {
+  applyOperations,
+  CANVAS_OPERATIONS,
+  catalogTypes,
+  validateOperations,
+  validateProvenance,
+  type OperationResult,
+} from './canvas-ops.js';
+import {
+  countOpenProposals,
+  createProposal,
+  listProposals,
+  openProposalLimit,
+  revisionOfProject,
+  type ProposalOperation,
+} from './proposals.js';
 
-export type McpTool = {
-  name: string;
-  description: string;
-  inputSchema: Record<string, unknown>;
+export const MCP_SERVER_NAME = 'linked-workspace';
+export const MCP_SERVER_VERSION = '0.2.0';
+
+const CLIENT_INFO_META_KEY = 'io.modelcontextprotocol/clientInfo';
+
+export type CanvasMcpDeps = {
+  archjsonDir: string;
+  pagesDir: string;
+  auth: AuthProvider;
+  policy: PolicyEngine;
+  audit: AuditLog;
 };
 
-export const MCP_TOOLS: McpTool[] = [
-  {
-    name: 'read_model',
-    description: 'Read an .archjson model from the workspace by id.',
-    inputSchema: {
-      type: 'object',
-      properties: { modelId: { type: 'string' } },
-      required: ['modelId'],
-    },
-  },
-  {
-    name: 'validate_archjson',
-    description: 'Validate an .archjson document against the schema. Returns ok or errors.',
-    inputSchema: {
-      type: 'object',
-      properties: { json: { type: 'string' } },
-      required: ['json'],
-    },
-  },
-  {
-    name: 'write_model',
-    description:
-      'Propose a model change. Returns a proposal id; the file is not modified until a human applies it.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        modelId: { type: 'string' },
-        project: { type: 'object' },
-      },
-      required: ['modelId', 'project'],
-    },
-  },
-];
+export type McpClientInfo = { name: string; version: string };
 
-export type McpRequest = {
-  jsonrpc: '2.0';
-  id: number | string;
-  method: string;
-  params?: Record<string, unknown>;
+type Session = {
+  principal: Principal;
+  clientInfo: McpClientInfo | null;
+  transport: 'http' | 'stdio';
 };
 
-export type McpResponse =
-  | { jsonrpc: '2.0'; id: number | string; result: unknown }
-  | { jsonrpc: '2.0'; id: number | string; error: { code: number; message: string } };
-
-export type McpAuthorize = (action: string, resource: Record<string, unknown>) => Promise<boolean>;
-
-export async function handleMcpRequest(
-  req: McpRequest,
-  archjsonDir: string,
-  pagesDir: string,
-  proposalStore: Map<string, unknown>,
-  authorize?: McpAuthorize,
-): Promise<McpResponse> {
-  const { id, method, params } = req;
-  try {
-    if (method === 'tools/list') {
-      return { jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } };
-    }
-    if (method === 'tools/call') {
-      const name = String(params?.name ?? '');
-      const args = (params?.arguments ?? {}) as Record<string, unknown>;
-      // LW-FR-ACC-006: every MCP tool call goes through the same PolicyEngine.
-      if (authorize) {
-        const isWrite = name === 'write_model';
-        const allowed = await authorize(isWrite ? 'write' : 'read', { kind: 'mcp', tool: name, args: Object.keys(args) });
-        if (!allowed) {
-          return { jsonrpc: '2.0', id, error: { code: -32003, message: 'Forbidden by policy' } };
-        }
-      }
-      if (name === 'read_model') {
-        const modelId = String(args.modelId ?? '');
-        const project = await readModel(archjsonDir, modelId);
-        if (!project) {
-          return { jsonrpc: '2.0', id, error: { code: -32602, message: `Model not found: ${modelId}` } };
-        }
-        return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(project) }] } };
-      }
-      if (name === 'validate_archjson') {
-        const jsonRaw = String(args.json ?? '');
-        try {
-          parseArchProjectValue(JSON.parse(jsonRaw));
-          return {
-            jsonrpc: '2.0',
-            id,
-            result: { content: [{ type: 'text', text: JSON.stringify({ ok: true }) }] },
-          };
-        } catch (e) {
-          return {
-            jsonrpc: '2.0',
-            id,
-            result: {
-              content: [{ type: 'text', text: JSON.stringify({ ok: false, error: e instanceof Error ? e.message : String(e) }) }],
-            },
-          };
-        }
-      }
-      if (name === 'write_model') {
-        // LW-FR-AGT-005: write is a proposal, never a direct file write.
-        const modelId = String(args.modelId ?? '');
-        const proposalId = `proposal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        proposalStore.set(proposalId, { modelId, project: args.project, time: new Date().toISOString() });
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify({ ok: true, proposalId, note: 'Proposal created. A human must apply it; the file is unchanged.' }),
-              },
-            ],
-          },
-        };
-      }
-      return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown tool: ${name}` } };
-    }
-    if (method === 'ping') {
-      return { jsonrpc: '2.0', id, result: {} };
-    }
-    return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown method: ${method}` } };
-  } catch (e) {
-    return { jsonrpc: '2.0', id, error: { code: -32603, message: e instanceof Error ? e.message : String(e) } };
+/** Extract clientInfo from a parsed JSON-RPC body (modern envelope or legacy initialize params). */
+export function extractClientInfo(body: unknown): McpClientInfo | null {
+  if (!body || typeof body !== 'object') return null;
+  const b = body as { method?: unknown; params?: Record<string, unknown> };
+  const meta = (b.params?._meta ?? null) as Record<string, unknown> | null;
+  const fromEnvelope = meta?.[CLIENT_INFO_META_KEY];
+  if (fromEnvelope && typeof fromEnvelope === 'object') {
+    const c = fromEnvelope as { name?: unknown; version?: unknown };
+    if (typeof c.name === 'string' && typeof c.version === 'string') return { name: c.name, version: c.version };
   }
+  if (b.method === 'initialize') {
+    const c = b.params?.clientInfo as { name?: unknown; version?: unknown } | undefined;
+    if (c && typeof c.name === 'string' && typeof c.version === 'string') return { name: c.name, version: c.version };
+  }
+  return null;
 }
+
+/**
+ * Principal for an MCP session: the authenticated principal when the
+ * AuthProvider authenticated the caller; otherwise an `agent` principal whose
+ * id is the MCP client name (never the local human principal).
+ */
+export function mcpPrincipal(authed: Principal, clientInfo: McpClientInfo | null): Principal {
+  if (authed.authenticated) return authed;
+  return {
+    type: 'agent',
+    id: clientInfo?.name ?? 'mcp-client',
+    role: 'agent',
+    authenticated: false,
+  };
+}
+
+/** Authenticate a web/Node request's headers through the AuthProvider. */
+export async function authenticateHeaders(
+  auth: AuthProvider,
+  headers: Record<string, string | string[] | undefined>,
+): Promise<Principal> {
+  return auth.authenticate({ headers } as never);
+}
+
+const snapshotInputSchema = z.object({
+  modelId: z.string().min(1),
+  viewId: z.string().min(1).optional(),
+  include: z.array(z.enum(['elements', 'relations', 'layout', 'catalog'])).optional(),
+});
+
+const snapshotOutputSchema = z.object({
+  modelId: z.string(),
+  viewId: z.string(),
+  revision: z.string(),
+  elements: z
+    .array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        name: z.string(),
+        description: z.string().optional(),
+        properties: z.record(z.string(), z.string()).optional(),
+      }),
+    )
+    .optional(),
+  relations: z
+    .array(z.object({ id: z.string(), type: z.string(), source: z.string(), target: z.string() }))
+    .optional(),
+  layout: z.array(z.object({ ref: z.string(), x: z.number(), y: z.number(), w: z.number().optional(), h: z.number().optional() })).optional(),
+  catalog: z.object({ elements: z.array(z.string()), relations: z.array(z.string()) }),
+  operations: z.array(z.string()),
+  pendingProposals: z.array(
+    z.object({ id: z.string(), author: z.object({ kind: z.string(), id: z.string() }), status: z.string() }),
+  ),
+});
+
+const evidenceSchema = z.object({
+  kind: z.string().min(1),
+  ref: z.string().min(1),
+  observedAt: z.string().optional(),
+  note: z.string().max(4000).optional(),
+});
+
+const operationSchema = z.object({
+  op: z.enum(['add_element', 'update_element', 'add_relation', 'remove', 'place']),
+  tempId: z.string().regex(/^[A-Za-z0-9._-]+$/).optional(),
+  type: z.string().min(1).optional(),
+  name: z.string().min(1).max(200).optional(),
+  description: z.string().max(4000).optional(),
+  source: z.string().min(1).optional(),
+  target: z.string().min(1).optional(),
+  ref: z.string().min(1).optional(),
+  set: z.record(z.string(), z.unknown()).optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  w: z.number().positive().optional(),
+  h: z.number().positive().optional(),
+  confidence: z.number().min(0).max(1).optional(),
+  evidence: z.array(evidenceSchema).max(50).optional(),
+});
+
+const actInputSchema = z.object({
+  modelId: z.string().min(1),
+  viewId: z.string().min(1).optional(),
+  baseRevision: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+  reason: z.string().max(4000),
+  source: z.object({
+    kind: z.enum(['agent', 'collector', 'import', 'human']),
+    confidence: z.number().min(0).max(1).optional(),
+  }),
+  operations: z.array(operationSchema).max(200),
+});
+
+const actOutputSchema = z.object({
+  proposalId: z.string(),
+  status: z.literal('pending'),
+  results: z.array(z.object({ ok: z.boolean(), id: z.string().optional(), error: z.string().optional() })),
+  preview: z.record(z.string(), z.unknown()),
+  conflicts: z.array(z.string()),
+});
+
+type ToolResult = { content: { type: 'text'; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+
+function toolError(message: string, results?: OperationResult[]): ToolResult {
+  return {
+    content: [{ type: 'text', text: message }],
+    ...(results ? { structuredContent: undefined } : {}),
+    isError: true,
+  };
+}
+
+/** Read the clientInfo visible to a tool call: envelope first (modern era), then the pinned initialize (stdio). */
+function clientInfoAtCall(extra: unknown, server: { getClientVersion(): McpClientInfo | undefined }, fallback: McpClientInfo | null): McpClientInfo | null {
+  const env = (extra as { mcpReq?: { envelope?: Record<string, unknown> } } | undefined)?.mcpReq?.envelope;
+  const fromEnvelope = env?.[CLIENT_INFO_META_KEY];
+  if (fromEnvelope && typeof fromEnvelope === 'object') {
+    const c = fromEnvelope as { name?: unknown; version?: unknown };
+    if (typeof c.name === 'string' && typeof c.version === 'string') return { name: c.name, version: c.version };
+  }
+  const pinned = server.getClientVersion();
+  if (pinned && typeof pinned.name === 'string' && typeof pinned.version === 'string') {
+    return { name: pinned.name, version: pinned.version };
+  }
+  return fallback;
+}
+
+async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infer<typeof snapshotInputSchema>) {
+  const project = await readModel(deps.archjsonDir, args.modelId);
+  if (!project) return { kind: 'error' as const, error: `Model not found: ${args.modelId}` };
+  const canEdit = await deps.policy.allow({
+    action: 'write',
+    principal: session.principal,
+    resource: { kind: 'mcp', tool: 'canvas_act' },
+  });
+  const view = findView(project, args.viewId);
+  const include = new Set(args.include ?? ['elements', 'relations', 'layout', 'catalog']);
+  const revision = revisionOfProject(project);
+  const pending = (await listProposals(deps.archjsonDir, args.modelId))
+    .filter((p) => p.status === 'pending')
+    .map((p) => ({
+      id: p.id,
+      author: { kind: p.provenance.principal.kind, id: p.provenance.principal.id },
+      status: p.status,
+    }));
+  const snapshot: Record<string, unknown> = {
+    modelId: args.modelId,
+    viewId: view.id,
+    revision,
+    catalog: catalogTypes,
+    operations: canEdit ? [...CANVAS_OPERATIONS] : [],
+    pendingProposals: pending,
+  };
+  if (include.has('elements')) {
+    snapshot.elements = project.elements.map((e) => ({
+      id: e.id,
+      type: e.type,
+      name: e.name,
+      ...(e.description !== undefined ? { description: e.description } : {}),
+      ...(e.properties !== undefined ? { properties: e.properties } : {}),
+    }));
+  }
+  if (include.has('relations')) {
+    snapshot.relations = project.relations.map((r) => ({ id: r.id, type: r.type, source: r.source, target: r.target }));
+  }
+  if (include.has('layout')) {
+    snapshot.layout = view.viewNodes.map((vn) => ({
+      ref: vn.elementId,
+      x: vn.x,
+      y: vn.y,
+      ...(vn.width !== undefined ? { w: vn.width } : {}),
+      ...(vn.height !== undefined ? { h: vn.height } : {}),
+    }));
+  }
+  return { kind: 'ok' as const, snapshot };
+}
+
+/** Tool descriptors for tools/list (JSON Schema from the zod v4 schemas). */
+function toolDescriptors(canEdit: boolean) {
+  const snapshot = {
+    name: 'canvas_snapshot',
+    title: 'Canvas snapshot',
+    description:
+      'One view of one model: revision, catalog types, layout, the operations this caller may use, and pending proposals. Read-only.',
+    inputSchema: z.toJSONSchema(snapshotInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const act = {
+    name: 'canvas_act',
+    title: 'Canvas act (proposal)',
+    description:
+      'Validate a list of operations against the schema and the catalog and create ONE proposal. Never changes the model file or the canvas; a person accepts it in the review panel.',
+    inputSchema: z.toJSONSchema(actInputSchema) as { type: 'object'; [k: string]: unknown },
+    outputSchema: z.toJSONSchema(actOutputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  return canEdit ? [snapshot, act] : [snapshot];
+}
+
+type CallToolParams = { name: string; arguments?: Record<string, unknown> };
+
+async function handleSnapshot(deps: CanvasMcpDeps, session: Session, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = snapshotInputSchema.safeParse(rawArgs);
+  if (!parsed.success) return toolError(`Invalid canvas_snapshot arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  const built = await buildSnapshot(deps, session, parsed.data);
+  if (built.kind === 'error') return toolError(built.error);
+  return {
+    content: [{ type: 'text', text: JSON.stringify(built.snapshot) }],
+    structuredContent: built.snapshot,
+  };
+}
+
+async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown, clientInfo: McpClientInfo | null): Promise<ToolResult> {
+  const parsed = actInputSchema.safeParse(rawArgs);
+  if (!parsed.success) return toolError(`Invalid canvas_act arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  const args = parsed.data;
+  const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
+  // LW-FR-ACC-009: a direct call without edit gets the same denial as a canvas write.
+  const allowed = await deps.policy.allow({
+    action: 'write',
+    principal,
+    resource: { kind: 'mcp', tool: 'canvas_act' },
+  });
+  if (!allowed) {
+    await deps.audit.deny(principal, 'mcp:canvas_act', 'canvas_act', 'mcp');
+    return toolError('Forbidden by policy');
+  }
+  const project = await readModel(deps.archjsonDir, args.modelId);
+  if (!project) return toolError(`Model not found: ${args.modelId}`);
+
+  // Provenance is validated server-side; the caller cannot set the principal.
+  const provErr = validateProvenance({
+    source: args.source as { kind: string; confidence?: number },
+    operations: args.operations as ProposalOperation[],
+  });
+  if (provErr) return toolError(provErr);
+
+  // LW-FR-AGT-014: open proposal limit per principal.
+  const limit = openProposalLimit();
+  const open = await countOpenProposals(deps.archjsonDir, args.modelId, { kind: principal.type, id: principal.id });
+  if (open >= limit) {
+    const msg = `Open proposal limit reached: ${open} of ${limit} allowed for this principal`;
+    await deps.audit.deny(principal, 'mcp:canvas_act', `limit:${limit}`, 'mcp');
+    return toolError(msg);
+  }
+
+  // Atomic validation: any failing operation rejects the whole call.
+  const outcome = validateOperations(project, args.viewId, args.operations as ProposalOperation[]);
+  if (!outcome.ok) {
+    const detail = outcome.errors.map((e) => `index ${e.index}: ${e.message}`).join('; ');
+    return toolError(`canvas_act rejected, no proposal created. ${detail}`, outcome.results);
+  }
+
+  const { preview, results } = applyOperations(project, args.viewId, args.operations as ProposalOperation[]);
+  const proposal = await createProposal(deps.archjsonDir, {
+    modelId: args.modelId,
+    baseRevision: args.baseRevision,
+    operations: args.operations as ProposalOperation[],
+    provenance: {
+      principal: { kind: principal.type, id: principal.id },
+      client: clientInfo,
+      transport: session.transport,
+      createdAt: new Date().toISOString(),
+      source: { kind: args.source.kind },
+      reason: args.reason,
+    },
+    status: 'pending',
+    results,
+  });
+  await deps.audit.allow(principal, 'mcp:canvas_act', `proposal:${proposal.id}`, 'mcp');
+  const output = {
+    proposalId: proposal.id,
+    status: 'pending' as const,
+    results,
+    preview: preview as unknown as Record<string, unknown>,
+    conflicts: [] as string[],
+  };
+  return {
+    content: [{ type: 'text', text: JSON.stringify(output) }],
+    structuredContent: output,
+  };
+}
+
+/** Build one MCP server instance for one serving unit (one HTTP request or one stdio connection). */
+export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Session): Promise<Server> {
+  const server = new Server(
+    { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
+    { capabilities: { tools: {} } },
+  );
+
+  const canRead = await deps.policy.allow({
+    action: 'read',
+    principal: session.principal,
+    resource: { kind: 'mcp', tool: 'canvas_snapshot' },
+  });
+  const canEdit = await deps.policy.allow({
+    action: 'write',
+    principal: session.principal,
+    resource: { kind: 'mcp', tool: 'canvas_act' },
+  });
+
+  server.setRequestHandler('tools/list', async () => ({
+    tools: canRead ? toolDescriptors(canEdit) : [],
+  }));
+
+  server.setRequestHandler('tools/call', async (request, ctx) => {
+    const params = request.params as CallToolParams;
+    const clientInfo = clientInfoAtCall(ctx, server, session.clientInfo) ?? session.clientInfo;
+    if (params.name === 'canvas_snapshot') {
+      if (!canRead) {
+        await deps.audit.deny(session.principal, 'mcp:canvas_snapshot', 'canvas_snapshot', 'mcp');
+        return toolError('Forbidden by policy');
+      }
+      return handleSnapshot(deps, session, params.arguments);
+    }
+    if (params.name === 'canvas_act') {
+      return handleAct(deps, session, params.arguments, clientInfo);
+    }
+    // Removed tools (read_model, validate_archjson, write_model) and unknown
+    // names are the same unknown-tool error.
+    const err = new Error(`Unknown tool: ${params.name}`) as Error & { code?: number };
+    err.code = -32601;
+    throw err;
+  });
+
+  return server;
+}
+
+/**
+ * Streamable HTTP handler for one HTTP request at /mcp. A fresh handler (and
+ * thus a fresh server instance per request, as the 2026-07-28 per-request
+ * model requires) is built per request so the factory closure can see this
+ * request's headers and parsed body (clientInfo).
+ */
+export function createCanvasHttpHandler(
+  deps: CanvasMcpDeps,
+  req: { headers: Record<string, string | string[] | undefined> },
+  parsedBody: unknown,
+  maxRequestBodySize: number,
+): McpHttpHandler {
+  return createMcpHandler(
+    async (ctx) => {
+      const authed = await authenticateHeaders(deps.auth, req.headers);
+      const clientInfo = extractClientInfo(parsedBody);
+      const principal = mcpPrincipal(authed, clientInfo);
+      return createCanvasMcpServer(deps, { principal, clientInfo, transport: 'http' });
+    },
+    { legacy: 'reject', maxRequestBodySize },
+  );
+}
+
+/** Serve MCP over stdio for `mess-arch mcp --workspace <dir>`. */
+export async function serveMcpStdio(deps: CanvasMcpDeps): Promise<void> {
+  await serveStdio(async () => {
+    // No authenticated principal on stdio: an agent principal, id from the
+    // client name once the pinned instance has seen initialize.
+    const principal: Principal = { type: 'agent', id: 'mcp-client', role: 'agent', authenticated: false };
+    return createCanvasMcpServer(deps, { principal, clientInfo: null, transport: 'stdio' });
+  });
+}
+
+export type { ArchProject };

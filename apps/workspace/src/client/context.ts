@@ -171,7 +171,7 @@ export interface CollabContext {
   /** Switch the active view locally (per-client; never writes shared Y.Doc meta). */
   selectView: (viewId: string) => void;
   syncSidePanels: () => void;
-  openDock: (tab: 'agent' | 'library' | 'inspector' | 'history') => void;
+  openDock: (tab: 'agent' | 'library' | 'inspector' | 'history' | 'proposals') => void;
   closeDock: () => void;
   /** L-06: one patch entry point for selection toolbar + Inspector (one Yjs transaction). */
   applySelectionPatch: (patch: Partial<ViewNode>) => void;
@@ -179,7 +179,7 @@ export interface CollabContext {
   applySelectionTypeForSelection: (type: ArchElementType) => void;
   /** L-06/A8: open the shared color palette anchored at an element. */
   openColorPalette: (target: 'fill' | 'stroke', anchor: HTMLElement) => void;
-  dockTab: () => 'agent' | 'library' | 'inspector' | 'history' | null;
+  dockTab: () => 'agent' | 'library' | 'inspector' | 'history' | 'proposals' | null;
   setLibraryOpen: (open: boolean) => void;
   renderLibrary: () => void;
   setAgentPanelOpen: (open: boolean) => void;

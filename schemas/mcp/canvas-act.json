@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mess.systems/schemas/linked-workspace/mcp/canvas-act.json",
+  "title": "canvas_act input",
+  "description": "Input of the canvas_act MCP tool (lw-chg-004-mcp-canvas-snapshot-act). canvas_act never changes the model or the canvas; it validates the operations and creates one proposal.",
+  "type": "object",
+  "required": ["modelId", "baseRevision", "reason", "source", "operations"],
+  "additionalProperties": false,
+  "properties": {
+    "modelId": { "type": "string", "minLength": 1 },
+    "viewId": { "type": "string", "minLength": 1 },
+    "baseRevision": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "reason": { "type": "string", "maxLength": 4000 },
+    "source": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "enum": ["agent", "collector", "import", "human"] },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Required when kind is collector."
+        }
+      }
+    },
+    "operations": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/operation" }
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "required": ["kind", "ref"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "minLength": 1, "description": "Open list: trace, k8s-event, sso-client, repo-file, requirement, manual; unknown kinds are stored as text." },
+        "ref": { "type": "string", "minLength": 1 },
+        "observedAt": { "type": "string" },
+        "note": { "type": "string", "maxLength": 4000 }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "type": "string", "enum": ["add_element", "update_element", "add_relation", "remove", "place"] },
+        "tempId": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
+        "type": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "source": { "type": "string", "minLength": 1 },
+        "target": { "type": "string", "minLength": 1 },
+        "ref": { "type": "string", "minLength": 1 },
+        "set": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Fields for update_element: name, description, documentation, tags, properties."
+        },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "w": { "type": "number", "exclusiveMinimum": 0 },
+        "h": { "type": "number", "exclusiveMinimum": 0 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "evidence": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/evidence" } }
+      }
+    }
+  }
+}

@@ -312,12 +312,14 @@ items:
     node: "74:3317"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=74-3317
     requirements: [LW-FR-REV-005, LW-FR-REV-006, LW-FR-REV-007, LW-FR-AGT-013]
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-004-mcp-canvas-snapshot-act
     issues: [20]
-    evidence: []
+    evidence:
+      - apps/workspace/src/client/proposals-ui.ts
+      - apps/workspace/tests/e2e/proposal-review.spec.ts
     approved_by: Pavel
     approved_at: 2026-12-05
     approved_via: chat

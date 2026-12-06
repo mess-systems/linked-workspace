@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mess.systems/schemas/linked-workspace/mcp/canvas-snapshot.json",
+  "title": "canvas_snapshot output",
+  "description": "One view of one model as returned by the canvas_snapshot MCP tool (lw-chg-004-mcp-canvas-snapshot-act).",
+  "type": "object",
+  "required": ["modelId", "viewId", "revision", "catalog", "operations", "pendingProposals"],
+  "additionalProperties": false,
+  "properties": {
+    "modelId": { "type": "string", "minLength": 1 },
+    "viewId": { "type": "string", "minLength": 1 },
+    "revision": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "SHA-256 of the canonical document (the same canonicalization as a save)."
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "name"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "properties": { "type": "object", "additionalProperties": { "type": "string" } }
+        }
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "source", "target"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "minLength": 1 },
+          "source": { "type": "string", "minLength": 1 },
+          "target": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "layout": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ref", "x", "y"],
+        "additionalProperties": false,
+        "properties": {
+          "ref": { "type": "string", "minLength": 1 },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "w": { "type": "number", "exclusiveMinimum": 0 },
+          "h": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "required": ["elements", "relations"],
+      "additionalProperties": false,
+      "properties": {
+        "elements": { "type": "array", "items": { "type": "string" } },
+        "relations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "operations": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["add_element", "update_element", "add_relation", "remove", "place"] },
+      "description": "Operations the caller may use; empty for read-only principals."
+    },
+    "pendingProposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "author", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "author": {
+            "type": "object",
+            "required": ["kind", "id"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "type": "string" },
+              "id": { "type": "string" }
+            }
+          },
+          "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "stale"] }
+        }
+      }
+    }
+  }
+}

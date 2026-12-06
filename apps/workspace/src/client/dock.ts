@@ -7,7 +7,7 @@
  */
 import type { CollabContext } from './context.js';
 
-export type DockTab = 'agent' | 'library' | 'inspector' | 'history';
+export type DockTab = 'agent' | 'library' | 'inspector' | 'history' | 'proposals';
 
 export function installDock(collab: CollabContext): void {
   const dockEl = document.getElementById('right-dock');

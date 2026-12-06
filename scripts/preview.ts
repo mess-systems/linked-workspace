@@ -111,6 +111,8 @@ if (!ready && !stopping) {
 
 console.log('');
 console.log(`Review stand ready: ${url}`);
+console.log(`MCP (Streamable HTTP): ${url.replace(/\/$/, '')}/mcp`);
+console.log(`MCP (stdio): bun run mess-arch -- mcp -- --workspace ${join(dataDir, 'workspace')}`);
 console.log(`Fixture data (throwaway copy): ${join(dataDir, 'workspace')}`);
 if (opts.mockAgent) console.log('Agent: mock model (keywords: echo, propose, slow, fail401, fail500, empty)');
 else console.log('Agent: off (restart with --mock-agent to try the agent dock)');
