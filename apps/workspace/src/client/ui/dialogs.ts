@@ -98,9 +98,12 @@ export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
     const finish = (value: boolean): void => {
       if (done) return;
       done = true;
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- finish, the handlers and the listeners reference each other; all exist before an event can fire
       document.removeEventListener('keydown', onKey, true);
       overlay.classList.remove('open');
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- finish, the handlers and the listeners reference each other; all exist before an event can fire
       confirmBtn?.removeEventListener('click', onConfirm);
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- finish, the handlers and the listeners reference each other; all exist before an event can fire
       cancelBtn?.removeEventListener('click', onCancel);
       invoker?.focus?.();
       resolve(value);
@@ -163,10 +166,14 @@ export function promptDialog(opts: {
     const finish = (value: string | null): void => {
       if (done) return;
       done = true;
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- finish, the handlers and the listeners reference each other; all exist before an event can fire
       document.removeEventListener('keydown', onKey, true);
       overlay.classList.remove('open');
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- finish, the handlers and the listeners reference each other; all exist before an event can fire
       confirmBtn?.removeEventListener('click', onConfirm);
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- finish, the handlers and the listeners reference each other; all exist before an event can fire
       cancelBtn?.removeEventListener('click', onCancel);
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- finish, the handlers and the listeners reference each other; all exist before an event can fire
       input?.removeEventListener('keydown', onInputKey);
       invoker?.focus?.();
       resolve(value);

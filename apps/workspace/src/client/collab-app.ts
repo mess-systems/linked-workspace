@@ -485,6 +485,7 @@ export function mountCollabFromDocument(): void {
     // resizeCanvas() call happens before that declaration, so guard the TDZ.
     let el: HTMLCanvasElement | null = null;
     try {
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- minimapEl is guarded by try/catch in this function (see comment above)
       el = minimapEl;
     } catch {
       return;
@@ -784,6 +785,7 @@ export function mountCollabFromDocument(): void {
     });
 
     p.on('status', (payload: unknown) => {
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- lastConnStatus is read only from a callback that runs after its declaration
       lastConnStatus = (payload as { status: string }).status;
       renderConnStatus();
     });

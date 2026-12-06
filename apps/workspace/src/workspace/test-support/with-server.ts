@@ -137,6 +137,7 @@ function createLogWaiter(
       }
       return new Promise<string>((resolve, reject) => {
         const timer = setTimeout(() => {
+          // eslint-disable-next-line @typescript-eslint/no-use-before-define -- the timer callback runs after entry is initialised
           const idx = waiters.indexOf(entry);
           if (idx >= 0) waiters.splice(idx, 1);
           reject(new Error('timed out waiting for server log line'));

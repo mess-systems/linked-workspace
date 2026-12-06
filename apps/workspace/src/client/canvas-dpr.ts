@@ -51,9 +51,11 @@ export function watchCanvasDisplay(
 ): () => void {
   let mq: MediaQueryList | null = null;
   const arm = (): void => {
+    // eslint-disable-next-line @typescript-eslint/no-use-before-define -- arm and onMqChange call each other; both exist before any media query event fires
     if (mq) mq.removeEventListener('change', onMqChange);
     const dpr = window.devicePixelRatio || 1;
     mq = window.matchMedia(`(resolution: ${dpr}dppx)`);
+    // eslint-disable-next-line @typescript-eslint/no-use-before-define -- arm and onMqChange call each other; both exist before any media query event fires
     mq.addEventListener('change', onMqChange);
   };
   const onMqChange = (): void => {

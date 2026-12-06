@@ -59,12 +59,10 @@ const policy = createPolicyEngine(config.policy);
 const UI_SESSION_TOKEN = createUiSessionToken();
 
 const require = createRequire(import.meta.url);
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const Y = require('yjs') as {
   Doc: new () => YDoc;
   encodeStateAsUpdate: (doc: YDoc) => Uint8Array;
 };
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { setupWSConnection, docs, getYDoc } = require('y-websocket/bin/utils.js') as {
   setupWSConnection: (
     ws: WebSocket,
@@ -87,26 +85,22 @@ const { setupWSConnection, docs, getYDoc } = require('y-websocket/bin/utils.js')
   };
   docs: Map<string, unknown>;
 };
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const syncProtocol = require('y-protocols/dist/sync.cjs') as {
   writeSyncStep1: (encoder: unknown, doc: unknown) => void;
   writeSyncStep2: (encoder: unknown, doc: unknown, encodedStateVector?: Uint8Array) => void;
   writeUpdate: (encoder: unknown, update: Uint8Array) => void;
 };
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const awarenessProtocol = require('y-protocols/dist/awareness.cjs') as {
   applyAwarenessUpdate: (awareness: unknown, update: Uint8Array, origin: unknown) => void;
   encodeAwarenessUpdate: (awareness: unknown, clients: number[]) => Uint8Array;
   removeAwarenessStates: (awareness: unknown, clients: number[], origin: unknown) => void;
 };
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const encoding = require('lib0/dist/encoding.cjs') as {
   createEncoder: () => unknown;
   writeVarUint: (encoder: unknown, value: number) => void;
   writeVarUint8Array: (encoder: unknown, value: Uint8Array) => void;
   toUint8Array: (encoder: unknown) => Uint8Array;
 };
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const decoding = require('lib0/dist/decoding.cjs') as {
   createDecoder: (data: Uint8Array) => unknown;
   readVarUint: (decoder: unknown) => number;
@@ -246,7 +240,6 @@ async function errModelNotFound(res: ServerResponse, archjsonDir: string): Promi
 
 let persistence: { provider: unknown } | null = null;
 try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { LeveldbPersistence } = require('y-leveldb') as {
     LeveldbPersistence: new (dir: string) => unknown;
   };
