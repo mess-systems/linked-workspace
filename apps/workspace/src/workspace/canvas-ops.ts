@@ -19,6 +19,7 @@ import {
   type ArchRelation,
 } from '@linked-workspace/arch-core';
 import type { EvidenceItem, ProposalOperation } from './proposals.js';
+import { validateLayout } from './layout-validation.js';
 
 export const CANVAS_OPERATIONS = ['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout'] as const;
 export type CanvasOperationName = (typeof CANVAS_OPERATIONS)[number];
@@ -232,9 +233,8 @@ export function applyOperations(
                 break;
               case 'inside': {
                 const pad = 24;
-                x = anchorVn.x + pad;
-                y = anchorVn.y + pad;
-                // First free slot: scan a simple grid inside the anchor.
+                // First free slot: scan a simple grid inside the anchor,
+                // checking overlap with the candidate (cx, cy), not x, y.
                 let placed = false;
                 for (let row = 0; row < 10 && !placed; row++) {
                   for (let col = 0; col < 10 && !placed; col++) {
@@ -245,7 +245,7 @@ export function applyOperations(
                       if (n.elementId === id || n.elementId === anchorVn.elementId) return false;
                       const nw = n.width ?? 160;
                       const nh = n.height ?? 64;
-                      return x < n.x + nw && x + 160 > n.x && y < n.y + nh && y + 64 > n.y;
+                      return cx < n.x + nw && cx + 160 > n.x && cy < n.y + nh && cy + 64 > n.y;
                     });
                     if (!overlaps) {
                       x = cx;
@@ -258,6 +258,9 @@ export function applyOperations(
               }
               case 'row': {
                 const refs = (op.refs ?? []).map(resolveRef);
+                // The ref node is the first in the row when it is in refs;
+                // otherwise it is placed at the anchor position.
+                const refIdx = refs.indexOf(id);
                 refs.forEach((r, i) => {
                   const rvn = view.viewNodes.find((n) => n.elementId === r);
                   if (rvn) {
@@ -265,11 +268,19 @@ export function applyOperations(
                     rvn.y = anchorVn.y;
                   }
                 });
+                if (refIdx >= 0) {
+                  x = anchorVn.x + refIdx * (160 + gap);
+                  y = anchorVn.y;
+                } else {
+                  x = anchorVn.x;
+                  y = anchorVn.y;
+                }
                 break;
               }
               case 'grid': {
                 const refs = (op.refs ?? []).map(resolveRef);
                 const cols = Math.ceil(Math.sqrt(refs.length));
+                const refIdx = refs.indexOf(id);
                 refs.forEach((r, i) => {
                   const rvn = view.viewNodes.find((n) => n.elementId === r);
                   if (rvn) {
@@ -277,6 +288,13 @@ export function applyOperations(
                     rvn.y = anchorVn.y + Math.floor(i / cols) * (64 + gap);
                   }
                 });
+                if (refIdx >= 0) {
+                  x = anchorVn.x + (refIdx % cols) * (160 + gap);
+                  y = anchorVn.y + Math.floor(refIdx / cols) * (64 + gap);
+                } else {
+                  x = anchorVn.x;
+                  y = anchorVn.y;
+                }
                 break;
               }
             }
@@ -295,7 +313,7 @@ export function applyOperations(
         break;
       }
       case 'auto_layout': {
-        // lw-chg-011: simple auto layout — arrange nodes in a grid, respecting
+        // lw-chg-011: simple auto layout - arrange nodes in a grid, respecting
         // containers (nodes inside a container are laid out within it).
         const gap = 40;
         const nodes = view.viewNodes;
@@ -341,7 +359,18 @@ export function applyOperations(
     }
   }
   // The preview must pass the archjson schema.
-  return { preview: parseArchProjectValue(next), results };
+  const preview = parseArchProjectValue(next);
+  // lw-chg-011: run validateLayout on the preview and attach warnings to the
+  // last result and to every place operation result that touched a node.
+  const warnings = validateLayout(preview, viewId);
+  if (warnings.length > 0) {
+    for (const r of results) {
+      if (r.ok && !r.warnings) r.warnings = warnings.filter((w) => w.ref === r.id);
+    }
+    const last = results[results.length - 1];
+    if (last && last.ok) last.warnings = warnings;
+  }
+  return { preview, results };
 }
 
 /**

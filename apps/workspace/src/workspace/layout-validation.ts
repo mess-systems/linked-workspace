@@ -66,18 +66,26 @@ export function validateLayout(project: ArchProject, viewId: string | undefined)
     }
   }
 
-  // NODE_OVERLAP: pairwise check.
+  // NODE_OVERLAP: pairwise check, but a node fully inside its own container
+  // is not an overlap with that container.
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
-      if (rectsOverlap(nodes[i]!, nodes[j]!)) {
-        const ni = elementById.get(nodes[i]!.ref)?.name ?? nodes[i]!.ref;
-        const nj = elementById.get(nodes[j]!.ref)?.name ?? nodes[j]!.ref;
-        warnings.push({
-          code: 'NODE_OVERLAP',
-          ref: nodes[i]!.ref,
-          message: `Nodes "${ni}" and "${nj}" overlap.`,
-        });
-      }
+      if (!rectsOverlap(nodes[i]!, nodes[j]!)) continue;
+      const a = nodes[i]!;
+      const b = nodes[j]!;
+      // Skip if one is the container of the other.
+      const aContainsB = containers.has(a.ref) &&
+        b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h;
+      const bContainsA = containers.has(b.ref) &&
+        a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
+      if (aContainsB || bContainsA) continue;
+      const ni = elementById.get(a.ref)?.name ?? a.ref;
+      const nj = elementById.get(b.ref)?.name ?? b.ref;
+      warnings.push({
+        code: 'NODE_OVERLAP',
+        ref: a.ref,
+        message: `Nodes "${ni}" and "${nj}" overlap.`,
+      });
     }
   }
 

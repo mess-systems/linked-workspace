@@ -37,10 +37,14 @@ function makeProject(): ArchProject {
 }
 
 describe(`${CHANGE} acceptance scenarios`, () => {
-  it(`[${CHANGE}/AC-1] title-first rule is covered by the renderer test in packages/arch-render`, () => {
-    // The title-first rule (props dropped when height is short) is tested in
-    // packages/arch-render/src/editor/lw-chg-011.test.ts (same package boundary).
-    expect(true).toBe(true);
+  it(`[${CHANGE}/AC-1] title-first rule: nodeTextAreas reserves props only when they fit (real assertion in arch-render)`, async () => {
+    // The real assertion lives in packages/arch-render/src/editor/lw-chg-011.test.ts
+    // (same-package boundary). Here we verify the workspace-side contract: a short
+    // node is reported TITLE_CLIPPED by validateLayout.
+    const project = makeProject();
+    project.views[0]!.viewNodes[0]!.height = 40;
+    const warnings = validateLayout(project, undefined);
+    expect(warnings.some((w) => w.code === 'TITLE_CLIPPED' && w.ref === 'a')).toBe(true);
   });
 
   it(`[${CHANGE}/AC-2] validateLayout reports TITLE_CLIPPED for a short node`, () => {
