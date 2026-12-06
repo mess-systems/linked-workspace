@@ -2,13 +2,13 @@
 // L-07 e2e: save, edit, save -> history panel shows localized rows with change
 // summaries; expanding an entry shows the diff; rollback goes through the
 // app confirm dialog; the snapshot endpoint answers 200/404.
-import { expect, request, test } from '@playwright/test';
-import { BASE, nodeCenter, openRoom, seedModel } from './helpers.js';
+import { expect, test } from '@playwright/test';
+import { apiContext, BASE, nodeCenter, openRoom, seedModel } from './helpers.js';
 
 const ROOM = 'l07-room';
 
 async function saveViaApi(room: string, project: unknown): Promise<void> {
-  const ctx = await request.newContext({ baseURL: BASE });
+  const ctx = await apiContext();
   const res = await ctx.post(`/api/models/${room}/save`, { data: { project } });
   expect(res.ok()).toBe(true);
   await ctx.dispose();
@@ -30,7 +30,7 @@ test('L-07 history panel: rows, summaries, expand diff, rollback dialog, endpoin
   await page.mouse.move(pt.x + 60, pt.y + 40, { steps: 5 });
   await page.mouse.up();
   // Grab the current project from the model endpoint and re-save it (records a new history entry).
-  const ctx = await request.newContext({ baseURL: BASE });
+  const ctx = await apiContext();
   const cur = await ctx.get(`/api/models/${ROOM}`);
   expect(cur.ok()).toBe(true);
   const curBody = await cur.json(); // GET returns the project itself
@@ -38,7 +38,7 @@ test('L-07 history panel: rows, summaries, expand diff, rollback dialog, endpoin
   await saveViaApi(ROOM, curBody);
 
   // Endpoint: 200 for existing seq, 404 for foreign seq.
-  const api = await request.newContext({ baseURL: BASE });
+  const api = await apiContext();
   const okRes = await api.get(`/api/models/${ROOM}/history/1`);
   expect(okRes.status()).toBe(200);
   const nf = await api.get(`/api/models/${ROOM}/history/999`);

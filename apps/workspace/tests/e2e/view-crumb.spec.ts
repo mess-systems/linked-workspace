@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // A2: the view crumb truncates long names with an ellipsis, the full
 // "name (id)" is in the tooltip, and the option label uses a single space.
-import { expect, request, test } from '@playwright/test';
-import { BASE, openRoom } from './helpers.js';
+import { expect, test } from '@playwright/test';
+import { BASE, openRoom, apiContext } from './helpers.js';
 
 const ROOM = 'a2-room';
 const LONG_NAME = 'A very long view name that must be truncated in the top bar crumb';
 
 test.beforeAll(async () => {
-  const ctx = await request.newContext({ baseURL: BASE });
+  const ctx = await apiContext();
   const res = await ctx.post(`/api/models/${ROOM}/save`, {
     data: {
       project: {

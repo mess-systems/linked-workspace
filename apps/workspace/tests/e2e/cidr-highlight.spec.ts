@@ -4,8 +4,8 @@
 // (self + parent network + sibling subnets) via data-cidr-highlight and no
 // overlap flag; a second model with an edited overlapping CIDR shows
 // data-cidr-overlap="true". Main scenario runs on two viewports.
-import { expect, request, test, type Page } from '@playwright/test';
-import { BASE, openRoom } from './helpers.js';
+import { expect, test, type Page } from '@playwright/test';
+import { BASE, openRoom, apiContext } from './helpers.js';
 
 const SIZES = [
   { name: '1280x720', width: 1280, height: 720 },
@@ -23,7 +23,7 @@ const ALL_SUBNETS = [
 ];
 
 async function instantiateCloud(): Promise<string> {
-  const api = await request.newContext({ baseURL: BASE });
+  const api = await apiContext();
   const res = await api.post('/api/templates/cloud-web-service/instantiate', {
     data: { lang: 'en' },
   });
@@ -107,7 +107,7 @@ test('C-05 overlapping sibling CIDR shows the overlap flag', async ({ page }) =>
   const modelId = await instantiateCloud();
 
   // Edit subnet-a-private to an overlapping CIDR via the save API.
-  const api = await request.newContext({ baseURL: BASE });
+  const api = await apiContext();
   const got = await api.get(`/api/models/${encodeURIComponent(modelId)}`);
   expect(got.status()).toBe(200);
   const project = (await got.json()) as {

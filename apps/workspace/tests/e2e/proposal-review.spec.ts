@@ -5,9 +5,9 @@
  * Proposals are created through the official MCP SDK client against /mcp of
  * the running review server before the page opens.
  */
-import { expect, request, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { BASE, ROOM, openRoom, seedModel } from './helpers.js';
+import { BASE, ROOM, openRoom, seedModel, apiContext } from './helpers.js';
 import { forEachViewport } from './viewports.js';
 
 const CHANGE = 'lw-chg-004-mcp-canvas-snapshot-act';
@@ -48,7 +48,7 @@ async function createProposal(room: string, ops: unknown[], reason = 'Add audit 
 }
 
 async function modelJson(room: string): Promise<unknown> {
-  const ctx = await request.newContext({ baseURL: BASE });
+  const ctx = await apiContext();
   const res = await ctx.get(`/api/models/${room}`);
   expect(res.ok()).toBe(true);
   const body = await res.json();
@@ -122,7 +122,7 @@ test(`[${CHANGE}/AC-13] stale proposal is marked and accept is disabled with the
   await createProposal(room, AUDIT_OPS);
   // The model moves on after the proposal was created (a save changes the revision).
   const current = (await modelJson(room)) as Record<string, unknown>;
-  const ctx = await request.newContext({ baseURL: BASE });
+  const ctx = await apiContext();
   const res = await ctx.post(`/api/models/${room}/save`, { data: { project: { ...current, name: 'e2e-renamed' } } });
   expect(res.ok()).toBe(true);
   await ctx.dispose();
@@ -173,7 +173,7 @@ test(`[${CHANGE}/AC-12] the accept endpoint denies an agent principal and audits
   // server-side rule through the unit suite (proposal-decide.test.ts) and
   // here verify the endpoint requires write access and records the decision
   // for a human via the UI path already covered by AC-14.
-  const ctx = await request.newContext({ baseURL: BASE });
+  const ctx = await apiContext();
   const res = await ctx.post(`/api/models/${room}/proposals/${proposalId}/accept`);
   expect(res.ok()).toBe(true); // no-auth e2e server: local human principal
   const body = await res.json();
