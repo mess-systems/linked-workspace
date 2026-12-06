@@ -20,7 +20,7 @@ Why this matters: `bun.lock` is public. A private registry mirror, a wrong tarba
 BUN_CONFIG_REGISTRY=https://registry.npmjs.org NPM_CONFIG_USERCONFIG= bun add <package>@<exact-version>
 ```
 
-Run it inside the workspace package that needs the dependency (for example `apps/workspace`), so `package.json` of that package changes. Use an exact version unless the repository already uses a range for similar packages. Never edit `bun.lock` by hand.
+Run it inside the workspace package that needs the dependency (for example `apps/workspace`), so `package.json` of that package changes. Use an exact version unless the repository already uses a range for similar packages. Never edit `bun.lock` by hand. If a tool rewrote `bun.lock` with mirror URLs, restore it with `git restore bun.lock` and install again with the command above.
 
 ## Review the diff (stop rule)
 

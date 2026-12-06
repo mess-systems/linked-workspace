@@ -1,6 +1,6 @@
 ---
 name: implement-change
-description: Implements one approved OpenSpec change for linked-workspace from a GitHub issue. Use when a task says "take issue #N", "implement lw-chg-...", or "pick the next item", and when starting any feature or UI work that has an issue. Covers the gate in docs/plan/NEXT.md, the reading order, branch, commits, acceptance-scenario tests, checks, the pull request template and the final report. Not for adding a dependency (use add-dependency) or for checking a screen against Figma (use visual-check-against-frame).
+description: Implements one approved OpenSpec change for linked-workspace from a GitHub issue. Use when a task says "take issue #N", "implement lw-chg-...", or "pick the next item", and when starting any feature or UI work that has an issue. Covers the gate in docs/plan/NEXT.md, the reading order, branch, commits, acceptance-scenario tests, checks, the pull request template and the final report. Not for adding a dependency (use add-dependency) or for checking a screen against Figma (use visual-check-against-frame). Browser test rules are in e2e-browser-testing.
 license: AGPL-3.0-only
 ---
 
@@ -15,6 +15,7 @@ Input: an issue number (or a change name). Nothing else is needed; the repositor
    - Never base work on a diverged or unmerged feature branch.
    - Leave untracked reports and e2e artifacts alone. Do not delete files you did not create. Never use `reset --hard` or `checkout --` to discard work.
 3. Open `docs/plan/NEXT.md`.
+4. Make your todo list from `tasks.md`, one entry per item. Keep it current (see section 5).
 
 ## 2. Gate (stop when it fails)
 
@@ -44,26 +45,40 @@ If it is under **Blocked**, stop and report the blockers exactly as `NEXT.md` pr
 - Check the UI rules in [references/ui-checklist.md](references/ui-checklist.md) for every user-visible change.
 - Every acceptance scenario `AC-n` gets a test (unit or e2e) whose title starts with `[<change-name>/AC-n]`. A scenario that cannot be automated is listed as manual only in the report. Run `bun run check:acceptance` to validate the ids.
 - Tag implementations with OpenFastTrace markers (`[impl->req~LW-FR-...~1]`) once the requirement exists as a template file.
+- Test data is English, except in the i18n tests that need Russian or Chinese strings. Examples use documentation values: `example.com` and the RFC 5737 ranges 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24. The only private ranges allowed are the example address plan of the cloud template and its CIDR validator.
+- Initialise before use. Declare every `let` and `const` above the first function call that can read it. `bun run lint` (rule `no-use-before-define`) and `bun run build` catch this; run them after each item. When a reference inside a callback is safe, say why in an `eslint-disable-next-line ... -- reason` comment.
 
-## 5. Check after every item
+## 5. Check after every item, and keep the todo list current
 
 Both must be green before the next item:
 
 ```bash
-bun run verify        # boundaries, build, unit tests, render fixture
+bun run verify        # boundaries, lint, build, unit tests, render fixture
 bun run test:e2e      # Playwright, builds with the test hook
 ```
 
-Before the pull request also run `bun run check:plan`, `bun run check:acceptance`, `bash scripts/check-forbidden.sh`, and `bun run check:lockfile` when dependencies changed. At the end run `bun run build` and confirm the production bundle has no `__lw*` test hook except `__lwCanvasSynced`.
+- Mark an item in progress when you start it and completed right after its commit and green checks. The list must match your report table when you finish.
+- Never pipe a long command into `tail` or `head`: the part you need is the part that gets cut. Run it as `bun tools/pipeline-checks/bin/pipeline-checks.ts logged <name> -- <command>`. It prints a short tail, the exit code and the path of the full log in `.pipeline-logs/` (gitignored). Read that file.
+
+Before the pull request run `bun run check:all` (forbidden content in both scanners, lockfile, acceptance ids, plan, skills, thresholds, boundaries). At the end run `bun run build` and confirm the production bundle has no `__lw*` test hook except `__lwCanvasSynced`.
 
 A failing existing test is fixed at its cause. Never weaken, skip or delete it. A failure you cannot explain or fix is `blocked` in the report, not hidden.
 
-## 6. Close out
+## 6. Thresholds
+
+A number that a test compares against (a sharpness ratio, a size budget, a timing limit) carries the marker `// @threshold min` or `// @threshold max`.
+
+- Never move a threshold to turn a red run green. Find why the value is off.
+- A threshold changes only in its own commit, after a green run, with the trailer `Threshold-Evidence: <run or log reference and the measured value>`. Weakening a check needs `Threshold-Weakening: <reason>` as well. `bun run check:thresholds` enforces both, and CODEOWNERS adds a human review.
+- A starting value from the spec stays as written until the first green run. Then calibrate in one separate commit and record the value in the report.
+
+## 7. Close out
 
 1. Tick finished items in `tasks.md`.
 2. If the work implements a design frame, set its `status` to `implemented` in `docs/design/index.yaml` with evidence (test or source paths), run `bun run plan:next`, and commit `docs/plan/NEXT.md`. Leave `figma_dev_status` alone.
 3. Do not change the change's own `Status` line. If it should move to `in-progress` or `done`, say so in the pull request.
 4. Fill in the pull request body from [`.github/pull_request_template.md`](../../../.github/pull_request_template.md), completely: ids, the one command that starts the review stand (`bun run preview`), steps and expected result for every `AC-n`, screenshots per viewport next to the Figma frame link, deviations from the spec with the reason, known limitations. Leave the scenario checkboxes unticked; the maintainer ticks them. Ask for one type label (`feature`, `fix`, `docs`, `ci`, `chore`) and the milestone in the report; do not create labels.
 5. Push and open the pull request only when the task asks. Normal push, no force. Title and body in English; link the issue (`Refs #N`, or `Closes #N` only when the change is fully done); list files changed outside the named paths. Wait for CI. Never merge: the maintainer's merge is the acceptance of the scenarios.
-6. The final report is that same filled-in body. Follow [references/report-template.md](references/report-template.md), write it to `AGENT-REPORT-<change>.md` (not committed) and paste it in the final reply. Never print tokens or keys in logs, reports or snapshots.
-7. When something went wrong during the run, finish with the `batch-retro` skill.
+6. The final report is that same filled-in body. Follow [references/report-template.md](references/report-template.md), write it to `AGENT-REPORT-<change>.md` (not committed), check its form with `bun tools/pipeline-checks/bin/pipeline-checks.ts report AGENT-REPORT-<change>.md`, and paste it in the final reply. Never print tokens or keys in logs, reports or snapshots.
+7. Fill the Friction log of the report: every detour of the run, with what broke, the time lost, the cause and the guardrail that would have prevented it. Write "none" when the run had no detours. Do not attach or paste raw agent logs.
+8. When something went wrong during the run, finish with the `batch-retro` skill.

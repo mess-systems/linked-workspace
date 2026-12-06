@@ -10,17 +10,26 @@ Sections, in order:
 4. **Checks run**: ticked only for commands you actually ran and that were green.
 5. **Deviations from the spec**: each difference and why. Write "None" when there are none.
 6. **Known limitations and follow-ups**: unverified items, open questions from `design.md` that stayed open, issues to file.
-7. **Implementation items**: the table below.
+7. **Calibrated thresholds**: each changed threshold with its evidence commit, or "none".
+8. **Friction log**: one row per detour of the run (see below), or "none".
+9. **Implementation items**: the table below.
 
 | Item | Commit | Tests (unit / e2e, what was added) | Status (done / partial / blocked) | Notes (decisions, frames used, what remains) |
 |---|---|---|---|---|
 
+## Friction log
+
+Per detour, one row: what broke, the time it cost, the cause, and the guardrail that would have prevented it (a check, a skill or template rule, or an `AGENTS.md` line, strongest first). Example row: `test helper killed the wrapper process, server stayed up | 40 min | the PID was the runner, not the server | a shared helper that kills the process group`.
+
+The log describes what happened. It does not contain raw agent logs, transcripts, tokens, hosts or paths of a machine. Raw logs are not stored or published. The retro (`batch-retro`) turns rows into guardrails here or lessons in the factory.
+
 Rules:
 
-- `done` only when the acceptance criteria are met and both `bun run verify` and `bun run test:e2e` are green.
+- `done` only when the acceptance criteria are met and both `bun run verify` and `bun run test:e2e` are green. The table matches your todo list: an open todo is not `done`.
 - Anything unverified is `partial`, with the reason.
 - `blocked` needs a short cause and what would unblock it. Continue with the next item when one is blocked.
 - Never tick a scenario checkbox. Merging by the maintainer is the acceptance.
 - Never invent a scenario or a behavior that the spec does not state; a gap is an open question.
 - List every file changed outside the paths the task named.
+- `bun tools/pipeline-checks/bin/pipeline-checks.ts report <file>` validates the form of this report.
 - End with the exact branch name and last commit hash, and whether anything was pushed.
