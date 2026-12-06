@@ -98,6 +98,7 @@ The prompt for a task is short: "take issue #N and follow AGENTS.md". The proced
 
 | When | Read |
 |---|---|
+| Proposing ideas or drafting an OpenSpec change | [`.agents/skills/propose-change/SKILL.md`](.agents/skills/propose-change/SKILL.md) |
 | Implementing an issue or a change | [`.agents/skills/implement-change/SKILL.md`](.agents/skills/implement-change/SKILL.md) |
 | Adding, removing or upgrading a package, or touching `bun.lock` | [`.agents/skills/add-dependency/SKILL.md`](.agents/skills/add-dependency/SKILL.md) |
 | Implementing or polishing UI that has a Figma frame | [`.agents/skills/visual-check-against-frame/SKILL.md`](.agents/skills/visual-check-against-frame/SKILL.md) |

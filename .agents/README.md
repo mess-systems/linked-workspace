@@ -18,6 +18,7 @@ Skills:
 
 | Skill | Use it for |
 |---|---|
+| `propose-change` | Draft up to three OpenSpec proposals (`proposal.md` only). |
 | `implement-change` | Take an issue from `docs/plan/NEXT.md` to a pull request. |
 | `add-dependency` | Change a dependency without damaging `bun.lock`. |
 | `visual-check-against-frame` | Check UI work against its Figma frame. |
