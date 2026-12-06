@@ -1,6 +1,7 @@
 ---
 status: "proposed"
 date: 2026-12-06
+amends: ADR-019
 decision-makers: maintainer
 consulted: research agent (external AI agent session)
 informed: contributors and coding agents
@@ -23,17 +24,19 @@ informed: contributors and coding agents
 
 Requirements: LW-FR-AGT-005, LW-FR-AGT-010 to LW-FR-AGT-014, LW-FR-REV-002, LW-FR-REV-005, LW-FR-REV-006, LW-FR-ACC-006, LW-FR-ACC-009, LW-FR-RND-008 to LW-FR-RND-010.
 
-Proposed requirements to add to [mess-systems/requirements](https://github.com/mess-systems/requirements/tree/main/requirements/linked-workspace), IDs reserved, status `proposed`:
+This record amends ADR-019: it keeps the MCP canvas server, the proposal contour and the rule that a person applies, and changes how writes reach the live document and what the agent surface exposes.
 
-* LW-FR-AGT-015 — a successful write through any API is visible in an open canvas.
-* LW-FR-AGT-016 — a snapshot is lossless enough to reconstruct the model (round-trip).
-* LW-FR-AGT-017 — agent lifecycle tools: list, get, proposal status, dry-run.
-* LW-FR-AGT-018 — an agent can propose a new model; only a person applies it.
-* LW-FR-AGT-019 — stable model identity and structured errors with candidates.
-* LW-FR-AGT-020 — a self-describing type catalog (allowed relations, properties, default size, label).
-* LW-FR-AGT-021 — a whole-model import proposal that is not limited by the 200-operation cap.
-* LW-FR-RND-011 — layout assistance and render validation (clipped labels, overlaps, nodes outside a container).
-* LW-FR-EDT-010 — HTTP import/export entry points mirroring the editor actions.
+Proposed requirements, reserved as draft rows in [mess-systems/requirements](https://github.com/mess-systems/requirements/tree/main/requirements/linked-workspace) by mess-systems/requirements#9:
+
+* LW-FR-AGT-015: a successful write through any API is visible in an open canvas.
+* LW-FR-AGT-016: a snapshot is lossless enough to reconstruct the model (round-trip).
+* LW-FR-AGT-017: agent lifecycle tools: list, get, proposal status, dry-run.
+* LW-FR-AGT-018: an agent can propose a new model; only a person applies it.
+* LW-FR-AGT-019: stable model identity and structured errors with candidates.
+* LW-FR-AGT-020: a self-describing type catalog (allowed relations, properties, default size, label).
+* LW-FR-AGT-021: a whole-model import proposal that is not limited by the 200-operation cap.
+* LW-FR-RND-011: layout assistance and layout validation (clipped titles, overlaps, nodes outside a container). LW-FR-RND-010 keeps the text inside a node (no overlap, truncation with an ellipsis); LW-FR-RND-011 adds placement strategies, automatic layout and validation warnings, and states that the property line is dropped before the title, which is never removed.
+* LW-FR-EDT-010: HTTP import/export entry points mirroring the editor actions.
 
 ## Decision Drivers
 
@@ -131,4 +134,5 @@ Chosen option: **"Room first"**, with a self-describing agent surface, because i
 * Predecessor: [ADR-019](ADR-019-mcp-canvas-server-and-mcp-app.md).
 * Agent contract and tool reference: [`README.md`](../../README.md#connect-an-agent-mcp).
 * Preview stand: [`scripts/preview.ts`](../../scripts/preview.ts).
-* Follow-up work is tracked in the GitHub epic linked from this record once the issues exist; the change itself must be opened as an OpenSpec change with the proposed requirements above before implementation.
+* Follow-up work: epic #23 with sub-issues #24 to #33, and issue #36 (agent writes only through a proposal). OpenSpec changes `lw-chg-010` to `lw-chg-017` implement this record (approval in PR #39).
+* Implemented predecessor: `openspec/changes/lw-chg-004-mcp-canvas-snapshot-act` (PR #35).
