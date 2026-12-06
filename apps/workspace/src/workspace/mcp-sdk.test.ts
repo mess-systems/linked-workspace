@@ -118,7 +118,7 @@ async function startHttpServer(deps: CanvasMcpDeps): Promise<{ server: Server; p
 
 async function httpClient(port: number): Promise<Client> {
   const client = new Client({ name: 'lw-test-client', version: '1.0.0' }, { versionNegotiation: { mode: { pin: '2026-07-28' } } } as never);
-  await client.connect(new StreamableHTTPClientTransport(`http://127.0.0.1:${port}/mcp`));
+  await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`)));
   return client;
 }
 
