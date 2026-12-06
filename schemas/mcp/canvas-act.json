@@ -48,7 +48,7 @@
       "required": ["op"],
       "additionalProperties": false,
       "properties": {
-        "op": { "type": "string", "enum": ["add_element", "update_element", "add_relation", "remove", "place"] },
+        "op": { "type": "string", "enum": ["add_element", "update_element", "add_relation", "remove", "place", "auto_layout"] },
         "tempId": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
         "type": { "type": "string", "minLength": 1 },
         "name": { "type": "string", "minLength": 1, "maxLength": 200 },
@@ -65,6 +65,11 @@
         "y": { "type": "number" },
         "w": { "type": "number", "exclusiveMinimum": 0 },
         "h": { "type": "number", "exclusiveMinimum": 0 },
+        "strategy": { "type": "string", "enum": ["below", "right", "inside", "row", "grid"] },
+        "anchor": { "type": "string", "minLength": 1 },
+        "gap": { "type": "number" },
+        "refs": { "type": "array", "maxItems": 200, "items": { "type": "string", "minLength": 1 } },
+        "container": { "type": "string", "minLength": 1 },
         "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
         "evidence": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/evidence" } }
       }

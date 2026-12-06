@@ -95,7 +95,7 @@ export async function decideProposal(
       message: `Proposal no longer validates: ${outcome.errors.map((e) => e.message).join('; ')}`,
     };
   }
-  const { preview } = applyOperations(project, undefined, proposal.operations);
+  const { preview } = await applyOperations(project, undefined, proposal.operations);
   await writeModel(deps.archjsonDir, modelId, preview, principal.id);
   await updateProposal(deps.archjsonDir, modelId, proposalId, {
     status: 'accepted',

@@ -19,16 +19,90 @@ import {
   type ArchRelation,
 } from '@linked-workspace/arch-core';
 import type { EvidenceItem, ProposalOperation } from './proposals.js';
+import { validateLayout } from './layout-validation.js';
+import { layoutBoxes } from './elk-layout.js';
 
-export const CANVAS_OPERATIONS = ['add_element', 'update_element', 'add_relation', 'remove', 'place'] as const;
+const PLACE_W = 160;
+const PLACE_H = 64;
+
+function boxOf(n: { x: number; y: number; width?: number; height?: number }): { x: number; y: number; w: number; h: number } {
+  return { x: n.x, y: n.y, w: n.width ?? PLACE_W, h: n.height ?? PLACE_H };
+}
+
+function rectsHit(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  b: { x: number; y: number; w: number; h: number },
+): boolean {
+  return x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y;
+}
+
+function hitsAny(
+  nodes: { elementId: string; x: number; y: number; width?: number; height?: number }[],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  ignore: Set<string>,
+): boolean {
+  return nodes.some((n) => !ignore.has(n.elementId) && rectsHit(x, y, w, h, boxOf(n)));
+}
+
+/** Next free slot along a step. The first candidate is (x, y) itself. */
+function firstFree(
+  nodes: { elementId: string; x: number; y: number; width?: number; height?: number }[],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  stepX: number,
+  stepY: number,
+  ignore: Set<string>,
+): { x: number; y: number } {
+  let px = x;
+  let py = y;
+  for (let i = 0; i < 40; i++) {
+    if (!hitsAny(nodes, px, py, w, h, ignore)) return { x: px, y: py };
+    px += stepX;
+    py += stepY;
+  }
+  return { x: px, y: py };
+}
+
+function findInsideSlot(
+  nodes: { elementId: string; x: number; y: number; width?: number; height?: number }[],
+  ax: number,
+  ay: number,
+  aw: number,
+  ah: number,
+  nw: number,
+  nh: number,
+  gap: number,
+  pad: number,
+  ignore: Set<string>,
+): { x: number; y: number } | null {
+  for (let row = 0; row < 12; row++) {
+    for (let col = 0; col < 12; col++) {
+      const cx = ax + pad + col * (nw + gap);
+      const cy = ay + pad + row * (nh + gap);
+      if (cx + nw > ax + aw - pad || cy + nh > ay + ah - pad) continue;
+      if (!hitsAny(nodes, cx, cy, nw, nh, ignore)) return { x: cx, y: cy };
+    }
+  }
+  return null;
+}
+
+export const CANVAS_OPERATIONS = ['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout'] as const;
 export type CanvasOperationName = (typeof CANVAS_OPERATIONS)[number];
+
+export type OperationResult = { ok: boolean; id?: string; error?: string; warnings?: { code: string; ref: string; message: string }[] };
 
 export const SOURCE_KINDS = ['agent', 'collector', 'import', 'human'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 export const EVIDENCE_KINDS = ['trace', 'k8s-event', 'sso-client', 'repo-file', 'requirement', 'manual'] as const;
-
-export type OperationResult = { ok: boolean; id?: string; error?: string };
 
 export type ValidationOutcome =
   | { ok: true; results: OperationResult[] }
@@ -102,10 +176,36 @@ function validateOperation(
       if (typeof op.ref !== 'string' || (!tempIds.has(op.ref) && !project.elements.some((e) => e.id === op.ref))) {
         return fail(`unknown element ref "${op.ref ?? ''}"`);
       }
-      if (!isFiniteNumber(op.x) || !isFiniteNumber(op.y)) return fail('x and y are required numbers');
+      // lw-chg-011: place accepts either x/y or a strategy with an anchor.
+      const hasStrategy = op.strategy !== undefined;
+      if (!hasStrategy && (!isFiniteNumber(op.x) || !isFiniteNumber(op.y))) {
+        return fail('x and y are required numbers, or use a strategy with an anchor');
+      }
+      if (hasStrategy) {
+        const strategies = ['below', 'right', 'inside', 'row', 'grid'];
+        if (!strategies.includes(op.strategy as string)) return fail(`strategy must be one of ${strategies.join(', ')}`);
+        if (typeof op.anchor !== 'string' || op.anchor.length === 0) return fail('anchor is required with a strategy');
+        if (op.strategy === 'row' || op.strategy === 'grid') {
+          if (!Array.isArray(op.refs) || op.refs.length === 0) return fail(`refs is required for strategy "${op.strategy}"`);
+        }
+      }
       if (op.w !== undefined && (!isFiniteNumber(op.w) || op.w <= 0)) return fail('w must be a positive number');
       if (op.h !== undefined && (!isFiniteNumber(op.h) || op.h <= 0)) return fail('h must be a positive number');
       void viewId;
+      return null;
+    }
+    case 'auto_layout': {
+      // lw-chg-011: auto_layout arranges the nodes of a view or one container.
+      if (op.container !== undefined && (typeof op.container !== 'string' || op.container.length === 0)) {
+        return fail('container must be a string');
+      }
+      if (typeof op.container === 'string') {
+        const host = findView(project, viewId);
+        const known =
+          (host.containers ?? []).some((c) => c.id === op.container) ||
+          project.elements.some((e) => e.id === op.container && e.type === 'GROUPING');
+        if (!known) return fail(`unknown container "${op.container}"`);
+      }
       return null;
     }
     default:
@@ -121,12 +221,168 @@ function newId(prefix: string, seed: string, taken: Set<string>): string {
   return `${base}-${i}`;
 }
 
+const LAYOUT_PAD = 24;
+
+/**
+ * Run the editor layout command once per container. Inner containers are
+ * arranged first, then each container is resized around its children.
+ */
+async function arrangeView(view: ReturnType<typeof findView>, project: ArchProject, onlyContainer?: string): Promise<void> {
+  const groupingIds = new Set(project.elements.filter((e) => e.type === 'GROUPING').map((e) => e.id));
+  type Ctn = {
+    id: string;
+    node?: (typeof view.viewNodes)[number];
+    spec?: NonNullable<typeof view.containers>[number];
+  };
+  const ctns: Ctn[] = [];
+  const seen = new Set<string>();
+  for (const spec of view.containers ?? []) {
+    ctns.push({ id: spec.id, spec });
+    seen.add(spec.id);
+  }
+  for (const node of view.viewNodes) {
+    if (!groupingIds.has(node.elementId) || seen.has(node.elementId)) continue;
+    ctns.push({ id: node.elementId, node });
+    seen.add(node.elementId);
+  }
+  const rectOf = (c: Ctn) =>
+    c.node
+      ? { x: c.node.x, y: c.node.y, w: c.node.width ?? PLACE_W, h: c.node.height ?? PLACE_H }
+      : { x: c.spec!.x, y: c.spec!.y, w: c.spec!.width, h: c.spec!.height };
+  const setOrigin = (c: Ctn, x: number, y: number) => {
+    if (c.node) {
+      c.node.x = x;
+      c.node.y = y;
+    } else if (c.spec) {
+      c.spec.x = x;
+      c.spec.y = y;
+    }
+  };
+  const setSize = (c: Ctn, w: number, h: number) => {
+    const width = Math.max(w, 1);
+    const height = Math.max(h, 1);
+    if (c.node) {
+      c.node.width = width;
+      c.node.height = height;
+    } else if (c.spec) {
+      c.spec.width = width;
+      c.spec.height = height;
+    }
+  };
+  const area = (c: Ctn) => {
+    const r = rectOf(c);
+    return r.w * r.h;
+  };
+  const centerIn = (x: number, y: number, w: number, h: number, c: Ctn) => {
+    const r = rectOf(c);
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    return cx > r.x && cx < r.x + r.w && cy > r.y && cy < r.y + r.h;
+  };
+  const parentOf = new Map<string, string | null>();
+  for (const c of ctns) {
+    const r = rectOf(c);
+    let best: Ctn | null = null;
+    for (const other of ctns) {
+      if (other.id === c.id) continue;
+      if (!centerIn(r.x, r.y, r.w, r.h, other)) continue;
+      if (area(other) <= area(c)) continue;
+      if (!best || area(other) < area(best)) best = other;
+    }
+    parentOf.set(c.id, best?.id ?? null);
+  }
+  const nodeParent = new Map<string, string | null>();
+  for (const n of view.viewNodes) {
+    if (groupingIds.has(n.elementId)) continue;
+    const w = n.width ?? PLACE_W;
+    const h = n.height ?? PLACE_H;
+    let best: Ctn | null = null;
+    for (const c of ctns) {
+      if (!centerIn(n.x, n.y, w, h, c)) continue;
+      if (!best || area(c) < area(best)) best = c;
+    }
+    nodeParent.set(n.elementId, best?.id ?? null);
+  }
+  const relById = new Map(project.relations.map((r) => [r.id, r]));
+  const edges = view.viewEdges.flatMap((ve) => {
+    const rel = relById.get(ve.relationId);
+    return rel ? [{ id: rel.id, source: rel.source, target: rel.target }] : [];
+  });
+  const childrenCtns = (id: string | null) => ctns.filter((c) => parentOf.get(c.id) === id);
+  const childrenNodes = (id: string | null) =>
+    view.viewNodes.filter((n) => !groupingIds.has(n.elementId) && nodeParent.get(n.elementId) === id);
+
+  const shiftTree = (id: string, dx: number, dy: number): void => {
+    if (dx === 0 && dy === 0) return;
+    const c = ctns.find((item) => item.id === id);
+    if (!c) return;
+    const r = rectOf(c);
+    setOrigin(c, r.x + dx, r.y + dy);
+    for (const n of childrenNodes(id)) {
+      n.x += dx;
+      n.y += dy;
+    }
+    for (const child of childrenCtns(id)) shiftTree(child.id, dx, dy);
+  };
+
+  const layoutGroup = async (id: string | null): Promise<void> => {
+    for (const child of childrenCtns(id)) await layoutGroup(child.id);
+    if (id === null && onlyContainer) return;
+    const nodes = childrenNodes(id);
+    const nested = childrenCtns(id);
+    if (nodes.length === 0 && nested.length === 0) return;
+    const boxes = [
+      ...nodes.map((n) => ({ id: n.elementId, width: n.width ?? PLACE_W, height: n.height ?? PLACE_H })),
+      ...nested.map((c) => {
+        const r = rectOf(c);
+        return { id: c.id, width: r.w, height: r.h };
+      }),
+    ];
+    const placed = await layoutBoxes(boxes, edges);
+    const origin = id ? rectOf(ctns.find((c) => c.id === id)!) : { x: 0, y: 0, w: 0, h: 0 };
+    const pad = id ? LAYOUT_PAD : 0;
+    for (const n of nodes) {
+      const p = placed.get(n.elementId) ?? { x: 0, y: 0 };
+      n.x = origin.x + pad + p.x;
+      n.y = origin.y + pad + p.y;
+    }
+    for (const c of nested) {
+      const p = placed.get(c.id) ?? { x: 0, y: 0 };
+      const r = rectOf(c);
+      shiftTree(c.id, origin.x + pad + p.x - r.x, origin.y + pad + p.y - r.y);
+    }
+    if (id) {
+      const host = ctns.find((c) => c.id === id)!;
+      const r = rectOf(host);
+      let maxR = r.x + pad;
+      let maxB = r.y + pad;
+      for (const n of nodes) {
+        maxR = Math.max(maxR, n.x + (n.width ?? PLACE_W));
+        maxB = Math.max(maxB, n.y + (n.height ?? PLACE_H));
+      }
+      for (const c of nested) {
+        const cr = rectOf(c);
+        maxR = Math.max(maxR, cr.x + cr.w);
+        maxB = Math.max(maxB, cr.y + cr.h);
+      }
+      setSize(host, Math.max(r.w, maxR - r.x + pad), Math.max(r.h, maxB - r.y + pad));
+    }
+  };
+
+  if (onlyContainer) {
+    if (!ctns.some((c) => c.id === onlyContainer)) return;
+    await layoutGroup(onlyContainer);
+    return;
+  }
+  await layoutGroup(null);
+}
+
 /** Apply operations to a copy of the project (the preview). Returns the preview and one result per operation. */
-export function applyOperations(
+export async function applyOperations(
   project: ArchProject,
   viewId: string | undefined,
   operations: ProposalOperation[],
-): { preview: ArchProject; results: OperationResult[] } {
+): Promise<{ preview: ArchProject; results: OperationResult[] }> {
   const next: ArchProject = structuredClone(project);
   const view = findView(next, viewId);
   const tempIds = new Map<string, string>();
@@ -195,22 +451,166 @@ export function applyOperations(
       }
       case 'place': {
         const id = resolveRef(op.ref!);
+        const gap = op.gap ?? 40;
+        const nw = op.w ?? PLACE_W;
+        const nh = op.h ?? PLACE_H;
+        let x = op.x ?? 0;
+        let y = op.y ?? 0;
+        // lw-chg-011: strategy-based placement relative to an anchor.
+        // The anchor may be a view container (view.containers[]) or a viewNode.
+        // below, right, row and grid walk to the next free slot so a node is
+        // not dropped on top of one that already sits there.
+        if (op.strategy && op.anchor) {
+          const anchorId = resolveRef(op.anchor);
+          const anchorContainer = (view.containers ?? []).find((c) => c.id === anchorId);
+          const anchorVn = view.viewNodes.find((n) => n.elementId === anchorId);
+          const ax = anchorContainer?.x ?? anchorVn?.x ?? 0;
+          const ay = anchorContainer?.y ?? anchorVn?.y ?? 0;
+          const aw = anchorContainer?.width ?? anchorVn?.width ?? PLACE_W;
+          const ah = anchorContainer?.height ?? anchorVn?.height ?? PLACE_H;
+          const self = new Set([id]);
+          if (anchorContainer || anchorVn) {
+            switch (op.strategy) {
+              case 'below': {
+                const slot = firstFree(view.viewNodes, ax, ay + ah + gap, nw, nh, 0, nh + gap, self);
+                x = slot.x;
+                y = slot.y;
+                break;
+              }
+              case 'right': {
+                const slot = firstFree(view.viewNodes, ax + aw + gap, ay, nw, nh, nw + gap, 0, self);
+                x = slot.x;
+                y = slot.y;
+                break;
+              }
+              case 'inside': {
+                const pad = 24;
+                let boxW = aw;
+                let boxH = ah;
+                const writeSize = (w: number, h: number) => {
+                  boxW = w;
+                  boxH = h;
+                  if (anchorContainer) {
+                    anchorContainer.width = w;
+                    anchorContainer.height = h;
+                  } else if (anchorVn) {
+                    anchorVn.width = w;
+                    anchorVn.height = h;
+                  }
+                };
+                let slot = findInsideSlot(view.viewNodes, ax, ay, boxW, boxH, nw, nh, gap, pad, self);
+                if (!slot) {
+                  // No free slot fits. Enlarge the container until one does.
+                  let slotY = ay + pad;
+                  for (let i = 0; i < 40 && !slot; i++) {
+                    writeSize(Math.max(boxW, pad + nw + pad), Math.max(boxH, slotY + nh + pad - ay));
+                    if (!hitsAny(view.viewNodes, ax + pad, slotY, nw, nh, self)) {
+                      slot = { x: ax + pad, y: slotY };
+                    } else {
+                      slotY += nh + gap;
+                    }
+                  }
+                  if (!slot) {
+                    writeSize(Math.max(boxW, pad * 2 + nw), Math.max(boxH, pad * 2 + nh));
+                    slot = { x: ax + pad, y: ay + pad };
+                  }
+                }
+                x = slot.x;
+                y = slot.y;
+                break;
+              }
+              case 'row': {
+                const refs = (op.refs ?? []).map(resolveRef);
+                let cursorX = ax;
+                refs.forEach((r, i) => {
+                  const rvn = view.viewNodes.find((n) => n.elementId === r);
+                  const rw = rvn?.width ?? PLACE_W;
+                  const rh = rvn?.height ?? PLACE_H;
+                  const ignore = new Set(refs.slice(i));
+                  const slot = firstFree(view.viewNodes, i === 0 ? ax : cursorX, ay, rw, rh, rw + gap, 0, ignore);
+                  if (rvn) {
+                    rvn.x = slot.x;
+                    rvn.y = slot.y;
+                  }
+                  if (r === id) {
+                    x = slot.x;
+                    y = slot.y;
+                  }
+                  cursorX = slot.x + rw + gap;
+                });
+                if (!refs.includes(id)) {
+                  x = ax;
+                  y = ay;
+                }
+                break;
+              }
+              case 'grid': {
+                const refs = (op.refs ?? []).map(resolveRef);
+                const cols = Math.max(1, Math.ceil(Math.sqrt(refs.length)));
+                refs.forEach((r, i) => {
+                  const rvn = view.viewNodes.find((n) => n.elementId === r);
+                  const rw = rvn?.width ?? PLACE_W;
+                  const rh = rvn?.height ?? PLACE_H;
+                  const idealX = ax + (i % cols) * (PLACE_W + gap);
+                  const idealY = ay + Math.floor(i / cols) * (PLACE_H + gap);
+                  const ignore = new Set(refs.slice(i));
+                  const slot = firstFree(view.viewNodes, idealX, idealY, rw, rh, rw + gap, 0, ignore);
+                  if (rvn) {
+                    rvn.x = slot.x;
+                    rvn.y = slot.y;
+                  }
+                  if (r === id) {
+                    x = slot.x;
+                    y = slot.y;
+                  }
+                });
+                if (!refs.includes(id)) {
+                  x = ax;
+                  y = ay;
+                }
+                break;
+              }
+            }
+          }
+        }
         let vn = view.viewNodes.find((n) => n.elementId === id);
         if (!vn) {
-          vn = { elementId: id, x: op.x!, y: op.y! };
+          vn = { elementId: id, x, y };
           view.viewNodes.push(vn);
         }
-        vn.x = op.x!;
-        vn.y = op.y!;
+        vn.x = x;
+        vn.y = y;
         if (op.w !== undefined) vn.width = op.w;
         if (op.h !== undefined) vn.height = op.h;
         results.push({ ok: true, id });
         break;
       }
+      case 'auto_layout': {
+        // lw-chg-011: reuse the editor layout command, per container, inner
+        // containers first, then resize each container around its children.
+        await arrangeView(view, next, op.container);
+        results.push({ ok: true });
+        break;
+      }
     }
   }
   // The preview must pass the archjson schema.
-  return { preview: parseArchProjectValue(next), results };
+  const preview = parseArchProjectValue(next);
+  // lw-chg-011: run validateLayout on the preview and attach warnings to the
+  // last result and to every place operation result that touched a node.
+  const warnings = validateLayout(preview, viewId);
+  // A warning is attached to the operation that last touched its ref, or to
+  // none. The full list stays at the top level of canvas_act, not on every row.
+  for (const w of warnings) {
+    for (let i = results.length - 1; i >= 0; i--) {
+      const row = results[i]!;
+      if (row.ok && row.id === w.ref) {
+        row.warnings = [...(row.warnings ?? []), w];
+        break;
+      }
+    }
+  }
+  return { preview, results };
 }
 
 /**

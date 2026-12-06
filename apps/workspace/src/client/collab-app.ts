@@ -2,8 +2,8 @@
 /** Compile-time flag: true only in test builds (LW_TEST_HOOK=1). Defined by esbuild. */
 declare const __LW_TEST_HOOK__: boolean;
 import * as Y from 'yjs';
-import ELKModule from 'elkjs/lib/elk.bundled.js';
 import { Context as SvgContext } from 'svgcanvas';
+import { layoutBoxes } from '../workspace/elk-layout.js';
 import {
   DISPLAY_NAME_EDIT_EVENT,
   USER_COLORS,
@@ -40,18 +40,6 @@ import { openConfirmModal, openTextModal } from './modals.js';
 import { syncCanvasThemeFromDocument } from '@linked-workspace/arch-render';
 import { getCanvasTheme } from '@linked-workspace/arch-render';
 
-/** Minimal elkjs surface we use (the CJS bundle's own d.ts clashes with NodeNext default-import interop). */
-type ElkGraphNode = {
-  id: string;
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  layoutOptions?: Record<string, string>;
-  children?: ElkGraphNode[];
-  edges?: { id: string; sources: string[]; targets: string[] }[];
-};
-const ELK = ELKModule as unknown as new () => { layout(graph: ElkGraphNode): Promise<ElkGraphNode> };
 import type {
   ArchElement,
   ArchProject,
@@ -2430,28 +2418,17 @@ export function mountCollabFromDocument(): void {
     const btn = document.getElementById('btn-auto-layout') as HTMLButtonElement | null;
     if (btn) btn.disabled = true;
     try {
-      const elk = new ELK();
-      const graph = {
-        id: 'root',
-        layoutOptions: {
-          'elk.algorithm': 'layered',
-          'elk.direction': 'RIGHT',
-          'elk.spacing.nodeNode': '48',
-          'elk.layered.spacing.nodeNodeBetweenLayers': '96',
-        },
-        children: nodes.map((n) => ({
+      const placed = await layoutBoxes(
+        nodes.map((n) => ({
           id: n.id,
           width: n.width ?? NODE_WIDTH,
           height: n.height ?? NODE_HEIGHT,
         })),
-        edges: ui.spec.edges
+        ui.spec.edges
           .filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target) && e.source !== e.target)
-          .map((e) => ({ id: e.id, sources: [e.source], targets: [e.target] })),
-      };
-      const res = await elk.layout(graph);
-      const moves = (res.children ?? [])
-        .filter((c) => typeof c.x === 'number' && typeof c.y === 'number')
-        .map((c) => ({ id: c.id, x: c.x!, y: c.y! }));
+          .map((e) => ({ id: e.id, source: e.source, target: e.target })),
+      );
+      const moves = [...placed.entries()].map(([id, p]) => ({ id, x: p.x, y: p.y }));
       if (moves.length === 0) return;
       const activeTl = getActiveTimeLayerId(ydoc);
       if (activeTl === 'base') {

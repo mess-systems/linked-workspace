@@ -4,21 +4,56 @@
   "title": "canvas_act output",
   "description": "Result of the canvas_act MCP tool (lw-chg-004-mcp-canvas-snapshot-act). The model file and the canvas are never changed by the call.",
   "type": "object",
-  "required": ["proposalId", "status", "results", "preview", "conflicts"],
+  "required": [
+    "proposalId",
+    "status",
+    "results",
+    "preview",
+    "conflicts",
+    "warnings"
+  ],
   "additionalProperties": false,
   "properties": {
-    "proposalId": { "type": "string", "minLength": 1 },
-    "status": { "type": "string", "enum": ["pending"] },
+    "proposalId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending"
+      ]
+    },
     "results": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["ok"],
+        "required": [
+          "ok"
+        ],
         "additionalProperties": false,
         "properties": {
-          "ok": { "type": "boolean" },
-          "id": { "type": "string" },
-          "error": { "type": "string" }
+          "ok": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "ref", "message"],
+              "properties": {
+                "code": { "type": "string" },
+                "ref": { "type": "string" },
+                "message": { "type": "string" }
+              }
+            }
+          }
         }
       }
     },
@@ -26,6 +61,40 @@
       "description": "The model after the proposal; passes the archjson schema.",
       "type": "object"
     },
-    "conflicts": { "type": "array", "items": { "type": "string" } }
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "ref",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "TITLE_CLIPPED",
+              "NODE_OVERLAP",
+              "OUTSIDE_CONTAINER",
+              "OUTSIDE_VIEW"
+            ]
+          },
+          "ref": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Layout warnings from validateLayout on the preview (lw-chg-011). Warnings do not block the proposal."
+    }
   }
 }

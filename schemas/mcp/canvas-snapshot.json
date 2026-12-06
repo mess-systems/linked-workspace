@@ -69,7 +69,7 @@
     },
     "operations": {
       "type": "array",
-      "items": { "type": "string", "enum": ["add_element", "update_element", "add_relation", "remove", "place"] },
+      "items": { "type": "string", "enum": ["add_element", "update_element", "add_relation", "remove", "place", "auto_layout"] },
       "description": "Operations the caller may use; empty for read-only principals."
     },
     "pendingProposals": {

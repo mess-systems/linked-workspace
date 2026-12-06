@@ -23,8 +23,10 @@ export type EvidenceItem = {
   note?: string;
 };
 
+export type PlaceStrategy = 'below' | 'right' | 'inside' | 'row' | 'grid';
+
 export type ProposalOperation = {
-  op: 'add_element' | 'add_relation' | 'update_element' | 'remove' | 'place';
+  op: 'add_element' | 'add_relation' | 'update_element' | 'remove' | 'place' | 'auto_layout';
   tempId?: string;
   type?: string;
   name?: string;
@@ -37,6 +39,11 @@ export type ProposalOperation = {
   y?: number;
   w?: number;
   h?: number;
+  strategy?: PlaceStrategy;
+  anchor?: string;
+  gap?: number;
+  refs?: string[];
+  container?: string;
   confidence?: number;
   evidence?: EvidenceItem[];
 };

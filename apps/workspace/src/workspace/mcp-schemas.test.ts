@@ -73,6 +73,7 @@ describe('schemas/mcp published schemas', () => {
       results: [{ ok: true, id: 'el-cache' }],
       preview: { name: 'm', elements: [], relations: [], views: [] },
       conflicts: [],
+      warnings: [],
     };
     expect(validateAgainst(schema, output)).toBeNull();
     expect(validateAgainst(schema, { ...output, status: 'accepted' })).not.toBeNull();
