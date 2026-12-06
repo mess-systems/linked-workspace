@@ -39,6 +39,7 @@
     "plan:next": "bun scripts/plan-next.ts",
     "check:plan": "bun scripts/plan-next.ts --check",
     "check:lockfile": "bun scripts/check-lockfile.ts",
+    "lockfile:fill-urls": "bun scripts/fill-lockfile-urls.ts",
     "check:acceptance": "bun scripts/check-acceptance.ts",
     "check:forbidden": "bun tools/pipeline-checks/bin/pipeline-checks.ts forbidden && bash scripts/check-forbidden.sh",
     "check:skills": "bun tools/pipeline-checks/bin/pipeline-checks.ts skills",

@@ -44,7 +44,7 @@ Kept from this repository, because the template version is weaker or generic:
 
 - `scripts/plan-next*.ts`: the template plan has no design-index gate (Figma status and drift).
 - `scripts/check-acceptance*.ts`: the template does not skip proposal-only changes (ADR-016).
-- `scripts/check-lockfile*.ts`: stricter than the template (requires the tarball URL).
+- `scripts/check-lockfile*.ts`: stricter than the template (requires the tarball URL). After `bun add`, run `bun run lockfile:fill-urls`: Bun 1.4.4 writes empty URLs for the default registry and clears existing ones on the next add. The script fills only empty slots with the canonical `https://registry.npmjs.org/...` URL.
 - `scripts/check-forbidden.sh`: private-context terms and history scan are not in the template. Both scanners run under `bun run check:forbidden`.
 - `scripts/check-boundaries.ts`, `scripts/release-notes*.ts`, brand token sync.
 - CI job `build-test` (name kept for branch protection), `AGENTS.md`, the pull request template ("Closes" and Figma fields), `propose-change`, `implement-change`, `add-dependency` and `visual-check-against-frame` with their project rules, `.agents/README.md`, `AGENTS.local.example.md`, the ADR template (MADR 4.0 with project ids), `.github/release.yml`.

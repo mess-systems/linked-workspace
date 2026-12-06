@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkLockfile, expectedTarball, parseLockfile, stripTrailingCommas } from './check-lockfile-lib.js';
+import { checkLockfile, expectedTarball, fillEmptyTarballUrls, parseLockfile, stripTrailingCommas } from './check-lockfile-lib.js';
 
 const integrityA = 'sha512-' + 'A'.repeat(86) + '==';
 const integrityB = 'sha512-' + 'B'.repeat(86) + '==';
@@ -71,5 +71,60 @@ describe('check-lockfile', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '..');
     const report = checkLockfile(readFileSync(join(root, 'bun.lock'), 'utf8'));
     expect(report.problems).toEqual([]);
+  });
+});
+
+describe('fillEmptyTarballUrls', () => {
+  it('fills empty URLs, including a scoped package, and leaves integrity alone', () => {
+    const empty = (name: string, version: string) =>
+      `["${name}@${version}", "", { "dependencies": {} }, "${integrityA}"]`;
+    const text = lock({
+      zod: empty('zod', '3.24.3'),
+      '@scope/tool': empty('@scope/tool', '1.0.0'),
+      '@lw/core': '["@lw/core@workspace:packages/core"]',
+    });
+    const result = fillEmptyTarballUrls(text);
+    expect(result.problems).toEqual([]);
+    expect(result.filled).toEqual(['zod@3.24.3', '@scope/tool@1.0.0']);
+    expect(checkLockfile(result.text).problems).toEqual([]);
+    expect(result.text).toContain(expectedTarball('zod', '3.24.3'));
+    expect(result.text).toContain(expectedTarball('@scope/tool', '1.0.0'));
+    expect(result.text).toContain(integrityA);
+    expect(result.text).toContain('@lw/core@workspace:packages/core');
+  });
+
+  it('fills every copy when the same ident appears under several keys', () => {
+    const empty = `["zod@4.6.7", "", { "dependencies": {} }, "${integrityA}"]`;
+    const text = lock({
+      zod: empty,
+      '@scope/client/zod': empty,
+    });
+    const result = fillEmptyTarballUrls(text);
+    expect(result.problems).toEqual([]);
+    expect(result.filled).toEqual(['zod@4.6.7']);
+    expect(result.text.split(expectedTarball('zod', '4.6.7')).length - 1).toBe(2);
+    expect(result.text).not.toContain('["zod@4.6.7", ""');
+    expect(checkLockfile(result.text).problems).toEqual([]);
+  });
+
+  it('does not change a URL that is already present', () => {
+    const text = lock({ zod: pkg('zod', '3.24.3') });
+    const result = fillEmptyTarballUrls(text);
+    expect(result.filled).toEqual([]);
+    expect(result.text).toBe(text);
+  });
+
+  it('restores URLs after a Bun-style rewrite that emptied every slot and added a package', () => {
+    const base = lock({ zod: pkg('zod', '3.24.3') });
+    const emptied = lock({
+      zod: `["zod@3.24.3", "", { "dependencies": {} }, "${integrityA}"]`,
+      ws: `["ws@8.18.1", "", { "dependencies": {} }, "${integrityB}"]`,
+    });
+    const result = fillEmptyTarballUrls(emptied);
+    expect(result.problems).toEqual([]);
+    expect(result.filled).toEqual(['zod@3.24.3', 'ws@8.18.1']);
+    expect(checkLockfile(result.text, base).problems).toEqual([]);
+    expect(checkLockfile(result.text, base).diff?.added).toEqual(['ws@8.18.1']);
+    expect(checkLockfile(result.text, base).diff?.drifted).toEqual([]);
   });
 });
