@@ -15,6 +15,7 @@ import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/
 import { createAuthProvider, createPolicyEngine } from '@linked-workspace/arch-access';
 import { loadArchProject, parseArchProjectValue, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
 import { AuditLog } from './audit.js';
+import { validateLayout } from './layout-validation.js';
 import { createCanvasHttpHandler, type CanvasMcpDeps } from './mcp.js';
 
 const CHANGE = 'lw-chg-011-layout-validation-and-placement';
@@ -61,6 +62,31 @@ function makeProject(): ArchProject {
         { elementId: 'a', x: 0, y: 0, width: 160, height: 64 },
         { elementId: 'b', x: 200, y: 0, width: 160, height: 64 },
         { elementId: 'c', x: 420, y: 20, width: 160, height: 64 },
+      ],
+      viewEdges: [],
+    }],
+  });
+}
+
+/** Small English fixture for AC-6: two peers overlap, one node clips its container. */
+function makeMessyLayoutProject(): ArchProject {
+  return parseArchProjectValue({
+    name: 'messy-layout',
+    elements: [
+      { id: 'a', type: 'APPLICATION_COMPONENT', name: 'Alpha' },
+      { id: 'b', type: 'APPLICATION_COMPONENT', name: 'Beta' },
+      { id: 'c', type: 'APPLICATION_COMPONENT', name: 'Gamma' },
+      { id: 'box', type: 'GROUPING', name: 'Box' },
+    ],
+    relations: [],
+    views: [{
+      id: 'default',
+      name: 'Default',
+      containers: [{ id: 'box', label: 'Box', x: 400, y: 0, width: 300, height: 200 }],
+      viewNodes: [
+        { elementId: 'a', x: 0, y: 0, width: 160, height: 64 },
+        { elementId: 'b', x: 20, y: 20, width: 160, height: 64 },
+        { elementId: 'c', x: 380, y: 50, width: 160, height: 64 },
       ],
       viewEdges: [],
     }],
@@ -284,13 +310,35 @@ describe(`${CHANGE} canvas_act`, () => {
     });
   });
 
-  it(`[${CHANGE}/AC-6] auto_layout of the cloud template leaves no overlap and no node outside its container`, async () => {
+  it('auto_layout of the unchanged cloud template stays clean', async () => {
     const raw = await readFile(join(REPO_ROOT, 'apps/workspace/templates/cloud-web-service/en.archjson'), 'utf8');
     await withModel(raw, async (client) => {
       const { out } = await act(client, [{ op: 'auto_layout' }]);
       expect(out.status).toBe('pending');
       expect(out.warnings.filter((w) => w.code === 'NODE_OVERLAP')).toEqual([]);
       expect(out.warnings.filter((w) => w.code === 'OUTSIDE_CONTAINER')).toEqual([]);
+    });
+  });
+
+  it(`[${CHANGE}/AC-6] auto_layout clears overlap and outside-container on a messy view`, async () => {
+    const messy = makeMessyLayoutProject();
+    const before = validateLayout(messy, undefined);
+    expect(before.filter((w) => w.code === 'NODE_OVERLAP').length).toBeGreaterThan(0);
+    expect(before.filter((w) => w.code === 'OUTSIDE_CONTAINER').length).toBeGreaterThan(0);
+    const beforePos = Object.fromEntries(
+      messy.views[0]!.viewNodes.map((n) => [n.elementId, { x: n.x, y: n.y }]),
+    );
+    await withModel(stringifyArchProject(messy), async (client) => {
+      const { out } = await act(client, [{ op: 'auto_layout' }]);
+      expect(out.status).toBe('pending');
+      expect(out.warnings.filter((w) => w.code === 'NODE_OVERLAP')).toEqual([]);
+      expect(out.warnings.filter((w) => w.code === 'OUTSIDE_CONTAINER')).toEqual([]);
+      const moved = ['a', 'b', 'c'].filter((id) => {
+        const n = nodeAt(out, id);
+        const prev = beforePos[id]!;
+        return n.x !== prev.x || n.y !== prev.y;
+      });
+      expect(moved.length).toBeGreaterThan(0);
     });
   });
 });
