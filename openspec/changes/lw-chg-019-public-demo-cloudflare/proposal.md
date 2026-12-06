@@ -1,0 +1,42 @@
+# Proposal
+
+## Why
+
+linked-workspace has no public place where a person can try it. The README says "no mess.systems-hosted service" and "do not publish an instance to the internet", which is right for a self-hosted product but leaves readers of mess.systems posts without a demo. The maintainer decided on 2026-12-06 to run a public demo on Cloudflare: Workers Paid is bought, the address is `demo.mess.systems`, and the spend above the subscription must stay under 5 US dollars a month.
+
+The editor is one Bun process with file-based data and a Yjs WebSocket, so the cheapest honest demo is the product itself: one throwaway container per visitor session, started from the existing `Dockerfile`, behind a small Worker. Data resets by itself, visitors cannot see each other, and the built-in agent stays off. A visitor who wants an agent connects their own through the session's MCP address, which is the "agent proposes, person applies" story of the product.
+
+Cloudflare has no hard spending cap for Containers (Workers and Durable Objects have spending limits, Containers compute does not; see `design.md`). The ceiling therefore has to live in code as well as in the dashboard.
+
+## What Changes
+
+- A Cloudflare Worker in `deploy/cloudflare/` serves a start page with a Turnstile check, starts one container per session, and proxies the editor, the WebSocket and `/mcp` to the container of that session only.
+- Platform-independent guard rails in the Worker: a cap on running sessions, a short idle sleep, a hard maximum session length, a per-address start rate limit and a monthly budget of container minutes.
+- A `DEMO_MODE` of the workspace server: the diagram agent is off and its endpoints answer "not found", and a footer shows the licence AGPL-3.0-only with a permanent link to the source of the running version (`SOURCE_REF`).
+- Documentation: README, SECURITY.md and ROADMAP.md stop saying that no hosted instance exists; the README example `https://gateway.ai.corp.svc.mess.systems/v1` becomes `https://llm.example.com/v1`; a runbook for the maintainer (secrets, Turnstile widget, spend alerts, Custom Domain).
+- An ADR records the decision, including that the demo address is `demo.mess.systems` and not the `linked-workspace.x.mess.systems` that ADR-002 reserved.
+
+Out of scope: any change to the Cloudflare account or to DNS by an agent (the maintainer does that after approval); a deployment workflow in GitHub Actions; accounts, saved sessions or sharing between visitors; the built-in agent in the demo; authentication (OIDC) of the product; a hosted service for other people's models.
+
+Depends on (must be on `main` before this change starts): none.
+
+## Capabilities
+
+### New Capabilities
+
+- `public-demo`: see `specs/public-demo/spec.md`.
+
+### Modified Capabilities
+
+## Impact
+
+See `design.md` and `tasks.md`.
+
+## Traceability
+
+- Status: approved
+- Requirements: LW-NFR-SEC-006, LW-NFR-SEC-007, LW-NFR-OPS-004, LW-NFR-OPS-005
+- Design: none
+- Milestone: v0.2.0
+- Issues: none yet
+- Approval: the maintainer decided on 2026-12-06 (chat) to run the demo on Cloudflare Containers, to use the address `demo.mess.systems`, and to set a spend ceiling of 5 US dollars a month above the subscription. This pull request is the approval PR of ADR-016: merging it by the maintainer records the approval of this text. No requirement covers a hosted demo yet (the requirement set lists a public hosted service as out of scope); the listed requirements are the existing ones the demo must keep, and the missing requirement is Open Question 1. No Figma Dev Mode status was set for this change; the frames are Open Question 2.

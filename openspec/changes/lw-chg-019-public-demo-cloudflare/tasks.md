@@ -1,0 +1,55 @@
+# Tasks
+
+Depends on: none. Start only when these are on `origin/main`.
+
+Order: 0, then 1 and 2 in parallel, then 3, 4, 5, 6, 7. Each group may be its own pull request. Every pull request lists the scenarios it covers, with steps, expected result and test title. Nothing in this change touches the Cloudflare account or DNS; groups 1 and 5 contain steps that only the maintainer runs, and the agent stops before them.
+
+## 0. Frames (no issue yet)
+
+- [ ] 0.1 Draw the missing frames in the Figma file `linked-workspace-editor-UI`: start page with the check, status pages (full, paused, session ended, check failed), "Connect your agent" panel, demo footer. Add them to `docs/design/index.yaml` with new `LW-UI-NNN` ids. Writes only in that file, under the 2026-12-06 rule; "Ready for dev" stays with the maintainer. Verified by: the index entries and the frame links in the pull request (supports AC-1, AC-5, AC-9, AC-14, AC-15).
+
+## 1. Measure before choosing (no issue yet)
+
+- [ ] 1.1 Re-read the Containers pages linked in `design.md` and record every difference. With Docker locally: image size, memory and CPU of one idle editor and of one editor with a layout run, start time of the server. Run a one-session test on the maintainer's Cloudflare account **only after the maintainer's explicit OK**: cold start, real memory use, whether `basic` is enough. Decide the instance type and the monthly budget default. Output: `docs/demo-measurements.md` (no account id, no host names other than `demo.mess.systems` and `workers.dev` patterns). Verified by: the document and the values it sets in `wrangler.jsonc` (supports AC-5, AC-9).
+
+## 2. Server demo mode (no issue yet)
+
+- [ ] 2.1 `DEMO_MODE` and `SOURCE_REF` in the one config schema of `apps/workspace/src/config.ts`; `DEMO_MODE=1` without a valid `SOURCE_REF` stops the process before it accepts connections. Verified by AC-15 (config part).
+- [ ] 2.2 Agent off in demo mode: no Agent button, dock or settings; agent settings and agent diagram routes answer not found. Verified by AC-13 (e2e with `DEMO_MODE=1` and `AGENT_*` set).
+- [ ] 2.3 Footer with AGPL-3.0-only and the permanent source link, i18n in en, ru and zh-CN, no overflow at the three standard viewports. Verified by AC-15 (e2e).
+- [ ] 2.4 "Connect your agent" panel showing `DEMO_MCP_URL` with a copy button (hidden when the variable is unset). Verified by AC-14 (e2e reads the address from the panel).
+
+## 3. Worker core, platform neutral (no issue yet)
+
+- [ ] 3.1 `deploy/cloudflare/src/core/`: session and MCP tokens, cookie, Turnstile verifier interface, Admission ledger over a SQL interface, request router, header filtering. Verified by AC-1, AC-2, AC-3, AC-11.
+- [ ] 3.2 Ledger rules: session cap, idle and maximum length with an injected clock, per-address burst and daily limits (addresses stored as a keyed hash, removed after two days), monthly budget with reservation and refund, release of expired leases. Verified by AC-5, AC-6, AC-7, AC-8, AC-9, AC-10.
+- [ ] 3.3 `ProcessBackend` for tests: one real workspace server process per session on a free port, sample data copied per session. Verified by AC-4 and AC-14 (a made-up address never reaches a backend).
+- [ ] 3.4 Integration tests against the real router, the real SQLite ledger, the real workspace server and a local Siteverify server that implements the documented request and response. Each test title carries `[lw-chg-019-public-demo-cloudflare/AC-n]`.
+
+## 4. Cloudflare adapter and configuration (no issue yet)
+
+- [ ] 4.1 `deploy/cloudflare/src/cf/`: Session and Admission Durable Object classes, Rate Limiting binding for the burst limit, HTTP and WebSocket bridge to port 8080, readiness probe on the health endpoint, idle and deadline alarms, `setInactivityTimeout`, `destroy()` at the deadline. Container started with `enableInternet: false`, no intercepts, and the environment listed in `design.md`. Verified by AC-12 (a recording `ctx.container` shows the start options and the environment) and by the integration tests of group 3 through the shared interfaces.
+- [ ] 4.2 `wrangler.jsonc`: `durable_object` scheduling policy, image from the root `Dockerfile` with the repository root as build context, Durable Object classes with SQLite storage, rate limit binding, variables of `design.md` with their defaults, public Turnstile site key placeholder, **no** `routes` entry, `workers_dev` on for the first test. Secrets are never in the file. Verified by `wrangler deploy --dry-run` in the pull request and by a test that fails when the file contains a `routes` entry, a secret-looking value or an account identifier.
+- [ ] 4.3 Add `wrangler` and `@cloudflare/workers-types` through the `add-dependency` skill; `bun run check:lockfile` stays green.
+
+## 5. Deploy and operations (no issue yet)
+
+- [ ] 5.1 `deploy/cloudflare/deploy.sh`: sets `SOURCE_REF` from `git rev-parse HEAD`; stops before any build when the tree is dirty or the commit is not an ancestor of `origin/main`. Verified by AC-16 (test with temporary git repositories).
+- [ ] 5.2 `deploy/cloudflare/smoke.sh`: against a given base URL, checks the start page, a refused start without a token, the footer link, the agent routes, and (with Cloudflare's dummy test keys, if the maintainer agrees, Open Question 9) a full start and a made-up MCP address. Not a scenario test; its result is a manual line in the pull request.
+- [ ] 5.3 `docs/demo-operations.md`: the maintainer's steps from `design.md` (alerts, spending limit for Workers, Durable Objects alert only, Turnstile widget, secrets, Custom Domain, manual stop, first cost check). No account id, no e-mail address, no token. Verified by the forbidden-pattern check and review.
+- [ ] 5.4 After the first approved test deploy: look at Billable Usage and record whether Containers cost appears there, in `docs/demo-measurements.md`.
+
+## 6. Documentation (no issue yet)
+
+- [ ] 6.1 ADR-020 (MADR 4.0): public demo on Cloudflare Containers, demo address `demo.mess.systems` instead of the `linked-workspace.x.mess.systems` of ADR-002, AGPL source offer in demo mode, cost ceiling by code. Add it to the ADR index. Verified by review.
+- [ ] 6.2 README: name the demo and its limits, replace "no mess.systems-hosted service", "Not a hosted service" and "There is no public hosted instance" with the truth, keep the warning for self-run instances, replace the example address with `https://llm.example.com/v1`. `SECURITY.md` and `ROADMAP.md`: the same correction. `docs/deployment.md`: a short section "Public demo" pointing to the runbook. Verified by AC-17 and AC-18 (vitest reads the files).
+- [ ] 6.3 The other occurrences of the old example address, only if the maintainer answers yes to Open Question 3: add AC-19 to the spec first, then replace. Not started otherwise.
+
+## 7. Tests and close out
+
+- [ ] 7.1 Every scenario AC-1 to AC-18 has a test whose title carries `[lw-chg-019-public-demo-cloudflare/AC-n]`. UI scenarios are Playwright e2e; the others are integration tests as in `design.md`. No placeholder tests: a test that asserts only that something exists or that `true` is true does not count, and a scenario without a real test is reported as not done.
+- [ ] 7.2 `bun run verify`, `bun run test:e2e`, `bun run check:plan`, `bun run check:acceptance`, `bash scripts/check-forbidden.sh` and `bun run check:lockfile` pass.
+- [ ] 7.3 **AGENT-REPORT is mandatory.** Write `AGENT-REPORT-lw-chg-019-public-demo-cloudflare.md` from `.github/pull_request_template.md` (not committed), paste it as the pull request body and as the final reply. A pull request without it, or with unticked-but-claimed scenarios, is not accepted. Report every changed file outside the named paths.
+- [ ] 7.4 Pull request description lists every scenario with steps, expected result and test title.
+- [ ] 7.5 Mark the change done and regenerate `docs/plan/NEXT.md` after merge.
+- [ ] 7.6 Update the coverage rows in mess-systems/requirements when the requirement of Open Question 1 exists.
