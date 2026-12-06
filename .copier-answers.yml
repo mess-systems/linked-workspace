@@ -1,0 +1,12 @@
+# Changes here will be overwritten by Copier. Never edit this file by hand: run `copier update`.
+_commit: v0.1.0
+_src_path: gh:mess-systems/app-factory
+factory_repo: mess-systems/app-factory
+has_ui: true
+id_prefix: LW
+maintainer_handle: '@PavelMessSystems'
+org: mess-systems
+project_name: linked-workspace
+project_slug: linked-workspace
+require_dco: true
+requirements_repo: mess-systems/requirements

@@ -33,3 +33,6 @@ REVIEW-*.md
 # AIR day queue: live status file and batch reports stay out of git
 AIR-DAY-STATUS.md
 AIR-batch-report-*.md
+
+# Full logs of long runs (pipeline-checks logged)
+.pipeline-logs/

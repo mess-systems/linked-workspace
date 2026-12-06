@@ -1,0 +1,9 @@
+{
+  "name": "@mess-systems/pipeline-checks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Checks of the app-factory pipeline: forbidden content, lockfile, acceptance scenarios, plan, thresholds, skills, agent report, release notes.",
+  "bin": { "pipeline-checks": "bin/pipeline-checks.ts" },
+  "scripts": { "test": "bun test" }
+}

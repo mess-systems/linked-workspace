@@ -1,42 +1,54 @@
 ---
 name: batch-retro
-description: Turns what went wrong in an agent run into a lasting repository fix. Use at the end of every agent session, batch, pull request or failed CI run, and when a maintainer says the same mistake happened again. Produces one small pull request that adds or edits a skill, an AGENTS.md rule, or a CI check, instead of relying on a longer prompt next time.
-license: AGPL-3.0-only
+description: Turns what went wrong in an agent run into a lasting guardrail. Use at the end of every agent session, batch, pull request or failed CI run, and when a maintainer says the same mistake happened again. Classifies each problem, picks the strongest possible guardrail (automated check, then skill or template rule, then an AGENTS.md line), writes the action item, and produces small pull requests instead of a longer prompt.
 ---
 
 # Retro after an agent run
 
-The per-task prompt stays short ("take issue #N and follow AGENTS.md"). Anything that must not be forgotten belongs in the repository. This skill moves lessons there.
+The per-task prompt stays short ("take issue #N and follow AGENTS.md"). Anything that must not be forgotten belongs in the repository or in the factory it came from. This skill moves lessons there. The rule behind it is ADR-001 of the factory repository: every lesson is promoted to the strongest guardrail that is possible.
 
 ## 1. Collect
 
-Read what actually happened: the run report, the pull request review comments, the CI logs, and `git log` of the branch. List each problem as one line:
+Read what actually happened: the run report with its Friction log (each entry is a candidate lesson), the pull request review comments, the CI logs, and `git log` of the branch. List each problem as one line:
 
 `what happened | where (commit, file, run) | cost (rework, red CI, rejected review)`
 
 Skip noise. A problem is a deviation from what the maintainer wanted, a repeated mistake, or a check that failed late.
 
-## 2. Classify each problem and pick the strongest fix
+## 2. Pick the strongest guardrail for each problem
 
-| Kind | Fix | Where |
-|---|---|---|
-| A tool can detect it (format, forbidden string, lockfile, missing file, stale generated file) | a CI check or a test | `scripts/`, `bun run test`, `.github/workflows/ci.yml` |
-| The agent lacked a step or order for a recurring task | edit the skill for that task | `.agents/skills/<name>/SKILL.md` |
-| Needed in nearly every task, short | one line in `AGENTS.md` | `AGENTS.md` |
-| The spec or design was unclear or missing | an issue or an OpenSpec change (status `proposed`) | issue, `openspec/changes/` |
-| One-off, will not recur | nothing | |
+| Level | Kind of guardrail | Use it when | Where it lives |
+|---|---|---|---|
+| 1 | Automated check | a tool can detect it: a pattern, a lockfile, a missing file, a stale generated file, a lint rule, a diff rule | `tools/pipeline-checks`, lint rules, CI |
+| 2 | Template or skill rule | the agent lacked a step or an order for a recurring task, or the knowledge is about an environment | a skill, or a field in a template that cannot be skipped (pull request template, prompt template) |
+| 3 | One line in `AGENTS.md` | needed in nearly every task, and short | `AGENTS.md` |
+| none | Nothing | one-off, will not recur | |
 
-Prefer the first row. Keep `AGENTS.md` short: it is loaded in every task. Put long procedures in skills, which load on demand.
+Start at level 1. Move down only when the higher level is not possible, and write down why ("Why not higher"). A rule at level 2 or 3 that could have been a check is a defect of the retro.
 
-## 3. Write the fix
+## 3. Write the action item
 
-- One pull request per fix, small, English, signed off, branch `docs/retro-<topic>` or `chore/retro-<topic>`.
+A lesson without an action item is a draft. Each item has:
+
+- a verb and a result ("Add a check that fails when ..."),
+- a narrow scope (one check, one skill, one template),
+- a done criterion that someone else can verify ("the check fails on the fixture that reproduces the problem"),
+- a priority: P0 or P1 when users or the maintainer saw the problem, P2 otherwise,
+- an owner.
+
+## 4. Decide where the fix belongs
+
+- Generic (any project of the factory would hit it): the fix is a pull request to the factory repository: a new or changed check in `tools/pipeline-checks` with a failing test first, or an edit to a skill or template, plus an entry in `LESSONS.md` of the factory. Projects receive it with `copier update`.
+- Specific to this project: the fix is a small pull request here (project check, `pipeline/forbidden.json` pattern, skill or `AGENTS.md` line). Do not copy it into the factory.
+
+## 5. Write the fix
+
+- One pull request per fix, small, English, branch `docs/retro-<topic>` or `chore/retro-<topic>`.
 - The description holds: the problem line, the evidence (run, commit or review link), the fix, and how you know it would have caught the problem (for a check: the failing case you tried).
-- New checks start with a failing test or fixture, then the check. Keep CI changes minimal (one step).
-- New skills follow `.agents/README.md`: one job each, `name` equals the folder, imperative steps, under 500 lines.
-- Never put private values in the repository: hostnames, addresses, paths on a machine, secret locations, names of employers or other organisations, personal data. Those go in the developer's own `AGENTS.local.md`. Run `bash scripts/check-forbidden.sh` before you push.
+- New checks start with a failing test or fixture, then the check. Keep CI changes minimal.
+- Never put private values in the repository: hostnames, addresses, machine paths, secret locations, names of employers or other organisations, personal data. Those go in `AGENTS.local.md`. Run `bun run check:forbidden` before you push.
 - Do not paste conversation transcripts or reports into the repository.
 
-## 4. Hand over
+## 6. Hand over
 
-Do not merge. Report to the maintainer: the table from step 1, the chosen fix per row, and the pull request link. Approval statuses, Figma statuses and releases remain the maintainer's.
+Do not merge. Report to the maintainer: the table from step 1, the chosen level per row with the action item, and the pull request links. Approval statuses and releases remain the maintainer's.

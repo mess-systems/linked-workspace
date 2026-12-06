@@ -1,0 +1,17 @@
+# Files that guard quality have an owner. With "Require review from Code Owners" enabled in the branch
+# protection of the default branch, a change to them cannot merge without the owner's review.
+# Source: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+/.github/CODEOWNERS            @PavelMessSystems
+/AGENTS.md                     @PavelMessSystems
+/.agents/                      @PavelMessSystems
+/.github/workflows/            @PavelMessSystems
+/pipeline/                     @PavelMessSystems
+/tools/pipeline-checks/        @PavelMessSystems
+/openspec/changes/*/proposal.md @PavelMessSystems
+/docs/adr/                     @PavelMessSystems
+
+# Calibrated thresholds: keep them in files that match one of these patterns, so a change needs a review.
+*.thresholds.ts                @PavelMessSystems
+*.thresholds.json              @PavelMessSystems
+/thresholds/                   @PavelMessSystems
