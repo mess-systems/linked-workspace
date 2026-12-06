@@ -436,6 +436,7 @@ export function mountCollabFromDocument(): void {
     applySelectionPatch,
     applySelectionTypeForSelection,
     applySelectionElementPatch,
+    applySelectionRelationPatch,
     openColorPalette,
     viewport,
     requireWriteAccess,
@@ -1597,6 +1598,28 @@ export function mountCollabFromDocument(): void {
         if (!n || !isSemanticElementNode(n)) continue;
         try {
           upsertElementPatchInTimeLayer(ydoc, tl, n.archElementId ?? n.id, patch);
+        } catch (err) {
+          toastApi.error(humanizeError(err));
+        }
+      }
+    });
+  }
+
+  /** lw-chg-001 AC-2: patch relation fields (label, properties) on every selected edge. */
+  function applySelectionRelationPatch(patch: { label?: string; properties?: Record<string, string> }): void {
+    if (!canEditCanvas() && ui.selected.size === 0) return;
+    const tl = getActiveTimeLayerId(ydoc);
+    ydoc.transact(() => {
+      for (const id of ui.selected) {
+        const e = ui.spec.edges.find((x) => x.id === id);
+        if (!e) continue;
+        const relId = e.archRelationId ?? e.id;
+        try {
+          if (tl === 'base') {
+            yPatchRelation(ydoc, relId, { label: patch.label, properties: patch.properties });
+          } else {
+            patchRelationAddInTimeLayer(ydoc, tl, relId, { label: patch.label, properties: patch.properties });
+          }
         } catch (err) {
           toastApi.error(humanizeError(err));
         }

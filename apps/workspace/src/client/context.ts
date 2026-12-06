@@ -179,6 +179,8 @@ export interface CollabContext {
   applySelectionTypeForSelection: (type: ArchElementType) => void;
   /** lw-chg-001: element field patch (name, description, documentation, labels, properties) for the whole selection. */
   applySelectionElementPatch: (patch: Partial<{ name: string; description?: string; documentation?: string; tags?: string[]; properties?: Record<string, string> }>) => void;
+  /** lw-chg-001 AC-2: relation field patch (label, properties) for the selected edge(s). */
+  applySelectionRelationPatch: (patch: { label?: string; properties?: Record<string, string> }) => void;
   /** L-06/A8: open the shared color palette anchored at an element. */
   openColorPalette: (target: 'fill' | 'stroke', anchor: HTMLElement) => void;
   dockTab: () => 'agent' | 'library' | 'inspector' | 'history' | 'proposals' | null;

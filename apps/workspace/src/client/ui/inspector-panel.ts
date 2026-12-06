@@ -38,11 +38,18 @@ export function installInspectorPanel(collab: CollabContext): void {
   // lw-chg-001-inspector (AC-3, AC-5): the type select offers only catalog
   // types (options are built from ARCH_ELEMENT_SEMANTICS above); a value not
   // lw-chg-001-inspector (AC-1, AC-2): title edits the element name through
-  // the semantic write path (upsertElementPatchInTimeLayer).
+  // the semantic write path, or the relation label when an edge is selected.
   const titleEl = document.getElementById('insp-title') as HTMLInputElement | null;
   titleEl?.addEventListener('change', () => {
     const v = titleEl.value.trim();
-    if (v.length > 0) collab.applySelectionElementPatch({ name: v });
+    if (v.length === 0) return;
+    const { ui } = collab;
+    const edgeIds = [...ui.selected].filter((id) => ui.spec.edges.some((e) => e.id === id));
+    if (edgeIds.length > 0 && edgeIds.length === ui.selected.size) {
+      collab.applySelectionRelationPatch({ label: v });
+    } else {
+      collab.applySelectionElementPatch({ name: v });
+    }
   });
   // lw-chg-001-inspector (AC-4): description edits the element description.
   const descEl = document.getElementById('insp-desc') as HTMLTextAreaElement | null;
@@ -106,7 +113,11 @@ export function renderInspectorPanel(collab: CollabContext): void {
   const nodes: RenderNode[] = [...ui.selected]
     .map((id) => ui.spec.nodes.find((n) => n.id === id))
     .filter((n): n is RenderNode => !!n);
-  if (nodes.length === 0) {
+  const edges = [...ui.selected]
+    .map((id) => ui.spec.edges.find((e) => e.id === id))
+    .filter((e): e is NonNullable<typeof e> => !!e);
+  // lw-chg-001 AC-2: when an edge is selected, show the inspector fields too.
+  if (nodes.length === 0 && edges.length === 0) {
     empty.hidden = false;
     fields.hidden = true;
     lastKey = '';
@@ -163,7 +174,8 @@ export function renderInspectorPanel(collab: CollabContext): void {
 
   if (singleBox && titleEl && descEl) {
     const single = nodes.length === 1 ? nodes[0]! : null;
-    singleBox.hidden = !single;
+    const singleEdge = nodes.length === 0 && edges.length === 1 ? edges[0]! : null;
+    singleBox.hidden = !single && !singleEdge;
     if (single) {
       titleEl.value = single.title;
       descEl.value = single.subtitle;
@@ -172,19 +184,27 @@ export function renderInspectorPanel(collab: CollabContext): void {
       if (docEl2) docEl2.value = el.documentation ?? '';
       if (tagsEl2) tagsEl2.value = (el.tags ?? []).join(', ');
       if (propsEl2) propsEl2.value = Object.entries(el.properties ?? {}).map(([k, v]) => `${k}=${v}`).join('\n');
+    } else if (singleEdge) {
+      // lw-chg-001 AC-2: relation label shown in the title field.
+      titleEl.value = singleEdge.label ?? '';
+      descEl.value = '';
+      if (docEl2) docEl2.value = '';
+      if (tagsEl2) tagsEl2.value = '';
+      if (propsEl2) propsEl2.value = Object.entries(singleEdge.properties ?? {}).map(([k, v]) => `${k}=${v}`).join('\n');
     }
   }
   // lw-chg-001 AC-6: show how many objects are selected when more than one.
+  const totalSelected = nodes.length + edges.length;
   const emptyEl = document.getElementById('inspector-empty');
   const fieldsEl = document.getElementById('inspector-fields');
   if (emptyEl && fieldsEl) {
-    if (nodes.length === 0) {
+    if (totalSelected === 0) {
       emptyEl.hidden = false;
       emptyEl.textContent = tr('inspector.empty');
       fieldsEl.hidden = true;
-    } else if (nodes.length > 1) {
+    } else if (totalSelected > 1) {
       emptyEl.hidden = false;
-      emptyEl.textContent = tr('inspector.selectedCount', { count: nodes.length });
+      emptyEl.textContent = tr('inspector.selectedCount', { count: totalSelected });
       fieldsEl.hidden = false;
     } else {
       emptyEl.hidden = true;
