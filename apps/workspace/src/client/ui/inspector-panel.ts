@@ -49,6 +49,25 @@ export function installInspectorPanel(collab: CollabContext): void {
   descEl?.addEventListener('change', () => {
     collab.applySelectionElementPatch({ description: descEl.value });
   });
+  // lw-chg-001-inspector (AC-4): documentation, labels (tags) and properties.
+  const docEl = document.getElementById('insp-doc') as HTMLTextAreaElement | null;
+  docEl?.addEventListener('change', () => {
+    collab.applySelectionElementPatch({ documentation: docEl.value });
+  });
+  const tagsEl = document.getElementById('insp-tags') as HTMLInputElement | null;
+  tagsEl?.addEventListener('change', () => {
+    const tags = tagsEl.value.split(',').map((t) => t.trim()).filter((t) => t.length > 0);
+    collab.applySelectionElementPatch({ tags });
+  });
+  const propsEl = document.getElementById('insp-props') as HTMLTextAreaElement | null;
+  propsEl?.addEventListener('change', () => {
+    const props: Record<string, string> = {};
+    for (const line of propsEl.value.split('\n')) {
+      const eq = line.indexOf('=');
+      if (eq > 0) props[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+    }
+    collab.applySelectionElementPatch({ properties: props });
+  });
 
   const kindSel = document.getElementById('insp-kind') as HTMLSelectElement | null;
   kindSel?.addEventListener('change', () => {
@@ -105,6 +124,9 @@ export function renderInspectorPanel(collab: CollabContext): void {
   const singleBox = document.getElementById('inspector-single');
   const titleEl = document.getElementById('insp-title') as HTMLInputElement | null;
   const descEl = document.getElementById('insp-desc') as HTMLTextAreaElement | null;
+  const docEl2 = document.getElementById('insp-doc') as HTMLTextAreaElement | null;
+  const tagsEl2 = document.getElementById('insp-tags') as HTMLInputElement | null;
+  const propsEl2 = document.getElementById('insp-props') as HTMLTextAreaElement | null;
 
   const types = mixedField(semantic.map((n) => n.type));
   const kinds = mixedField(semantic.map((n) => n.kind));
@@ -145,6 +167,11 @@ export function renderInspectorPanel(collab: CollabContext): void {
     if (single) {
       titleEl.value = single.title;
       descEl.value = single.subtitle;
+      // lw-chg-001 AC-4: documentation, tags and properties from the render node.
+      const el = (single as unknown as { description?: string; documentation?: string; tags?: string[]; properties?: Record<string, string> });
+      if (docEl2) docEl2.value = el.documentation ?? '';
+      if (tagsEl2) tagsEl2.value = (el.tags ?? []).join(', ');
+      if (propsEl2) propsEl2.value = Object.entries(el.properties ?? {}).map(([k, v]) => `${k}=${v}`).join('\n');
     }
   }
   // lw-chg-001 AC-6: show how many objects are selected when more than one.

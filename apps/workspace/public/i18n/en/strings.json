@@ -509,5 +509,8 @@
   "proposals.op.remove": "Removed",
   "proposals.op.place": "Changed",
   "error.duplicateName": "A model with this name already exists.",
-  "inspector.selectedCount": "{count} selected"
+  "inspector.selectedCount": "{count} selected",
+  "inspector.documentation": "Documentation",
+  "inspector.tags": "Labels (comma separated)",
+  "inspector.properties": "Properties (key=value per line)"
 }
