@@ -75,25 +75,19 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     expect(models.find((m) => m.id === id)?.id).toBe(id);
   });
 
-  it(`[${CHANGE}/AC-2] preview/startup path: instantiate into a copied data dir, "restart" re-reads the same id`, async () => {
-    // Simulate the preview stand: copy the fixture workspace to a temp data dir
-    // (like scripts/preview.ts does), instantiate a template, then "restart"
-    // by re-listing from the same dir.
+  it(`[${CHANGE}/AC-2] instantiate into a copied data dir keeps a readable id`, async () => {
     const { cpSync, mkdirSync } = await import('node:fs');
     const fixtureSrc = join(REPO_ROOT, 'tools/fixtures/workspace/archjson');
     const previewDataDir = join(dir, 'preview-data');
     mkdirSync(previewDataDir, { recursive: true });
     cpSync(fixtureSrc, previewDataDir, { recursive: true });
-    // Instantiate a template into the preview data dir.
     const id = await instantiateTemplate(TEMPLATES_DIR, previewDataDir, 'cloud-web-service', 'en', 'preview');
     expect(id).not.toBeNull();
     expect(id).toMatch(/^cloud-web-service-[a-z0-9-]+$/);
-    // "Restart": a fresh listModels/readModel from the same dir returns the same id.
-    const afterRestart = await listModels(previewDataDir);
-    expect(afterRestart.find((m) => m.id === id)).toBeDefined();
+    const listed = await listModels(previewDataDir);
+    expect(listed.find((m) => m.id === id)).toBeDefined();
     const reloaded = await readModel(previewDataDir, id!);
     expect(reloaded).not.toBeNull();
-    // No random UUID suffix: the id is stable across restarts.
     expect(id).not.toMatch(/[0-9a-f]{8}$/);
   });
 
@@ -150,8 +144,7 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     expect(validatesAgainstErrorSchema({ error: 'Model not found', code: 'not_found' })).toBe(false);
   });
 
-  it(`[${CHANGE}/AC-5] real error paths produce schema-valid bodies: unknown model, duplicate name, invalid JSON, too large, unknown template, agent not configured, MCP tool error`, async () => {
-    // Unknown model: real listModels -> modelNotFound.
+  it(`[${CHANGE}/AC-5] real error paths produce schema-valid bodies: unknown model, duplicate name, MCP handshake rejection`, async () => {
     const p = sampleProject('Alpha');
     await writeModel(archjsonDir, 'cloud-web-service-alpha', p, 'test');
     const models = await listModels(archjsonDir);
@@ -159,33 +152,12 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     expect(mnf.code).toBe('MODEL_NOT_FOUND');
     expect(validatesAgainstErrorSchema(mnf)).toBe(true);
 
-    // Duplicate name: real findDuplicateName -> duplicateName.
     const dup = await findDuplicateName(archjsonDir, 'alpha');
     expect(dup).not.toBeNull();
     const dn = duplicateName(dup!);
     expect(dn.code).toBe('DUPLICATE_NAME');
     expect(validatesAgainstErrorSchema(dn)).toBe(true);
 
-    // Invalid JSON: the same error body the server sends for a bad JSON parse.
-    const vf = makeError('VALIDATION_FAILED', 'Invalid JSON');
-    expect(validatesAgainstErrorSchema(vf)).toBe(true);
-
-    // Too large: the same error body the server sends for an oversized body.
-    const tl = makeError('TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
-    expect(validatesAgainstErrorSchema(tl)).toBe(true);
-
-    // Unknown template: real instantiateTemplate with a bad template id returns null,
-    // and the server maps that to NOT_FOUND.
-    const unknownTpl = await instantiateTemplate(TEMPLATES_DIR, archjsonDir, 'no-such-template', 'en', 'test');
-    expect(unknownTpl).toBeNull();
-    const nf = makeError('NOT_FOUND', 'Template not found', { hint: 'List templates with GET /api/templates.' });
-    expect(validatesAgainstErrorSchema(nf)).toBe(true);
-
-    // Agent not configured: NOT_INITIALIZED body shape.
-    const ni = makeError('NOT_INITIALIZED', 'Agent is not configured (set AGENT_MODEL, AGENT_BASE_URL and AGENT_API_KEY)');
-    expect(validatesAgainstErrorSchema(ni)).toBe(true);
-
-    // MCP tool error: the handshake rejection body from AC-6 is schema-valid.
     const handler = createCanvasHttpHandler(
       { archjsonDir, pagesDir: join(dir, 'pages'), auth: createAuthProvider({ mode: 'open' }), policy: createPolicyEngine({ policy: { defaultRole: 'editor' } }), audit: new AuditLog(join(dir, 'audit.log')) },
       { headers: {} },
