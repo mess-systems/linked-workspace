@@ -214,7 +214,7 @@ export function applyOperations(
 }
 
 /**
- * Validate every operation; atomic — any failure reports all failing indexes
+ * Validate every operation; atomic: any failure reports all failing indexes
  * and no proposal may be created.
  */
 export function validateOperations(
@@ -237,7 +237,7 @@ export function validateOperations(
   });
   // Second pass for refs that point at tempIds created by failing ops is not
   // needed: a failing op leaves its tempId unregistered, so later ops that
-  // reference it fail too — which is the intended atomic semantics.
+  // reference it fail too, which is the intended atomic semantics.
   return errors.length > 0 ? { ok: false, results, errors } : { ok: true, results };
 }
 

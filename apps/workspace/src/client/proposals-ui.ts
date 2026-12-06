@@ -208,17 +208,17 @@ export function installProposalsPanel(getModelId: () => string): void {
     const prov = el('div', 'proposal-provenance');
     prov.append(
       metaRow('proposals.author', `${p.provenance.principal.kind} ${p.provenance.principal.id}`, 'proposal-author'),
-      metaRow('proposals.client', p.provenance.client ? `${p.provenance.client.name} ${p.provenance.client.version}` : '—', 'proposal-client'),
+      metaRow('proposals.client', p.provenance.client ? `${p.provenance.client.name} ${p.provenance.client.version}` : tr('proposals.none'), 'proposal-client'),
       metaRow('proposals.sourceKind', p.provenance.source.kind, 'proposal-source-kind'),
       metaRow('proposals.reason', p.provenance.reason, 'proposal-reason'),
     );
     const evidence = p.operations
       .flatMap((op) => op.evidence ?? [])
-      .map((e) => `${e.kind}: ${e.ref}${e.note ? ` — ${e.note}` : ''}`)
+      .map((e) => `${e.kind}: ${e.ref}${e.note ? `: ${e.note}` : ''}`)
       .join('\n');
-    prov.appendChild(metaRow('proposals.evidence', evidence || '—', 'proposal-evidence'));
+    prov.appendChild(metaRow('proposals.evidence', evidence || tr('proposals.none'), 'proposal-evidence'));
     const confidence = p.operations.map((op) => op.confidence).find((c) => typeof c === 'number');
-    prov.appendChild(metaRow('proposals.confidence', typeof confidence === 'number' ? String(confidence) : '—', 'proposal-confidence'));
+    prov.appendChild(metaRow('proposals.confidence', typeof confidence === 'number' ? String(confidence) : tr('proposals.none'), 'proposal-confidence'));
     detail.appendChild(prov);
 
     const ops = el('div', 'proposal-operations');

@@ -479,6 +479,7 @@
   "settings.maxTokensPh": "unset (no cap)",
   "proposals.button": "Proposal review",
   "proposals.buttonCount": "Proposal review, {count} open",
+  "proposals.none": "none",
   "proposals.title": "Proposal review",
   "proposals.aria": "Proposal review",
   "proposals.openProposals": "Open proposals",

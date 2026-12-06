@@ -479,6 +479,7 @@
   "settings.maxTokensPh": "未设置（不限制）",
   "proposals.button": "提案审核",
   "proposals.buttonCount": "提案审核，{count} 个待处理",
+  "proposals.none": "无",
   "proposals.title": "提案审核",
   "proposals.aria": "提案审核",
   "proposals.openProposals": "待处理提案",

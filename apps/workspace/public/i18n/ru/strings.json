@@ -479,6 +479,7 @@
   "settings.maxTokensPh": "не задан (без ограничения)",
   "proposals.button": "Проверка предложений",
   "proposals.buttonCount": "Проверка предложений, открыто: {count}",
+  "proposals.none": "нет",
   "proposals.title": "Проверка предложений",
   "proposals.aria": "Проверка предложений",
   "proposals.openProposals": "Открытые предложения",

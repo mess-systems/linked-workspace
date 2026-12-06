@@ -102,7 +102,7 @@ export async function decideProposal(
     decidedBy: { kind: principal.type, id: principal.id },
     decidedAt: new Date().toISOString(),
   });
-  // LW-FR-AUD-002: both subjects — who proposed and who accepted.
+  // LW-FR-AUD-002: both subjects, who proposed and who accepted.
   const proposer: Principal = {
     type: proposal.provenance.principal.kind as Principal['type'],
     id: proposal.provenance.principal.id,
