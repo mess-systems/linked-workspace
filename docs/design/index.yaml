@@ -324,3 +324,33 @@ items:
     approved_at: 2026-12-05
     approved_via: chat
     note: "Default frame is 74:3317 on page UI states 2026-12-04. Variants on the same page: stale 74:3448, empty 74:3579, insufficient rights 74:3710. Maintainer set Ready for dev in Figma on 2026-12-05 and approved it in chat. Partial-accept controls (LW-FR-REV-007) belong to lw-chg-009-proposal-partial-accept; the operation list leaves a left inset and does not draw them."
+  - id: LW-UI-023
+    title: "Top bar and button icons"
+    node: "92:3077"
+    url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=92-3077
+    requirements: [LW-FR-EDT-002]
+    status: ready-for-dev
+    figma_dev_status: NONE
+    figma_version: null
+    change: lw-chg-018-button-icons
+    issues: [37]
+    evidence: []
+    approved_by: Pavel
+    approved_at: 2026-12-06
+    approved_via: chat
+    note: "Copy of the top bar of LW-UI-022 (74:3318) as its own frame. Icon set Lucide (ISC); the maintainer approved the icon set in node 46:1528 in chat on 2026-12-06. Approved for implementation by the maintainer under his standing permission of 2026-12-06 (chat, mess-systems/linked-workspace, that day only): UI without a ready frame is drawn and used without a Ready for dev click. Figma Dev Mode status was not set."
+  - id: LW-UI-024
+    title: "Proposal review: new model and import"
+    node: "91:2642"
+    url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=91-2642
+    requirements: [LW-FR-AGT-018, LW-FR-AGT-021]
+    status: ready-for-dev
+    figma_dev_status: NONE
+    figma_version: null
+    change: lw-chg-014-new-model-and-import-proposals
+    issues: [27, 31]
+    evidence: []
+    approved_by: Pavel
+    approved_at: 2026-12-06
+    approved_via: chat
+    note: "New model variant 91:2642, import variant 91:2782, both on page UI states 2026-12-04, built from LW-UI-022. Approved for implementation by the maintainer under his standing permission of 2026-12-06 (chat, mess-systems/linked-workspace, that day only): UI without a ready frame is drawn and used without a Ready for dev click. Figma Dev Mode status was not set."

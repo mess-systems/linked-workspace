@@ -11,8 +11,15 @@ Read this file first, then the change, then the requirement and design it links.
 | Change | Requirements | Design | Milestone | Issues |
 |---|---|---|---|---|
 | [lw-chg-001-inspector](../../openspec/changes/lw-chg-001-inspector/proposal.md) | LW-FR-EDT-006 | LW-UI-004 | v0.2.0 | #6 |
-| [lw-chg-003-crisp-canvas-brand-fonts](../../openspec/changes/lw-chg-003-crisp-canvas-brand-fonts/proposal.md) | LW-FR-RND-008, LW-FR-RND-009, LW-FR-RND-010, LW-FR-I18N-004, LW-NFR-TST-006 | none | v0.2.0 | #12 |
-| [lw-chg-004-mcp-canvas-snapshot-act](../../openspec/changes/lw-chg-004-mcp-canvas-snapshot-act/proposal.md) | LW-FR-AGT-005, LW-FR-AGT-010, LW-FR-AGT-011, LW-FR-AGT-012, LW-FR-AGT-013, LW-FR-AGT-014, LW-FR-ACC-009, LW-FR-REV-005, LW-FR-REV-006 | LW-UI-022 | v0.2.0 | #20 |
+| [lw-chg-010-stable-ids-structured-errors](../../openspec/changes/lw-chg-010-stable-ids-structured-errors/proposal.md) | LW-FR-AGT-019 | none | v0.2.0 | #28 |
+| [lw-chg-011-layout-validation-and-placement](../../openspec/changes/lw-chg-011-layout-validation-and-placement/proposal.md) | LW-FR-RND-011 | none | v0.2.0 | #30 |
+| [lw-chg-012-one-write-path](../../openspec/changes/lw-chg-012-one-write-path/proposal.md) | LW-FR-AGT-015, LW-FR-EDT-010, LW-FR-AGT-006, LW-FR-REV-005 | none | v0.2.0 | #24, #36 |
+| [lw-chg-013-mcp-lifecycle-and-full-snapshot](../../openspec/changes/lw-chg-013-mcp-lifecycle-and-full-snapshot/proposal.md) | LW-FR-AGT-016, LW-FR-AGT-017 | none | v0.2.0 | #25, #26 |
+| [lw-chg-014-new-model-and-import-proposals](../../openspec/changes/lw-chg-014-new-model-and-import-proposals/proposal.md) | LW-FR-AGT-018, LW-FR-AGT-021 | LW-UI-024 | v0.2.0 | #27, #31 |
+| [lw-chg-015-self-describing-catalog](../../openspec/changes/lw-chg-015-self-describing-catalog/proposal.md) | LW-FR-AGT-020 | none | v0.2.0 | #29 |
+| [lw-chg-016-agent-events-and-idempotency](../../openspec/changes/lw-chg-016-agent-events-and-idempotency/proposal.md) | LW-FR-AGT-017 | none | v0.2.0 | #32 |
+| [lw-chg-017-agent-docs-and-conformance](../../openspec/changes/lw-chg-017-agent-docs-and-conformance/proposal.md) | LW-FR-AGT-005, LW-FR-AGT-001, LW-FR-AGT-017 | LW-UI-005 | v0.2.0 | #33 |
+| [lw-chg-018-button-icons](../../openspec/changes/lw-chg-018-button-icons/proposal.md) | LW-FR-EDT-002 | LW-UI-023 | v0.2.0 | #37 |
 
 ## In progress
 
@@ -31,7 +38,7 @@ None.
 |---|---|---|
 | exploring | 1 | LW-UI-021 |
 | in-review | 0 | none |
-| ready-for-dev | 1 | LW-UI-004 |
+| ready-for-dev | 3 | LW-UI-004, LW-UI-023, LW-UI-024 |
 | implemented | 20 | LW-UI-001, LW-UI-002, LW-UI-003, LW-UI-005, LW-UI-006, LW-UI-007, LW-UI-008, LW-UI-009, LW-UI-010, LW-UI-011, LW-UI-012, LW-UI-013, LW-UI-014, LW-UI-015, LW-UI-016, LW-UI-017, LW-UI-018, LW-UI-019, LW-UI-020, LW-UI-022 |
 | superseded | 0 | none |
 

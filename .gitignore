@@ -27,3 +27,7 @@ CLAUDE.local.md
 
 # Agent run reports are for the maintainer, not for git
 AGENT-REPORT-*.md
+
+# AIR day queue: live status file and batch reports stay out of git
+AIR-DAY-STATUS.md
+AIR-batch-report-*.md
