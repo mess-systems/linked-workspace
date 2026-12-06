@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mess.systems/schemas/linked-workspace/errors/error.json",
+  "title": "WorkspaceError",
+  "description": "One error shape for every HTTP endpoint and MCP tool of linked-workspace (lw-chg-010-stable-ids-structured-errors, LW-FR-AGT-019).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "message"],
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$",
+      "description": "Machine-readable UPPER_SNAKE_CASE error code."
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable English error message."
+    },
+    "hint": {
+      "type": "string",
+      "description": "One English sentence that tells the caller what to do next."
+    },
+    "details": {
+      "type": "object",
+      "description": "Optional structured details, for example details.available for MODEL_NOT_FOUND or details.existing for DUPLICATE_NAME."
+    },
+    "doc": {
+      "type": "string",
+      "description": "Relative link into the README or docs/agents.md when such a section exists."
+    }
+  }
+}

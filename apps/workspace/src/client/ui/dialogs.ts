@@ -15,12 +15,17 @@ import { tr } from '../i18n.js';
 const ERROR_CODE_KEYS: Record<string, string> = {
   invalid_arch_project: 'error.invalidArchProject',
   invalid_json: 'error.invalidJson',
-  invalid_request: 'error.validation',
+  VALIDATION_FAILED: 'error.validation',
   validation: 'error.validation',
+  MODEL_NOT_FOUND: 'error.notFound',
+  PROPOSAL_NOT_FOUND: 'error.notFound',
   not_found: 'error.notFound',
+  FORBIDDEN: 'error.forbidden',
   forbidden: 'error.forbidden',
   unauthorized: 'error.forbidden',
+  TOO_LARGE: 'error.tooLarge',
   too_large: 'error.tooLarge',
+  INTERNAL: 'error.server',
   server: 'error.server',
 };
 

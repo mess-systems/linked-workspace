@@ -9,6 +9,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadArchProject, type ArchProject } from '@linked-workspace/arch-core';
 import { writeModel } from './models.js';
+import { stableModelId, findDuplicateName } from './model-ids.js';
+import { duplicateName, type WorkspaceError } from './errors.js';
 
 export type TemplateInfo = { id: string; name: string };
 
@@ -57,7 +59,10 @@ export async function listTemplates(templatesDir: string, lang: string): Promise
 
 /**
  * Create a new model from a template. Returns the new model id, or null when
- * the template / locale file does not exist. Throws on invalid template data.
+ * the template / locale file does not exist. Throws a WorkspaceError-shaped
+ * Error with code DUPLICATE_NAME when the model name already exists.
+ * The id is stable and readable: `<templateId>-<slug of the model name>`
+ * (lw-chg-010-stable-ids-structured-errors).
  */
 export async function instantiateTemplate(
   templatesDir: string,
@@ -68,7 +73,15 @@ export async function instantiateTemplate(
 ): Promise<string | null> {
   const project = await readTemplateProject(templatesDir, id, lang);
   if (!project) return null;
-  const modelId = `${id}-${crypto.randomUUID().slice(0, 8)}`;
+  const dup = await findDuplicateName(archjsonDir, project.name);
+  if (dup) {
+    const err = duplicateName(dup) as WorkspaceError & Error;
+    (err as Error).name = 'WorkspaceError';
+    (err as Error).message = err.message;
+    Object.assign(err, { code: err.code });
+    throw Object.assign(new Error(err.message), { workspaceError: err });
+  }
+  const modelId = await stableModelId(archjsonDir, id, project.name);
   await writeModel(archjsonDir, modelId, project, principalId);
   return modelId;
 }

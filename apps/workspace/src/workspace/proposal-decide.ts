@@ -55,17 +55,17 @@ export async function decideProposal(
   });
   if (!allowed) {
     await deps.audit.deny(principal, `proposal.${action}`, `proposal:${proposalId}`, 'api');
-    return { ok: false, status: 403, code: 'forbidden', message: 'Forbidden' };
+    return { ok: false, status: 403, code: 'FORBIDDEN', message: 'Forbidden' };
   }
   // Only a human decides (AC-12: an agent cannot accept its own proposal).
   if (principal.type !== 'human') {
     await deps.audit.deny(principal, `proposal.${action}`, `proposal:${proposalId}`, 'api');
-    return { ok: false, status: 403, code: 'forbidden', message: 'Only a human principal can accept or reject a proposal' };
+    return { ok: false, status: 403, code: 'FORBIDDEN', message: 'Only a human principal can accept or reject a proposal' };
   }
   const proposal = await readProposal(deps.archjsonDir, modelId, proposalId);
-  if (!proposal) return { ok: false, status: 404, code: 'not_found', message: 'Proposal not found' };
+  if (!proposal) return { ok: false, status: 404, code: 'PROPOSAL_NOT_FOUND', message: 'Proposal not found' };
   if (proposal.status !== 'pending') {
-    return { ok: false, status: 409, code: 'conflict', message: `Proposal is ${proposal.status}` };
+    return { ok: false, status: 409, code: 'CONFLICT', message: `Proposal is ${proposal.status}` };
   }
 
   if (action === 'reject') {
@@ -81,17 +81,17 @@ export async function decideProposal(
   // Accept: stale proposals cannot be accepted (AC-13).
   const current = await modelRevision(deps.archjsonDir, modelId);
   if (isProposalStale(proposal, current)) {
-    return { ok: false, status: 409, code: 'stale', message: 'Proposal is stale: the model moved on; a new proposal is needed' };
+    return { ok: false, status: 409, code: 'STALE_PROPOSAL', message: 'Proposal is stale: the model moved on; a new proposal is needed' };
   }
   const project = await readModel(deps.archjsonDir, modelId);
-  if (!project) return { ok: false, status: 404, code: 'not_found', message: 'Model not found' };
+  if (!project) return { ok: false, status: 404, code: 'MODEL_NOT_FOUND', message: 'Model not found' };
   // Re-validate every operation against the current model before applying (AC-14).
   const outcome = validateOperations(project, undefined, proposal.operations);
   if (!outcome.ok) {
     return {
       ok: false,
       status: 409,
-      code: 'conflict',
+      code: 'CONFLICT',
       message: `Proposal no longer validates: ${outcome.errors.map((e) => e.message).join('; ')}`,
     };
   }

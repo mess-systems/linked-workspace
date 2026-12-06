@@ -116,7 +116,7 @@ describe(`${CHANGE} proposal decide path`, () => {
       expect(res.ok).toBe(false);
       if (!res.ok) {
         expect(res.status).toBe(409);
-        expect(res.code).toBe('stale');
+        expect(res.code).toBe('STALE_PROPOSAL');
       }
       expect((await readProposal(archjsonDir, 'm', p.id))!.status).toBe('pending');
     } finally {

@@ -24,7 +24,8 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import { findView, type ArchProject } from '@linked-workspace/arch-core';
 import { z } from 'zod/v4';
-import { readModel } from './models.js';
+import { listModels, readModel } from './models.js';
+import { modelNotFound, type WorkspaceError } from './errors.js';
 import { type AuditLog } from './audit.js';
 import {
   applyOperations,
@@ -183,10 +184,22 @@ const actOutputSchema = z.object({
 
 type ToolResult = { content: { type: 'text'; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
 
+/**
+ * One error shape for MCP tools (lw-chg-010): isError: true with the error
+ * object as structuredContent and its message as text content.
+ */
 function toolError(message: string, results?: OperationResult[]): ToolResult {
   return {
     content: [{ type: 'text', text: message }],
     ...(results ? { structuredContent: undefined } : {}),
+    isError: true,
+  };
+}
+
+function toolErrorShape(err: { code: string; message: string; hint?: string; details?: Record<string, unknown>; doc?: string }): ToolResult {
+  return {
+    content: [{ type: 'text', text: err.message }],
+    structuredContent: err as unknown as Record<string, unknown>,
     isError: true,
   };
 }
@@ -206,9 +219,15 @@ function clientInfoAtCall(extra: unknown, server: { getClientVersion(): McpClien
   return fallback;
 }
 
+async function mcpModelNotFound(deps: CanvasMcpDeps, modelId: string): Promise<WorkspaceError> {
+  const models = await listModels(deps.archjsonDir);
+  void modelId;
+  return modelNotFound(models.map((m) => ({ id: m.id, name: m.name })));
+}
+
 async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infer<typeof snapshotInputSchema>) {
   const project = await readModel(deps.archjsonDir, args.modelId);
-  if (!project) return { kind: 'error' as const, error: `Model not found: ${args.modelId}` };
+  if (!project) return { kind: 'error' as const, error: await mcpModelNotFound(deps, args.modelId) };
   const canEdit = await deps.policy.allow({
     action: 'write',
     principal: session.principal,
@@ -280,9 +299,11 @@ type CallToolParams = { name: string; arguments?: Record<string, unknown> };
 
 async function handleSnapshot(deps: CanvasMcpDeps, session: Session, rawArgs: unknown): Promise<ToolResult> {
   const parsed = snapshotInputSchema.safeParse(rawArgs);
-  if (!parsed.success) return toolError(`Invalid canvas_snapshot arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  if (!parsed.success) return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid canvas_snapshot arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
   const built = await buildSnapshot(deps, session, parsed.data);
-  if (built.kind === 'error') return toolError(built.error);
+  if (built.kind === 'error') {
+    return toolErrorShape(built.error as unknown as WorkspaceError);
+  }
   return {
     content: [{ type: 'text', text: JSON.stringify(built.snapshot) }],
     structuredContent: built.snapshot,
@@ -291,7 +312,7 @@ async function handleSnapshot(deps: CanvasMcpDeps, session: Session, rawArgs: un
 
 async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown, clientInfo: McpClientInfo | null): Promise<ToolResult> {
   const parsed = actInputSchema.safeParse(rawArgs);
-  if (!parsed.success) return toolError(`Invalid canvas_act arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  if (!parsed.success) return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid canvas_act arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
   const args = parsed.data;
   const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
   // LW-FR-ACC-009: a direct call without edit gets the same denial as a canvas write.
@@ -302,17 +323,17 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   });
   if (!allowed) {
     await deps.audit.deny(principal, 'mcp:canvas_act', 'canvas_act', 'mcp');
-    return toolError('Forbidden by policy');
+    return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with write access to call canvas_act.' });
   }
   const project = await readModel(deps.archjsonDir, args.modelId);
-  if (!project) return toolError(`Model not found: ${args.modelId}`);
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps, args.modelId));
 
   // Provenance is validated server-side; the caller cannot set the principal.
   const provErr = validateProvenance({
     source: args.source as { kind: string; confidence?: number },
     operations: args.operations as ProposalOperation[],
   });
-  if (provErr) return toolError(provErr);
+  if (provErr) return toolErrorShape({ code: 'VALIDATION_FAILED', message: provErr, hint: 'Fix the provenance fields and retry.' });
 
   // LW-FR-AGT-014: open proposal limit per principal.
   const limit = openProposalLimit();
@@ -320,14 +341,14 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   if (open >= limit) {
     const msg = `Open proposal limit reached: ${open} of ${limit} allowed for this principal`;
     await deps.audit.deny(principal, 'mcp:canvas_act', `limit:${limit}`, 'mcp');
-    return toolError(msg);
+    return toolErrorShape({ code: 'PROPOSAL_LIMIT', message: msg, hint: 'Wait for a pending proposal to be accepted or rejected.' });
   }
 
   // Atomic validation: any failing operation rejects the whole call.
   const outcome = validateOperations(project, args.viewId, args.operations as ProposalOperation[]);
   if (!outcome.ok) {
     const detail = outcome.errors.map((e) => `index ${e.index}: ${e.message}`).join('; ');
-    return toolError(`canvas_act rejected, no proposal created. ${detail}`, outcome.results);
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: `canvas_act rejected, no proposal created. ${detail}`, hint: 'Fix the operations and retry.', details: { results: outcome.results } });
   }
 
   const { preview, results } = applyOperations(project, args.viewId, args.operations as ProposalOperation[]);
@@ -388,7 +409,7 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
     if (params.name === 'canvas_snapshot') {
       if (!canRead) {
         await deps.audit.deny(session.principal, 'mcp:canvas_snapshot', 'canvas_snapshot', 'mcp');
-        return toolError('Forbidden by policy');
+        return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with read access to call canvas_snapshot.' });
       }
       return handleSnapshot(deps, session, params.arguments);
     }
