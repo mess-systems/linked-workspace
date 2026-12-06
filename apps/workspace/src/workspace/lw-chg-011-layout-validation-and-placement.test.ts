@@ -25,10 +25,10 @@ function makeProject(): ArchProject {
     views: [{
       id: 'default',
       name: 'Default',
+      containers: [{ id: 'container1', label: 'Container', x: 400, y: 0, width: 300, height: 200 }],
       viewNodes: [
         { elementId: 'a', x: 0, y: 0, width: 160, height: 64 },
         { elementId: 'b', x: 200, y: 0, width: 160, height: 64 },
-        { elementId: 'container1', x: 400, y: 0, width: 300, height: 200 },
         { elementId: 'c', x: 420, y: 20, width: 160, height: 64 },
       ],
       viewEdges: [],
@@ -62,8 +62,9 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     project.views[0]!.viewNodes[1]!.x = 10;
     project.views[0]!.viewNodes[1]!.y = 10;
     // Place c so its center is inside the container but it extends outside.
-    project.views[0]!.viewNodes[3]!.x = 600;
-    project.views[0]!.viewNodes[3]!.y = 150;
+    const cNode = project.views[0]!.viewNodes.find((n) => n.elementId === 'c')!;
+    cNode.x = 600;
+    cNode.y = 150;
     const warnings = validateLayout(project, undefined);
     expect(warnings.some((w) => w.code === 'NODE_OVERLAP')).toBe(true);
     expect(warnings.some((w) => w.code === 'OUTSIDE_CONTAINER')).toBe(true);
@@ -78,11 +79,11 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     expect(outcome.ok).toBe(true);
     const { preview } = applyOperations(project, undefined, ops);
     const c = preview.views[0]!.viewNodes.find((n) => n.elementId === 'c')!;
-    const container = preview.views[0]!.viewNodes.find((n) => n.elementId === 'container1')!;
+    const container = preview.views[0]!.containers!.find((ct) => ct.id === 'container1')!;
     expect(c.x).toBeGreaterThanOrEqual(container.x + 24);
     expect(c.y).toBeGreaterThanOrEqual(container.y + 24);
-    expect(c.x + (c.width ?? 160)).toBeLessThanOrEqual(container.x + (container.width ?? 300));
-    expect(c.y + (c.height ?? 64)).toBeLessThanOrEqual(container.y + (container.height ?? 200));
+    expect(c.x + (c.width ?? 160)).toBeLessThanOrEqual(container.x + container.width);
+    expect(c.y + (c.height ?? 64)).toBeLessThanOrEqual(container.y + container.height);
   });
 
   it(`[${CHANGE}/AC-5] place with strategies below/right/row/grid positions nodes correctly`, () => {
@@ -128,7 +129,7 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     const overlaps = warnings.filter((w) => w.code === 'NODE_OVERLAP');
     // The container and its child may still be flagged if the child moved out;
     // top-level nodes must not overlap.
-    const topLevelOverlaps = overlaps.filter((w) => w.ref !== 'container1' && w.ref !== 'c');
+    const topLevelOverlaps = overlaps.filter((w) => w.ref !== 'c');
     expect(topLevelOverlaps).toHaveLength(0);
   });
 });

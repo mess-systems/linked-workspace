@@ -5,6 +5,9 @@
  * nodes too small for their title (TITLE_CLIPPED), overlapping nodes
  * (NODE_OVERLAP), nodes outside their container (OUTSIDE_CONTAINER) and
  * nodes outside the view bounds (OUTSIDE_VIEW).
+ *
+ * Containers use the real view model: view.containers[] (ContainerSpec),
+ * not a type heuristic.
  */
 import { findView, type ArchProject } from '@linked-workspace/arch-core';
 
@@ -43,15 +46,17 @@ export function validateLayout(project: ArchProject, viewId: string | undefined)
     h: vn.height ?? DEFAULT_H,
   }));
 
-  // Build element id -> name and container relationships.
   const elementById = new Map(project.elements.map((e) => [e.id, e]));
-  const containers = new Map<string, { x: number; y: number; w: number; h: number }>();
-  for (const vn of view.viewNodes) {
-    const el = elementById.get(vn.elementId);
-    if (el && (el.type as string).toUpperCase().includes('GROUPING')) {
-      containers.set(vn.elementId, { x: vn.x, y: vn.y, w: vn.width ?? DEFAULT_W, h: vn.height ?? DEFAULT_H });
-    }
-  }
+
+  // Real container model: view.containers[] (ContainerSpec), not a type heuristic.
+  const containers = (view.containers ?? []).map((c) => ({
+    id: c.id,
+    label: c.label,
+    x: c.x,
+    y: c.y,
+    w: c.width,
+    h: c.height,
+  }));
 
   for (const n of nodes) {
     const el = elementById.get(n.ref);
@@ -66,19 +71,22 @@ export function validateLayout(project: ArchProject, viewId: string | undefined)
     }
   }
 
-  // NODE_OVERLAP: pairwise check, but a node fully inside its own container
-  // is not an overlap with that container.
+  // NODE_OVERLAP: pairwise check, but a node fully inside a container is not
+  // an overlap with that container.
+  const containerRects = containers.map((c) => ({ ...c }));
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
       if (!rectsOverlap(nodes[i]!, nodes[j]!)) continue;
       const a = nodes[i]!;
       const b = nodes[j]!;
-      // Skip if one is the container of the other.
-      const aContainsB = containers.has(a.ref) &&
-        b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h;
-      const bContainsA = containers.has(b.ref) &&
-        a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
-      if (aContainsB || bContainsA) continue;
+      // Skip if one is inside a view container that fully contains the other.
+      let skipped = false;
+      for (const c of containerRects) {
+        const aIn = a.x >= c.x && a.y >= c.y && a.x + a.w <= c.x + c.w && a.y + a.h <= c.y + c.h;
+        const bIn = b.x >= c.x && b.y >= c.y && b.x + b.w <= c.x + c.w && b.y + b.h <= c.y + c.h;
+        if (aIn && bIn) { skipped = true; break; }
+      }
+      if (skipped) continue;
       const ni = elementById.get(a.ref)?.name ?? a.ref;
       const nj = elementById.get(b.ref)?.name ?? b.ref;
       warnings.push({
@@ -89,23 +97,19 @@ export function validateLayout(project: ArchProject, viewId: string | undefined)
     }
   }
 
-  // OUTSIDE_CONTAINER: a node whose element belongs to a container element
-  // (the container element's id appears as the element's `parent` property or
-  // the node is visually inside a GROUPING node) must lie within that container.
+  // OUTSIDE_CONTAINER: a node whose center is inside a container rect must be
+  // fully inside it.
   for (const n of nodes) {
-    for (const [cid, c] of containers) {
-      if (n.ref === cid) continue;
-      // If the node center is inside the container rect, the node must be fully inside.
+    for (const c of containers) {
       const cx = n.x + n.w / 2;
       const cy = n.y + n.h / 2;
       if (cx > c.x && cx < c.x + c.w && cy > c.y && cy < c.y + c.h) {
         if (n.x < c.x || n.y < c.y || n.x + n.w > c.x + c.w || n.y + n.h > c.y + c.h) {
-          const cname = elementById.get(cid)?.name ?? cid;
           const nname = elementById.get(n.ref)?.name ?? n.ref;
           warnings.push({
             code: 'OUTSIDE_CONTAINER',
             ref: n.ref,
-            message: `Node "${nname}" is only partly inside container "${cname}".`,
+            message: `Node "${nname}" is only partly inside container "${c.label}".`,
           });
         }
       }

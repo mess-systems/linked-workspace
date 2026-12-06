@@ -217,19 +217,23 @@ export function applyOperations(
         let x = op.x ?? 0;
         let y = op.y ?? 0;
         // lw-chg-011: strategy-based placement relative to an anchor.
+        // The anchor may be a view container (view.containers[]) or a viewNode.
         if (op.strategy && op.anchor) {
+          const anchorContainer = (view.containers ?? []).find((c) => c.id === resolveRef(op.anchor!));
           const anchorVn = view.viewNodes.find((n) => n.elementId === resolveRef(op.anchor!));
-          if (anchorVn) {
-            const aw = anchorVn.width ?? 160;
-            const ah = anchorVn.height ?? 64;
+          const ax = anchorContainer?.x ?? anchorVn?.x ?? 0;
+          const ay = anchorContainer?.y ?? anchorVn?.y ?? 0;
+          const aw = anchorContainer?.width ?? anchorVn?.width ?? 160;
+          const ah = anchorContainer?.height ?? anchorVn?.height ?? 64;
+          if (anchorContainer || anchorVn) {
             switch (op.strategy) {
               case 'below':
-                x = anchorVn.x;
-                y = anchorVn.y + ah + gap;
+                x = ax;
+                y = ay + ah + gap;
                 break;
               case 'right':
-                x = anchorVn.x + aw + gap;
-                y = anchorVn.y;
+                x = ax + aw + gap;
+                y = ay;
                 break;
               case 'inside': {
                 const pad = 24;
@@ -238,11 +242,11 @@ export function applyOperations(
                 let placed = false;
                 for (let row = 0; row < 10 && !placed; row++) {
                   for (let col = 0; col < 10 && !placed; col++) {
-                    const cx = anchorVn.x + pad + col * (160 + gap);
-                    const cy = anchorVn.y + pad + row * (64 + gap);
-                    if (cx + 160 > anchorVn.x + aw - pad || cy + 64 > anchorVn.y + ah - pad) continue;
+                    const cx = ax + pad + col * (160 + gap);
+                    const cy = ay + pad + row * (64 + gap);
+                    if (cx + 160 > ax + aw - pad || cy + 64 > ay + ah - pad) continue;
                     const overlaps = view.viewNodes.some((n) => {
-                      if (n.elementId === id || n.elementId === anchorVn.elementId) return false;
+                      if (n.elementId === id) return false;
                       const nw = n.width ?? 160;
                       const nh = n.height ?? 64;
                       return cx < n.x + nw && cx + 160 > n.x && cy < n.y + nh && cy + 64 > n.y;
@@ -264,16 +268,16 @@ export function applyOperations(
                 refs.forEach((r, i) => {
                   const rvn = view.viewNodes.find((n) => n.elementId === r);
                   if (rvn) {
-                    rvn.x = anchorVn.x + i * (160 + gap);
-                    rvn.y = anchorVn.y;
+                    rvn.x = ax + i * (160 + gap);
+                    rvn.y = ay;
                   }
                 });
                 if (refIdx >= 0) {
-                  x = anchorVn.x + refIdx * (160 + gap);
-                  y = anchorVn.y;
+                  x = ax + refIdx * (160 + gap);
+                  y = ay;
                 } else {
-                  x = anchorVn.x;
-                  y = anchorVn.y;
+                  x = ax;
+                  y = ay;
                 }
                 break;
               }
@@ -284,16 +288,16 @@ export function applyOperations(
                 refs.forEach((r, i) => {
                   const rvn = view.viewNodes.find((n) => n.elementId === r);
                   if (rvn) {
-                    rvn.x = anchorVn.x + (i % cols) * (160 + gap);
-                    rvn.y = anchorVn.y + Math.floor(i / cols) * (64 + gap);
+                    rvn.x = ax + (i % cols) * (160 + gap);
+                    rvn.y = ay + Math.floor(i / cols) * (64 + gap);
                   }
                 });
                 if (refIdx >= 0) {
-                  x = anchorVn.x + (refIdx % cols) * (160 + gap);
-                  y = anchorVn.y + Math.floor(refIdx / cols) * (64 + gap);
+                  x = ax + (refIdx % cols) * (160 + gap);
+                  y = ay + Math.floor(refIdx / cols) * (64 + gap);
                 } else {
-                  x = anchorVn.x;
-                  y = anchorVn.y;
+                  x = ax;
+                  y = ay;
                 }
                 break;
               }
@@ -313,35 +317,39 @@ export function applyOperations(
         break;
       }
       case 'auto_layout': {
-        // lw-chg-011: simple auto layout - arrange nodes in a grid, respecting
-        // containers (nodes inside a container are laid out within it).
+        // lw-chg-011: auto layout using the real view container model
+        // (view.containers[]), not a type heuristic. Top-level nodes are
+        // arranged in a grid; nodes inside a container stay inside it.
         const gap = 40;
         const nodes = view.viewNodes;
-        const containers = nodes.filter((n) => {
-          const el = next.elements.find((e) => e.id === n.elementId);
-          return el && (el.type as string).toUpperCase().includes('GROUPING');
-        });
-        const inside = new Set<string>();
+        const containers = (view.containers ?? []).map((c) => ({ ...c }));
+        // Assign each node to a container if its center is inside one.
+        const inside = new Map<string, string>(); // elementId -> containerId
         for (const c of containers) {
           for (const n of nodes) {
-            if (n === c) continue;
-            const cx = (n.x + (n.width ?? 160) / 2);
-            const cy = (n.y + (n.height ?? 64) / 2);
-            if (cx > c.x && cx < c.x + (c.width ?? 160) && cy > c.y && cy < c.y + (c.height ?? 64)) {
-              inside.add(n.elementId);
+            const cx = n.x + (n.width ?? 160) / 2;
+            const cy = n.y + (n.height ?? 64) / 2;
+            if (cx > c.x && cx < c.x + c.width && cy > c.y && cy < c.y + c.height) {
+              inside.set(n.elementId, c.id);
             }
           }
         }
-        const topLevel = nodes.filter((n) => !inside.has(n.elementId) && !containers.includes(n));
+        // Top-level nodes (not inside any container) in a grid.
+        const topLevel = nodes.filter((n) => !inside.has(n.elementId));
         topLevel.forEach((n, i) => {
-          const cols = Math.ceil(Math.sqrt(topLevel.length));
+          const cols = Math.max(1, Math.ceil(Math.sqrt(topLevel.length)));
           n.x = (i % cols) * (160 + gap);
           n.y = Math.floor(i / cols) * (64 + gap);
         });
-        // Resize containers to fit their children.
+        // Nodes inside each container: grid within the container bounds.
         for (const c of containers) {
-          const children = nodes.filter((n) => inside.has(n.elementId) &&
-            n.x >= c.x && n.y >= c.y && n.x < c.x + (c.width ?? 160) && n.y < c.y + (c.height ?? 64));
+          const children = nodes.filter((n) => inside.get(n.elementId) === c.id);
+          children.forEach((n, i) => {
+            const cols = Math.max(1, Math.ceil(Math.sqrt(children.length)));
+            n.x = c.x + 24 + (i % cols) * (160 + gap);
+            n.y = c.y + 24 + Math.floor(i / cols) * (64 + gap);
+          });
+          // Resize container to fit children.
           if (children.length > 0) {
             const minX = Math.min(...children.map((n) => n.x));
             const minY = Math.min(...children.map((n) => n.y));
@@ -349,10 +357,12 @@ export function applyOperations(
             const maxY = Math.max(...children.map((n) => n.y + (n.height ?? 64)));
             c.x = minX - 24;
             c.y = minY - 24;
-            c.width = maxX - minX + 48;
-            c.height = maxY - minY + 48;
+            c.width = Math.max(200, maxX - minX + 48);
+            c.height = Math.max(100, maxY - minY + 48);
           }
         }
+        // Write resized containers back to the view.
+        view.containers = containers;
         results.push({ ok: true });
         break;
       }
