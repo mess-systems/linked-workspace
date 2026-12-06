@@ -177,8 +177,14 @@ const actInputSchema = z.object({
 const actOutputSchema = z.object({
   proposalId: z.string(),
   status: z.literal('pending'),
-  results: z.array(z.object({ ok: z.boolean(), id: z.string().optional(), error: z.string().optional() })),
+  results: z.array(z.object({
+    ok: z.boolean(),
+    id: z.string().optional(),
+    error: z.string().optional(),
+    warnings: z.array(z.object({ code: z.string(), ref: z.string(), message: z.string() })).optional(),
+  })),
   preview: z.record(z.string(), z.unknown()),
+  warnings: z.array(z.object({ code: z.string(), ref: z.string(), message: z.string() })),
   conflicts: z.array(z.string()),
 });
 
@@ -343,6 +349,9 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   }
 
   const { preview, results } = applyOperations(project, args.viewId, args.operations as ProposalOperation[]);
+  // lw-chg-011: layout warnings next to the preview.
+  const { validateLayout } = await import('./layout-validation.js');
+  const warnings = validateLayout(preview, args.viewId);
   const proposal = await createProposal(deps.archjsonDir, {
     modelId: args.modelId,
     baseRevision: args.baseRevision,
@@ -364,6 +373,7 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
     status: 'pending' as const,
     results,
     preview: preview as unknown as Record<string, unknown>,
+    warnings,
     conflicts: [] as string[],
   };
   return {
