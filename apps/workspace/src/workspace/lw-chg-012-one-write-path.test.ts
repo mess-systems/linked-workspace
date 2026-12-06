@@ -1,45 +1,47 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * lw-chg-012-one-write-path acceptance tests for the shared write path
- * (AC-2, AC-3, AC-4) and HTTP export (AC-5). UI scenarios AC-1 and AC-8 are
- * Playwright e2e.
+ * (AC-2, AC-3, AC-4) and HTTP export (AC-5). Driven over real HTTP against a
+ * short-lived workspace process (If-Match, PUT, import, export routes in
+ * main.ts). UI scenarios AC-1 and AC-8 are Playwright e2e.
  */
 import { describe, expect, it } from 'vitest';
 import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
-import { createPolicyEngine, type Principal } from '@linked-workspace/arch-access';
-import {
-  ensureDocShape,
-  replaceProjectInYDoc,
-  archProjectFromYDoc,
-} from '@linked-workspace/arch-collab';
 import {
   loadArchProject,
   parseArchProjectValue,
   stringifyArchProject,
   type ArchProject,
 } from '@linked-workspace/arch-core';
-import type { Doc as YDoc } from 'yjs';
-import { AuditLog } from './audit.js';
-import { listHistoryWithDiffs } from './history.js';
-import { buildModelExport, type ExportFormat } from './model-export.js';
-import { readModel, writeModel } from './models.js';
 import { createProposal, modelRevision, revisionOfProject } from './proposals.js';
-import { decideProposal } from './proposal-decide.js';
-import { applyModelWrite, type WritePathDeps } from './write-path.js';
-
-const FONTS_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '../../public/fonts');
+import { listHistoryWithDiffs } from './history.js';
+import { readModel, writeModel } from './models.js';
+import {
+  openHydratedRoom,
+  withWorkspaceServer,
+  WORKSPACE_REPO_ROOT,
+} from './test-support/with-server.js';
 
 const CHANGE = 'lw-chg-012-one-write-path';
-const HUMAN: Principal = { type: 'human', id: 'alice', role: 'admin', authenticated: true };
+const STALE_REVISION = 'sha256:0000000000000000000000000000000000000000000000000000000000000000';
 
-const require = createRequire(import.meta.url);
-const Y = require('yjs') as { Doc: new () => YDoc };
+/** GET / so Set-Cookie lw_ui is issued; return Cookie header value. */
+async function uiSessionCookie(base: string): Promise<string> {
+  const res = await fetch(`${base}/`);
+  expect(res.ok).toBe(true);
+  const raw = res.headers.getSetCookie?.() ?? [];
+  const fromList = raw.find((c) => c.startsWith('lw_ui='));
+  if (fromList) {
+    return fromList.split(';')[0]!;
+  }
+  const single = res.headers.get('set-cookie');
+  expect(single, 'expected lw_ui Set-Cookie on editor page').toBeTruthy();
+  const match = single!.match(/lw_ui=[^;]+/);
+  expect(match).toBeTruthy();
+  return match![0]!;
+}
 
 function sample(name: string): ArchProject {
   return parseArchProjectValue({
@@ -76,87 +78,108 @@ function nextDoc(base: ArchProject, title: string): ArchProject {
   });
 }
 
-async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), 'lw-012-'));
-  const archjsonDir = join(dir, 'archjson');
-  await mkdir(archjsonDir, { recursive: true });
-  const rooms = new Map<string, YDoc>();
-  const deps: WritePathDeps = {
-    archjsonDir,
-    audit: new AuditLog(dir),
-    getRoom: (id) => rooms.get(id),
-  };
-  return { dir, archjsonDir, deps, rooms };
-}
-
 describe(`${CHANGE} write path`, () => {
   it(`[${CHANGE}/AC-2] stale If-Match is refused and file and room stay unchanged`, async () => {
-    const { dir, archjsonDir, deps, rooms } = await setup();
+    const dataDir = await mkdtemp(join(tmpdir(), 'lw-012-ac2-'));
+    const archjsonDir = join(dataDir, 'archjson');
+    await mkdir(archjsonDir, { recursive: true });
     try {
       const base = sample('m');
-      await writeModel(archjsonDir, 'm', base, HUMAN.id);
-      const ydoc = new Y.Doc();
-      ensureDocShape(ydoc);
-      replaceProjectInYDoc(ydoc, base);
-      rooms.set('m', ydoc);
+      await writeModel(archjsonDir, 'm', base, 'seed');
       const current = revisionOfProject(base);
       const beforeFile = await readFile(join(archjsonDir, 'm.archjson'), 'utf8');
-      const beforeRoom = stringifyArchProject(archProjectFromYDoc(ydoc));
 
-      const res = await applyModelWrite(deps, {
-        modelId: 'm',
-        project: nextDoc(base, 'stale-write'),
-        principal: HUMAN,
-        ifMatch: 'sha256:0000000000000000000000000000000000000000000000000000000000000000',
-        auditAction: 'put',
-        auditSource: 'api',
+      await withWorkspaceServer(dataDir, async (server) => {
+        const cookie = await uiSessionCookie(server.base);
+        const ws = await openHydratedRoom(server, 'm');
+        try {
+          const stale = await fetch(`${server.base}/api/models/m`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Cookie: cookie,
+              'If-Match': STALE_REVISION,
+            },
+            body: stringifyArchProject(nextDoc(base, 'stale-write')),
+          });
+          expect(stale.status).toBe(409);
+          const body = (await stale.json()) as {
+            code: string;
+            details?: { revision?: string };
+          };
+          expect(body.code).toBe('CONFLICT');
+          expect(body.details?.revision).toBe(current);
+          expect(await readFile(join(archjsonDir, 'm.archjson'), 'utf8')).toBe(beforeFile);
+
+          // If the stale write had mutated the open room, this If-Match would 409.
+          const ok = await fetch(`${server.base}/api/models/m`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Cookie: cookie,
+              'If-Match': current,
+            },
+            body: stringifyArchProject(nextDoc(base, 'after-conflict')),
+          });
+          expect(ok.status).toBe(200);
+          const okBody = (await ok.json()) as { applied: string };
+          expect(okBody.applied).toBe('room');
+        } finally {
+          ws.close();
+        }
       });
-      expect(res.ok).toBe(false);
-      if (!res.ok) {
-        expect(res.status).toBe(409);
-        expect(res.error.code).toBe('CONFLICT');
-        expect(res.error.details?.revision).toBe(current);
-      }
-      expect(await readFile(join(archjsonDir, 'm.archjson'), 'utf8')).toBe(beforeFile);
-      expect(stringifyArchProject(archProjectFromYDoc(ydoc))).toBe(beforeRoom);
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await rm(dataDir, { recursive: true, force: true });
     }
   });
 
   it(`[${CHANGE}/AC-3] write without an open room applies to the file`, async () => {
-    const { dir, archjsonDir, deps } = await setup();
+    const dataDir = await mkdtemp(join(tmpdir(), 'lw-012-ac3-'));
+    const archjsonDir = join(dataDir, 'archjson');
+    await mkdir(archjsonDir, { recursive: true });
     try {
       const base = sample('solo');
-      await writeModel(archjsonDir, 'solo', base, HUMAN.id);
+      await writeModel(archjsonDir, 'solo', base, 'seed');
       const next = nextDoc(base, 'solo-next');
-      const res = await applyModelWrite(deps, {
-        modelId: 'solo',
-        project: next,
-        principal: HUMAN,
-        auditAction: 'put',
-        auditSource: 'api',
+
+      await withWorkspaceServer(dataDir, async ({ base }) => {
+        const cookie = await uiSessionCookie(base);
+        const res = await fetch(`${base}/api/models/solo`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: cookie,
+          },
+          body: stringifyArchProject(next),
+        });
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as { applied: string; revision: string };
+        expect(body.applied).toBe('file');
+
+        const opened = await readModel(archjsonDir, 'solo');
+        expect(opened).not.toBeNull();
+        expect(opened!.name).toBe('solo-next');
+        expect(opened!.elements.some((e) => e.id === 'el-c')).toBe(true);
+        expect(body.revision).toBe(revisionOfProject(opened!));
+
+        const get = await fetch(`${base}/api/models/solo`);
+        expect(get.status).toBe(200);
+        const got = (await get.json()) as ArchProject;
+        expect(got.name).toBe('solo-next');
       });
-      expect(res.ok).toBe(true);
-      if (res.ok) {
-        expect(res.applied).toBe('file');
-        expect(res.revision).toBe(revisionOfProject(next));
-      }
-      const opened = await readModel(archjsonDir, 'solo');
-      expect(opened).not.toBeNull();
-      expect(opened!.name).toBe('solo-next');
-      expect(opened!.elements.some((e) => e.id === 'el-c')).toBe(true);
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await rm(dataDir, { recursive: true, force: true });
     }
   });
 
   it(`[${CHANGE}/AC-4] accept and HTTP import persist equal documents with one history and one audit each`, async () => {
-    const { dir, archjsonDir, deps } = await setup();
+    const dataDir = await mkdtemp(join(tmpdir(), 'lw-012-ac4-'));
+    const archjsonDir = join(dataDir, 'archjson');
+    await mkdir(archjsonDir, { recursive: true });
     try {
       const base = sample('twin');
-      await writeModel(archjsonDir, 'accept-copy', base, HUMAN.id);
-      await writeModel(archjsonDir, 'import-copy', base, HUMAN.id);
+      await writeModel(archjsonDir, 'accept-copy', base, 'seed');
+      await writeModel(archjsonDir, 'import-copy', base, 'seed');
 
       const revision = (await modelRevision(archjsonDir, 'accept-copy'))!;
       const proposal = await createProposal(archjsonDir, {
@@ -175,86 +198,112 @@ describe(`${CHANGE} write path`, () => {
         },
         status: 'pending',
       });
-      const decide = await decideProposal(
-        { archjsonDir, policy: createPolicyEngine({ mode: 'allow-all' }), audit: deps.audit },
-        HUMAN,
-        'accept-copy',
-        proposal.id,
-        'accept',
-      );
-      expect(decide.ok).toBe(true);
-      if (!decide.ok || !decide.project) throw new Error('accept failed');
 
-      const imported = await applyModelWrite(deps, {
-        modelId: 'import-copy',
-        project: decide.project,
-        principal: HUMAN,
-        auditAction: 'import',
-        auditSource: 'api',
+      await withWorkspaceServer(dataDir, async ({ base }) => {
+        const cookie = await uiSessionCookie(base);
+        const acceptRes = await fetch(
+          `${base}/api/models/accept-copy/proposals/${proposal.id}/accept`,
+          {
+            method: 'POST',
+            headers: { Cookie: cookie },
+          },
+        );
+        expect(acceptRes.status).toBe(200);
+        const accepted = (await acceptRes.json()) as { project?: ArchProject; ok?: boolean };
+        expect(accepted.project ?? accepted.ok).toBeTruthy();
+        const acceptedProject = accepted.project
+          ?? (await readModel(archjsonDir, 'accept-copy'))!;
+
+        const importRes = await fetch(`${base}/api/models/import-copy/import`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: cookie,
+          },
+          body: stringifyArchProject(acceptedProject),
+        });
+        expect(importRes.status).toBe(200);
+        const importBody = (await importRes.json()) as { applied: string };
+        expect(importBody.applied).toBe('file');
+
+        const a = await readModel(archjsonDir, 'accept-copy');
+        const b = await readModel(archjsonDir, 'import-copy');
+        expect(a).not.toBeNull();
+        expect(b).not.toBeNull();
+        expect(stringifyArchProject(a!)).toBe(stringifyArchProject(b!));
+
+        const histA = await listHistoryWithDiffs(archjsonDir, 'accept-copy');
+        const histB = await listHistoryWithDiffs(archjsonDir, 'import-copy');
+        // Initial writeModel + one write-path apply each.
+        expect(histA.length).toBe(2);
+        expect(histB.length).toBe(2);
+
+        const audit = await readFile(join(WORKSPACE_REPO_ROOT, '.audit', 'audit.jsonl'), 'utf8');
+        const lines = audit
+          .trim()
+          .split('\n')
+          .map((l) => JSON.parse(l) as { action: string; result: string; object?: string });
+        expect(
+          lines.some(
+            (r) =>
+              r.action === 'apply_proposal' &&
+              r.result === 'allow' &&
+              (r.object ?? '') === `proposal:${proposal.id}`,
+          ),
+        ).toBe(true);
+        expect(
+          lines.some(
+            (r) =>
+              r.action === 'import' &&
+              r.result === 'allow' &&
+              (r.object ?? '') === 'model:import-copy',
+          ),
+        ).toBe(true);
       });
-      expect(imported.ok).toBe(true);
-
-      const a = await readModel(archjsonDir, 'accept-copy');
-      const b = await readModel(archjsonDir, 'import-copy');
-      expect(a).not.toBeNull();
-      expect(b).not.toBeNull();
-      expect(stringifyArchProject(a!)).toBe(stringifyArchProject(b!));
-
-      const histA = await listHistoryWithDiffs(archjsonDir, 'accept-copy');
-      const histB = await listHistoryWithDiffs(archjsonDir, 'import-copy');
-      // Initial writeModel + one write-path apply each.
-      expect(histA.length).toBe(2);
-      expect(histB.length).toBe(2);
-
-      const audit = await readFile(join(dir, '.audit', 'audit.jsonl'), 'utf8');
-      const lines = audit.trim().split('\n').map((l) => JSON.parse(l) as { action: string; result: string });
-      expect(lines.some((r) => r.action === 'apply_proposal' && r.result === 'allow')).toBe(true);
-      expect(lines.some((r) => r.action === 'import' && r.result === 'allow')).toBe(true);
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await rm(dataDir, { recursive: true, force: true });
     }
   });
 
   it(`[${CHANGE}/AC-5] export over HTTP returns valid archjson, markdown with the view name, and a non-empty PNG`, async () => {
-    const { dir, archjsonDir } = await setup();
+    const dataDir = await mkdtemp(join(tmpdir(), 'lw-012-ac5-'));
+    const archjsonDir = join(dataDir, 'archjson');
+    await mkdir(archjsonDir, { recursive: true });
     try {
       const base = sample('export-me');
-      await writeModel(archjsonDir, 'export-me', base, HUMAN.id);
-      const server: Server = createServer(async (req, res) => {
-        const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-        const format = url.searchParams.get('format') as ExportFormat;
-        const exported = await buildModelExport(archjsonDir, 'export-me', format, url.searchParams.get('view'), FONTS_DIR);
-        if (!exported.ok) {
-          res.writeHead(exported.status, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify(exported.error));
-          return;
-        }
-        res.writeHead(200, { 'Content-Type': exported.contentType });
-        res.end(exported.body);
-      });
-      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-      const port = (server.address() as AddressInfo).port;
-      try {
-        const archRes = await fetch(`http://127.0.0.1:${port}/export?format=archjson`);
+      await writeModel(archjsonDir, 'export-me', base, 'seed');
+
+      await withWorkspaceServer(dataDir, async ({ base }) => {
+        const cookie = await uiSessionCookie(base);
+        const archRes = await fetch(
+          `${base}/api/models/export-me/export?format=archjson`,
+          { headers: { Cookie: cookie } },
+        );
         expect(archRes.status).toBe(200);
         const archText = await archRes.text();
         expect(() => loadArchProject(archText)).not.toThrow();
 
-        const mdRes = await fetch(`http://127.0.0.1:${port}/export?format=markdown&view=default`);
+        const mdRes = await fetch(
+          `${base}/api/models/export-me/export?format=markdown&view=default`,
+          { headers: { Cookie: cookie } },
+        );
         expect(mdRes.status).toBe(200);
         const md = await mdRes.text();
         expect(md).toContain('Default');
 
-        const pngRes = await fetch(`http://127.0.0.1:${port}/export?format=png&view=default`);
+        const pngRes = await fetch(
+          `${base}/api/models/export-me/export?format=png&view=default`,
+          { headers: { Cookie: cookie } },
+        );
         expect(pngRes.status).toBe(200);
         const png = Buffer.from(await pngRes.arrayBuffer());
         expect(png.byteLength).toBeGreaterThan(100);
-        expect(png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
-      } finally {
-        await new Promise<void>((resolve) => server.close(() => resolve()));
-      }
+        expect(
+          png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+        ).toBe(true);
+      });
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await rm(dataDir, { recursive: true, force: true });
     }
   });
 });
