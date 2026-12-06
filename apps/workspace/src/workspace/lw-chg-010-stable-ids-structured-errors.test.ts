@@ -19,13 +19,19 @@ import { makeError, modelNotFound, duplicateName, type WorkspaceError } from './
 import { listModels, readModel, writeModel } from './models.js';
 import { instantiateTemplate, listTemplates, TemplateInstantiateError } from './templates.js';
 import { createCanvasHttpHandler } from './mcp.js';
-import { createAuthProvider, createPolicyEngine } from '@linked-workspace/arch-access';
+import { createAuthProvider, createPolicyEngine, type Principal } from '@linked-workspace/arch-access';
 import { AuditLog } from './audit.js';
+import type { WritePathDeps } from './write-path.js';
 
 const CHANGE = 'lw-chg-010-stable-ids-structured-errors';
 const REPO_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
 const ERROR_SCHEMA_PATH = join(REPO_ROOT, 'schemas/errors/error.json');
 const TEMPLATES_DIR = join(REPO_ROOT, 'apps/workspace/templates');
+const TEST_PRINCIPAL: Principal = { type: 'human', id: 'test', role: 'admin', authenticated: false };
+
+function writeDeps(archjsonDir: string, dataDir: string): WritePathDeps {
+  return { archjsonDir, audit: new AuditLog(dataDir) };
+}
 
 const errorSchema = JSON.parse(readFileSync(ERROR_SCHEMA_PATH, 'utf8')) as Record<string, unknown>;
 const ajvProvider = new AjvJsonSchemaValidator();
@@ -81,28 +87,36 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     const previewDataDir = join(dir, 'preview-data');
     mkdirSync(previewDataDir, { recursive: true });
     cpSync(fixtureSrc, previewDataDir, { recursive: true });
-    const id = await instantiateTemplate(TEMPLATES_DIR, previewDataDir, 'cloud-web-service', 'en', 'preview');
-    expect(id).not.toBeNull();
+    const created = await instantiateTemplate(
+      TEMPLATES_DIR,
+      writeDeps(previewDataDir, dir),
+      'cloud-web-service',
+      'en',
+      TEST_PRINCIPAL,
+    );
+    expect(created).not.toBeNull();
+    const id = created!.id;
     expect(id).toMatch(/^cloud-web-service-[a-z0-9-]+$/);
     const listed = await listModels(previewDataDir);
     expect(listed.find((m) => m.id === id)).toBeDefined();
-    const reloaded = await readModel(previewDataDir, id!);
+    const reloaded = await readModel(previewDataDir, id);
     expect(reloaded).not.toBeNull();
     expect(id).not.toMatch(/[0-9a-f]{8}$/);
   });
 
   it(`[${CHANGE}/AC-3] duplicate name rejected: second instantiate with explicit name throws DUPLICATE_NAME; without name gets " 2" suffix`, async () => {
-    const first = await instantiateTemplate(TEMPLATES_DIR, archjsonDir, 'cloud-web-service', 'en', 'test');
+    const deps = writeDeps(archjsonDir, dir);
+    const first = await instantiateTemplate(TEMPLATES_DIR, deps, 'cloud-web-service', 'en', TEST_PRINCIPAL);
     expect(first).not.toBeNull();
     // With explicit duplicate name: throws.
     const tplName = (await listTemplates(TEMPLATES_DIR, 'en')).find((t) => t.id === 'cloud-web-service')!.name;
     await expect(
-      instantiateTemplate(TEMPLATES_DIR, archjsonDir, 'cloud-web-service', 'en', 'test', tplName),
+      instantiateTemplate(TEMPLATES_DIR, deps, 'cloud-web-service', 'en', TEST_PRINCIPAL, tplName),
     ).rejects.toThrowError(TemplateInstantiateError);
     // Without name: succeeds with a " 2" suffix.
-    const second = await instantiateTemplate(TEMPLATES_DIR, archjsonDir, 'cloud-web-service', 'en', 'test');
+    const second = await instantiateTemplate(TEMPLATES_DIR, deps, 'cloud-web-service', 'en', TEST_PRINCIPAL);
     expect(second).not.toBeNull();
-    expect(second).not.toBe(first);
+    expect(second!.id).not.toBe(first!.id);
     const models = await listModels(archjsonDir);
     expect(models.length).toBe(2);
     const names = models.map((m) => m.name).sort();
@@ -110,7 +124,7 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     // Duplicate check finds the existing model.
     const dup = await findDuplicateName(archjsonDir, tplName);
     expect(dup).not.toBeNull();
-    expect(dup!.id).toBe(first);
+    expect(dup!.id).toBe(first!.id);
   });
 
   it(`[${CHANGE}/AC-4] MODEL_NOT_FOUND lists available models in details.available`, async () => {

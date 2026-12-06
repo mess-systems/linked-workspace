@@ -34,8 +34,23 @@ export const SEED_PROJECT = {
   ],
 };
 
-export async function seedModel(room = ROOM): Promise<void> {
+/** Load the editor page so the API context receives the lw_ui session cookie. */
+export async function attachUiSession(
+  ctx: Awaited<ReturnType<typeof request.newContext>>,
+): Promise<void> {
+  const home = await ctx.get('/');
+  expect(home.ok(), `UI session bootstrap failed: ${home.status()}`).toBe(true);
+}
+
+/** APIRequestContext that already holds the UI session cookie (lw-chg-012). */
+export async function apiContext(): Promise<Awaited<ReturnType<typeof request.newContext>>> {
   const ctx = await request.newContext({ baseURL: BASE });
+  await attachUiSession(ctx);
+  return ctx;
+}
+
+export async function seedModel(room = ROOM): Promise<void> {
+  const ctx = await apiContext();
   const res = await ctx.post(`/api/models/${room}/save`, { data: { project: SEED_PROJECT } });
   expect(res.ok(), `seed save failed: ${res.status()} ${await res.text()}`).toBe(true);
   await ctx.dispose();

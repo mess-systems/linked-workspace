@@ -5,7 +5,7 @@
 // brand fonts (Russian on Plex, Chinese on Noto slices, no CJK request without
 // CJK text), pointer behaviour at every ratio.
 import { expect, test, type Page } from '@playwright/test';
-import { openRoom, seedModel } from './helpers.js';
+import { openRoom, seedModel, apiContext } from './helpers.js';
 
 const CHANGE = 'lw-chg-003-crisp-canvas-brand-fonts';
 const ROOM = 'chg003-room';
@@ -58,12 +58,12 @@ test.beforeAll(async () => {
   await seedModel(ROOM);
   await seedModel(`${ROOM}-ru`);
   await seedModel(`${ROOM}-zh`);
-  const api0 = await (await import('@playwright/test')).request.newContext();
+  const api0 = await apiContext();
   const base0 = `http://127.0.0.1:${process.env.LW_E2E_PORT ?? '8196'}`;
   const zhRes = await api0.post(`${base0}/api/models/${ROOM}-zh/save`, { data: { project: ZH_PROJECT } });
   expect(zhRes.ok(), `ZH seed save failed: ${zhRes.status()} ${await zhRes.text()}`).toBe(true);
   await api0.dispose();
-  const api = await (await import('@playwright/test')).request.newContext();
+  const api = await apiContext();
   const ruRes = await api.post(`http://127.0.0.1:${process.env.LW_E2E_PORT ?? '8196'}/api/models/${ROOM}-ru/save`, {
     data: { project: RU_PROJECT },
   });

@@ -263,12 +263,11 @@ function states(): State[] {
     {
       name: 'history-entries',
       open: async (p) => {
-        // Record a history entry via the API, then open the panel with rows.
-        const cur = await p.request.get(`/api/models/${'e2e-room'}`);
-        expect(cur.ok()).toBe(true);
-        const body = await cur.json();
-        const put = await p.request.put(`/api/models/${'e2e-room'}/save`, { data: body });
-        expect(put.ok()).toBe(true);
+        // Persist the live room through the write path so history has a row.
+        // Empty body means "save the open Y.Doc" (lw-chg-012); the old PUT
+        // /save URL never hit a write handler (SPA fallback returned 200).
+        const save = await p.request.post(`/api/models/${'e2e-room'}/save`);
+        expect(save.ok(), `history save failed: ${save.status()} ${await save.text()}`).toBe(true);
         await clickEl(p, '#btn-view-menu');
         await clickEl(p, '#btn-history');
         await expect(p.locator('#history-panel .history-row').first()).toBeVisible({ timeout: 10_000 });
@@ -370,6 +369,9 @@ function states(): State[] {
 for (const lang of ['ru', 'zh-CN'] as const) {
   test(`L-12 i18n coverage ${lang}: no untranslated Latin strings in any state`, async ({ page }) => {
     test.setTimeout(240_000);
+    // Room-first writes keep the live Y.Doc across tests; re-seed so a leftover
+    // composite from the previous language cannot poison promote-dialog.
+    await seedModel();
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.addInitScript((l) => {
       try { localStorage.setItem('linked-workspace.lang', l); } catch { /* ignore */ }

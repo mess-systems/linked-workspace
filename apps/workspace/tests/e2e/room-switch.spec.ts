@@ -3,7 +3,7 @@
 // app into the new room (#model/<new>); each room keeps its own nodes, and
 // switching back restores room A's data.
 import { expect, test, type Page } from '@playwright/test';
-import { BASE, openRoom, seedModel } from './helpers.js';
+import { BASE, openRoom, seedModel, apiContext } from './helpers.js';
 import { request } from '@playwright/test';
 
 const ROOM_A = 'b04-room-a';
@@ -24,7 +24,7 @@ const ROOM_B_PROJECT = {
 };
 
 async function seedB(): Promise<void> {
-  const ctx = await request.newContext({ baseURL: BASE });
+  const ctx = await apiContext();
   const res = await ctx.post(`/api/models/${ROOM_B}/save`, { data: { project: ROOM_B_PROJECT } });
   expect(res.ok()).toBe(true);
   await ctx.dispose();

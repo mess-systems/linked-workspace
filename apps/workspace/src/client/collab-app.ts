@@ -4388,8 +4388,22 @@ export function mountCollabFromDocument(): void {
     void (async () => {
       try {
         const text = await file.text();
-        const project = loadArchProject(text);
-        replaceProjectInYDoc(ydoc, project);
+        // Validate locally first so a bad file never hits the write path.
+        loadArchProject(text);
+        const room = getRoomName();
+        const res = await fetch(`/api/models/${encodeURIComponent(room)}/import`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: text,
+        });
+        if (!res.ok) {
+          const detail = await res.text().catch(() => '');
+          throw new Error(detail || `Import failed (${res.status})`);
+        }
+        // The write path updates the open room; Yjs sync refreshes this tab.
+        setSavedFlag(true);
+        savePhase = 'idle';
+        refreshSaveIcon();
       } catch (err) {
         toastApi.error(humanizeError(err));
       } finally {

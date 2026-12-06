@@ -92,6 +92,14 @@ Two canvas tools:
 
 Access levels `read` and `edit` come from the policy engine: without `edit`, `canvas_act` is not listed and a direct call is denied like a canvas write. MCP sessions without an authenticated principal are `agent` principals and may propose, but only a `human` accepts. Every proposal carries its provenance (principal, MCP client name/version, source kind, reason, evidence, confidence) and is stored as a file under `.proposals/<modelId>/` next to the model, visible in git. At most 20 open proposals per principal (`OPEN_PROPOSAL_LIMIT`, see `docs/deployment.md`).
 
+## Write path and UI session
+
+Every model write goes through one path: validate, apply to the open room when one exists, persist (with history), audit. Callers: `PUT /api/models/:id`, `POST /api/models/:id/save`, `POST /api/models/:id/import`, template instantiate, and accepting a proposal. Responses include `applied` (`room` or `file`) and `revision` (the `modelRevision` hash). Send `If-Match: <revision>` to refuse a stale write with `409 CONFLICT`; a missing `If-Match` is allowed.
+
+`GET /api/models/:id/export?format=archjson|markdown|png` exports with the same libraries as the editor Export menu (`view` selects the PNG / Markdown view; default is the first view).
+
+When the server serves the editor HTML it sets an `HttpOnly; SameSite=Strict; Path=/` cookie named `lw_ui` (random per process). A REST request that carries that cookie, and a same-origin `Origin` when the header is present, is treated as the human principal of the current auth mode. In `no-auth` mode a REST caller without the cookie is an `agent` principal with id `rest-anonymous`. Agents cannot `PUT` / `save` / `import` (`403 AGENT_WRITE_REQUIRES_PROPOSAL`, hint names `canvas_act`) and cannot accept or reject proposals (`403 FORBIDDEN`). This separates the browser UI from scripted callers on the same machine; it is not authentication. First-party tests load `/` once to obtain the cookie before REST writes; `mess-arch` and other file tools keep writing through the filesystem.
+
 ## Model ids and error format
 
 Model ids are readable and stable: `<templateId>-<slug of the model name>`, where the slug is the model name lowercased with every run of characters outside `[a-z0-9]` replaced by one `-`. The id is the file name, so a restart that keeps the data directory keeps every id. Duplicate model names (case-insensitive, after trimming) are rejected with `DUPLICATE_NAME`.

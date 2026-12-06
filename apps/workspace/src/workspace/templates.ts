@@ -3,14 +3,15 @@
  * L-10: model templates shipped as data under apps/workspace/templates/.
  * Each template dir holds <lang>.archjson files with identical structure and
  * stable ids; names are localized per file. Instantiation creates a real model
- * via the same writeModel path as any other save.
+ * through the one write path (lw-chg-012).
  */
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Principal } from '@linked-workspace/arch-access';
 import { loadArchProject, type ArchProject } from '@linked-workspace/arch-core';
-import { writeModel } from './models.js';
 import { stableModelId, findDuplicateName } from './model-ids.js';
 import { duplicateName } from './errors.js';
+import { applyModelWrite, type WritePathDeps, type WritePathOk } from './write-path.js';
 
 export type TemplateInfo = { id: string; name: string };
 
@@ -79,12 +80,13 @@ export async function listTemplates(templatesDir: string, lang: string): Promise
  */
 export async function instantiateTemplate(
   templatesDir: string,
-  archjsonDir: string,
+  writeDeps: WritePathDeps,
   id: string,
   lang: string,
-  principalId: string,
+  principal: Principal,
   name?: string,
-): Promise<string | null> {
+): Promise<(WritePathOk & { id: string }) | null> {
+  const archjsonDir = writeDeps.archjsonDir;
   const project = await readTemplateProject(templatesDir, id, lang);
   if (!project) return null;
   let finalName = name?.trim() || project.name;
@@ -103,6 +105,13 @@ export async function instantiateTemplate(
   }
   const projectWithName: ArchProject = { ...project, name: finalName };
   const modelId = await stableModelId(archjsonDir, id, finalName);
-  await writeModel(archjsonDir, modelId, projectWithName, principalId);
-  return modelId;
+  const written = await applyModelWrite(writeDeps, {
+    modelId,
+    project: projectWithName,
+    principal,
+    auditAction: 'template.instantiate',
+    auditSource: 'api',
+  });
+  if (!written.ok) throw new Error(written.error.message);
+  return { ...written, id: modelId };
 }

@@ -8,9 +8,10 @@
 import type { PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import type { ArchProject } from '@linked-workspace/arch-core';
 import { readFile } from 'node:fs/promises';
+import type { Doc as YDoc } from 'yjs';
 import { type AuditLog } from './audit.js';
 import { applyOperations, validateOperations } from './canvas-ops.js';
-import { readModel, writeModel } from './models.js';
+import { readModel } from './models.js';
 import { modelFilePath } from './paths.js';
 import {
   isProposalStale,
@@ -19,16 +20,18 @@ import {
   updateProposal,
   type Proposal,
 } from './proposals.js';
+import { applyModelWrite } from './write-path.js';
 
 export type DecideDeps = {
   archjsonDir: string;
   policy: PolicyEngine;
   audit: AuditLog;
+  getRoom?: (modelId: string) => YDoc | undefined;
 };
 
 export type DecideResult =
-  | { ok: true; status: 'accepted' | 'rejected'; project?: ArchProject }
-  | { ok: false; status: number; code: string; message: string };
+  | { ok: true; status: 'accepted' | 'rejected'; project?: ArchProject; applied?: 'room' | 'file'; revision?: string }
+  | { ok: false; status: number; code: string; message: string; details?: Record<string, unknown> };
 
 async function readRawModel(archjsonDir: string, modelId: string): Promise<string | null> {
   const p = modelFilePath(archjsonDir, modelId);
@@ -96,7 +99,26 @@ export async function decideProposal(
     };
   }
   const { preview } = await applyOperations(project, undefined, proposal.operations);
-  await writeModel(deps.archjsonDir, modelId, preview, principal.id);
+  const written = await applyModelWrite(
+    { archjsonDir: deps.archjsonDir, audit: deps.audit, getRoom: deps.getRoom },
+    {
+      modelId,
+      project: preview,
+      principal,
+      auditAction: 'apply_proposal',
+      auditSource: 'api',
+      skipAudit: true,
+    },
+  );
+  if (!written.ok) {
+    return {
+      ok: false,
+      status: written.status,
+      code: written.error.code,
+      message: written.error.message,
+      details: written.error.details,
+    };
+  }
   await updateProposal(deps.archjsonDir, modelId, proposalId, {
     status: 'accepted',
     decidedBy: { kind: principal.type, id: principal.id },
@@ -110,7 +132,13 @@ export async function decideProposal(
     authenticated: false,
   };
   await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
-  return { ok: true, status: 'accepted', project: preview };
+  return {
+    ok: true,
+    status: 'accepted',
+    project: written.project,
+    applied: written.applied,
+    revision: written.revision,
+  };
 }
 
 /** Raw model text (for byte-for-byte comparisons in AC-11). */
