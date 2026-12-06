@@ -36,7 +36,7 @@ function markdownFiles(dir: string): string[] {
 
 describe('agent skills', () => {
   it('has the expected skills', () => {
-    expect(skillNames).toEqual(['add-dependency', 'batch-retro', 'implement-change', 'visual-check-against-frame']);
+    expect(skillNames).toEqual(['add-dependency', 'batch-retro', 'implement-change', 'propose-change', 'visual-check-against-frame']);
   });
 
   for (const name of skillNames) {
