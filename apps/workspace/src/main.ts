@@ -36,6 +36,11 @@ import { instantiateTemplate, listTemplates } from './workspace/templates.js';
 import { applyModelWrite, type WritePathDeps } from './workspace/write-path.js';
 import { buildModelExport, type ExportFormat } from './workspace/model-export.js';
 import {
+  createUiSessionToken,
+  resolveRestPrincipal,
+  uiSessionSetCookie,
+} from './workspace/ui-session.js';
+import {
   deletePage,
   ensureDefaultIndex,
   listPages,
@@ -50,6 +55,8 @@ import { Telemetry, loadTelemetryConfig } from './workspace/telemetry.js';
 const config = loadServerConfig();
 const auth = createAuthProvider(config.auth);
 const policy = createPolicyEngine(config.policy);
+/** Random per process; set on the editor HTML response (lw-chg-012). */
+const UI_SESSION_TOKEN = createUiSessionToken();
 
 const require = createRequire(import.meta.url);
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -303,7 +310,7 @@ async function authorizeWrite(
   res: ServerResponse,
   resource: Record<string, unknown>,
 ): Promise<Principal | null> {
-  const principal = await auth.authenticate(req);
+  const principal = await resolveRestPrincipal(auth, req, UI_SESSION_TOKEN);
   const allowed = await policy.allow({ action: 'write', principal, resource });
   if (!allowed) {
     try {
@@ -325,7 +332,7 @@ async function authorizeRead(
   res: ServerResponse,
   resource: Record<string, unknown>,
 ): Promise<Principal | null> {
-  const principal = await auth.authenticate(req);
+  const principal = await resolveRestPrincipal(auth, req, UI_SESSION_TOKEN);
   const allowed = await policy.allow({ action: 'read', principal, resource });
   if (!allowed) {
     try {
@@ -339,6 +346,31 @@ async function authorizeRead(
     return null;
   }
   return principal;
+}
+
+/**
+ * Agent principals cannot write models over REST (lw-chg-012 AC-6).
+ * Returns true when the response was already sent.
+ */
+async function denyAgentModelWrite(
+  res: ServerResponse,
+  principal: Principal,
+  action: string,
+  object: string,
+): Promise<boolean> {
+  if (principal.type !== 'agent') return false;
+  try {
+    await auditLog.deny(principal, action, object, 'api');
+  } catch (err) {
+    console.error('[workspace] audit deny record failed', err);
+    errJson(res, 500, 'INTERNAL', 'Audit log write failed');
+    return true;
+  }
+  errJson(res, 403, 'AGENT_WRITE_REQUIRES_PROPOSAL', 'Agents write models through proposals', {
+    hint: 'Use the canvas_act MCP tool to create a proposal; a person accepts it in the review panel.',
+    doc: 'README.md#http-api',
+  });
+  return true;
 }
 
 /**
@@ -607,7 +639,11 @@ function serveFile(full: string, res: ServerResponse): boolean {
   const type = MIME[ext] ?? 'application/octet-stream';
   if (ext === '.html') {
     void readFile(full, 'utf8').then((raw) => {
-      res.writeHead(200, { 'Content-Type': type, ...STATIC_CACHE_HEADERS });
+      res.writeHead(200, {
+        'Content-Type': type,
+        ...STATIC_CACHE_HEADERS,
+        'Set-Cookie': uiSessionSetCookie(UI_SESSION_TOKEN),
+      });
       res.end(injectWorkspaceMeta(raw));
     });
     return true;
@@ -642,7 +678,11 @@ async function serveStatic(reqPath: string, res: ServerResponse): Promise<boolea
   }
   if (path.extname(full).toLowerCase() === '.html' && existsSync(full)) {
     const raw = await readFile(full, 'utf8');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...STATIC_CACHE_HEADERS });
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      ...STATIC_CACHE_HEADERS,
+      'Set-Cookie': uiSessionSetCookie(UI_SESSION_TOKEN),
+    });
     res.end(injectWorkspaceMeta(raw));
     return true;
   }
@@ -849,6 +889,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     if (req.method === 'PUT' && !action) {
       const principal = await authorizeWrite(req, res, { kind: 'model', modelId });
       if (!principal) return true;
+      if (await denyAgentModelWrite(res, principal, 'put', `model:${modelId}`)) return true;
       let raw: string;
       try {
         raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
@@ -884,6 +925,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     if (req.method === 'POST' && action === 'import') {
       const principal = await authorizeWrite(req, res, { kind: 'model', modelId, operation: 'import' });
       if (!principal) return true;
+      if (await denyAgentModelWrite(res, principal, 'import', `model:${modelId}`)) return true;
       let raw: string;
       try {
         raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
@@ -919,6 +961,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     if (req.method === 'POST' && action === 'save') {
       const principal = await authorizeWrite(req, res, { kind: 'model', modelId, operation: 'save' });
       if (!principal) return true;
+      if (await denyAgentModelWrite(res, principal, 'save', `model:${modelId}`)) return true;
       let bodyRaw = '';
       try {
         bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
