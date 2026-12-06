@@ -75,8 +75,16 @@ A number that a test compares against (a sharpness ratio, a size budget, a timin
 ## 7. Close out
 
 1. Tick finished items in `tasks.md`.
-2. If the work implements a design frame, set its `status` to `implemented` in `docs/design/index.yaml` with evidence (test or source paths), run `bun run plan:next`, and commit `docs/plan/NEXT.md`. Leave `figma_dev_status` alone.
-3. Do not change the change's own `Status` line. If it should move to `in-progress` or `done`, say so in the pull request.
+2. If the work implements a design frame, set its `status` to `implemented` in `docs/design/index.yaml` with evidence (test or source paths). Leave `figma_dev_status` alone.
+3. When the change is merge-ready, set its `Status` to `done` in `proposal.md`, archive it, and regenerate the plan, in this pull request:
+
+   ```bash
+   # from outside the repository root, or with a global openspec (`npx` inside a workspace can fail on the `overrides` field)
+   npx @fission-ai/openspec@2.3.0 archive <change-id> --yes
+   bun run plan:next
+   ```
+
+   Add `--skip-specs` only when the change has no capability delta (tooling or documentation only). The command moves `openspec/changes/<change-id>/` to `openspec/changes/archive/YYYY-MM-DD-<change-id>/` (the date is the day of the archive) and, unless `--skip-specs` or there were no deltas, merges those deltas into `openspec/specs/<capability>/spec.md`. `--yes` skips the confirmation prompt that appears when specs will be updated. The CLI does not itself require `Status: done`. Commit the moved change, the updated specs and `docs/plan/NEXT.md` together. Do not leave a done change under `openspec/changes/`: `bun run check:archive` will fail.
 4. Fill in the pull request body from [`.github/pull_request_template.md`](../../../.github/pull_request_template.md), completely: ids, the one command that starts the review stand (`bun run preview`), steps and expected result for every `AC-n`, screenshots per viewport next to the Figma frame link, deviations from the spec with the reason, known limitations. Leave the scenario checkboxes unticked; the maintainer ticks them. Ask for one type label (`feature`, `fix`, `docs`, `ci`, `chore`) and the milestone in the report; do not create labels.
 5. Push and open the pull request only when the task asks. Normal push, no force. Title and body in English; link the issue with `Closes #N`; list files changed outside the named paths. Wait for CI. Never merge: the maintainer's merge is the acceptance of the scenarios.
 6. The final report is that same filled-in body. Follow [references/report-template.md](references/report-template.md), write it to `AGENT-REPORT-<change>.md` (not committed), check its form with `bun tools/pipeline-checks/bin/pipeline-checks.ts report AGENT-REPORT-<change>.md`, and paste it in the final reply. Never print tokens or keys in logs, reports or snapshots.

@@ -11,7 +11,7 @@ Sections, in order:
 5. **Deviations from the spec**: each difference and why. Write "None" when there are none.
 6. **Known limitations and follow-ups**: unverified items, open questions from `design.md` that stayed open, issues to file.
 7. **Calibrated thresholds**: each changed threshold with its evidence commit, or "none".
-8. **Friction log**: one row per detour of the run (see below), or "none".
+8. **Friction log**: one row per detour of the run, or "none" (see below).
 9. **Implementation items**: the table below.
 
 | Item | Commit | Tests (unit / e2e, what was added) | Status (done / partial / blocked) | Notes (decisions, frames used, what remains) |
@@ -19,9 +19,9 @@ Sections, in order:
 
 ## Friction log
 
-Per detour, one row: what broke, the time it cost, the cause, and the guardrail that would have prevented it (a check, a skill or template rule, or an `AGENTS.md` line, strongest first). Example row: `test helper killed the wrapper process, server stayed up | 40 min | the PID was the runner, not the server | a shared helper that kills the process group`.
+One row per detour: what broke, the time it cost, the cause, and the guardrail that would have prevented it (a check, a skill or template rule, or an `AGENTS.md` line, strongest first). Example row: `test helper killed the launcher and the server kept running | 40 min | the pid was the launcher's, not the server's | a run that leaves a process behind fails`. Write "none" when the run had no detours.
 
-The log describes what happened. It does not contain raw agent logs, transcripts, tokens, hosts or paths of a machine. Raw logs are not stored or published. The retro (`batch-retro`) turns rows into guardrails here or lessons in the factory.
+The log describes what happened. It holds no raw agent logs, transcripts, tokens, hosts or machine paths. Raw logs are not stored or published. The retro (`batch-retro`) turns each row into a guardrail here or a lesson in the factory.
 
 Rules:
 

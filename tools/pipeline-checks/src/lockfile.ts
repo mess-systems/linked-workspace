@@ -158,3 +158,37 @@ export function checkLockfile(headText: string, baseText?: string, registry = PU
   }
   return { problems, diff };
 }
+
+/** Fill empty tarball URLs with the canonical registry URL. Bun 1.4.4 writes "" to mean
+ * "default registry" and, on the next `bun add`, rewrites existing URLs to empty as well.
+ * Only empty slots are changed; a URL that is already present and every integrity field stay as they are. */
+export interface FillResult {
+  text: string;
+  filled: string[];
+  problems: string[];
+}
+
+export function fillEmptyTarballUrls(text: string, registry = PUBLIC_REGISTRY): FillResult {
+  const filled: string[] = [];
+  const problems: string[] = [];
+  let out = text;
+  for (const p of parseLockfile(text)) {
+    if (p.workspace || p.resolved) continue;
+    const id = splitIdent(p.ident);
+    if (!id) {
+      problems.push(`${p.key}: cannot read name and version from "${p.ident}"`);
+      continue;
+    }
+    const url = expectedTarball(id.name, id.version, registry);
+    const needle = `["${p.ident}", ""`;
+    const already = `["${p.ident}", "${url}"`;
+    if (out.includes(needle)) {
+      out = out.split(needle).join(already);
+      if (!filled.includes(p.ident)) filled.push(p.ident);
+      continue;
+    }
+    if (out.includes(already)) continue;
+    problems.push(`${p.ident}: empty tarball URL in the parsed lockfile, but the text form ["ident", ""] was not found`);
+  }
+  return { text: out, filled, problems };
+}

@@ -9,7 +9,7 @@ The per-task prompt stays short ("take issue #N and follow AGENTS.md"). Anything
 
 ## 1. Collect
 
-Read what actually happened: the run report with its Friction log (each entry is a candidate lesson), the pull request review comments, the CI logs, and `git log` of the branch. List each problem as one line:
+Read what actually happened: the run report with its Friction log (each row is a candidate lesson), the pull request review comments, the CI logs, and `git log` of the branch. List each problem as one line:
 
 `what happened | where (commit, file, run) | cost (rework, red CI, rejected review)`
 
