@@ -1688,6 +1688,19 @@ const server = createServer((req, res) => {
 const wss = new WebSocketServer({ server });
 
 wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+  // Auth and disk hydration below are async and the y-websocket message
+  // listener is attached only afterwards. Buffer messages arriving in between
+  // (the client's first sync step on a cold start) and replay them once the
+  // listener is in place, so they are not dropped.
+  const earlyMessages: Buffer[] = [];
+  const bufferEarly = (data: Buffer): void => {
+    earlyMessages.push(data);
+  };
+  ws.on('message', bufferEarly);
+  const replayEarly = (): void => {
+    ws.off('message', bufferEarly);
+    for (const m of earlyMessages.splice(0)) ws.emit('message', m, true);
+  };
   void (async () => {
     const docName = roomFromRequest(req);
     const principal = await auth.authenticate(req);
@@ -1698,6 +1711,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       } catch (err) {
         console.error('[workspace] audit deny (ws join) failed', err);
       }
+      ws.off('message', bufferEarly);
       ws.close(4403, 'Forbidden');
       return;
     }
@@ -1725,6 +1739,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         gc: true,
         ...(persistence ? { persistence: persistence.provider } : {}),
       });
+      replayEarly();
       const onUpdate = (): void => {
         scheduleAutosave(docName, ydoc);
       };
@@ -1734,6 +1749,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       });
     } else {
       await setupReadonlyWSConnection(ws, req, docName, principal);
+      replayEarly();
     }
 
     ws.on('close', () => console.log(`[workspace] client disconnected — room: ${docName}`));
