@@ -22,6 +22,7 @@ import {
   renderViewFromYDoc,
   ensureDocShape,
   replaceDiagramInYDoc,
+  replaceProjectInYDoc,
 } from '@linked-workspace/arch-collab';
 import { createAuthProvider, createPolicyEngine, type Principal } from '@linked-workspace/arch-access';
 import { loadServerConfig } from './config.js';
@@ -124,7 +125,6 @@ const TEMPLATES_DIR = existsSync(path.join(appRoot, 'templates'))
   : path.join(workspace.repoRoot, 'apps', 'workspace', 'templates');
 await ensureDefaultIndex(workspace.pagesDir);
 const auditLog = new AuditLog(workspace.repoRoot ?? appRoot);
-const mcpProposals = new Map<string, unknown>();
 // LW-NFR-OPS-006: OTLP export is OFF unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
 const telemetry = new Telemetry(loadTelemetryConfig());
 
@@ -952,44 +952,107 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     }
   }
 
-  // LW-FR-AGT-005: MCP server (read-only; writes are proposals).
-  if (url.pathname === '/mcp' && req.method === 'POST') {
-    const principal = await auth.authenticate(req);
-    let raw: string;
+  // LW-FR-AGT-010: MCP server on the official SDK, Streamable HTTP at /mcp
+  // (POST plus the GET/DELETE of the transport). The SDK handles the
+  // initialization handshake; CORS (LW-NFR-SEC-006) applies to every method.
+  if (url.pathname === '/mcp') {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, cors);
+      res.end();
+      return true;
+    }
+    if (req.method !== 'POST' && req.method !== 'GET' && req.method !== 'DELETE') {
+      errJson(res, 405, 'method_not_allowed', 'Method not allowed');
+      return true;
+    }
+    let raw = '';
+    if (req.method === 'POST') {
+      try {
+        raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+      } catch {
+        errJson(res, 413, 'too_large', 'Body too large');
+        return true;
+      }
+    }
+    let parsedBody: unknown;
     try {
-      raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
+      parsedBody = raw ? JSON.parse(raw) : undefined;
     } catch {
-      errJson(res, 413, 'too_large', 'Body too large');
+      errJson(res, 400, 'invalid_request', 'Invalid JSON');
       return true;
     }
     try {
-      const mcpReq = JSON.parse(raw) as import('./workspace/mcp.js').McpRequest;
-      const { handleMcpRequest } = await import('./workspace/mcp.js');
-      const principalForAudit = principal;
-      const mcpRes = await handleMcpRequest(
-        mcpReq,
-        workspace.archjsonDir,
-        workspace.pagesDir,
-        mcpProposals,
-        async (action, resource) => policy.allow({ action, principal, resource }),
+      const { createCanvasHttpHandler } = await import('./workspace/mcp.js');
+      const handler = createCanvasHttpHandler(
+        { archjsonDir: workspace.archjsonDir, pagesDir: workspace.pagesDir, auth, policy, audit: auditLog },
+        { headers: req.headers },
+        parsedBody,
+        MAX_AGENT_HTTP_BODY,
       );
-      const toolName = mcpReq.method === 'tools/call' ? String((mcpReq.params as Record<string, unknown>)?.name ?? '') : mcpReq.method;
-      // MCP write_model is a write-class operation: audit failure → 500.
-      if (toolName === 'write_model') {
-        if (!(await auditWrite(res, principalForAudit, `mcp:${toolName}`, `mcp:${toolName}`, 'mcp'))) return true;
-      } else {
-        try {
-          await auditLog.allow(principalForAudit, `mcp:${mcpReq.method}`, toolName, 'mcp');
-        } catch (err) {
-          console.error('[workspace] audit allow (mcp) failed', err);
-        }
-      }
-      res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
-      res.end(JSON.stringify(mcpRes));
+      const request = new Request(`http://127.0.0.1:${PORT}/mcp`, {
+        method: req.method,
+        headers: req.headers as HeadersInit,
+        body: req.method === 'POST' ? raw : undefined,
+      });
+      const response = await handler.fetch(request);
+      const headers: Record<string, string> = { ...cors };
+      response.headers.forEach((v, k) => {
+        headers[k] = v;
+      });
+      res.writeHead(response.status, headers);
+      res.end(Buffer.from(await response.arrayBuffer()));
     } catch (e) {
-      errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+      errJson(res, 500, 'server', e instanceof Error ? e.message : String(e));
     }
     return true;
+  }
+
+  // LW-FR-REV-005/006: proposal review endpoints (list, accept all, reject).
+  const proposalsMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/proposals(?:\/([^/]+)\/(accept|reject))?$/);
+  if (proposalsMatch) {
+    const modelId = decodeURIComponent(proposalsMatch[1]!);
+    const proposalId = proposalsMatch[2] ? decodeURIComponent(proposalsMatch[2]) : undefined;
+    const action = proposalsMatch[3] as 'accept' | 'reject' | undefined;
+    const { listProposals, readProposal, updateProposal, modelRevision, isProposalStale } = await import(
+      './workspace/proposals.js'
+    );
+    if (req.method === 'GET' && !proposalId) {
+      const principal = await authorizeRead(req, res, { kind: 'proposals', modelId });
+      if (!principal) return true;
+      const current = await modelRevision(workspace.archjsonDir, modelId);
+      const proposals = (await listProposals(workspace.archjsonDir, modelId)).map((p) => ({
+        ...p,
+        stale: isProposalStale(p, current),
+      }));
+      json(res, 200, { proposals });
+      return true;
+    }
+    if (req.method === 'POST' && proposalId && action) {
+      const principal = await authorizeWrite(req, res, { kind: 'proposal', modelId, proposalId, operation: action });
+      if (!principal) return true;
+      const { decideProposal } = await import('./workspace/proposal-decide.js');
+      const result = await decideProposal(
+        { archjsonDir: workspace.archjsonDir, policy, audit: auditLog },
+        principal,
+        modelId,
+        proposalId,
+        action,
+      );
+      if (!result.ok) {
+        errJson(res, result.status, result.code, result.message);
+        return true;
+      }
+      // REV-002 path: when the room is open, apply to the live Yjs document too.
+      if (result.ok && result.status === 'accepted' && result.project) {
+        const ydoc = docs.get(modelId) as YDoc | undefined;
+        if (ydoc) {
+          ensureDocShape(ydoc);
+          replaceProjectInYDoc(ydoc, result.project);
+        }
+      }
+      json(res, 200, { ok: true, id: proposalId, status: result.status, ...(result.project ? { project: result.project } : {}) });
+      return true;
+    }
   }
 
   const pageMatch = url.pathname.match(/^\/api\/pages\/(.+)$/);

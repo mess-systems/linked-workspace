@@ -9,7 +9,16 @@
     "@linked-workspace/arch-core": "workspace:*",
     "@linked-workspace/arch-export": "workspace:*",
     "@linked-workspace/arch-render": "workspace:*",
+    "@modelcontextprotocol/server": "2.4.0",
     "elkjs": "^0.12.0",
     "svgcanvas": "^2.6.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
+  },
+  "exports": {
+    "./mcp": "./src/workspace/mcp.ts",
+    "./audit": "./src/workspace/audit.ts",
+    "./config": "./src/config.ts"
   }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /** Workspace shell: nav + wiki pages; coordinates with the collab canvas. */
 import { installHistoryPanel } from './history-ui.js';
+import { installProposalsPanel } from './proposals-ui.js';
 import { toastApi } from './ui/toast.js';
 import { setIcon } from './ui/icons.js';
 import { humanizeError, promptDialog } from './ui/dialogs.js';
@@ -88,6 +89,7 @@ function openModel(modelId: string, viewId?: string): void {
   const hash = viewId ? `#model/${modelId}/${viewId}` : `#model/${modelId}`;
   if (location.hash !== hash) history.replaceState(null, '', hash);
   $('btn-join')?.click();
+  window.dispatchEvent(new CustomEvent('lw:room-changed'));
   if (viewId) {
     // Local-only view selection: wait for the canvas sync event (not a fixed
     // timeout) and ask the canvas to switch view locally — no shared-doc write.
@@ -362,6 +364,13 @@ export function mountWorkspaceShell(): void {
   installHistoryPanel(() => {
     const input = $('room-input') as HTMLInputElement | null;
     return input?.value ?? '';
+  });
+  installProposalsPanel(() => {
+    const input = $('room-input') as HTMLInputElement | null;
+    return input?.value ?? '';
+  });
+  $('btn-proposals')?.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('lw:open-dock', { detail: 'proposals' }));
   });
 
   $('btn-refresh-nav')?.addEventListener('click', () => void refreshNav());

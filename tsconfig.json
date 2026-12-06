@@ -22,7 +22,10 @@
       "@linked-workspace/arch-collab": ["packages/arch-collab/src/index.ts"],
       "@linked-workspace/arch-agent": ["packages/arch-agent/src/index.ts"],
       "@linked-workspace/arch-agent/node": ["packages/arch-agent/src/node.ts"],
-      "@linked-workspace/arch-cli": ["packages/arch-cli/src/cli.ts"]
+      "@linked-workspace/arch-cli": ["packages/arch-cli/src/cli.ts"],
+      "@linked-workspace/workspace-app/mcp": ["apps/workspace/src/workspace/mcp.ts"],
+      "@linked-workspace/workspace-app/audit": ["apps/workspace/src/workspace/audit.ts"],
+      "@linked-workspace/workspace-app/config": ["apps/workspace/src/config.ts"]
     },
     "resolveJsonModule": true
   },
