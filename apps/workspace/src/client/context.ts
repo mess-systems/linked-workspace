@@ -177,6 +177,8 @@ export interface CollabContext {
   applySelectionPatch: (patch: Partial<ViewNode>) => void;
   /** L-06: element-type change for the whole selection (per-element validation). */
   applySelectionTypeForSelection: (type: ArchElementType) => void;
+  /** lw-chg-001: element field patch (name, description, documentation, labels, properties) for the whole selection. */
+  applySelectionElementPatch: (patch: Partial<{ name: string; description?: string; documentation?: string; tags?: string[]; properties?: Record<string, string> }>) => void;
   /** L-06/A8: open the shared color palette anchored at an element. */
   openColorPalette: (target: 'fill' | 'stroke', anchor: HTMLElement) => void;
   dockTab: () => 'agent' | 'library' | 'inspector' | 'history' | 'proposals' | null;

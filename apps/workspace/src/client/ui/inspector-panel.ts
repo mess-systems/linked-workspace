@@ -37,8 +37,18 @@ export function installInspectorPanel(collab: CollabContext): void {
   }
   // lw-chg-001-inspector (AC-3, AC-5): the type select offers only catalog
   // types (options are built from ARCH_ELEMENT_SEMANTICS above); a value not
-  // in the catalog is never present as an option.
-  void typeSel;
+  // lw-chg-001-inspector (AC-1, AC-2): title edits the element name through
+  // the semantic write path (upsertElementPatchInTimeLayer).
+  const titleEl = document.getElementById('insp-title') as HTMLInputElement | null;
+  titleEl?.addEventListener('change', () => {
+    const v = titleEl.value.trim();
+    if (v.length > 0) collab.applySelectionElementPatch({ name: v });
+  });
+  // lw-chg-001-inspector (AC-4): description edits the element description.
+  const descEl = document.getElementById('insp-desc') as HTMLTextAreaElement | null;
+  descEl?.addEventListener('change', () => {
+    collab.applySelectionElementPatch({ description: descEl.value });
+  });
 
   const kindSel = document.getElementById('insp-kind') as HTMLSelectElement | null;
   kindSel?.addEventListener('change', () => {
@@ -46,12 +56,6 @@ export function installInspectorPanel(collab: CollabContext): void {
     if (v && (NODE_KINDS as readonly string[]).includes(v)) {
       collab.applySelectionPatch({ kind: v as NodeKind });
     }
-  });
-  // lw-chg-001-inspector: editable sublabel (description) via the view node
-  // write path (AC-1, AC-2, AC-4).
-  const descEl = document.getElementById('insp-desc') as HTMLTextAreaElement | null;
-  descEl?.addEventListener('change', () => {
-    collab.applySelectionPatch({ sublabel: descEl.value });
   });
   document.getElementById('insp-font')?.addEventListener('change', (ev) => {
     const raw = (ev.target as HTMLSelectElement).value;
@@ -141,6 +145,23 @@ export function renderInspectorPanel(collab: CollabContext): void {
     if (single) {
       titleEl.value = single.title;
       descEl.value = single.subtitle;
+    }
+  }
+  // lw-chg-001 AC-6: show how many objects are selected when more than one.
+  const emptyEl = document.getElementById('inspector-empty');
+  const fieldsEl = document.getElementById('inspector-fields');
+  if (emptyEl && fieldsEl) {
+    if (nodes.length === 0) {
+      emptyEl.hidden = false;
+      emptyEl.textContent = tr('inspector.empty');
+      fieldsEl.hidden = true;
+    } else if (nodes.length > 1) {
+      emptyEl.hidden = false;
+      emptyEl.textContent = tr('inspector.selectedCount', { count: nodes.length });
+      fieldsEl.hidden = false;
+    } else {
+      emptyEl.hidden = true;
+      fieldsEl.hidden = false;
     }
   }
 }

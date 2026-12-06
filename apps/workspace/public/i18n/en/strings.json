@@ -508,5 +508,6 @@
   "proposals.op.update_element": "Changed",
   "proposals.op.remove": "Removed",
   "proposals.op.place": "Changed",
-  "error.duplicateName": "A model with this name already exists."
+  "error.duplicateName": "A model with this name already exists.",
+  "inspector.selectedCount": "{count} selected"
 }

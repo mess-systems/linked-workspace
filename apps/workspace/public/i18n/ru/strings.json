@@ -508,5 +508,6 @@
   "proposals.op.update_element": "Изменено",
   "proposals.op.remove": "Удалено",
   "proposals.op.place": "Изменено",
-  "error.duplicateName": "Модель с таким именем уже существует."
+  "error.duplicateName": "Модель с таким именем уже существует.",
+  "inspector.selectedCount": "Выбрано: {count}"
 }

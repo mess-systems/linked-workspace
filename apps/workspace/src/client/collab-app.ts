@@ -435,6 +435,7 @@ export function mountCollabFromDocument(): void {
     requestPersistToDisk,
     applySelectionPatch,
     applySelectionTypeForSelection,
+    applySelectionElementPatch,
     openColorPalette,
     viewport,
     requireWriteAccess,
@@ -1582,6 +1583,25 @@ export function mountCollabFromDocument(): void {
     } catch (err) {
       toastApi.error(humanizeError(err));
     }
+  }
+
+  /** lw-chg-001: patch element-level fields (name, description, ...) on every selected element. */
+  function applySelectionElementPatch(
+    patch: Partial<{ name: string; description?: string; documentation?: string; tags?: string[]; properties?: Record<string, string> }>,
+  ): void {
+    if (!canEditCanvas() && ui.selected.size === 0) return;
+    const tl = getActiveTimeLayerId(ydoc);
+    ydoc.transact(() => {
+      for (const id of ui.selected) {
+        const n = ui.spec.nodes.find((x) => x.id === id);
+        if (!n || !isSemanticElementNode(n)) continue;
+        try {
+          upsertElementPatchInTimeLayer(ydoc, tl, n.archElementId ?? n.id, patch);
+        } catch (err) {
+          toastApi.error(humanizeError(err));
+        }
+      }
+    });
   }
 
   function buildSelTypeSelect(): void {
