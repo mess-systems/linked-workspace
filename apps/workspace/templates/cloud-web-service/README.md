@@ -1,11 +1,11 @@
 # Template: Cloud web service (neutral cloud architecture)
 
 A realistic single-region cloud architecture example expressed with the
-**existing** element types plus `tags` and `properties` — the type catalog is
+**existing** element types plus `tags` and `properties` - the type catalog is
 not extended (that would require an ADR). The same neutral entities can later
 be bound to AWS, GCP or Azure.
 
-Files: `en.archjson`, `ru.archjson`, `zh-CN.archjson` — identical structure and
+Files: `en.archjson`, `ru.archjson`, `zh-CN.archjson` - identical structure and
 stable element/relation ids; only names are localized per UI language at
 creation time.
 
@@ -20,15 +20,15 @@ creation time.
 | Object storage | `DATA_OBJECT` | `cloud.kind` = `object-storage` |
 | Container registry | `ARTIFACT` | `cloud.kind` = `container-registry` |
 | Security group | `TECHNOLOGY_SERVICE` | `cloud.kind` = `security-group`, tag `cloud:security` |
-| Internet users | `BUSINESS_ACTOR` | — |
+| Internet users | `BUSINESS_ACTOR` | none |
 
 ## Relation mapping
 
 - Network flow: `FLOW` with `properties.protocol` and `properties.port`.
 - Dependency: `SERVING` (e.g. monitoring serves LB/DB, primary serves replica).
-- Attachment: `ASSIGNMENT` — the Internet Gateway is assigned to the **network**
+- Attachment: `ASSIGNMENT` - the Internet Gateway is assigned to the **network**
   (not to a subnet); security groups are assigned to their layer.
-- Nesting: `COMPOSITION` — region ⊃ network ⊃ zone ⊃ subnet ⊃ workloads.
+- Nesting: `COMPOSITION` - region ⊃ network ⊃ zone ⊃ subnet ⊃ workloads.
 
 ## Example contents
 

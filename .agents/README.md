@@ -14,6 +14,8 @@ The repository carries everything a coding agent needs, so a task prompt can be 
 | `AGENTS.local.example.md` | Template for your private notes. | humans |
 | `AGENTS.local.md` | Your private notes. Gitignored, never committed. | you and your agent |
 
+Skills `add-dependency`, `batch-retro` and `e2e-browser-testing` come from [mess-systems/app-factory](https://github.com/mess-systems/app-factory) and are refreshed with `copier update`. `propose-change`, `implement-change` (a project version of the factory skill), `add-dependency` (with project rules) and `visual-check-against-frame` are specific to this repository. Decision: [ADR-021](../docs/adr/ADR-021-adopt-app-factory-template.md).
+
 Skills:
 
 | Skill | Use it for |
@@ -22,6 +24,7 @@ Skills:
 | `implement-change` | Take an issue from `docs/plan/NEXT.md` to a pull request. |
 | `add-dependency` | Change a dependency without damaging `bun.lock`. |
 | `visual-check-against-frame` | Check UI work against its Figma frame. |
+| `e2e-browser-testing` | Write reliable Playwright tests: test hooks, device pixel ratio, canvas backing size. |
 | `batch-retro` | Turn what went wrong into a skill, a rule or a CI check. |
 
 ## Writing or changing a skill
@@ -29,7 +32,7 @@ Skills:
 - One folder per skill under `.agents/skills/`. `SKILL.md` starts with YAML front matter: `name` (lowercase letters, digits, single hyphens; equals the folder name) and `description` (up to 1024 characters: what it does and when to use it, with trigger words). Optional folders: `references/`, `scripts/`, `assets/`.
 - English only, imperative steps, one job per skill, `SKILL.md` under 500 lines. Put long detail in `references/`, one level deep.
 - No private values: hostnames, addresses, machine paths, secret locations, names of other organisations. Those belong in `AGENTS.local.md`.
-- Add a symlink in `.claude/skills/` for every skill. `bun run test` fails when a skill is invalid or a link is missing (`scripts/check-skills.test.ts`).
+- Add a symlink in `.claude/skills/` for every skill. `bun run check:skills` (a CI step, part of `bun run check:all`) fails when a skill is invalid or a link is missing. It also caps `AGENTS.md` at 150 lines.
 - On Windows, symlinks need `git config core.symlinks true` (Developer Mode) or WSL. Without them Claude Code does not see the skills; `AGENTS.md` still points to the paths, so read the `SKILL.md` directly.
 
 ## Sources for this layout

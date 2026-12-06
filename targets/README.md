@@ -4,7 +4,7 @@ A target is a project whose architecture you document with this workspace. Each 
 
 | Field | Required | Default | Meaning |
 |---|---|---|---|
-| `projectRoot` | yes | — | Target project root, absolute or relative to this repository |
+| `projectRoot` | yes | none | Target project root, absolute or relative to this repository |
 | `archjsonDir` | no | `.` | Directory of `.archjson` models, relative to `projectRoot` |
 | `pagesDir` | no | `pages` | Wiki pages |
 | `outDir` | no | `.` | Rendered views |
@@ -17,4 +17,4 @@ bun run render:fixture -- --target demo --input mess-systems.archjson --out /tmp
 bun run export:diagram-doc -- --target demo --input mess-systems.archjson
 ```
 
-Bundled example: [`demo.json`](demo.json) — the fictional mess.systems workspace under `tools/fixtures/workspace`.
+Bundled example: [`demo.json`](demo.json) - the fictional mess.systems workspace under `tools/fixtures/workspace`.

@@ -47,11 +47,11 @@ export function toast(kind: ToastKind, message: string): void {
   btn.className = 'toast-close';
   btn.setAttribute('aria-label', tr('toast.close'));
   setIcon(btn, 'x', 14);
+  const entry: Toast = { el, timer: null };
   btn.addEventListener('click', () => dismiss(entry));
   el.appendChild(text);
   el.appendChild(btn);
   host.appendChild(el);
-  const entry: Toast = { el, timer: null };
   active.push(entry);
   if (kind !== 'error') {
     entry.timer = window.setTimeout(() => dismiss(entry), AUTO_CLOSE_MS);

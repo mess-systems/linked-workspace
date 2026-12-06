@@ -1,0 +1,19 @@
+name: Release draft
+
+# A person pushes the tag. This workflow only drafts the GitHub Release; a person edits and publishes it.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draft the release with generated notes (categories come from .github/release.yml)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --generate-notes --verify-tag --title "$GITHUB_REF_NAME"

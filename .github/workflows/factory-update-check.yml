@@ -1,0 +1,29 @@
+name: Factory update check
+
+# Reports when a newer version of the factory template exists. Renovate (copier manager) can open the update
+# pull request; this workflow is the fallback when Renovate is not set up for the repository.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install copier
+      - name: copier check-update
+        run: |
+          set +e
+          copier check-update --quiet
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning::A newer version of the factory template is available. Run: copier update"
+            echo "A newer version of the factory template is available. Run \`copier update\` in a clean working tree." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          exit "$code"

@@ -6,7 +6,7 @@ Former ID: refactor series ADR-005, renumbered on 2026-12-05.
 ## Context
 
 An OPA client already exists inside `arch-collab` with allow-all when
-`OPA_ALLOW_URL` is unset — the right default, but implicit, collab-scoped, and
+`OPA_ALLOW_URL` is unset - the right default, but implicit, collab-scoped, and
 bypassed by REST model/page writes. Redaction makes one policy call per node per
 field.
 

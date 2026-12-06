@@ -47,6 +47,8 @@ allowed_domains=(
   lightpanda.io
   figma.com
   scripts.sil.org
+  docs.renovatebot.com
+  eslint.org
 )
 
 is_allowed_host() {

@@ -6,7 +6,7 @@ Leave the scenario checkboxes unticked: they are for the reviewer. Merging this 
 
 ## Change
 
-- Issue: Refs #
+- Issue: Closes #
 - OpenSpec change: `lw-chg-...`
 - Requirements: LW-FR-... <!-- comma separated ids; release notes group pull requests by these -->
 - Design frames: LW-UI-... <!-- ids from docs/design/index.yaml, or "none" -->
@@ -52,7 +52,7 @@ Themes and languages checked: <light / dark; en / ru / zh-CN>
 - [ ] `bun run verify`
 - [ ] `bun run test:e2e`
 - [ ] `bun run check:plan` and `bun run check:acceptance`
-- [ ] `bash scripts/check-forbidden.sh`
+- [ ] `bun run check:all` (forbidden in both scanners, lockfile, acceptance, plan, skills, thresholds, boundaries)
 - [ ] `bun run check:lockfile` (when dependencies changed)
 
 ## Deviations from the spec
@@ -62,6 +62,17 @@ Themes and languages checked: <light / dark; en / ru / zh-CN>
 ## Known limitations and follow-ups
 
 <!-- What is not done or not verified, open questions from design.md that are still open, issues to file. -->
+
+## Calibrated thresholds
+
+<!-- "none", or each changed threshold with its Threshold-Evidence commit. A threshold change is its own commit. -->
+
+## Friction log
+
+<!-- Every detour of the run: what broke, time lost, cause, and the guardrail that would have prevented it. "none" if the run had no detours. Describe, do not paste: raw agent logs are not stored or published. -->
+
+| Detour (what broke) | Time lost | Cause | Guardrail that would prevent it |
+|---|---|---|---|
 
 ## Implementation items
 

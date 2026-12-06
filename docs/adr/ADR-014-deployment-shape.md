@@ -7,7 +7,7 @@ Former ID: refactor series ADR-009, renumbered on 2026-12-05.
 
 The tree ships a broken gateway overlay: `docker-compose.gateway.yml` (APISIX +
 OPAL server/client + nginx data source) and `infra/apisix` whose upstreams point at
-`arch:8080` while the compose service is `linked-workspace` — unresolvable as
+`arch:8080` while the compose service is `linked-workspace` - unresolvable as
 shipped. The target contour (Keycloak, APISIX, agentgateway, OPA) is external
 infrastructure the app must compose with, not embed (requirement 3b).
 
@@ -20,7 +20,7 @@ infrastructure the app must compose with, not embed (requirement 3b).
    identity headers → `AUTH_MODE=proxy-headers`), or direct OIDC bearer verification
    (`AUTH_MODE=oidc`); enabling the OPA adapter; pointing `AGENT_BASE_URL` at
    agentgateway (LLM/MCP traffic only); mounting workspace data; CORS guidance.
-3. Add **`deploy/compose.example.yml`** — an illustrative, explicitly
+3. Add **`deploy/compose.example.yml`** - an illustrative, explicitly
    not-maintained wiring of the external components, and **`deploy/opa/`** with the
    example Rego + data + tests.
 4. Delete `docker-compose.gateway.yml`, `infra/apisix/`, OPAL services and

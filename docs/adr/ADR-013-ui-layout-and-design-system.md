@@ -19,7 +19,7 @@ Base slice read-only. The target layout is the decision in this ADR.
    agent FAB are removed.
 2. **Design system**: shared components with unified sizes, spacing and states
    (default/hover/focus/active/disabled/loading/danger); colours and sizes only
-   through tokens — product dimension tokens added next to brand tokens; the hex
+   through tokens - product dimension tokens added next to brand tokens; the hex
    allowlist shrinks to the token source plus one generated module for headless
    export; signal red limited to one element per screen with explicit precedence.
 3. **Shortcuts**: one keymap registry, existing keys preserved, additive tool/view

@@ -10,9 +10,9 @@ Fill this in **before** you prompt an LLM. Plain prose is fine; the model maps i
 
 | Area | What to write down |
 |------|---------------------|
-| **Actors** | Hosts, routers, gateways, VPN/mesh, SaaS, users—**name + one-line role** each. |
+| **Actors** | Hosts, routers, gateways, VPN/mesh, SaaS, users - **name + one-line role** each. |
 | **Connections** | Who interacts with whom; intent or protocol (HTTP, SQL, “default route”, “lab-only segment”, “tunnel”). |
-| **Addressing / routing** | Subnets, gateway IPs, interface metrics, split tunnel vs full tunnel—often as **`properties`** strings if you do not model IP as its own element. |
+| **Addressing / routing** | Subnets, gateway IPs, interface metrics, split tunnel vs full tunnel - often as **`properties`** strings if you do not model IP as its own element. |
 | **Evolution** | Optional **as-is** vs **to-be**: what exists today vs what you plan; map to **base** vs **`timeLayers`** (see section B). |
 | **Views** | For MVP use a **single** view with id **`default`**. Add more views later (e.g. logical vs physical). |
 
@@ -142,18 +142,18 @@ flowchart LR
 
 ---
 
-## Plan 1 — Fast PoC (manual)
+## Plan 1 - Fast PoC (manual)
 
 1. Complete section **A** for one real system.
-2. Paste sections **B–C** into the model’s system + user slots; attach **`sample.archjson`** or **`demo.archjson`** as a shape reference.
+2. Paste sections **B-C** into the model’s system + user slots; attach **`sample.archjson`** or **`demo.archjson`** as a shape reference.
 3. Save output as `*.archjson`, run section **D**.
-4. Iterate 2–3 times on parse errors until `OK` and PNG looks right.
+4. Iterate 2-3 times on parse errors until `OK` and PNG looks right.
 
 Optional: run **`bun run test`** before committing anything that changes fixtures or schema-related code.
 
 ---
 
-## Plan 2 — Long term (ordered by ROI)
+## Plan 2 - Long term (ordered by ROI)
 
 | Step | What | Why |
 |------|------|-----|
@@ -161,7 +161,7 @@ Optional: run **`bun run test`** before committing anything that changes fixture
 | 2 | **JSON Schema** export from Zod (e.g. `zod-to-json-schema` on `archProjectSchema`) | IDE autocomplete and validators without running Bun. |
 | 3 | The workspace MCP server (`canvas_snapshot`, `canvas_act`, and the lifecycle tools in [ADR-019](adr/ADR-019-mcp-canvas-server-and-mcp-app.md) and `schemas/mcp/`) | Agents already share this contract; do not revive the removed `read_model` / `validate_archjson` / `write_model` names. |
 | 4 | **RAG bundle** over `ARCH-DIAGRAM-MODEL-FOR-AI.md` + curated fixtures | Local LLMs stay aligned when the schema evolves. |
-| 5 | **LoRA / fine-tune** | **Last resort**: expensive to label and maintain; schema changes break stale weights—prefer validation loop + few-shot + RAG. |
+| 5 | **LoRA / fine-tune** | **Last resort**: expensive to label and maintain; schema changes break stale weights - prefer validation loop + few-shot + RAG. |
 
 For a solo workflow, step **1** is enough; step **3** pays off when several tools must enforce the same contract.
 
@@ -169,4 +169,4 @@ For a solo workflow, step **1** is enough; step **3** pays off when several tool
 
 ## Paste-friendly prompt file (optional)
 
-You can duplicate section **B** into a separate file for LM Studio “Load preset”, e.g. a local file such as `archjson-system.md`, and keep this playbook as the human-facing guide—single source of truth remains **ARCH-DIAGRAM-MODEL-FOR-AI.md** for schema details.
+You can duplicate section **B** into a separate file for LM Studio “Load preset”, e.g. a local file such as `archjson-system.md`, and keep this playbook as the human-facing guide - single source of truth remains **ARCH-DIAGRAM-MODEL-FOR-AI.md** for schema details.

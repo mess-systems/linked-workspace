@@ -2,7 +2,7 @@
 
 The durable copy of a workspace is the `DATA_DIR` directory: `.archjson` models,
 `.history/` snapshots, `pages/` wiki, `.comments/` and `.audit/`. The Yjs
-session cache (`PERSISTENCE_DIR`) is disposable — it is rebuilt from files on
+session cache (`PERSISTENCE_DIR`) is disposable - it is rebuilt from files on
 the next start (LW-FR-DAT-008).
 
 ## Backup

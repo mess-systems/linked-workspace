@@ -20,7 +20,7 @@ task explicitly allows breaking `.archjson` and package APIs.
 2. **No `version` field** in `.archjson`. The schema is the contract; there is no
    version negotiation and no migration code. Fixtures are regenerated without it.
 3. The flat shape survives only as the **internal** `RenderView` type in
-   `arch-render` (output of the resolver, input of the draw pipeline) — no parsers,
+   `arch-render` (output of the resolver, input of the draw pipeline) - no parsers,
    no serializers, no file presence.
 4. **Canonical element types only**: remove `SERVICE`, `DATABASE`, `QUEUE`,
    `GATEWAY`, `CACHE`, `CLIENT`, `EXTERNAL` from the catalog and migrate fixtures
@@ -33,7 +33,7 @@ task explicitly allows breaking `.archjson` and package APIs.
 
 - Old saved rooms and any local `.archjson` with `version` or alias types stop
   loading. Accepted: no external users; demo fixtures are migrated in-repo.
-- Golden PNGs change (fixture types/labels) — refreshed in the same step.
+- Golden PNGs change (fixture types/labels) - refreshed in the same step.
 - A future format change has no version hook; if compatibility ever matters, a
   version field can be reintroduced then with a real migration story.
 

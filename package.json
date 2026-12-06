@@ -23,7 +23,8 @@
     "collab:test:viewer": "bun scripts/collab-persona-proxy.ts --port 6183 --id viewer-eve --role viewer --type human",
     "check:boundaries": "bun scripts/check-boundaries.ts",
     "test": "bunx vitest run",
-    "verify": "bun run check:boundaries && bun run build && bun run test && bun run render:fixture && bun run render:fixture:cloud",
+    "verify": "bun run check:boundaries && bun run lint && bun run build && bun run test && bun run render:fixture && bun run render:fixture:cloud",
+    "lint": "eslint .",
     "validate:archjson": "bun packages/arch-cli/src/cli.ts validate:archjson",
     "agent:diagram": "bun packages/arch-cli/src/cli.ts agent:diagram",
     "render:fixture": "bun packages/arch-cli/src/cli.ts render:fixture",
@@ -38,7 +39,12 @@
     "plan:next": "bun scripts/plan-next.ts",
     "check:plan": "bun scripts/plan-next.ts --check",
     "check:lockfile": "bun scripts/check-lockfile.ts",
+    "lockfile:fill-urls": "bun scripts/fill-lockfile-urls.ts",
     "check:acceptance": "bun scripts/check-acceptance.ts",
+    "check:forbidden": "bun tools/pipeline-checks/bin/pipeline-checks.ts forbidden && bash scripts/check-forbidden.sh",
+    "check:skills": "bun tools/pipeline-checks/bin/pipeline-checks.ts skills",
+    "check:thresholds": "bun tools/pipeline-checks/bin/pipeline-checks.ts thresholds",
+    "check:all": "bun run check:forbidden && bun run check:lockfile && bun run check:acceptance && bun run check:plan && bun run check:skills && bun run check:thresholds && bun run check:boundaries",
     "preview": "bun scripts/preview.ts",
     "release:notes": "bun scripts/release-notes.ts",
     "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test",
@@ -69,7 +75,9 @@
     "@types/node": "^22.14.1",
     "@types/ws": "^8.18.1",
     "esbuild": "^0.25.3",
+    "eslint": "^10.16.0",
     "typescript": "^5.8.3",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^3.1.2"
   }
 }

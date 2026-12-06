@@ -10,7 +10,9 @@ bun dev                   # one-command dev (watch) at http://localhost:8080/
 bun run start             # workspace UI at http://localhost:8080/
 bun run start -- --target demo
 ./demo.sh                 # validate, render, short-lived server, tests
-bun run verify            # boundaries + build + test + render:fixture
+bun run verify            # boundaries + lint + build + test + render:fixture
+bun run lint
+bun run check:all         # forbidden (both scanners), lockfile, acceptance, plan, skills, thresholds, boundaries
 bun run test
 bun run check:boundaries
 bun run build
@@ -41,6 +43,9 @@ Workspace data: `DATA_DIR=...` or `bun run start -- --target demo`. Demo data: [
 - Repository language is English: code, comments, documentation, commit messages and pull requests. Russian and Chinese appear only in localization catalogs and localized templates.
 - Licence: AGPL-3.0-only for code, CC BY 4.0 for documentation. New TypeScript files get an SPDX header.
 - Commit with a Developer Certificate of Origin (`git commit -s`).
+- Do not pipe a long command into `tail` or `head`. Run it as `bun tools/pipeline-checks/bin/pipeline-checks.ts logged <name> -- <command>`: it saves the full log in `.pipeline-logs/` and prints a short tail.
+- A number that a test compares against carries `// @threshold min` or `// @threshold max`. It changes only in its own commit with a `Threshold-Evidence:` trailer, never to turn a red run green (skill `implement-change`, section Thresholds).
+- `tools/pipeline-checks/`, `pipeline/` and the factory skills come from [mess-systems/app-factory](https://github.com/mess-systems/app-factory) (`.copier-answers.yml`). Project settings of the checks live in `pipeline/forbidden.json`. Change the rest in the factory and take it with `copier update`; decision: [ADR-021](docs/adr/ADR-021-adopt-app-factory-template.md).
 - Never print or store tokens, keys or passwords in code, logs, reports, commits or test snapshots.
 - User-visible UI follows the checklist in `.agents/skills/implement-change/references/ui-checklist.md`: plain-language text, strings in all three locales through the i18n catalogs, colours from tokens, no native `alert`/`confirm`/`prompt`, keyboard access, `data-testid`, e2e through `forEachViewport`.
 
@@ -90,6 +95,7 @@ Details: [`docs/acceptance-and-release.md`](docs/acceptance-and-release.md), dec
 - The pull request body follows [`.github/pull_request_template.md`](.github/pull_request_template.md), and your final report is that same body. Fill every section. Leave the scenario checkboxes unticked.
 - The maintainer starts the review stand with `bun run preview` and walks through the scenarios. **Merging the pull request is the acceptance.** There is no other sign-off step.
 - Every pull request carries one type label (`feature`, `fix`, `docs`, `ci`, `chore`), the milestone, and requirement ids in the body (`Requirements: LW-FR-...`). Release notes are grouped by them. Do not create labels or milestones yourself; ask.
+- Every pull request that implements a GitHub issue names it with `Closes #N` (not `Refs #N`).
 - Do not invent behavior that a scenario does not state. A gap is an open question in `design.md`.
 
 ## Skills and local notes
@@ -101,10 +107,11 @@ The prompt for a task is short: "take issue #N and follow AGENTS.md". The proced
 | Proposing ideas or drafting an OpenSpec change | [`.agents/skills/propose-change/SKILL.md`](.agents/skills/propose-change/SKILL.md) |
 | Implementing an issue or a change | [`.agents/skills/implement-change/SKILL.md`](.agents/skills/implement-change/SKILL.md) |
 | Adding, removing or upgrading a package, or touching `bun.lock` | [`.agents/skills/add-dependency/SKILL.md`](.agents/skills/add-dependency/SKILL.md) |
+| Writing browser end-to-end tests, test hooks, canvas or DPR checks | [`.agents/skills/e2e-browser-testing/SKILL.md`](.agents/skills/e2e-browser-testing/SKILL.md) |
 | Implementing or polishing UI that has a Figma frame | [`.agents/skills/visual-check-against-frame/SKILL.md`](.agents/skills/visual-check-against-frame/SKILL.md) |
 | After every agent run that had problems | [`.agents/skills/batch-retro/SKILL.md`](.agents/skills/batch-retro/SKILL.md) |
 
-Retro rule: when a run goes wrong, the fix goes into the repository (a CI check, a skill, or a short rule here) through a small pull request. Do not rely on a longer prompt next time.
+Retro rule: when a run goes wrong, the fix is a guardrail, strongest first: an automated check, then a skill or template rule, then a line here, through a small pull request. Do not rely on a longer prompt next time. Generic fixes go to the factory with a `LESSONS.md` entry; project-specific ones stay here. The report's Friction log feeds the retro.
 
 Local notes: if `AGENTS.local.md` exists in the repository root, read it at the start of a task. It is gitignored and holds one developer's environment (registry mirror, secret manager, ports, machine notes). Template: [`AGENTS.local.example.md`](AGENTS.local.example.md). Never copy values from it into tracked files.
 

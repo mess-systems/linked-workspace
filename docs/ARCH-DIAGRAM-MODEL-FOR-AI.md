@@ -26,9 +26,9 @@ commands in [AGENTS.md](../AGENTS.md).
 | Field | Role |
 |---|---|
 | `name` | Human-readable project title (required, non-empty) |
-| `elements` | Semantic nodes — what exists in the architecture |
+| `elements` | Semantic nodes - what exists in the architecture |
 | `relations` | Semantic directed edges between elements |
-| `views` | At least one view — each a layout/styling projection |
+| `views` | At least one view - each a layout/styling projection |
 | `timeLayers` | Optional evolution slices (deltas over the base) |
 | `presentationDefaults` / `aspectPresentation` | Optional diagram defaults |
 
@@ -41,13 +41,13 @@ the canonical term here is **element** (`ArchElement`).
 The allowed types and default rendering behaviour live in code, not a separate
 schema file:
 
-- [`ARCH_ELEMENT_SEMANTICS`](../packages/arch-core/src/schema/arch-types.ts) — element
+- [`ARCH_ELEMENT_SEMANTICS`](../packages/arch-core/src/schema/arch-types.ts) - element
   `type` strings are ArchiMate-style Core elements for the **Business**,
   **Application** and **Technology** layers, each mapping to an `aspect`. Plus the
   view-only symbols `DOMAIN_AGGREGATE` and `GROUPING`. The example catalog is mirrored
   in [`metamodel/archimate-3.2.json`](../metamodel/archimate-3.2.json) (kept in sync by
   a test).
-- [`ARCH_RELATION_TYPES`](../packages/arch-core/src/schema/arch-types.ts) — relation
+- [`ARCH_RELATION_TYPES`](../packages/arch-core/src/schema/arch-types.ts) - relation
   `type` → human `label` + default arrow `flow` (`read`, `write`, `control`, `data`,
   `async`, `feedback`), used when a `viewEdge` omits `flow`.
 
@@ -85,7 +85,7 @@ not `25`. Non-string values fail validation.
 
 ## View
 
-`id`, `name`, `viewNodes[]`, `viewEdges[]`. Optional `description`, `style` (1–7),
+`id`, `name`, `viewNodes[]`, `viewEdges[]`. Optional `description`, `style` (1-7),
 `edgeRouting` (`curved` default, `orthogonal`), `containers`, `presentationDefaults`,
 `compositeSymbols`.
 
@@ -131,7 +131,7 @@ emphasis, deprecated = distinct style). `skipLayerIds` omits a slice from the st
 The view resolver (`resolveRenderModel` in
 [`arch-render`](../packages/arch-render/src/editor/render-view.ts)) produces an
 internal `RenderView` (drawable nodes/edges) consumed by the canvas/PNG/SVG draw
-pipeline. It is **not** a file format — `.archjson` is always an `ArchProject`.
+pipeline. It is **not** a file format - `.archjson` is always an `ArchProject`.
 `findView` picks the view: defaults to `default`, or the project's first view when
 `viewId` is omitted and `default` is missing. Headless PNG and Markdown CLIs accept
 `--view <id>` for multi-view files.

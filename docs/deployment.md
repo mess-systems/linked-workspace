@@ -1,8 +1,8 @@
 # Deployment
 
 linked-workspace is one Bun process serving the UI, wiki, model API and Yjs sync.
-External infrastructure — an identity provider, an HTTP gateway, an LLM/MCP gateway
-and a policy decision point — is **not** part of the application image. It is reached
+External infrastructure - an identity provider, an HTTP gateway, an LLM/MCP gateway
+and a policy decision point - is **not** part of the application image. It is reached
 through configuration and adapters (see [ADR-014](adr/ADR-014-deployment-shape.md)).
 
 ## Local development (no external services)
@@ -21,8 +21,8 @@ agent off. No Keycloak, Apache APISIX, agentgateway or OPA is contacted.
 (`USER bun`, LW-NFR-SEC-007) and contains no identity provider, gateway or policy
 engine binaries or configuration (LW-NFR-OPS-002). Data lives in volumes:
 
-- `DATA_DIR` (`/data/workspace`) — `.archjson` models and wiki pages.
-- `PERSISTENCE_DIR` (`/data/yjs`) — Yjs session cache (disposable; files are the source of truth).
+- `DATA_DIR` (`/data/workspace`) - `.archjson` models and wiki pages.
+- `PERSISTENCE_DIR` (`/data/yjs`) - Yjs session cache (disposable; files are the source of truth).
 
 ```bash
 docker compose up --build      # single-service quick start
@@ -40,12 +40,12 @@ the process before it accepts connections; the message names the variable, never
 | `DATA_DIR` | fixtures workspace | models + wiki directory |
 | `PERSISTENCE_DIR` | `.yjs-data` | Yjs cache directory |
 | `AUTH_MODE` | `no-auth` | `no-auth` \| `proxy-headers` \| `oidc` |
-| `OIDC_ISSUER` / `OIDC_AUDIENCE` / `OIDC_JWKS_URL` | — | required when `AUTH_MODE=oidc` |
+| `OIDC_ISSUER` / `OIDC_AUDIENCE` / `OIDC_JWKS_URL` | none | required when `AUTH_MODE=oidc` |
 | `POLICY_MODE` | `allow-all` | `allow-all` \| `opa` |
-| `OPA_ALLOW_URL` | — | required when `POLICY_MODE=opa` |
+| `OPA_ALLOW_URL` | none | required when `POLICY_MODE=opa` |
 | `OPA_TIMEOUT_MS` / `OPA_FAIL_OPEN` / `OPA_CACHE_TTL_MS` | `1000` / `0` / `1500` | OPA adapter tuning |
-| `AGENT_MODEL` / `AGENT_BASE_URL` / `AGENT_API_KEY` | — | agent enabled only when all three set |
-| `AGENT_USER_ID` | — | optional `x-user-id` for gateway attribution |
+| `AGENT_MODEL` / `AGENT_BASE_URL` / `AGENT_API_KEY` | none | agent enabled only when all three set |
+| `AGENT_USER_ID` | none | optional `x-user-id` for gateway attribution |
 | `OPEN_PROPOSAL_LIMIT` | `20` | max open (pending) MCP proposals per principal; `canvas_act` is denied with a message naming the limit and the denial is audited |
 
 ## Contour with external components
@@ -58,10 +58,10 @@ agentgateway and Open Policy Agent.
 
 Two supported shapes:
 
-1. **Direct OIDC** — `AUTH_MODE=oidc`. The app verifies RS256 bearer tokens against
+1. **Direct OIDC** - `AUTH_MODE=oidc`. The app verifies RS256 bearer tokens against
    `OIDC_JWKS_URL`, checking `OIDC_ISSUER` and `OIDC_AUDIENCE`. Keycloak issues the tokens;
    the app never stores passwords and never runs Keycloak.
-2. **Gateway headers** — `AUTH_MODE=proxy-headers`. Apache APISIX terminates OIDC at the
+2. **Gateway headers** - `AUTH_MODE=proxy-headers`. Apache APISIX terminates OIDC at the
    edge and injects `X-Principal-Id` / `X-Principal-Role` / `X-Principal-Type`. Enable this
    mode only when the app is reachable exclusively through the gateway.
 
@@ -86,8 +86,8 @@ Example policy: `deploy/opa/arch_diagram.rego` (+ `data.json`, tests).
 
 ## Health and readiness
 
-- `GET /health` — 200 once the process accepts connections.
-- `GET /ready` — 200 when the data directory is open and the schema is loaded, else 503.
+- `GET /health` - 200 once the process accepts connections.
+- `GET /ready` - 200 when the data directory is open and the schema is loaded, else 503.
 
 ## Backup and restore
 
