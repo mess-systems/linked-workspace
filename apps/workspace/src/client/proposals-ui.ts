@@ -104,6 +104,9 @@ function describeOperation(op: ProposalView['operations'][number]): string {
   }
 }
 
+/** Background refresh period for the open-proposal count. */
+const POLL_MS = 15_000;
+
 export function installProposalsPanel(getModelId: () => string): void {
   const listEl = $('proposals-list');
   const emptyEl = $('proposals-empty');
@@ -117,19 +120,42 @@ export function installProposalsPanel(getModelId: () => string): void {
   let proposals: ProposalView[] = [];
   let canEdit = true;
 
-  async function refresh(): Promise<void> {
+  let signature = '';
+
+  /** Top-bar icon: count of open proposals in the badge, aria-label and tooltip. */
+  function renderCount(): void {
+    const btn = $('btn-proposals');
+    const badge = $('proposals-count');
+    if (!btn || !badge) return;
+    const n = proposals.length;
+    badge.textContent = n > 99 ? '99+' : String(n);
+    badge.hidden = n === 0;
+    const label = n > 0 ? tr('proposals.buttonCount').replace('{count}', String(n)) : tr('proposals.button');
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+
+  async function refresh(force = true): Promise<void> {
     const modelId = getModelId();
     if (!modelId) return;
     try {
       const who = await fetchJson<{ session?: { canWrite?: boolean } }>(`/whoami/${encodeURIComponent(modelId)}`);
-      canEdit = who.session?.canWrite !== false;
       const data = await fetchJson<{ proposals: ProposalView[] }>(`/api/models/${encodeURIComponent(modelId)}/proposals`);
-      proposals = data.proposals.filter((p) => p.status === 'pending');
+      const nextCanEdit = who.session?.canWrite !== false;
+      const next = data.proposals.filter((p) => p.status === 'pending');
+      const nextSignature = `${modelId}|${nextCanEdit}|${next.map((p) => `${p.id}:${p.stale ? 1 : 0}`).join(',')}`;
+      // A background poll re-renders only when something changed, so a click
+      // in the panel never lands on a node that is being replaced.
+      if (!force && nextSignature === signature) return;
+      signature = nextSignature;
+      canEdit = nextCanEdit;
+      proposals = next;
+      renderCount();
       renderList();
       if (selectedId && !proposals.some((p) => p.id === selectedId)) selectedId = null;
       renderDetail();
-    } catch (err) {
-      console.error('[proposals] refresh failed', err);
+    } catch {
+      /* the panel keeps its last state; the next refresh retries */
     }
   }
 
@@ -242,5 +268,11 @@ export function installProposalsPanel(getModelId: () => string): void {
     if ((e as CustomEvent<string>).detail === 'proposals') void refresh();
   });
   window.addEventListener('lw:room-changed', () => void refresh());
+  window.addEventListener('lw:proposals-changed', () => void refresh(false));
+  document.addEventListener('linked-workspace:lang-changed', () => renderCount());
+  // New proposals arrive from MCP clients without a UI event: poll while visible.
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible') void refresh(false);
+  }, POLL_MS);
   void refresh();
 }

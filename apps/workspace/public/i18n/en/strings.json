@@ -477,6 +477,8 @@
   "settings.navAria": "Settings sections",
   "settings.maxTokens": "Maximum response tokens",
   "settings.maxTokensPh": "unset (no cap)",
+  "proposals.button": "Proposal review",
+  "proposals.buttonCount": "Proposal review, {count} open",
   "proposals.title": "Proposal review",
   "proposals.aria": "Proposal review",
   "proposals.openProposals": "Open proposals",

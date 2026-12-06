@@ -72,7 +72,10 @@
       </div>
     </div>
     <button class="btn btn-accent" id="btn-agent" type="button" data-i18n-title="agent.title" title="Ask the diagram agent (A)" data-i18n="menu.agent">Agent</button>
-    <button class="btn" id="btn-proposals" type="button" data-testid="btn-proposals" data-i18n-title="proposals.title" title="Review agent proposals" data-i18n="proposals.title">Proposal review</button>
+    <button class="btn btn-icon" id="btn-proposals" type="button" data-testid="btn-proposals" data-i18n-title="proposals.button" data-i18n-aria-label="proposals.button" title="Proposal review" aria-label="Proposal review">
+      <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+      <span class="btn-count" id="proposals-count" data-testid="proposals-count" aria-hidden="true" hidden></span>
+    </button>
     <span class="topbar-sep"></span>
     <button class="btn btn-icon" id="btn-palette" type="button" data-i18n-title="palette.title" data-i18n-aria-label="palette.aria" title="Command palette (Ctrl+K)" aria-label="Command palette" aria-haspopup="dialog">
       <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
@@ -274,7 +277,6 @@
           <button type="button" class="dock-tab" role="tab" data-dock-tab="library" data-i18n="dock.library">Library</button>
           <button type="button" class="dock-tab" role="tab" data-dock-tab="inspector" data-i18n="dock.inspector">Inspector</button>
           <button type="button" class="dock-tab" role="tab" data-dock-tab="history" data-i18n="history.title">History</button>
-          <button type="button" class="dock-tab" role="tab" data-dock-tab="proposals" data-i18n="proposals.title" data-testid="dock-tab-proposals">Proposal review</button>
         </div>
         <button id="dock-close" data-i18n-aria-label="dock.close" aria-label="Close dock" data-icon="x"></button>
       </header>

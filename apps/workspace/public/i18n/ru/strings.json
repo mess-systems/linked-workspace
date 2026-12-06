@@ -477,6 +477,8 @@
   "settings.navAria": "Разделы настроек",
   "settings.maxTokens": "Максимум токенов ответа",
   "settings.maxTokensPh": "не задан (без ограничения)",
+  "proposals.button": "Проверка предложений",
+  "proposals.buttonCount": "Проверка предложений, открыто: {count}",
   "proposals.title": "Проверка предложений",
   "proposals.aria": "Проверка предложений",
   "proposals.openProposals": "Открытые предложения",

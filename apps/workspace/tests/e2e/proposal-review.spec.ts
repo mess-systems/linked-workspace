@@ -80,6 +80,9 @@ test.beforeEach(async () => {
 forEachViewport(`[${CHANGE}/AC-9] reviewer sees provenance as plain text next to the diff`, async ({ page }) => {
   await createProposal(room, AUDIT_OPS);
   await openRoom(page, room);
+  // Top-bar icon shows the open-proposal count and names it for assistive tech.
+  await expect(page.getByTestId('proposals-count')).toHaveText('1');
+  await expect(page.locator('#btn-proposals')).toHaveAttribute('aria-label', 'Proposal review, 1 open');
   await openProposalsPanel(page);
   await expect(page.getByTestId('proposals-empty')).toBeHidden();
   const item = page.locator('.proposal-list-item').first();
@@ -142,6 +145,7 @@ test(`[${CHANGE}/AC-14] accept all applies every operation to the canvas and the
   await page.locator('.proposal-list-item').first().click();
   await page.getByTestId('proposal-accept').click();
   await expect(page.getByTestId('proposals-empty')).toBeVisible();
+  await expect(page.getByTestId('proposals-count')).toBeHidden();
 
   const after = (await modelJson(room)) as { elements: { id: string; name: string; documentation?: string }[]; relations: { source: string; target: string }[] };
   expect(after.elements.map((e) => e.name)).toContain('Audit log');

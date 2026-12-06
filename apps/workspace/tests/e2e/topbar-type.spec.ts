@@ -38,3 +38,20 @@ test('A6 topbar labels share one font size/weight/family', async ({ page }) => {
   const opt = await page.locator('#view-select option').first().textContent();
   expect(opt).toBe('Default View (default)');
 });
+
+for (const size of [
+  { width: 1280, height: 720 },
+  { width: 1024, height: 640 },
+] as const) {
+  test(`top bar fits the window at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openRoom(page);
+    const fit = await page.evaluate(() => {
+      const bar = document.getElementById('topbar')!;
+      const last = document.getElementById('btn-help')!.getBoundingClientRect();
+      return { scroll: bar.scrollWidth, client: bar.clientWidth, right: last.right, width: window.innerWidth };
+    });
+    expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+    expect(fit.right).toBeLessThanOrEqual(fit.width);
+  });
+}
