@@ -1,15 +1,14 @@
 # ADR-013. UI layout, design system, editable Base
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
-Former ID: refactor series ADR-008 (`docs/refactor/adr/ADR-008-ui-layout-and-design-system.md`), renumbered on 2026-12-05.
+Former ID: refactor series ADR-008, renumbered on 2026-12-05.
 
 ## Context
 
 ~35 toolbar buttons in three rows, duplicated actions (LIBRARY ×2, AGENT ×2), five
 export buttons, hidden Shift-click modes, native prompt/confirm/alert, hardcoded px
-and hex outside tokens, invisible shortcuts, and a prototype rule that makes the
-Base slice read-only (assessment section 2.4). Full inventory and target layout:
-[../refactor/ui-redesign.md](../refactor/ui-redesign.md).
+and hex outside tokens, invisible shortcuts, and a prototype rule that made the
+Base slice read-only. The target layout is the decision in this ADR.
 
 ## Decision
 

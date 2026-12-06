@@ -25,8 +25,9 @@ The editor edits nodes and edges through popovers, but not every inspector field
 
 ## Traceability
 
-- Status: approved
+- Status: done
 - Requirements: LW-FR-EDT-006
 - Design: LW-UI-004
 - Milestone: v0.2.0
 - Issues: #6
+- Done: implemented in PR #47 (merged).

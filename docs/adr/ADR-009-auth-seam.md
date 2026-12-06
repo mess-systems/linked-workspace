@@ -1,7 +1,7 @@
 # ADR-009. Authentication seam: no-auth default, OIDC adapter
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
-Former ID: refactor series ADR-004 (`docs/refactor/adr/ADR-004-auth-seam.md`), renumbered on 2026-12-05.
+Former ID: refactor series ADR-004, renumbered on 2026-12-05.
 
 ## Context
 

@@ -5,7 +5,8 @@ coverage/
 *.log
 .DS_Store
 tools/out/
-apps/workspace/.yjs-data/
+out/
+.yjs-data/
 apps/workspace/dist/
 test-results/
 ideas/
@@ -19,7 +20,7 @@ apps/workspace/tests/e2e/artifacts/
 tools/fixtures/workspace/pages/
 
 # L-08: agent settings hold a secret — never commit them
-settings/agent.json
+**/settings/agent.json
 
 # Per-developer agent notes: copy AGENTS.local.example.md, never commit the copy
 AGENTS.local.md
@@ -27,6 +28,7 @@ CLAUDE.local.md
 
 # Agent run reports are for the maintainer, not for git
 AGENT-REPORT-*.md
+REVIEW-*.md
 
 # AIR day queue: live status file and batch reports stay out of git
 AIR-DAY-STATUS.md

@@ -1,7 +1,7 @@
 # ADR-012. Modularize client and server without a framework
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
-Former ID: refactor series ADR-007 (`docs/refactor/adr/ADR-007-modularize-app.md`), renumbered on 2026-12-05.
+Former ID: refactor series ADR-007, renumbered on 2026-12-05.
 
 ## Context
 

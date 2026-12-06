@@ -1,7 +1,7 @@
 # ADR-015. Dev experience and verification protocol
 
 Status: Proposed · Scope: refactor `refactor/v1-clean`
-Former ID: refactor series ADR-010 (`docs/refactor/adr/ADR-010-dev-experience-and-verification.md`), renumbered on 2026-12-05.
+Former ID: refactor series ADR-010, renumbered on 2026-12-05.
 
 ## Context
 

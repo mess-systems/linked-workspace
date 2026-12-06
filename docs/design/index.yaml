@@ -63,15 +63,16 @@ items:
     node: "37:436"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=37-436
     requirements: [LW-FR-EDT-006]
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-001-inspector
     issues: [6]
     evidence:
-      - "PR #4 (7d24dc6), item L-06: multi-edit and a dock inspector shipped, but the single-object inspector is incomplete"
+      - "PR #47 (merged): single-object inspector write path for name, type, description, documentation, tags and properties"
+      - "apps/workspace/tests/e2e/inspector-edit.spec.ts"
+      - "apps/workspace/src/client/ui/lw-chg-001-inspector.test.ts"
       - "apps/workspace/tests/e2e/multi-edit.spec.ts (mixed values, shared fill/font)"
-      - "apps/workspace/src/client/ui/inspector-panel.ts and apps/workspace/public/index.html: title and description are read-only; documentation, labels and properties are missing"
     approved_by: Pavel
     approved_at: 2026-12-05
     approved_via: chat
@@ -329,12 +330,15 @@ items:
     node: "92:3077"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=92-3077
     requirements: [LW-FR-EDT-002]
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: NONE
     figma_version: null
     change: lw-chg-018-button-icons
     issues: [37]
-    evidence: []
+    evidence:
+      - "PR #46 (merged): top-bar button icons"
+      - "apps/workspace/tests/e2e/button-icons.spec.ts"
+      - "apps/workspace/src/client/ui/lw-chg-018-button-icons.test.ts"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat

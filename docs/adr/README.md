@@ -2,7 +2,7 @@
 
 linked-workspace keeps one ADR series in this directory. Numbers are unique and never reused.
 
-On 2026-12-05 the refactor decisions, which had their own series in `docs/refactor/adr/` with numbers that overlapped this one, were renumbered to continue this series. The "Former number" column keeps the old identifier so that older commits, pull requests and notes can still be followed. [`docs/refactor/adr/README.md`](../refactor/adr/README.md) redirects the old paths.
+On 2026-12-05 the refactor decisions, which had their own series under `docs/refactor/adr/` with numbers that overlapped this one, were renumbered to continue this series. The "Former number" column keeps the old identifier so that older commits, pull requests and notes can still be followed. Those former paths are no longer in the tree.
 
 New ADRs use the [MADR 4.0](https://github.com/adr/madr) template: copy [`template.md`](template.md) to `ADR-NNN-short-title.md` with the next free number. Existing ADRs keep their original layout.
 
