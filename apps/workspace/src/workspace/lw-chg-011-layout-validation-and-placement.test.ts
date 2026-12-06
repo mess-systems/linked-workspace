@@ -56,6 +56,19 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     expect(clipped[0]!.ref).toBe('a');
   });
 
+  it(`[${CHANGE}/AC-2] canvas_act path: applyOperations attaches warnings to results`, () => {
+    const project = makeProject();
+    // Place a node too short for its title via canvas_act operations.
+    const ops: ProposalOperation[] = [
+      { op: 'place', ref: 'a', x: 0, y: 0, h: 30 },
+    ];
+    const { results } = applyOperations(project, undefined, ops);
+    const last = results[results.length - 1]!;
+    expect(last.ok).toBe(true);
+    expect(last.warnings).toBeDefined();
+    expect(last.warnings!.some((w) => w.code === 'TITLE_CLIPPED' && w.ref === 'a')).toBe(true);
+  });
+
   it(`[${CHANGE}/AC-3] validateLayout reports NODE_OVERLAP and OUTSIDE_CONTAINER`, () => {
     const project = makeProject();
     // Overlap a and b.
