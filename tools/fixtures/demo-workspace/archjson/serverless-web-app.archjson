@@ -1,0 +1,105 @@
+{
+  "name": "Serverless web app",
+  "elements": [
+    {
+      "id": "web-user",
+      "type": "BUSINESS_ACTOR",
+      "name": "Web user",
+      "description": "A person who opens the web application in a browser."
+    },
+    {
+      "id": "cloudfront",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "Amazon CloudFront",
+      "description": "Content delivery network in front of the static site and the API."
+    },
+    {
+      "id": "s3",
+      "type": "TECHNOLOGY_SERVICE",
+      "name": "Amazon S3",
+      "description": "Stores the static files of the web application."
+    },
+    {
+      "id": "api-gateway",
+      "type": "TECHNOLOGY_INTERFACE",
+      "name": "Amazon API Gateway",
+      "description": "The HTTPS entry point of the orders API."
+    },
+    {
+      "id": "lambda",
+      "type": "NODE",
+      "name": "AWS Lambda",
+      "description": "Runs the code of the orders API behind the gateway."
+    },
+    {
+      "id": "dynamodb",
+      "type": "SYSTEM_SOFTWARE",
+      "name": "Amazon DynamoDB",
+      "description": "Stores the orders and other application data."
+    },
+    {
+      "id": "orders-api",
+      "type": "ARTIFACT",
+      "name": "orders-api.zip",
+      "description": "The packaged function that is deployed to AWS Lambda."
+    }
+  ],
+  "relations": [
+    { "id": "r1", "type": "FLOW", "source": "web-user", "target": "cloudfront", "label": "HTTPS" },
+    { "id": "r2", "type": "FLOW", "source": "cloudfront", "target": "api-gateway", "label": "HTTPS" },
+    { "id": "r3", "type": "FLOW", "source": "cloudfront", "target": "s3", "label": "HTTPS" },
+    { "id": "r4", "type": "TRIGGERING", "source": "api-gateway", "target": "lambda", "label": "Invoke" },
+    { "id": "r5", "type": "ASSOCIATION", "source": "orders-api", "target": "lambda", "label": "Deployed to" },
+    { "id": "r6", "type": "FLOW", "source": "lambda", "target": "dynamodb", "label": "HTTPS" }
+  ],
+  "views": [
+    {
+      "id": "default",
+      "name": "Data flow",
+      "viewNodes": [
+        { "elementId": "web-user", "x": 80, "y": 360, "width": 180, "height": 64 },
+        { "elementId": "cloudfront", "x": 340, "y": 360, "width": 200, "height": 64 },
+        { "elementId": "api-gateway", "x": 600, "y": 360, "width": 200, "height": 64 },
+        { "elementId": "lambda", "x": 860, "y": 360, "width": 180, "height": 64 },
+        { "elementId": "s3", "x": 340, "y": 540, "width": 200, "height": 64 },
+        { "elementId": "orders-api", "x": 860, "y": 180, "width": 180, "height": 64 },
+        { "elementId": "dynamodb", "x": 860, "y": 560, "width": 200, "height": 64 }
+      ],
+      "viewEdges": [
+        { "relationId": "r1" },
+        { "relationId": "r2" },
+        { "relationId": "r3" },
+        { "relationId": "r4" },
+        { "relationId": "r5" },
+        { "relationId": "r6" }
+      ]
+    },
+    {
+      "id": "api-flow",
+      "name": "Orders API",
+      "viewNodes": [
+        { "elementId": "web-user", "x": 80, "y": 200, "width": 180, "height": 64 },
+        { "elementId": "cloudfront", "x": 340, "y": 200, "width": 200, "height": 64 },
+        { "elementId": "api-gateway", "x": 600, "y": 200, "width": 200, "height": 64 },
+        { "elementId": "lambda", "x": 860, "y": 200, "width": 180, "height": 64 },
+        { "elementId": "dynamodb", "x": 860, "y": 380, "width": 200, "height": 64 }
+      ],
+      "viewEdges": [
+        { "relationId": "r1" },
+        { "relationId": "r2" },
+        { "relationId": "r4" },
+        { "relationId": "r6" }
+      ]
+    },
+    {
+      "id": "deployment",
+      "name": "Deployment",
+      "viewNodes": [
+        { "elementId": "orders-api", "x": 200, "y": 160, "width": 180, "height": 64 },
+        { "elementId": "lambda", "x": 200, "y": 340, "width": 180, "height": 64 }
+      ],
+      "viewEdges": [{ "relationId": "r5" }]
+    }
+  ],
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json"
+}
