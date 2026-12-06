@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * lw-chg-013 acceptance tests through the official MCP client (client.callTool).
- * Batch 1: AC-1 full snapshot. Later batches add AC-2..AC-6 here or nearby.
+ * AC-1 full snapshot, AC-2 round-trip, AC-3..AC-5 lifecycle tools and dryRun.
  */
 import { describe, expect, it } from 'vitest';
 import { mkdtemp, mkdir, readdir, readFile, writeFile, rm } from 'node:fs/promises';
@@ -11,8 +11,14 @@ import { fileURLToPath } from 'node:url';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
-import { createAuthProvider, createPolicyEngine } from '@linked-workspace/arch-access';
+import {
+  createAuthProvider,
+  createPolicyEngine,
+  type PolicyEngine,
+  type Principal,
+} from '@linked-workspace/arch-access';
 import {
   loadArchProject,
   parseArchProjectValue,
@@ -21,6 +27,7 @@ import {
 } from '@linked-workspace/arch-core';
 import { AuditLog } from './audit.js';
 import { createCanvasHttpHandler, type CanvasMcpDeps } from './mcp.js';
+import { listProposals } from './proposals.js';
 import { snapshotToArchjson, type CanvasSnapshot } from './snapshot-to-archjson.js';
 
 const CHANGE = 'lw-chg-013-mcp-lifecycle-and-full-snapshot';
@@ -233,6 +240,227 @@ describe('lw-chg-013-mcp-lifecycle-and-full-snapshot', () => {
         await http.close();
         await rm(dir, { recursive: true, force: true });
       }
+    }
+  });
+
+  async function lifecycleSequence(client: Client, archjsonDir: string): Promise<void> {
+    const listed = await client.callTool({ name: 'list_models', arguments: {} });
+    expect(listed.isError).toBeFalsy();
+    const models = (listed.structuredContent as { models: { id: string }[] }).models;
+    expect(models.some((m) => m.id === 'fixture')).toBe(true);
+
+    const got = await client.callTool({ name: 'get_model', arguments: { modelId: 'fixture' } });
+    expect(got.isError).toBeFalsy();
+    expect((got.structuredContent as { project: { name: string } }).project.name).toBeTruthy();
+
+    const validated = await client.callTool({
+      name: 'validate_operations',
+      arguments: {
+        modelId: 'fixture',
+        operations: [{ op: 'add_element', tempId: 't1', type: 'APPLICATION_COMPONENT', name: 'Temp' }],
+      },
+    });
+    expect(validated.isError).toBeFalsy();
+    expect((await listProposals(archjsonDir, 'fixture')).length).toBe(0);
+
+    const snap = await client.callTool({ name: 'canvas_snapshot', arguments: { modelId: 'fixture' } });
+    const revision = (snap.structuredContent as { revision: string }).revision;
+    const acted = await client.callTool({
+      name: 'canvas_act',
+      arguments: {
+        modelId: 'fixture',
+        baseRevision: revision,
+        reason: 'lifecycle sequence',
+        source: { kind: 'agent' },
+        operations: [{ op: 'add_element', tempId: 't2', type: 'APPLICATION_COMPONENT', name: 'New' }],
+      },
+    });
+    expect(acted.isError).toBeFalsy();
+    const proposalId = (acted.structuredContent as { proposalId: string }).proposalId;
+    expect(proposalId).toBeTruthy();
+
+    const gotProp = await client.callTool({
+      name: 'proposal_get',
+      arguments: { modelId: 'fixture', proposalId },
+    });
+    expect(gotProp.isError).toBeFalsy();
+    expect((gotProp.structuredContent as { status: string }).status).toBe('open');
+  }
+
+  it(`[${CHANGE}/AC-3] lifecycle tools succeed over HTTP and stdio; validate_operations creates no proposal`, async () => {
+    const project = makeFullSnapshotProject();
+    const dir = await mkdtemp(join(tmpdir(), 'lw-013-life-'));
+    const archjsonDir = join(dir, 'archjson');
+    const pagesDir = join(dir, 'pages');
+    await mkdir(archjsonDir, { recursive: true });
+    await mkdir(pagesDir, { recursive: true });
+    await writeFile(join(archjsonDir, 'fixture.archjson'), stringifyArchProject(project), 'utf8');
+    const deps: CanvasMcpDeps = {
+      archjsonDir,
+      pagesDir,
+      auth: createAuthProvider({ mode: 'no-auth' }),
+      policy: createPolicyEngine({ mode: 'allow-all' }),
+      audit: new AuditLog(dir),
+    };
+    const http = await startHttpServer(deps);
+    const httpCli = new Client(
+      { name: 'lw-test-client', version: '1.0.0' },
+      { versionNegotiation: { mode: { pin: '2026-07-28' } } } as never,
+    );
+    await httpCli.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${http.port}/mcp`)));
+    try {
+      await lifecycleSequence(httpCli, archjsonDir);
+    } finally {
+      await httpCli.close();
+      await http.close();
+    }
+
+    // Fresh workspace for stdio (HTTP left a proposal behind).
+    const dir2 = await mkdtemp(join(tmpdir(), 'lw-013-life-stdio-'));
+    const arch2 = join(dir2, 'archjson');
+    const pages2 = join(dir2, 'pages');
+    await mkdir(arch2, { recursive: true });
+    await mkdir(pages2, { recursive: true });
+    await writeFile(join(arch2, 'fixture.archjson'), stringifyArchProject(project), 'utf8');
+    const stdio = new Client(
+      { name: 'lw-test-client', version: '1.0.0' },
+      { versionNegotiation: { mode: { pin: '2026-07-28' } } } as never,
+    );
+    await stdio.connect(
+      new StdioClientTransport({
+        command: 'bun',
+        args: [join(REPO_ROOT, 'packages/arch-cli/src/commands/mcp.ts'), '--', '--workspace', dir2],
+        stderr: 'pipe',
+      }),
+    );
+    try {
+      await lifecycleSequence(stdio, arch2);
+    } finally {
+      await stdio.close();
+      await rm(dir, { recursive: true, force: true });
+      await rm(dir2, { recursive: true, force: true });
+    }
+  });
+
+  it(`[${CHANGE}/AC-4] canvas_act dryRun returns preview and creates no proposal or audit allow`, async () => {
+    const project = makeFullSnapshotProject();
+    const dir = await mkdtemp(join(tmpdir(), 'lw-013-dry-'));
+    const archjsonDir = join(dir, 'archjson');
+    const pagesDir = join(dir, 'pages');
+    await mkdir(archjsonDir, { recursive: true });
+    await mkdir(pagesDir, { recursive: true });
+    await writeFile(join(archjsonDir, 'fixture.archjson'), stringifyArchProject(project), 'utf8');
+    const audit = new AuditLog(dir);
+    const deps: CanvasMcpDeps = {
+      archjsonDir,
+      pagesDir,
+      auth: createAuthProvider({ mode: 'no-auth' }),
+      policy: createPolicyEngine({ mode: 'allow-all' }),
+      audit,
+    };
+    const http = await startHttpServer(deps);
+    const client = new Client(
+      { name: 'lw-test-client', version: '1.0.0' },
+      { versionNegotiation: { mode: { pin: '2026-07-28' } } } as never,
+    );
+    await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${http.port}/mcp`)));
+    try {
+      const snap = await client.callTool({ name: 'canvas_snapshot', arguments: { modelId: 'fixture' } });
+      const revision = (snap.structuredContent as { revision: string }).revision;
+      const res = await client.callTool({
+        name: 'canvas_act',
+        arguments: {
+          modelId: 'fixture',
+          baseRevision: revision,
+          reason: 'dry',
+          source: { kind: 'agent' },
+          dryRun: true,
+          operations: [{ op: 'add_element', tempId: 't1', type: 'APPLICATION_COMPONENT', name: 'Dry' }],
+        },
+      });
+      expect(res.isError).toBeFalsy();
+      const out = res.structuredContent as {
+        dryRun: boolean;
+        results: { ok: boolean }[];
+        preview: unknown;
+        proposalId?: string;
+      };
+      expect(out.dryRun).toBe(true);
+      expect(out.results.every((r) => r.ok)).toBe(true);
+      expect(out.preview).toBeTruthy();
+      expect(out.proposalId).toBeUndefined();
+      expect((await listProposals(archjsonDir, 'fixture')).length).toBe(0);
+      let auditRaw = '';
+      try {
+        auditRaw = await readFile(join(dir, '.audit', 'audit.jsonl'), 'utf8');
+      } catch {
+        auditRaw = '';
+      }
+      expect(auditRaw.includes('"action":"mcp:canvas_act"') && auditRaw.includes('"result":"allow"')).toBe(
+        false,
+      );
+    } finally {
+      await client.close();
+      await http.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it(`[${CHANGE}/AC-5] read-only principal can list and get models; validate_operations is FORBIDDEN`, async () => {
+    const readOnly: PolicyEngine = {
+      mode: 'stub',
+      enabled: true,
+      allow: async ({ action }: { action: string; principal: Principal; resource: Record<string, unknown> }) =>
+        action === 'read',
+      redact: async (view) => view,
+    };
+    const project = makeFullSnapshotProject();
+    const dir = await mkdtemp(join(tmpdir(), 'lw-013-ro-'));
+    const archjsonDir = join(dir, 'archjson');
+    const pagesDir = join(dir, 'pages');
+    await mkdir(archjsonDir, { recursive: true });
+    await mkdir(pagesDir, { recursive: true });
+    await writeFile(join(archjsonDir, 'fixture.archjson'), stringifyArchProject(project), 'utf8');
+    const deps: CanvasMcpDeps = {
+      archjsonDir,
+      pagesDir,
+      auth: createAuthProvider({ mode: 'no-auth' }),
+      policy: readOnly,
+      audit: new AuditLog(dir),
+    };
+    const http = await startHttpServer(deps);
+    const client = new Client(
+      { name: 'lw-test-client', version: '1.0.0' },
+      { versionNegotiation: { mode: { pin: '2026-07-28' } } } as never,
+    );
+    await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${http.port}/mcp`)));
+    try {
+      const tools = await client.listTools();
+      const names = tools.tools.map((t) => t.name);
+      expect(names).toContain('list_models');
+      expect(names).toContain('get_model');
+      expect(names).not.toContain('validate_operations');
+      expect(names).not.toContain('canvas_act');
+
+      const listed = await client.callTool({ name: 'list_models', arguments: {} });
+      expect(listed.isError).toBeFalsy();
+      const got = await client.callTool({ name: 'get_model', arguments: { modelId: 'fixture' } });
+      expect(got.isError).toBeFalsy();
+
+      const denied = await client.callTool({
+        name: 'validate_operations',
+        arguments: {
+          modelId: 'fixture',
+          operations: [{ op: 'add_element', tempId: 't1', type: 'APPLICATION_COMPONENT', name: 'Nope' }],
+        },
+      });
+      expect(denied.isError).toBe(true);
+      const err = denied.structuredContent as { code: string };
+      expect(err.code).toBe('FORBIDDEN');
+    } finally {
+      await client.close();
+      await http.close();
+      await rm(dir, { recursive: true, force: true });
     }
   });
 });
