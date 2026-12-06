@@ -4,84 +4,15 @@
  * are refused. Real HTTP against a short-lived workspace process.
  */
 import { describe, expect, it } from 'vitest';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
-import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArchProjectValue, stringifyArchProject } from '@linked-workspace/arch-core';
 import { createProposal, modelRevision } from './proposals.js';
 import { writeModel } from './models.js';
+import { withWorkspaceServer, WORKSPACE_REPO_ROOT } from './test-support/with-server.js';
 
 const CHANGE = 'lw-chg-012-one-write-path';
-const REPO_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
-
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address();
-      if (!addr || typeof addr === 'string') {
-        s.close();
-        reject(new Error('no port'));
-        return;
-      }
-      const port = addr.port;
-      s.close(() => resolve(port));
-    });
-  });
-}
-
-async function waitReady(port: number): Promise<void> {
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/ready`);
-      if (res.ok) return;
-    } catch {
-      // retry
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error('server not ready');
-}
-
-async function withServer(
-  dataDir: string,
-  fn: (base: string) => Promise<void>,
-): Promise<void> {
-  const port = await freePort();
-  const archjsonDir = join(dataDir, 'archjson');
-  await mkdir(archjsonDir, { recursive: true });
-  await mkdir(join(dataDir, 'pages'), { recursive: true });
-  const child: ChildProcess = spawn('bun', ['apps/workspace/src/main.ts'], {
-    cwd: REPO_ROOT,
-    env: {
-      ...process.env,
-      PORT: String(port),
-      DATA_DIR: dataDir,
-      AUTH_MODE: 'no-auth',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  try {
-    await waitReady(port);
-    await fn(`http://127.0.0.1:${port}`);
-  } finally {
-    child.kill('SIGTERM');
-    await new Promise<void>((resolve) => {
-      const t = setTimeout(() => {
-        child.kill('SIGKILL');
-        resolve();
-      }, 3000);
-      child.on('exit', () => {
-        clearTimeout(t);
-        resolve();
-      });
-    });
-  }
-}
 
 function sample() {
   return parseArchProjectValue({
@@ -106,7 +37,7 @@ describe(`${CHANGE} agent REST`, () => {
       const project = sample();
       await writeModel(archjsonDir, 'guarded', project, 'seed');
       const before = await readFile(join(archjsonDir, 'guarded.archjson'), 'utf8');
-      await withServer(dataDir, async (base) => {
+      await withWorkspaceServer(dataDir, async (base) => {
         for (const call of [
           () => fetch(`${base}/api/models/guarded`, {
             method: 'PUT',
@@ -131,7 +62,7 @@ describe(`${CHANGE} agent REST`, () => {
           expect(body.hint ?? '').toContain('canvas_act');
         }
         expect(await readFile(join(archjsonDir, 'guarded.archjson'), 'utf8')).toBe(before);
-        const auditLines = (await readFile(join(REPO_ROOT, '.audit', 'audit.jsonl'), 'utf8'))
+        const auditLines = (await readFile(join(WORKSPACE_REPO_ROOT, '.audit', 'audit.jsonl'), 'utf8'))
           .trim()
           .split('\n')
           .map((l) => JSON.parse(l) as { principalId: string; action: string; result: string });
@@ -167,7 +98,7 @@ describe(`${CHANGE} agent REST`, () => {
         },
         status: 'pending',
       });
-      await withServer(dataDir, async (base) => {
+      await withWorkspaceServer(dataDir, async (base) => {
         for (const action of ['accept', 'reject'] as const) {
           const res = await fetch(`${base}/api/models/guarded/proposals/${proposal.id}/${action}`, {
             method: 'POST',
@@ -181,7 +112,7 @@ describe(`${CHANGE} agent REST`, () => {
           'utf8',
         );
         expect(JSON.parse(raw).status).toBe('pending');
-        const auditLines = (await readFile(join(REPO_ROOT, '.audit', 'audit.jsonl'), 'utf8'))
+        const auditLines = (await readFile(join(WORKSPACE_REPO_ROOT, '.audit', 'audit.jsonl'), 'utf8'))
           .trim()
           .split('\n')
           .map((l) => JSON.parse(l) as { principalId: string; action: string; result: string });

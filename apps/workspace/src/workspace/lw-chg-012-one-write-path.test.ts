@@ -6,12 +6,9 @@
  * main.ts). UI scenarios AC-1 and AC-8 are Playwright e2e.
  */
 import { describe, expect, it } from 'vitest';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
 import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   loadArchProject,
   parseArchProjectValue,
@@ -21,40 +18,10 @@ import {
 import { createProposal, modelRevision, revisionOfProject } from './proposals.js';
 import { listHistoryWithDiffs } from './history.js';
 import { readModel, writeModel } from './models.js';
+import { withWorkspaceServer, WORKSPACE_REPO_ROOT } from './test-support/with-server.js';
 
 const CHANGE = 'lw-chg-012-one-write-path';
-const REPO_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
 const STALE_REVISION = 'sha256:0000000000000000000000000000000000000000000000000000000000000000';
-
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address();
-      if (!addr || typeof addr === 'string') {
-        s.close();
-        reject(new Error('no port'));
-        return;
-      }
-      const port = addr.port;
-      s.close(() => resolve(port));
-    });
-  });
-}
-
-async function waitReady(port: number): Promise<void> {
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/ready`);
-      if (res.ok) return;
-    } catch {
-      // retry
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error('server not ready');
-}
 
 /** GET / so Set-Cookie lw_ui is issued; return Cookie header value. */
 async function uiSessionCookie(base: string): Promise<string> {
@@ -70,43 +37,6 @@ async function uiSessionCookie(base: string): Promise<string> {
   const match = single!.match(/lw_ui=[^;]+/);
   expect(match).toBeTruthy();
   return match![0]!;
-}
-
-async function withServer(
-  dataDir: string,
-  fn: (base: string, cookie: string) => Promise<void>,
-): Promise<void> {
-  const port = await freePort();
-  await mkdir(join(dataDir, 'archjson'), { recursive: true });
-  await mkdir(join(dataDir, 'pages'), { recursive: true });
-  const child: ChildProcess = spawn('bun', ['apps/workspace/src/main.ts'], {
-    cwd: REPO_ROOT,
-    env: {
-      ...process.env,
-      PORT: String(port),
-      DATA_DIR: dataDir,
-      AUTH_MODE: 'no-auth',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  try {
-    await waitReady(port);
-    const base = `http://127.0.0.1:${port}`;
-    const cookie = await uiSessionCookie(base);
-    await fn(base, cookie);
-  } finally {
-    child.kill('SIGTERM');
-    await new Promise<void>((resolve) => {
-      const t = setTimeout(() => {
-        child.kill('SIGKILL');
-        resolve();
-      }, 3000);
-      child.on('exit', () => {
-        clearTimeout(t);
-        resolve();
-      });
-    });
-  }
 }
 
 /** Open a room over WebSocket so the process hydrates the Y.Doc. */
@@ -175,7 +105,8 @@ describe(`${CHANGE} write path`, () => {
       const current = revisionOfProject(base);
       const beforeFile = await readFile(join(archjsonDir, 'm.archjson'), 'utf8');
 
-      await withServer(dataDir, async (httpBase, cookie) => {
+      await withWorkspaceServer(dataDir, async (httpBase) => {
+        const cookie = await uiSessionCookie(httpBase);
         const ws = await openRoom(httpBase, 'm');
         try {
           const stale = await fetch(`${httpBase}/api/models/m`, {
@@ -227,7 +158,8 @@ describe(`${CHANGE} write path`, () => {
       await writeModel(archjsonDir, 'solo', base, 'seed');
       const next = nextDoc(base, 'solo-next');
 
-      await withServer(dataDir, async (httpBase, cookie) => {
+      await withWorkspaceServer(dataDir, async (httpBase) => {
+        const cookie = await uiSessionCookie(httpBase);
         const res = await fetch(`${httpBase}/api/models/solo`, {
           method: 'PUT',
           headers: {
@@ -283,7 +215,8 @@ describe(`${CHANGE} write path`, () => {
         status: 'pending',
       });
 
-      await withServer(dataDir, async (httpBase, cookie) => {
+      await withWorkspaceServer(dataDir, async (httpBase) => {
+        const cookie = await uiSessionCookie(httpBase);
         const acceptRes = await fetch(
           `${httpBase}/api/models/accept-copy/proposals/${proposal.id}/accept`,
           {
@@ -321,7 +254,7 @@ describe(`${CHANGE} write path`, () => {
         expect(histA.length).toBe(2);
         expect(histB.length).toBe(2);
 
-        const audit = await readFile(join(REPO_ROOT, '.audit', 'audit.jsonl'), 'utf8');
+        const audit = await readFile(join(WORKSPACE_REPO_ROOT, '.audit', 'audit.jsonl'), 'utf8');
         const lines = audit
           .trim()
           .split('\n')
@@ -356,7 +289,8 @@ describe(`${CHANGE} write path`, () => {
       const base = sample('export-me');
       await writeModel(archjsonDir, 'export-me', base, 'seed');
 
-      await withServer(dataDir, async (httpBase, cookie) => {
+      await withWorkspaceServer(dataDir, async (httpBase) => {
+        const cookie = await uiSessionCookie(httpBase);
         const archRes = await fetch(
           `${httpBase}/api/models/export-me/export?format=archjson`,
           { headers: { Cookie: cookie } },
