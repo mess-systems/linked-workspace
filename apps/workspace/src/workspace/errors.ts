@@ -19,6 +19,7 @@ export type ErrorCode =
   | 'VALIDATION_FAILED'
   | 'CONFLICT'
   | 'FORBIDDEN'
+  | 'NOT_FOUND'
   | 'PROPOSAL_NOT_FOUND'
   | 'STALE_PROPOSAL'
   | 'PROPOSAL_LIMIT'
@@ -53,7 +54,4 @@ export function duplicateName(existing: { id: string; name: string }): Workspace
   });
 }
 
-/** HTTP error body: the WorkspaceError itself (schemas/errors/error.json). */
-export function httpErrorBody(err: WorkspaceError): WorkspaceError {
-  return err;
-}
+

@@ -619,7 +619,7 @@ async function serveStatic(reqPath: string, res: ServerResponse): Promise<boolea
   const full = path.normalize(path.join(PUBLIC_DIR, pathname.replace(/^\//, '')));
   const rel = path.relative(PUBLIC_DIR, full);
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
-    res.writeHead(403);
+    errJson(res, 403, "FORBIDDEN", "Forbidden");
     res.end('Forbidden');
     return true;
   }
@@ -735,11 +735,12 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
       return true;
     }
-    const lang = (JSON.parse(bodyRaw || '{}') as { lang?: string }).lang ?? 'en';
+    const body = JSON.parse(bodyRaw || '{}') as { lang?: string; name?: string };
+    const lang = body.lang ?? 'en';
     try {
-      const newId = await instantiateTemplate(TEMPLATES_DIR, workspace.archjsonDir, tplId, lang, principal.id);
+      const newId = await instantiateTemplate(TEMPLATES_DIR, workspace.archjsonDir, tplId, lang, principal.id, body.name);
       if (!newId) {
-        errJson(res, 404, 'VALIDATION_FAILED', 'Template not found', { hint: 'List templates with GET /api/templates.' });
+        errJson(res, 404, 'NOT_FOUND', 'Template not found', { hint: 'List templates with GET /api/templates.' });
         return true;
       }
       if (!(await auditWrite(res, principal, 'template.instantiate', `template:${tplId} -> model:${newId}`, 'api')))
@@ -820,7 +821,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         }
         const ydoc = docs.get(modelId) as YDoc | undefined;
         if (!ydoc) {
-          json(res, 404, { error: 'Room not loaded in memory; open the diagram first' });
+          errJson(res, 404, 'NOT_FOUND', 'Room not loaded in memory; open the diagram first', { hint: 'Open the diagram in the editor first.' });
           return true;
         }
         await saveRoomToDisk(ydoc, workspace.archjsonDir, modelId, principal.id);
@@ -879,7 +880,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg.includes('ENOENT') || msg.includes('Invalid seq')) {
-        errJson(res, 404, 'VALIDATION_FAILED', `No snapshot for ${modelId}#${seq}`);
+        errJson(res, 404, 'NOT_FOUND', `No snapshot for ${modelId}#${seq}`);
       } else {
         errJson(res, 400, 'VALIDATION_FAILED', msg);
       }
@@ -964,7 +965,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       const principal = await authorizeWrite(req, res, { kind: 'comment', modelId, operation: 'delete' });
       if (!principal) return true;
       const ok = await deleteComment(workspace.archjsonDir, modelId, commentId);
-      if (ok) { json(res, 200, { ok: true }); } else { errJson(res, 404, 'VALIDATION_FAILED', 'Comment not found'); }
+      if (ok) { json(res, 200, { ok: true }); } else { errJson(res, 404, 'NOT_FOUND', 'Comment not found'); }
       return true;
     }
   }
@@ -1078,7 +1079,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     if (req.method === 'GET') {
       const page = await readPage(workspace.pagesDir, slug);
       if (!page) {
-        errJson(res, 404, 'VALIDATION_FAILED', 'Page not found');
+        errJson(res, 404, 'NOT_FOUND', 'Page not found');
         return true;
       }
       json(res, 200, {
@@ -1116,7 +1117,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       if (!(await authorizeWrite(req, res, { kind: 'page', slug, operation: 'delete' }))) return true;
       try {
         const ok = await deletePage(workspace.pagesDir, slug);
-        if (ok) { json(res, 200, { ok: true }); } else { errJson(res, 404, 'VALIDATION_FAILED', 'Page not found'); }
+        if (ok) { json(res, 200, { ok: true }); } else { errJson(res, 404, 'NOT_FOUND', 'Page not found'); }
       } catch (e) {
         errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
       }
@@ -1265,7 +1266,7 @@ const server = createServer((req, res) => {
         return;
       }
       if (req.method !== 'POST') {
-        json(res, 405, { error: 'Method not allowed' });
+        errJson(res, 405, 'VALIDATION_FAILED', 'Method not allowed');
         return;
       }
       let raw: string;
@@ -1285,11 +1286,11 @@ const server = createServer((req, res) => {
       try {
         body = JSON.parse(raw) as typeof body;
       } catch {
-        json(res, 400, { error: 'Invalid JSON' });
+        errJson(res, 400, 'VALIDATION_FAILED', 'Invalid JSON');
         return;
       }
       if (!body.prompt || typeof body.prompt !== 'string') {
-        json(res, 400, { error: 'Missing prompt' });
+        errJson(res, 400, 'VALIDATION_FAILED', 'Missing prompt', { hint: 'Send a JSON body with a prompt field.' });
         return;
       }
       const room = body.room?.trim() || 'arch-diagram-default';
@@ -1312,7 +1313,7 @@ const server = createServer((req, res) => {
         return;
       }
       if (!agentService) {
-        json(res, 503, { error: 'Agent is not configured (set AGENT_MODEL, AGENT_BASE_URL and AGENT_API_KEY)' });
+        errJson(res, 503, 'NOT_INITIALIZED', 'Agent is not configured (set AGENT_MODEL, AGENT_BASE_URL and AGENT_API_KEY)');
         return;
       }
 
@@ -1369,7 +1370,7 @@ const server = createServer((req, res) => {
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         const isValidation = /^Invalid currentProject:|^Missing prompt/.test(msg);
-        json(res, isValidation ? 400 : 500, { error: msg });
+        errJson(res, isValidation ? 400 : 500, isValidation ? 'VALIDATION_FAILED' : 'INTERNAL', msg);
       }
       return;
     }
@@ -1458,10 +1459,10 @@ const server = createServer((req, res) => {
       if (await serveStatic('/index.html', res)) return;
     }
 
-    json(res, 404, { error: 'Not found' });
+    errJson(res, 404, 'NOT_FOUND', 'Not found');
   })().catch((err) => {
     console.error('[workspace] request failed', err);
-    json(res, 500, { error: 'Internal server error' });
+    errJson(res, 500, 'INTERNAL', 'Internal server error');
   });
 });
 

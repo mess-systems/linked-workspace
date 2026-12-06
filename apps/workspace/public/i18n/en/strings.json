@@ -507,5 +507,6 @@
   "proposals.op.add_relation": "Added",
   "proposals.op.update_element": "Changed",
   "proposals.op.remove": "Removed",
-  "proposals.op.place": "Changed"
+  "proposals.op.place": "Changed",
+  "error.duplicateName": "A model with this name already exists."
 }

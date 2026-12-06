@@ -507,5 +507,6 @@
   "proposals.op.add_relation": "Добавлено",
   "proposals.op.update_element": "Изменено",
   "proposals.op.remove": "Удалено",
-  "proposals.op.place": "Изменено"
+  "proposals.op.place": "Изменено",
+  "error.duplicateName": "Модель с таким именем уже существует."
 }

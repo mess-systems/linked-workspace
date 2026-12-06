@@ -18,15 +18,12 @@ const ERROR_CODE_KEYS: Record<string, string> = {
   VALIDATION_FAILED: 'error.validation',
   validation: 'error.validation',
   MODEL_NOT_FOUND: 'error.notFound',
+  NOT_FOUND: 'error.notFound',
   PROPOSAL_NOT_FOUND: 'error.notFound',
-  not_found: 'error.notFound',
+  DUPLICATE_NAME: 'error.duplicateName',
   FORBIDDEN: 'error.forbidden',
-  forbidden: 'error.forbidden',
-  unauthorized: 'error.forbidden',
   TOO_LARGE: 'error.tooLarge',
-  too_large: 'error.tooLarge',
   INTERNAL: 'error.server',
-  server: 'error.server',
 };
 
 export function humanizeError(err: unknown): string {

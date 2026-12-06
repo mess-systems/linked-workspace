@@ -225,8 +225,8 @@ export function installAgent(collab: CollabContext): void {
         }),
       });
       if (!res.ok || !res.body) {
-        const data = await res.json().catch(() => ({})) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
+        const data = await res.json().catch(() => ({})) as { message?: string };
+        throw new Error(data.message ?? `HTTP ${res.status}`);
       }
 
       const reader = res.body.getReader();

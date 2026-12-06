@@ -48,8 +48,8 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let message = `${res.status} ${res.statusText}`;
     try {
-      const body = (await res.json()) as { error?: string };
-      if (body.error) message = body.error;
+      const body = (await res.json()) as { message?: string };
+      if (body.message) message = body.message;
     } catch {
       /* keep status message */
     }

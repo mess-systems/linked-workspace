@@ -19,10 +19,10 @@ function $(id: string): HTMLElement | null {
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
-  const data = (await res.json()) as T & { error?: string; code?: string };
+  const data = (await res.json()) as T & { message?: string; code?: string };
   if (!res.ok) {
     // B-05: keep the server's stable error code so toasts can localize.
-    const e = new Error(data.error ?? res.statusText) as Error & { code?: string; status?: number };
+    const e = new Error(data.message ?? res.statusText) as Error & { code?: string; status?: number };
     if (typeof data.code === 'string') e.code = data.code;
     e.status = res.status;
     throw e;

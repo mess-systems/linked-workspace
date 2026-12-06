@@ -10,9 +10,19 @@ import { join } from 'node:path';
 import { loadArchProject, type ArchProject } from '@linked-workspace/arch-core';
 import { writeModel } from './models.js';
 import { stableModelId, findDuplicateName } from './model-ids.js';
-import { duplicateName, type WorkspaceError } from './errors.js';
+import { duplicateName } from './errors.js';
 
 export type TemplateInfo = { id: string; name: string };
+
+/** Typed error thrown by instantiateTemplate; carries a WorkspaceError body. */
+export class TemplateInstantiateError extends Error {
+  readonly workspaceError: ReturnType<typeof duplicateName>;
+  constructor(workspaceError: ReturnType<typeof duplicateName>) {
+    super(workspaceError.message);
+    this.name = 'TemplateInstantiateError';
+    this.workspaceError = workspaceError;
+  }
+}
 
 const SUPPORTED_LANGS = new Set(['en', 'ru', 'zh-CN']);
 
@@ -59,10 +69,13 @@ export async function listTemplates(templatesDir: string, lang: string): Promise
 
 /**
  * Create a new model from a template. Returns the new model id, or null when
- * the template / locale file does not exist. Throws a WorkspaceError-shaped
- * Error with code DUPLICATE_NAME when the model name already exists.
- * The id is stable and readable: `<templateId>-<slug of the model name>`
- * (lw-chg-010-stable-ids-structured-errors).
+ * the template / locale file does not exist.
+ *
+ * lw-chg-010 rework: `name` is optional. With a name, a strict duplicate check
+ * rejects the call (throws TemplateInstantiateError with DUPLICATE_NAME). Without
+ * a name, the template name is used; if it is taken, the first free
+ * "<name> 2", "<name> 3", ... is used. The id is derived from the final name:
+ * `<templateId>-<slug of the final name>`.
  */
 export async function instantiateTemplate(
   templatesDir: string,
@@ -70,18 +83,26 @@ export async function instantiateTemplate(
   id: string,
   lang: string,
   principalId: string,
+  name?: string,
 ): Promise<string | null> {
   const project = await readTemplateProject(templatesDir, id, lang);
   if (!project) return null;
-  const dup = await findDuplicateName(archjsonDir, project.name);
-  if (dup) {
-    const err = duplicateName(dup) as WorkspaceError & Error;
-    (err as Error).name = 'WorkspaceError';
-    (err as Error).message = err.message;
-    Object.assign(err, { code: err.code });
-    throw Object.assign(new Error(err.message), { workspaceError: err });
+  let finalName = name?.trim() || project.name;
+  if (name !== undefined && name.trim().length > 0) {
+    // Strict duplicate check when the caller supplies a name.
+    const dup = await findDuplicateName(archjsonDir, finalName);
+    if (dup) throw new TemplateInstantiateError(duplicateName(dup));
+  } else {
+    // Without a caller name: first free "<name>", "<name> 2", ...
+    const dup = await findDuplicateName(archjsonDir, finalName);
+    if (dup) {
+      let n = 2;
+      while (await findDuplicateName(archjsonDir, `${finalName} ${n}`)) n++;
+      finalName = `${finalName} ${n}`;
+    }
   }
-  const modelId = await stableModelId(archjsonDir, id, project.name);
-  await writeModel(archjsonDir, modelId, project, principalId);
+  const projectWithName: ArchProject = { ...project, name: finalName };
+  const modelId = await stableModelId(archjsonDir, id, finalName);
+  await writeModel(archjsonDir, modelId, projectWithName, principalId);
   return modelId;
 }

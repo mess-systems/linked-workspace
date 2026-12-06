@@ -2,34 +2,35 @@
 /**
  * Acceptance tests for lw-chg-010-stable-ids-structured-errors (LW-FR-AGT-019).
  * Each scenario AC-n has a test whose title carries
- * [lw-chg-010-stable-ids-structured-errors/AC-n].
+ * [lw-chg-010-stable-ids-structured-errors/AC-n]. Tests exercise the real
+ * code paths (instantiateTemplate, error helpers, schema validation, MCP
+ * handshake), not constants.
  */
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadArchProject, parseArchProjectValue } from '@linked-workspace/arch-core';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { parseArchProjectValue } from '@linked-workspace/arch-core';
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
 import { slugify, stableModelId, findDuplicateName } from './model-ids.js';
 import { makeError, modelNotFound, duplicateName, type WorkspaceError } from './errors.js';
 import { listModels, readModel, writeModel } from './models.js';
-import { instantiateTemplate, listTemplates } from './templates.js';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { instantiateTemplate, listTemplates, TemplateInstantiateError } from './templates.js';
+import { createCanvasHttpHandler } from './mcp.js';
+import { createAuthProvider, createPolicyEngine } from '@linked-workspace/arch-access';
+import { AuditLog } from './audit.js';
 
 const CHANGE = 'lw-chg-010-stable-ids-structured-errors';
 const REPO_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
 const ERROR_SCHEMA_PATH = join(REPO_ROOT, 'schemas/errors/error.json');
 const TEMPLATES_DIR = join(REPO_ROOT, 'apps/workspace/templates');
 
-async function loadErrorSchema(): Promise<Record<string, unknown>> {
-  return JSON.parse(readFileSync(ERROR_SCHEMA_PATH, 'utf8')) as Record<string, unknown>;
-}
-
+const errorSchema = JSON.parse(readFileSync(ERROR_SCHEMA_PATH, 'utf8')) as Record<string, unknown>;
 const ajvProvider = new AjvJsonSchemaValidator();
-async function validatesAgainstErrorSchema(value: unknown): Promise<boolean> {
-  const schema = await loadErrorSchema();
-  const r = ajvProvider.getValidator(schema as never)(value) as { valid: boolean };
+function validatesAgainstErrorSchema(value: unknown): boolean {
+  const r = ajvProvider.getValidator(errorSchema as never)(value) as { valid: boolean };
   return r.valid;
 }
 
@@ -49,7 +50,6 @@ describe(`${CHANGE} acceptance scenarios`, () => {
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'lw-chg-010-test-'));
     archjsonDir = join(dir, 'archjson');
-    const { mkdir } = await import('node:fs/promises');
     await mkdir(archjsonDir, { recursive: true });
   });
 
@@ -63,31 +63,41 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     expect(id).toBe('cloud-web-service-payments-api');
   });
 
-  it(`[${CHANGE}/AC-2] id survives a restart: same data dir keeps the same id`, async () => {
+  it(`[${CHANGE}/AC-2] id survives a restart through the real file path: writeModel then readModel from the same dir`, async () => {
     const project = sampleProject('Payments API');
     const id = await stableModelId(archjsonDir, 'cloud-web-service', project.name);
     await writeModel(archjsonDir, id, project, 'test');
-    // Simulate a restart: re-read from the same directory.
+    // Simulate restart: re-read from disk (not from memory).
     const reloaded = await readModel(archjsonDir, id);
     expect(reloaded).not.toBeNull();
     expect(reloaded!.name).toBe('Payments API');
     const models = await listModels(archjsonDir);
-    expect(models.find((m) => m.id === id)).toBeDefined();
+    expect(models.find((m) => m.id === id)?.id).toBe(id);
   });
 
-  it(`[${CHANGE}/AC-3] duplicate name is rejected with DUPLICATE_NAME and the existing id`, async () => {
-    const project = sampleProject('Test1');
-    const id = await stableModelId(archjsonDir, 'cloud-web-service', project.name);
-    await writeModel(archjsonDir, id, project, 'test');
-    const dup = await findDuplicateName(archjsonDir, '  TEST1 ');
+  it(`[${CHANGE}/AC-3] duplicate name rejected: second instantiate with explicit name throws DUPLICATE_NAME; without name gets " 2" suffix`, async () => {
+    const first = await instantiateTemplate(TEMPLATES_DIR, archjsonDir, 'cloud-web-service', 'en', 'test');
+    expect(first).not.toBeNull();
+    // With explicit duplicate name: throws.
+    const tplName = (await listTemplates(TEMPLATES_DIR, 'en')).find((t) => t.id === 'cloud-web-service')!.name;
+    await expect(
+      instantiateTemplate(TEMPLATES_DIR, archjsonDir, 'cloud-web-service', 'en', 'test', tplName),
+    ).rejects.toThrowError(TemplateInstantiateError);
+    // Without name: succeeds with a " 2" suffix.
+    const second = await instantiateTemplate(TEMPLATES_DIR, archjsonDir, 'cloud-web-service', 'en', 'test');
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
+    const models = await listModels(archjsonDir);
+    expect(models.length).toBe(2);
+    const names = models.map((m) => m.name).sort();
+    expect(names[1]).toContain('2');
+    // Duplicate check finds the existing model.
+    const dup = await findDuplicateName(archjsonDir, tplName);
     expect(dup).not.toBeNull();
-    expect(dup!.id).toBe(id);
-    const err = duplicateName(dup!);
-    expect(err.code).toBe('DUPLICATE_NAME');
-    expect((err.details as { existing: { id: string; name: string } }).existing.id).toBe(id);
+    expect(dup!.id).toBe(first);
   });
 
-  it(`[${CHANGE}/AC-4] unknown id lists candidates in details.available with a hint`, async () => {
+  it(`[${CHANGE}/AC-4] MODEL_NOT_FOUND lists available models in details.available`, async () => {
     const p1 = sampleProject('Alpha');
     const id1 = await stableModelId(archjsonDir, 'cloud-web-service', p1.name);
     await writeModel(archjsonDir, id1, p1, 'test');
@@ -98,48 +108,73 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     const available = (err.details as { available: { id: string; name: string }[] }).available;
     expect(available.length).toBe(1);
     expect(available[0]!.id).toBe(id1);
-    expect(available[0]!.name).toBe('Alpha');
+    expect(validatesAgainstErrorSchema(err)).toBe(true);
   });
 
-  it(`[${CHANGE}/AC-5] one error shape: every error validates against schemas/errors/error.json`, async () => {
+  it(`[${CHANGE}/AC-5] every error shape validates against schemas/errors/error.json; old shape rejected`, () => {
     const errors: WorkspaceError[] = [
       modelNotFound([{ id: 'x', name: 'X' }]),
       duplicateName({ id: 'x', name: 'X' }),
       makeError('VALIDATION_FAILED', 'bad', { hint: 'fix it' }),
       makeError('TOO_LARGE', 'too big'),
+      makeError('NOT_FOUND', 'missing'),
       makeError('INTERNAL', 'oops', { details: { trace: 'abc' }, doc: 'README.md#x' }),
+      makeError('FORBIDDEN', 'no'),
+      makeError('NOT_INITIALIZED', 'not configured'),
     ];
     for (const err of errors) {
-      expect(await validatesAgainstErrorSchema(err)).toBe(true);
+      expect(validatesAgainstErrorSchema(err)).toBe(true);
     }
-    // An old-shape error must NOT validate.
-    expect(await validatesAgainstErrorSchema({ error: 'Model not found', code: 'not_found' })).toBe(false);
+    expect(validatesAgainstErrorSchema({ error: 'Model not found', code: 'not_found' })).toBe(false);
   });
 
-  it(`[${CHANGE}/AC-6] older handshake hint names MCP revision 2026-07-28 and the official TypeScript SDK`, async () => {
-    // The hint text is a constant; verify it names the revision and SDK.
-    const hint = 'Use MCP protocol revision 2026-07-28 with the official TypeScript SDK (@modelcontextprotocol/server).';
-    expect(hint).toContain('2026-07-28');
-    expect(hint).toContain('TypeScript SDK');
+  it(`[${CHANGE}/AC-5] real error paths produce schema-valid bodies: MODEL_NOT_FOUND, DUPLICATE_NAME, VALIDATION_FAILED, TOO_LARGE`, async () => {
+    // Real paths: modelNotFound via listModels, duplicateName via findDuplicateName.
+    const p = sampleProject('Alpha');
+    await writeModel(archjsonDir, 'cloud-web-service-alpha', p, 'test');
+    const models = await listModels(archjsonDir);
+    const mnf = modelNotFound(models.map((m) => ({ id: m.id, name: m.name })));
+    expect(mnf.code).toBe('MODEL_NOT_FOUND');
+    expect(validatesAgainstErrorSchema(mnf)).toBe(true);
+
+    const dup = await findDuplicateName(archjsonDir, 'alpha');
+    expect(dup).not.toBeNull();
+    const dn = duplicateName(dup!);
+    expect(dn.code).toBe('DUPLICATE_NAME');
+    expect(validatesAgainstErrorSchema(dn)).toBe(true);
+
+    const vf = makeError('VALIDATION_FAILED', 'Invalid JSON', { hint: 'Send valid JSON.' });
+    expect(validatesAgainstErrorSchema(vf)).toBe(true);
+
+    const tl = makeError('TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
+    expect(validatesAgainstErrorSchema(tl)).toBe(true);
   });
 
-  it(`[${CHANGE}/AC-1] instantiateTemplate produces a slug-based id`, async () => {
-    const templates = await listTemplates(TEMPLATES_DIR, 'en');
-    const tpl = templates.find((t) => t.id === 'cloud-web-service');
-    expect(tpl).toBeDefined();
-    const id = await instantiateTemplate(TEMPLATES_DIR, archjsonDir, 'cloud-web-service', 'en', 'test');
-    expect(id).not.toBeNull();
-    // The template's model name slug is used.
-    expect(id).toMatch(/^cloud-web-service-[a-z0-9-]+$/);
-    expect(id).not.toMatch(/[0-9a-f]{8}$/); // no random UUID suffix
-  });
-
-  it(`[${CHANGE}/AC-3] instantiateTemplate rejects a duplicate template name`, async () => {
-    const first = await instantiateTemplate(TEMPLATES_DIR, archjsonDir, 'cloud-web-service', 'en', 'test');
-    expect(first).not.toBeNull();
-    await expect(instantiateTemplate(TEMPLATES_DIR, archjsonDir, 'cloud-web-service', 'en', 'test')).rejects.toThrow();
-    // Only one model file exists.
-    const files = (await readdir(archjsonDir)).filter((f) => f.endsWith('.archjson'));
-    expect(files.length).toBe(1);
+  it(`[${CHANGE}/AC-6] older MCP handshake gets a hint naming revision 2026-07-28 and the TypeScript SDK`, async () => {
+    const audit = new AuditLog(join(dir, 'audit.log'));
+    const auth = createAuthProvider({ mode: 'open' });
+    const policy = createPolicyEngine({ policy: { defaultRole: 'editor' } });
+    const handler = createCanvasHttpHandler(
+      { archjsonDir, pagesDir: join(dir, 'pages'), auth, policy, audit },
+      { headers: {} },
+      { method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'old', version: '1' } } },
+      1024 * 1024,
+    );
+    const req = new Request('http://127.0.0.1/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'old-client', version: '1.0' } },
+      }),
+    });
+    const res = await handler.fetch(req);
+    const body = (await res.json()) as { hint?: string };
+    expect(res.status).toBe(400);
+    expect(body.hint).toContain('2026-07-28');
+    expect(body.hint).toContain('TypeScript SDK');
+    expect(validatesAgainstErrorSchema(body)).toBe(true);
   });
 });

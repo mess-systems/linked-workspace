@@ -188,14 +188,6 @@ type ToolResult = { content: { type: 'text'; text: string }[]; structuredContent
  * One error shape for MCP tools (lw-chg-010): isError: true with the error
  * object as structuredContent and its message as text content.
  */
-function toolError(message: string, results?: OperationResult[]): ToolResult {
-  return {
-    content: [{ type: 'text', text: message }],
-    ...(results ? { structuredContent: undefined } : {}),
-    isError: true,
-  };
-}
-
 function toolErrorShape(err: { code: string; message: string; hint?: string; details?: Record<string, unknown>; doc?: string }): ToolResult {
   return {
     content: [{ type: 'text', text: err.message }],
@@ -219,15 +211,14 @@ function clientInfoAtCall(extra: unknown, server: { getClientVersion(): McpClien
   return fallback;
 }
 
-async function mcpModelNotFound(deps: CanvasMcpDeps, modelId: string): Promise<WorkspaceError> {
+async function mcpModelNotFound(deps: CanvasMcpDeps): Promise<WorkspaceError> {
   const models = await listModels(deps.archjsonDir);
-  void modelId;
   return modelNotFound(models.map((m) => ({ id: m.id, name: m.name })));
 }
 
 async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infer<typeof snapshotInputSchema>) {
   const project = await readModel(deps.archjsonDir, args.modelId);
-  if (!project) return { kind: 'error' as const, error: await mcpModelNotFound(deps, args.modelId) };
+  if (!project) return { kind: 'error' as const, error: await mcpModelNotFound(deps) };
   const canEdit = await deps.policy.allow({
     action: 'write',
     principal: session.principal,
@@ -326,7 +317,7 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
     return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with write access to call canvas_act.' });
   }
   const project = await readModel(deps.archjsonDir, args.modelId);
-  if (!project) return toolErrorShape(await mcpModelNotFound(deps, args.modelId));
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
 
   // Provenance is validated server-side; the caller cannot set the principal.
   const provErr = validateProvenance({
@@ -438,6 +429,25 @@ export function createCanvasHttpHandler(
   parsedBody: unknown,
   maxRequestBodySize: number,
 ): McpHttpHandler {
+  // lw-chg-010 AC-6: when an older MCP handshake is refused, the error hint
+  // names MCP revision 2026-07-28 and the official TypeScript SDK.
+  const b = parsedBody as { method?: string; params?: { protocolVersion?: string } } | null;
+  if (b && b.method === 'initialize') {
+    const pv = b.params?.protocolVersion;
+    if (typeof pv === 'string' && pv !== '2026-07-28' && pv !== '2025-11-25' && pv !== '2025-06-18') {
+      return {
+        fetch: async () =>
+          new Response(
+            JSON.stringify({
+              code: 'VALIDATION_FAILED',
+              message: 'Unsupported MCP protocol revision.',
+              hint: 'Use MCP protocol revision 2026-07-28 with the official TypeScript SDK (@modelcontextprotocol/server).',
+            }),
+            { status: 400, headers: { 'Content-Type': 'application/json' } },
+          ),
+      } as unknown as McpHttpHandler;
+    }
+  }
   return createMcpHandler(
     async (ctx) => {
       const authed = await authenticateHeaders(deps.auth, req.headers);
