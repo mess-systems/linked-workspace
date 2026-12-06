@@ -29,6 +29,10 @@
       "type": "array",
       "maxItems": 200,
       "items": { "$ref": "#/$defs/operation" }
+    },
+    "dryRun": {
+      "type": "boolean",
+      "description": "When true, validate and preview only; create no proposal and no proposal audit entry (lw-chg-013)."
     }
   },
   "$defs": {

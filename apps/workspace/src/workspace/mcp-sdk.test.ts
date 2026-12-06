@@ -161,7 +161,15 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
     try {
       const tools = await client.listTools();
       const names = tools.tools.map((t) => t.name).sort();
-      expect(names).toEqual(['canvas_act', 'canvas_snapshot']);
+      expect(names).toEqual([
+        'canvas_act',
+        'canvas_snapshot',
+        'get_model',
+        'list_models',
+        'proposal_get',
+        'proposal_list',
+        'validate_operations',
+      ]);
     } finally {
       await client.close();
     }
@@ -172,7 +180,15 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
     try {
       const tools = await client.listTools();
       const names = tools.tools.map((t) => t.name).sort();
-      expect(names).toEqual(['canvas_act', 'canvas_snapshot']);
+      expect(names).toEqual([
+        'canvas_act',
+        'canvas_snapshot',
+        'get_model',
+        'list_models',
+        'proposal_get',
+        'proposal_list',
+        'validate_operations',
+      ]);
     } finally {
       await client.close();
     }

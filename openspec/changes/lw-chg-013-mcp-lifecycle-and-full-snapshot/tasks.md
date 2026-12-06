@@ -4,15 +4,15 @@ Depends on: `lw-chg-010-stable-ids-structured-errors`. Start only when these are
 
 ## 1. Implementation
 
-- [ ] 1.1 Full snapshot with `include`; schema update (verified by AC-1)
-- [ ] 1.2 Round-trip utility and test over all fixtures (verified by AC-2)
-- [ ] 1.3 Lifecycle tools and `dryRun`, SDK tests on both transports (verified by AC-3, AC-4 and AC-5)
-- [ ] 1.4 `initialize` instructions (verified by AC-6)
-- [ ] 1.5 README tool reference
+- [x] 1.1 Full snapshot with `include`; schema update (verified by AC-1)
+- [x] 1.2 Round-trip utility and test over all fixtures (verified by AC-2)
+- [x] 1.3 Lifecycle tools and `dryRun`, SDK tests on both transports (verified by AC-3, AC-4 and AC-5)
+- [x] 1.4 `initialize` instructions (verified by AC-6)
+- [x] 1.5 README tool reference
 
 ## 2. Tests
 
-- [ ] 2.1 Every scenario AC-1 to AC-6 has a test whose title carries `[lw-chg-013-mcp-lifecycle-and-full-snapshot/AC-n]`; UI scenarios are Playwright e2e
+- [x] 2.1 Every scenario AC-1 to AC-6 has a test whose title carries `[lw-chg-013-mcp-lifecycle-and-full-snapshot/AC-n]`; UI scenarios are Playwright e2e
 
 ## 3. Close out
 

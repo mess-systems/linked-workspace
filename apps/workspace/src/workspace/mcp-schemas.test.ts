@@ -37,11 +37,24 @@ describe('schemas/mcp published schemas', () => {
       modelId: 'm',
       viewId: 'default',
       revision: revisionOfProject(project),
-      elements: [{ id: 'a', type: 'APPLICATION_COMPONENT', name: 'A' }],
+      elements: [
+        {
+          id: 'a',
+          type: 'APPLICATION_COMPONENT',
+          name: 'A',
+          documentation: 'docs',
+          tags: ['api'],
+        },
+      ],
       relations: [],
-      layout: [{ ref: 'a', x: 0, y: 0, w: 160, h: 64 }],
+      layout: [{ ref: 'a', x: 0, y: 0, w: 160, h: 64, container: 'box' }],
+      view: {
+        id: 'default',
+        name: 'D',
+        containers: [{ id: 'box', label: 'Box', x: 0, y: 0, width: 400, height: 300 }],
+      },
       catalog: { elements: ['APPLICATION_COMPONENT'], relations: ['SERVING'] },
-      operations: ['add_element', 'update_element', 'add_relation', 'remove', 'place'],
+      operations: ['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout'],
       pendingProposals: [],
     };
     expect(validateAgainst(schema, snapshot)).toBeNull();

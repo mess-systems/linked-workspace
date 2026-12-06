@@ -8,11 +8,10 @@
  *   - Streamable HTTP at /mcp in the workspace process (see main.ts);
  *   - stdio via `mess-arch mcp --workspace <dir>` (serveMcpStdio).
  *
- * Tools: `canvas_snapshot` (one view + revision + catalog + allowed
- * operations + pending proposals) and `canvas_act` (validate operations,
- * create ONE proposal file; never changes the model or the canvas). The old
- * hand-written tools read_model / validate_archjson / write_model are removed;
- * a call to a removed name is an unknown-tool error from the SDK.
+ * Tools: `canvas_snapshot`, `canvas_act` (with optional dryRun), plus the
+ * lw-chg-013 lifecycle tools `list_models`, `get_model`, `proposal_list`,
+ * `proposal_get`, and `validate_operations`. canvas_act never changes the
+ * model or the canvas unless a person accepts the proposal.
  *
  * Provenance: the principal comes from the AuthProvider (an MCP session
  * without an authenticated principal is an `agent` principal whose id is the
@@ -39,9 +38,12 @@ import { validateLayout } from './layout-validation.js';
 import {
   countOpenProposals,
   createProposal,
+  isProposalStale,
   listProposals,
   openProposalLimit,
+  readProposal,
   revisionOfProject,
+  type Proposal,
   type ProposalOperation,
 } from './proposals.js';
 
@@ -106,10 +108,14 @@ export async function authenticateHeaders(
   return auth.authenticate({ headers } as never);
 }
 
+const SNAPSHOT_INCLUDE = ['elements', 'relations', 'layout', 'view', 'catalog'] as const;
+const snapshotIncludeSchema = z.enum(SNAPSHOT_INCLUDE);
+
 const snapshotInputSchema = z.object({
   modelId: z.string().min(1),
   viewId: z.string().min(1).optional(),
-  include: z.array(z.enum(['elements', 'relations', 'layout', 'catalog'])).optional(),
+  /** Omitted means the full snapshot (all include keys). */
+  include: z.array(snapshotIncludeSchema).optional(),
 });
 
 const snapshotOutputSchema = z.object({
@@ -123,15 +129,54 @@ const snapshotOutputSchema = z.object({
         type: z.string(),
         name: z.string(),
         description: z.string().optional(),
+        documentation: z.string().optional(),
+        tags: z.array(z.string()).optional(),
         properties: z.record(z.string(), z.string()).optional(),
       }),
     )
     .optional(),
   relations: z
-    .array(z.object({ id: z.string(), type: z.string(), source: z.string(), target: z.string() }))
+    .array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        source: z.string(),
+        target: z.string(),
+        label: z.string().optional(),
+        properties: z.record(z.string(), z.string()).optional(),
+      }),
+    )
     .optional(),
-  layout: z.array(z.object({ ref: z.string(), x: z.number(), y: z.number(), w: z.number().optional(), h: z.number().optional() })).optional(),
-  catalog: z.object({ elements: z.array(z.string()), relations: z.array(z.string()) }),
+  layout: z
+    .array(
+      z.object({
+        ref: z.string(),
+        x: z.number(),
+        y: z.number(),
+        w: z.number().optional(),
+        h: z.number().optional(),
+        /** Innermost view container that contains this node's center, when any. */
+        container: z.string().optional(),
+      }),
+    )
+    .optional(),
+  view: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      description: z.string().optional(),
+      style: z.number().optional(),
+      edgeRouting: z.string().optional(),
+      containers: z.array(z.record(z.string(), z.unknown())).optional(),
+      compositeSymbols: z.array(z.record(z.string(), z.unknown())).optional(),
+      presentationDefaults: z.record(z.string(), z.unknown()).optional(),
+      viewNodes: z.array(z.record(z.string(), z.unknown())).optional(),
+      viewEdges: z.array(z.record(z.string(), z.unknown())).optional(),
+    })
+    .optional(),
+  presentationDefaults: z.record(z.string(), z.unknown()).optional(),
+  aspectPresentation: z.record(z.string(), z.unknown()).optional(),
+  catalog: z.object({ elements: z.array(z.string()), relations: z.array(z.string()) }).optional(),
   operations: z.array(z.string()),
   pendingProposals: z.array(
     z.object({ id: z.string(), author: z.object({ kind: z.string(), id: z.string() }), status: z.string() }),
@@ -178,20 +223,44 @@ const actInputSchema = z.object({
     confidence: z.number().min(0).max(1).optional(),
   }),
   operations: z.array(operationSchema).max(200),
+  /** When true, validate and preview only; create no proposal and no audit allow. */
+  dryRun: z.boolean().optional(),
+});
+
+const opResultSchema = z.object({
+  ok: z.boolean(),
+  id: z.string().optional(),
+  error: z.string().optional(),
+  hint: z.string().optional(),
+  warnings: z.array(z.object({ code: z.string(), ref: z.string(), message: z.string() })).optional(),
 });
 
 const actOutputSchema = z.object({
-  proposalId: z.string(),
-  status: z.literal('pending'),
-  results: z.array(z.object({
-    ok: z.boolean(),
-    id: z.string().optional(),
-    error: z.string().optional(),
-    warnings: z.array(z.object({ code: z.string(), ref: z.string(), message: z.string() })).optional(),
-  })),
+  proposalId: z.string().optional(),
+  status: z.enum(['pending', 'dry_run']).optional(),
+  dryRun: z.boolean().optional(),
+  results: z.array(opResultSchema),
   preview: z.record(z.string(), z.unknown()),
   warnings: z.array(z.object({ code: z.string(), ref: z.string(), message: z.string() })),
   conflicts: z.array(z.string()),
+});
+
+const listModelsInputSchema = z.object({});
+const getModelInputSchema = z.object({
+  modelId: z.string().min(1),
+  viewId: z.string().min(1).optional(),
+});
+const proposalListInputSchema = z.object({
+  modelId: z.string().min(1),
+});
+const proposalGetInputSchema = z.object({
+  modelId: z.string().min(1),
+  proposalId: z.string().min(1),
+});
+const validateOperationsInputSchema = z.object({
+  modelId: z.string().min(1),
+  viewId: z.string().min(1).optional(),
+  operations: z.array(operationSchema).max(200),
 });
 
 type ToolResult = { content: { type: 'text'; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
@@ -228,6 +297,23 @@ async function mcpModelNotFound(deps: CanvasMcpDeps): Promise<WorkspaceError> {
   return modelNotFound(models.map((m) => ({ id: m.id, name: m.name })));
 }
 
+/** Innermost view container whose bounds contain the node center, if any. */
+function containerOfNode(
+  containers: NonNullable<ArchProject['views'][number]['containers']> | undefined,
+  vn: { x: number; y: number; width?: number; height?: number },
+): string | undefined {
+  if (!containers || containers.length === 0) return undefined;
+  const cx = vn.x + (vn.width ?? 160) / 2;
+  const cy = vn.y + (vn.height ?? 64) / 2;
+  let best: { id: string; area: number } | undefined;
+  for (const c of containers) {
+    if (cx < c.x || cy < c.y || cx > c.x + c.width || cy > c.y + c.height) continue;
+    const area = c.width * c.height;
+    if (!best || area < best.area) best = { id: c.id, area };
+  }
+  return best?.id;
+}
+
 async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infer<typeof snapshotInputSchema>) {
   const project = await readModel(deps.archjsonDir, args.modelId);
   if (!project) return { kind: 'error' as const, error: await mcpModelNotFound(deps) };
@@ -237,7 +323,8 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
     resource: { kind: 'mcp', tool: 'canvas_act' },
   });
   const view = findView(project, args.viewId);
-  const include = new Set(args.include ?? ['elements', 'relations', 'layout', 'catalog']);
+  // lw-chg-013: omitted include means the full snapshot (all keys).
+  const include = new Set(args.include ?? [...SNAPSHOT_INCLUDE]);
   const revision = revisionOfProject(project);
   const pending = (await listProposals(deps.archjsonDir, args.modelId))
     .filter((p) => p.status === 'pending')
@@ -250,32 +337,94 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
     modelId: args.modelId,
     viewId: view.id,
     revision,
-    catalog: catalogTypes,
     operations: canEdit ? [...CANVAS_OPERATIONS] : [],
     pendingProposals: pending,
   };
+  if (include.has('catalog')) {
+    snapshot.catalog = catalogTypes;
+  }
   if (include.has('elements')) {
     snapshot.elements = project.elements.map((e) => ({
       id: e.id,
       type: e.type,
       name: e.name,
       ...(e.description !== undefined ? { description: e.description } : {}),
+      ...(e.documentation !== undefined ? { documentation: e.documentation } : {}),
+      ...(e.tags !== undefined ? { tags: e.tags } : {}),
       ...(e.properties !== undefined ? { properties: e.properties } : {}),
     }));
   }
   if (include.has('relations')) {
-    snapshot.relations = project.relations.map((r) => ({ id: r.id, type: r.type, source: r.source, target: r.target }));
-  }
-  if (include.has('layout')) {
-    snapshot.layout = view.viewNodes.map((vn) => ({
-      ref: vn.elementId,
-      x: vn.x,
-      y: vn.y,
-      ...(vn.width !== undefined ? { w: vn.width } : {}),
-      ...(vn.height !== undefined ? { h: vn.height } : {}),
+    snapshot.relations = project.relations.map((r) => ({
+      id: r.id,
+      type: r.type,
+      source: r.source,
+      target: r.target,
+      ...(r.label !== undefined ? { label: r.label } : {}),
+      ...(r.properties !== undefined ? { properties: r.properties } : {}),
     }));
   }
+  if (include.has('layout')) {
+    snapshot.layout = view.viewNodes.map((vn) => {
+      const container = containerOfNode(view.containers, vn);
+      return {
+        ref: vn.elementId,
+        x: vn.x,
+        y: vn.y,
+        ...(vn.width !== undefined ? { w: vn.width } : {}),
+        ...(vn.height !== undefined ? { h: vn.height } : {}),
+        ...(container !== undefined ? { container } : {}),
+      };
+    });
+  }
+  if (include.has('view')) {
+    snapshot.view = {
+      id: view.id,
+      name: view.name,
+      ...(view.description !== undefined ? { description: view.description } : {}),
+      ...(view.style !== undefined ? { style: view.style } : {}),
+      ...(view.edgeRouting !== undefined ? { edgeRouting: view.edgeRouting } : {}),
+      ...(view.containers !== undefined ? { containers: view.containers } : {}),
+      ...(view.compositeSymbols !== undefined ? { compositeSymbols: view.compositeSymbols } : {}),
+      ...(view.presentationDefaults !== undefined ? { presentationDefaults: view.presentationDefaults } : {}),
+      // Full view projections so snapshotToArchjson can round-trip (AC-2).
+      viewNodes: view.viewNodes,
+      viewEdges: view.viewEdges,
+    };
+    // Project-level presentation lives beside the view so round-trip can restore it.
+    if (project.presentationDefaults !== undefined) {
+      snapshot.presentationDefaults = project.presentationDefaults;
+    }
+    if (project.aspectPresentation !== undefined) {
+      snapshot.aspectPresentation = project.aspectPresentation;
+    }
+  }
   return { kind: 'ok' as const, snapshot };
+}
+
+/** Map stored proposal status to the MCP lifecycle vocabulary (open | accepted | rejected). */
+function mcpProposalStatus(p: Proposal): 'open' | 'accepted' | 'rejected' {
+  if (p.status === 'accepted') return 'accepted';
+  if (p.status === 'rejected') return 'rejected';
+  return 'open';
+}
+
+function proposalPublicView(p: Proposal, currentRevision: string | null) {
+  return {
+    id: p.id,
+    modelId: p.modelId,
+    status: mcpProposalStatus(p),
+    stale: p.status === 'stale' || isProposalStale(p, currentRevision),
+    author: p.provenance.principal,
+    client: p.provenance.client,
+    reason: p.provenance.reason,
+    baseRevision: p.baseRevision,
+    createdAt: p.provenance.createdAt,
+    decision: p.decidedBy
+      ? { principal: p.decidedBy, decidedAt: p.decidedAt ?? null }
+      : null,
+    results: p.results,
+  };
 }
 
 /** Tool descriptors for tools/list (JSON Schema from the zod v4 schemas). */
@@ -284,18 +433,51 @@ function toolDescriptors(canEdit: boolean) {
     name: 'canvas_snapshot',
     title: 'Canvas snapshot',
     description:
-      'One view of one model: revision, catalog types, layout, the operations this caller may use, and pending proposals. Read-only.',
+      'Full view of one model: elements (with tags and documentation), relations (with labels), layout with container membership, view metadata, catalog, allowed operations, and pending proposals. Gate fields with include; omit include for all. Read-only.',
     inputSchema: z.toJSONSchema(snapshotInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const listModels = {
+    name: 'list_models',
+    title: 'List models',
+    description: 'List models the caller may read: id, name, views, revision.',
+    inputSchema: z.toJSONSchema(listModelsInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const getModel = {
+    name: 'get_model',
+    title: 'Get model',
+    description:
+      'Return the whole document, or one view with the same fidelity as canvas_snapshot when viewId is set. Read-only.',
+    inputSchema: z.toJSONSchema(getModelInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const proposalList = {
+    name: 'proposal_list',
+    title: 'List proposals',
+    description: 'List proposals for a model with status, stale, author, client, decision and timestamps. Read-only.',
+    inputSchema: z.toJSONSchema(proposalListInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const proposalGet = {
+    name: 'proposal_get',
+    title: 'Get proposal',
+    description: 'Return one proposal by id with status, stale, author, client, decision and timestamps. Read-only.',
+    inputSchema: z.toJSONSchema(proposalGetInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const validateOps = {
+    name: 'validate_operations',
+    title: 'Validate operations',
+    description:
+      'Run the same validation and preview as canvas_act without creating a proposal or audit entry. Needs edit access.',
+    inputSchema: z.toJSONSchema(validateOperationsInputSchema) as { type: 'object'; [k: string]: unknown },
   };
   const act = {
     name: 'canvas_act',
     title: 'Canvas act (proposal)',
     description:
-      'Validate a list of operations against the schema and the catalog and create ONE proposal. Operations: add_element, update_element, add_relation, remove, place (x/y, or strategy below, right, inside, row, grid with anchor, gap and refs), and auto_layout (optional container). Never changes the model file or the canvas; a person accepts it in the review panel.',
+      'Validate operations and create ONE proposal (or dryRun: true for validate-and-preview only). Operations: add_element, update_element, add_relation, remove, place, auto_layout. Never changes the model file; a person accepts the proposal in the review panel.',
     inputSchema: z.toJSONSchema(actInputSchema) as { type: 'object'; [k: string]: unknown },
     outputSchema: z.toJSONSchema(actOutputSchema) as { type: 'object'; [k: string]: unknown },
   };
-  return canEdit ? [snapshot, act] : [snapshot];
+  const readTools = [snapshot, listModels, getModel, proposalList, proposalGet];
+  return canEdit ? [...readTools, validateOps, act] : readTools;
 }
 
 type CallToolParams = { name: string; arguments?: Record<string, unknown> };
@@ -338,24 +520,49 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   });
   if (provErr) return toolErrorShape({ code: 'VALIDATION_FAILED', message: provErr, hint: 'Fix the provenance fields and retry.' });
 
-  // LW-FR-AGT-014: open proposal limit per principal.
-  const limit = openProposalLimit();
-  const open = await countOpenProposals(deps.archjsonDir, args.modelId, { kind: principal.type, id: principal.id });
-  if (open >= limit) {
-    const msg = `Open proposal limit reached: ${open} of ${limit} allowed for this principal`;
-    await deps.audit.deny(principal, 'mcp:canvas_act', `limit:${limit}`, 'mcp');
-    return toolErrorShape({ code: 'PROPOSAL_LIMIT', message: msg, hint: 'Wait for a pending proposal to be accepted or rejected.' });
+  const dryRun = args.dryRun === true;
+
+  // LW-FR-AGT-014: open proposal limit per principal (skipped for dryRun).
+  if (!dryRun) {
+    const limit = openProposalLimit();
+    const open = await countOpenProposals(deps.archjsonDir, args.modelId, { kind: principal.type, id: principal.id });
+    if (open >= limit) {
+      const msg = `Open proposal limit reached: ${open} of ${limit} allowed for this principal`;
+      await deps.audit.deny(principal, 'mcp:canvas_act', `limit:${limit}`, 'mcp');
+      return toolErrorShape({ code: 'PROPOSAL_LIMIT', message: msg, hint: 'Wait for a pending proposal to be accepted or rejected.' });
+    }
   }
 
   // Atomic validation: any failing operation rejects the whole call.
   const outcome = validateOperations(project, args.viewId, args.operations as ProposalOperation[]);
   if (!outcome.ok) {
     const detail = outcome.errors.map((e) => `index ${e.index}: ${e.message}`).join('; ');
-    return toolErrorShape({ code: 'VALIDATION_FAILED', message: `canvas_act rejected, no proposal created. ${detail}`, hint: 'Fix the operations and retry.', details: { results: outcome.results } });
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `canvas_act rejected, no proposal created. ${detail}`,
+      hint: 'Fix the operations and retry.',
+      details: { results: outcome.results },
+    });
   }
 
   const { preview, results } = await applyOperations(project, args.viewId, args.operations as ProposalOperation[]);
   const warnings = validateLayout(preview, args.viewId);
+
+  if (dryRun) {
+    const output = {
+      dryRun: true as const,
+      status: 'dry_run' as const,
+      results,
+      preview: preview as unknown as Record<string, unknown>,
+      warnings,
+      conflicts: [] as string[],
+    };
+    return {
+      content: [{ type: 'text', text: JSON.stringify(output) }],
+      structuredContent: output,
+    };
+  }
+
   const proposal = await createProposal(deps.archjsonDir, {
     modelId: args.modelId,
     baseRevision: args.baseRevision,
@@ -386,11 +593,158 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   };
 }
 
+async function handleListModels(deps: CanvasMcpDeps): Promise<ToolResult> {
+  const models = await listModels(deps.archjsonDir);
+  const out = [];
+  for (const m of models) {
+    const project = await readModel(deps.archjsonDir, m.id);
+    out.push({
+      id: m.id,
+      name: m.name,
+      views: m.views,
+      revision: project ? revisionOfProject(project) : null,
+    });
+  }
+  return { content: [{ type: 'text', text: JSON.stringify({ models: out }) }], structuredContent: { models: out } };
+}
+
+async function handleGetModel(deps: CanvasMcpDeps, session: Session, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = getModelInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid get_model arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+      hint: 'Fix the arguments and retry.',
+    });
+  }
+  const { modelId, viewId } = parsed.data;
+  if (viewId) {
+    const built = await buildSnapshot(deps, session, { modelId, viewId });
+    if (built.kind === 'error') return toolErrorShape(built.error as unknown as WorkspaceError);
+    return {
+      content: [{ type: 'text', text: JSON.stringify(built.snapshot) }],
+      structuredContent: built.snapshot,
+    };
+  }
+  const project = await readModel(deps.archjsonDir, modelId);
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+  const body = { modelId, revision: revisionOfProject(project), project };
+  return { content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body as unknown as Record<string, unknown> };
+}
+
+async function handleProposalList(deps: CanvasMcpDeps, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = proposalListInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid proposal_list arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+      hint: 'Fix the arguments and retry.',
+    });
+  }
+  const project = await readModel(deps.archjsonDir, parsed.data.modelId);
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+  const current = revisionOfProject(project);
+  const proposals = (await listProposals(deps.archjsonDir, parsed.data.modelId)).map((p) =>
+    proposalPublicView(p, current),
+  );
+  return {
+    content: [{ type: 'text', text: JSON.stringify({ proposals }) }],
+    structuredContent: { proposals },
+  };
+}
+
+async function handleProposalGet(deps: CanvasMcpDeps, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = proposalGetInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid proposal_get arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+      hint: 'Fix the arguments and retry.',
+    });
+  }
+  const project = await readModel(deps.archjsonDir, parsed.data.modelId);
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+  const proposal = await readProposal(deps.archjsonDir, parsed.data.modelId, parsed.data.proposalId);
+  if (!proposal) {
+    return toolErrorShape({
+      code: 'NOT_FOUND',
+      message: `Proposal not found: ${parsed.data.proposalId}`,
+      hint: 'List proposals with proposal_list and retry with a known id.',
+    });
+  }
+  const view = proposalPublicView(proposal, revisionOfProject(project));
+  return { content: [{ type: 'text', text: JSON.stringify(view) }], structuredContent: view };
+}
+
+async function handleValidateOperations(
+  deps: CanvasMcpDeps,
+  session: Session,
+  rawArgs: unknown,
+): Promise<ToolResult> {
+  const parsed = validateOperationsInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid validate_operations arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+      hint: 'Fix the arguments and retry.',
+    });
+  }
+  const principal = session.principal;
+  const allowed = await deps.policy.allow({
+    action: 'write',
+    principal,
+    resource: { kind: 'mcp', tool: 'validate_operations' },
+  });
+  if (!allowed) {
+    await deps.audit.deny(principal, 'mcp:validate_operations', 'validate_operations', 'mcp');
+    return toolErrorShape({
+      code: 'FORBIDDEN',
+      message: 'Forbidden by policy',
+      hint: 'Ask a principal with edit access to call validate_operations.',
+    });
+  }
+  const project = await readModel(deps.archjsonDir, parsed.data.modelId);
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+  const ops = parsed.data.operations as ProposalOperation[];
+  const outcome = validateOperations(project, parsed.data.viewId, ops);
+  if (!outcome.ok) {
+    return {
+      content: [{ type: 'text', text: JSON.stringify({ ok: false, results: outcome.results }) }],
+      structuredContent: { ok: false, results: outcome.results },
+    };
+  }
+  const { preview, results } = await applyOperations(project, parsed.data.viewId, ops);
+  const warnings = validateLayout(preview, parsed.data.viewId);
+  const output = {
+    ok: true,
+    results,
+    preview: preview as unknown as Record<string, unknown>,
+    warnings,
+  };
+  return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+}
+
+/** Build initialize instructions: workspace name, model list, propose-then-review. */
+export async function buildMcpInstructions(deps: CanvasMcpDeps): Promise<string> {
+  const models = await listModels(deps.archjsonDir);
+  const modelLines =
+    models.length === 0
+      ? '- (no models yet)'
+      : models.map((m) => `- ${m.id} (${m.name})`).join('\n');
+  return [
+    `You are connected to the ${MCP_SERVER_NAME} workspace MCP server.`,
+    'Models in this workspace:',
+    modelLines,
+    'Workflow: explore with list_models, get_model and canvas_snapshot; validate with validate_operations or canvas_act dryRun; propose changes with canvas_act; a human reviews and accepts or rejects the proposal. Do not expect canvas_act to change the live model by itself.',
+  ].join('\n');
+}
+
 /** Build one MCP server instance for one serving unit (one HTTP request or one stdio connection). */
 export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Session): Promise<Server> {
+  const instructions = await buildMcpInstructions(deps);
   const server = new Server(
     { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
-    { capabilities: { tools: {} } },
+    { capabilities: { tools: {} }, instructions },
   );
 
   const canRead = await deps.policy.allow({
@@ -411,18 +765,36 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
   server.setRequestHandler('tools/call', async (request, ctx) => {
     const params = request.params as CallToolParams;
     const clientInfo = clientInfoAtCall(ctx, server, session.clientInfo) ?? session.clientInfo;
+    const requireRead = async (tool: string): Promise<ToolResult | null> => {
+      if (canRead) return null;
+      await deps.audit.deny(session.principal, `mcp:${tool}`, tool, 'mcp');
+      return toolErrorShape({
+        code: 'FORBIDDEN',
+        message: 'Forbidden by policy',
+        hint: `Ask a principal with read access to call ${tool}.`,
+      });
+    };
     if (params.name === 'canvas_snapshot') {
-      if (!canRead) {
-        await deps.audit.deny(session.principal, 'mcp:canvas_snapshot', 'canvas_snapshot', 'mcp');
-        return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with read access to call canvas_snapshot.' });
-      }
-      return handleSnapshot(deps, session, params.arguments);
+      return (await requireRead('canvas_snapshot')) ?? handleSnapshot(deps, session, params.arguments);
+    }
+    if (params.name === 'list_models') {
+      return (await requireRead('list_models')) ?? handleListModels(deps);
+    }
+    if (params.name === 'get_model') {
+      return (await requireRead('get_model')) ?? handleGetModel(deps, session, params.arguments);
+    }
+    if (params.name === 'proposal_list') {
+      return (await requireRead('proposal_list')) ?? handleProposalList(deps, params.arguments);
+    }
+    if (params.name === 'proposal_get') {
+      return (await requireRead('proposal_get')) ?? handleProposalGet(deps, params.arguments);
+    }
+    if (params.name === 'validate_operations') {
+      return handleValidateOperations(deps, session, params.arguments);
     }
     if (params.name === 'canvas_act') {
       return handleAct(deps, session, params.arguments, clientInfo);
     }
-    // Removed tools (read_model, validate_archjson, write_model) and unknown
-    // names are the same unknown-tool error.
     const err = new Error(`Unknown tool: ${params.name}`) as Error & { code?: number };
     err.code = -32601;
     throw err;
