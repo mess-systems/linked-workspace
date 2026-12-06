@@ -91,7 +91,7 @@ Both leave at least 2 USD of the 5 USD for Worker requests, Durable Object durat
 
 ### Where the code lives
 
-`deploy/cloudflare/` is a workspace package. `src/core/` holds the platform-neutral logic: session and MCP tokens, the Admission ledger over a small SQL interface, the Turnstile verifier behind an interface, the request router. `src/cf/` holds the thin adapters: the two Durable Object classes, the bindings and the container calls. `wrangler.jsonc`, `Dockerfile` references, `deploy.sh`, `smoke.sh` and the runbook live next to them. Dev dependencies (`wrangler`, `@cloudflare/workers-types`) are added through the `add-dependency` skill; `bun.lock` keeps resolving only from the public registry. Wrangler is used rather than the newer `cf` CLI because the repository already uses Bun scripts and Wrangler supports the `durable_object` policy; Open Question 5 asks to confirm.
+`deploy/cloudflare/` is a workspace package. `src/core/` holds the platform-neutral logic: session and MCP tokens, the Admission ledger over a small SQL interface, the Turnstile verifier behind an interface, the request router. `src/cf/` holds the thin adapters: the two Durable Object classes, the bindings and the container calls. `wrangler.jsonc`, `Dockerfile` references, `deploy.sh`, `smoke.sh` and the runbook live next to them. Dev dependencies (`wrangler`, `@cloudflare/workers-types`) are added through the `add-dependency` skill; `bun.lock` keeps resolving only from the public registry. Wrangler is used rather than the newer `cf` CLI because the repository already uses Bun scripts and Wrangler supports the `durable_object` policy. The maintainer confirmed Wrangler on 2026-12-06; the `cf` CLI is reconsidered when it is stable.
 
 ### Tests (no placeholders)
 
@@ -156,7 +156,22 @@ or in the dashboard: Workers & Pages, the Worker, Settings, Domains & Routes, Ad
 
 ## Figma
 
-None. The start page, the status pages ("full", "paused", "ended", "check failed"), the "Connect your agent" panel and the footer have no frame yet. Frames come first (task 0.1). The maintainer's rule of 2026-12-06 lets the agent draw a missing frame and use it at once, under ADR-016 and `AGENTS.md`: Figma writes only in the file `linked-workspace-editor-UI`, and "Ready for dev" is the maintainer's.
+Frames drawn on 2026-12-06 under the maintainer's same-day rule (UI without a ready frame is drawn and used at once, under ADR-016 and `AGENTS.md`). They are in the file `linked-workspace-editor-UI`, page "Public demo 2026-12-06" (`98:92`), with English text and example addresses only. "Ready for dev" is not set; it stays with the maintainer. Local components on that page: `demo/PageTopBar` (`99:4`), `demo/FooterStrip` (`99:24`), `demo/TurnstileBox` (`100:76`, states Verifying, Success, Failed) and `demo/StatusCard` (`100:45`). PNG copies of the frames are kept outside the repository.
+
+| Design | Frame | Node | Covers |
+|---|---|---|---|
+| LW-UI-025 | Start page with Turnstile | `102:666` | AC-1, AC-2 |
+| LW-UI-026 | Start page, check failed | `102:716` | AC-2 |
+| LW-UI-027 | Status: starting | `101:616` | AC-1 (cold start, progress) |
+| LW-UI-028 | Status: session ended | `101:660` | AC-6, AC-7 |
+| LW-UI-029 | Status: demo is full | `101:704` | AC-5 |
+| LW-UI-030 | Status: too many starts | `101:748` | AC-8 |
+| LW-UI-031 | Status: paused until next month | `101:792` | AC-9 (also the manual pause switch) |
+| LW-UI-032 | Status: not configured | `101:836` | AC-11 |
+| LW-UI-033 | Editor with the demo footer and the Connect agent button | `102:256` | AC-13, AC-15 |
+| LW-UI-034 | Editor with the Connect your agent panel open | `102:798` (panel `102:930`) | AC-14 |
+
+Notes for the implementation: the editor frames are copies of `42:4`, so their Russian labels are the app's own i18n strings; only the demo parts are new. The built-in Agent button is replaced by "Connect agent". "Paused" has one frame because the spec has one page for the monthly budget (AC-9); the manual `DEMO_PAUSED` switch uses the same page. The start page and status page copy is a first draft; the English strings are final only once the catalogs (Open Question 8) are chosen.
 
 ## Requirements
 
@@ -168,10 +183,10 @@ None. The start page, the status pages ("full", "paused", "ended", "check failed
 ## Open Questions
 
 1. **No requirement covers a hosted demo.** The requirement set lists "a public service that mess.systems hosts for other people's models" as out of scope, and nothing says how a demo instance is run. Proposal: a new operations requirement in `mess-systems/requirements` (a demo instance isolates visitors, has no outbound network, shows the AGPL source offer) and a security requirement for the start check and the cost ceiling. Ids are the maintainer's to reserve. This change lists no new id until then.
-2. **Frames.** Who draws the five missing frames, and in what order relative to the code? Proposed: the agent that drafts the pull request for task group 0, under the 2026-12-06 rule.
-3. **Other places with `https://gateway.ai.corp.svc.mess.systems/v1`.** The task names the README only. The same string is in `AGENTS.md`, `.env.example`, `deploy/compose.example.yml`, ADR-004 (as the thing to contrast with `llm.mess.systems`) and ADR-005, and in a fixture of `scripts/check-forbidden.test.ts`. Proposal: replace it with `https://llm.example.com/v1` everywhere except the test fixture, in the same pull request. AC-18 covers the README only until the maintainer says yes; then AC-19 is added for the rest.
-4. **Naming standard.** README and ADR-002 reserve `linked-workspace.x.mess.systems` for a demo. The maintainer chose `demo.mess.systems`. ADR-020 (task 6.1) records the choice. Is `demo.mess.systems` meant for linked-workspace only, or as the shared demo host of all products (then the next demo needs another name, for example `linked-workspace.demo.mess.systems`)?
-5. **Tooling.** Wrangler with `wrangler.jsonc` (this design) or the new `cf` CLI with `cloudflare.config.ts` (Cloudflare recommends `cf` for new projects, and it needs a beta Vite plugin)? Proposal: Wrangler now, migrate when `cf` is stable.
+2. **Frames.** Closed on 2026-12-06: drawn as LW-UI-025 to LW-UI-034 (see "Figma").
+3. **Other places with the old internal gateway address.** Closed on 2026-12-06: the maintainer said to replace it everywhere. Done in the approval pull request for this decision; AC-18 now covers the whole repository.
+4. **Naming standard.** Closed on 2026-12-06: `demo.mess.systems` is for linked-workspace only for now. ADR-020 records it and replaces the `linked-workspace.x.mess.systems` reservation in README, ADR-002 and ADR-004.
+5. **Tooling.** Closed on 2026-12-06: Wrangler with `wrangler.jsonc`.
 6. **Instance type and disk.** `basic` or `standard-1`, and does the image fit the instance disk ("image size: same as instance disk space")? Decided by task 1.1.
 7. **Budget calendar.** The ledger counts a UTC calendar month. Cloudflare counts a billing period that starts when the subscription began. Align the ledger to the subscription day, or leave it as is?
 8. **Start page language.** English only, or reuse the en, ru and zh-CN catalogs of the editor? Proposal: the catalogs, chosen by `Accept-Language`.

@@ -4,9 +4,9 @@ Depends on: none. Start only when these are on `origin/main`.
 
 Order: 0, then 1 and 2 in parallel, then 3, 4, 5, 6, 7. Each group may be its own pull request. Every pull request lists the scenarios it covers, with steps, expected result and test title. Nothing in this change touches the Cloudflare account or DNS; groups 1 and 5 contain steps that only the maintainer runs, and the agent stops before them.
 
-## 0. Frames (no issue yet)
+## 0. Frames
 
-- [ ] 0.1 Draw the missing frames in the Figma file `linked-workspace-editor-UI`: start page with the check, status pages (full, paused, session ended, check failed), "Connect your agent" panel, demo footer. Add them to `docs/design/index.yaml` with new `LW-UI-NNN` ids. Writes only in that file, under the 2026-12-06 rule; "Ready for dev" stays with the maintainer. Verified by: the index entries and the frame links in the pull request (supports AC-1, AC-5, AC-9, AC-14, AC-15).
+- [x] 0.1 Draw the missing frames in the Figma file `linked-workspace-editor-UI`: start page with the check, status pages (full, paused, session ended, check failed), "Connect your agent" panel, demo footer. Add them to `docs/design/index.yaml` with new `LW-UI-NNN` ids. Writes only in that file, under the 2026-12-06 rule; "Ready for dev" stays with the maintainer. Done: LW-UI-025 to LW-UI-034 on the page "Public demo 2026-12-06", node ids in `design.md` (supports AC-1, AC-5, AC-9, AC-14, AC-15).
 
 ## 1. Measure before choosing (no issue yet)
 
@@ -41,9 +41,9 @@ Order: 0, then 1 and 2 in parallel, then 3, 4, 5, 6, 7. Each group may be its ow
 
 ## 6. Documentation (no issue yet)
 
-- [ ] 6.1 ADR-020 (MADR 4.0): public demo on Cloudflare Containers, demo address `demo.mess.systems` instead of the `linked-workspace.x.mess.systems` of ADR-002, AGPL source offer in demo mode, cost ceiling by code. Add it to the ADR index. Verified by review.
-- [ ] 6.2 README: name the demo and its limits, replace "no mess.systems-hosted service", "Not a hosted service" and "There is no public hosted instance" with the truth, keep the warning for self-run instances, replace the example address with `https://llm.example.com/v1`. `SECURITY.md` and `ROADMAP.md`: the same correction. `docs/deployment.md`: a short section "Public demo" pointing to the runbook. Verified by AC-17 and AC-18 (vitest reads the files).
-- [ ] 6.3 The other occurrences of the old example address, only if the maintainer answers yes to Open Question 3: add AC-19 to the spec first, then replace. Not started otherwise.
+- [x] 6.1 ADR-020 (MADR 4.0): public demo on Cloudflare Containers, demo address `demo.mess.systems` instead of the `linked-workspace.x.mess.systems` of ADR-002, AGPL source offer in demo mode, cost ceiling by code. Add it to the ADR index. Done in the approval pull request (`docs/adr/ADR-020-public-demo-on-cloudflare.md`).
+- [ ] 6.2 README: name the demo and its limits, replace "no mess.systems-hosted service", "Not a hosted service" and "There is no public hosted instance" with the truth, keep the warning for self-run instances. The example address and the `x.mess.systems` demo reservation are already replaced (approval pull request). `SECURITY.md` and `ROADMAP.md`: the same correction. `docs/deployment.md`: a short section "Public demo" pointing to the runbook. Verified by AC-17 and AC-18 (vitest reads the files).
+- [ ] 6.3 A vitest test for AC-18 that reads every tracked file (`git ls-files`) and fails when one contains the former internal gateway example address, which the test builds from parts so the test file stays clean, or when an agent address example differs from `https://llm.example.com/v1`. The fixture in `scripts/check-forbidden.test.ts` already uses the new address. Verified by AC-18.
 
 ## 7. Tests and close out
 

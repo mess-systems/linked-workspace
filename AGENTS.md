@@ -27,7 +27,7 @@ bun run import:compose -- --file tools/fixtures/compose/sample-compose.yml --nam
 #   bun run mess-arch -- validate:archjson --target demo mess-systems.archjson
 ```
 
-The diagram agent is off unless you set `AGENT_BASE_URL`, `AGENT_API_KEY` and `AGENT_MODEL` to an OpenAI-compatible API that you control. Example: `https://gateway.ai.corp.svc.mess.systems/v1`. Do not put provider keys or internal hostnames in the repository.
+The diagram agent is off unless you set `AGENT_BASE_URL`, `AGENT_API_KEY` and `AGENT_MODEL` to an OpenAI-compatible API that you control. Example: `https://llm.example.com/v1`. Do not put provider keys or internal hostnames in the repository.
 
 Workspace data: `DATA_DIR=...` or `bun run start -- --target demo`. Demo data: [`tools/fixtures/workspace/`](tools/fixtures/workspace/).
 

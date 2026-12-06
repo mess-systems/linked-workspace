@@ -53,10 +53,10 @@ The name **`linked-workspace`** was chosen (decision of 27 November 2026: "We ta
 | In prose | "linked-workspace from mess.systems" / RU: "linked-workspace от mess.systems" |
 | CLI | `mess-arch` |
 | npm packages (if needed) | fallback `@mess-systems/linked-workspace`; in this repository the scope is `@linked-workspace`, internal packages keep the `arch-` prefix (`@linked-workspace/arch-core` and so on) |
-| Demo (when an instance is needed) | `linked-workspace.x.mess.systems` |
+| Public demo (planned) | `demo.mess.systems`, for linked-workspace only (ADR-020) |
 | Working instance | `app.linked-workspace.x.mess.systems`, access group per naming-standard |
 
-There is no public instance in the first version. The addresses above are for the future, per naming-standard v2.7. The name `llm.mess.systems` is not used.
+The public demo is planned at `demo.mess.systems` and the address is reserved for linked-workspace (ADR-020), which replaces the earlier `linked-workspace.x.mess.systems` reservation. There is no working instance in the first version; its address is for the future, per naming-standard v2.7.
 
 Name checks (npm, crates.io, PyPI, GitHub, DNS) and the comparison with the `skill-galley` lesson are recorded in an internal note on the fork dated 27 November 2026. In short, what was considered and why it did not become the product name:
 

@@ -39,7 +39,7 @@ Instances of the mess.systems contour:
 | Instance | Address | Data | Access |
 |---|---|---|---|
 | Platform showcase | `x.mess.systems` | product list | public |
-| linked-workspace, public demo | `linked-workspace.x.mess.systems` | mess.systems demo model only, read-only | public, no authentication, operational paths closed |
+| linked-workspace, public demo (planned) | `demo.mess.systems` (ADR-020, hosted on Cloudflare, not through this proxy) | temporary sessions with the sample model | public, bot check, no sign-in |
 | linked-workspace, working | `app.linked-workspace.x.mess.systems` | company models and wiki | access by group through the proxy, or SSO through `sso.mess.systems` by group |
 
 ## Consequences
@@ -64,12 +64,10 @@ Instances of the mess.systems contour:
 
 ## Update 2026-11-27
 
-The first public version is the repository and the code, with no public instance and no publishing through a reverse proxy. The decision on contours and the publishing method from this ADR is kept for later: it will be needed if a public demo or a working instance appears. Until then there is no need to deploy a proxy or to create product addresses.
+The first public version is the repository and the code, with no publishing through a reverse proxy. The public demo is the exception that does not need the proxy: ADR-020 plans to host it on Cloudflare at `demo.mess.systems`. The decision on contours and the publishing method from this ADR is kept for a working instance. Until then there is no need to deploy a proxy or to create product addresses.
 
 Example addresses are aligned to naming-standard v2.7:
 
-- public demo, if it is ever opened: `linked-workspace.x.mess.systems` (mess.systems demo model only, read-only);
+- public demo: `demo.mess.systems` (ADR-020), which replaces the earlier `linked-workspace.x.mess.systems` reservation;
 - working instance of the mess.systems contour: `app.linked-workspace.x.mess.systems`, access by the access group set in the naming-standard;
 - the name `linked-workspace-internal.x.mess.systems` is not used.
-
-The AI gateway example in neighbouring ADRs is `https://gateway.ai.corp.svc.mess.systems/v1`, not `https://llm.mess.systems/v1`.

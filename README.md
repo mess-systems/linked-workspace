@@ -29,7 +29,7 @@ Choose your entry point: [For leaders](#for-leaders) or [For engineers](#for-eng
 - **Model as files.** A project is an `.archjson` document: elements, relations and views. Wiki pages are Markdown, with `[[Page]]`, `![[model:view]]` and `[[el:id]]` links.
 - **One process.** `apps/workspace` serves the UI, the wiki, the models and a Yjs WebSocket for the live canvas.
 - **Headless CLI.** Validate a model, render a PNG, export Markdown, import docker-compose, run the diagram agent. See [AGENTS.md](AGENTS.md).
-- **Optional agent.** Set `AGENT_BASE_URL`, `AGENT_API_KEY` and `AGENT_MODEL` to any OpenAI-compatible API, for example `https://gateway.ai.corp.svc.mess.systems/v1`. With those unset, agent features stay off.
+- **Optional agent.** Set `AGENT_BASE_URL`, `AGENT_API_KEY` and `AGENT_MODEL` to any OpenAI-compatible API, for example `https://llm.example.com/v1`. With those unset, agent features stay off.
 - **Optional auth/policy.** `AUTH_MODE` (no-auth / oidc / proxy-headers) and `POLICY_MODE` (allow-all / opa) plug in external identity and policy. See [docs/deployment.md](docs/deployment.md).
 - **Type catalog.** Element and relation types are not the ArchiMate specification. The repository ships an example catalog of type names and layers in [`metamodel/archimate-3.2.json`](metamodel/archimate-3.2.json). You may replace it with your own catalog. The kernel does not bundle specification text.
 
@@ -146,4 +146,4 @@ The UI follows the [mess.systems brand](https://github.com/mess-systems/brand): 
 
 The product name is **linked-workspace**. In text we write “linked-workspace from mess.systems”. The repository is `mess-systems/linked-workspace`. The CLI is `mess-arch`. Internal packages keep the `arch-` prefix, and the model file format remains `.archjson`. See [docs/adr/ADR-002-name-and-platform-x.md](docs/adr/ADR-002-name-and-platform-x.md).
 
-There is no public hosted instance. If an instance is published later, the addresses follow the mess.systems naming standard: `linked-workspace.x.mess.systems` (demo), `app.linked-workspace.x.mess.systems` (working instance). Access is controlled by the deployment's identity provider and policy.
+There is no public hosted instance yet. A public demo is planned at `demo.mess.systems`; that address is reserved for linked-workspace ([ADR-020](docs/adr/ADR-020-public-demo-on-cloudflare.md)). A working instance, if one is published later, follows the mess.systems naming standard: `app.linked-workspace.x.mess.systems`. Access is controlled by the deployment's identity provider and policy.

@@ -124,8 +124,8 @@ The public demo SHALL show the AGPL-3.0-only source offer for the running versio
 - **THEN** it names the public demo at `https://demo.mess.systems`, says that data is temporary, that the agent is off and that no sign-in is needed
 - **AND** it no longer says that no hosted service exists, and it still warns against publishing a self-run instance without authentication
 
-#### Scenario: AC-18 README example address
+#### Scenario: AC-18 One example address, no internal gateway in the repository
 
-- **WHEN** a reader looks for an example of the agent address in the README
-- **THEN** the example is `https://llm.example.com/v1`
-- **AND** the README contains no address of an internal gateway
+- **WHEN** a reader or a tool looks through every tracked file of the repository for an example of the agent API address
+- **THEN** the example is `https://llm.example.com/v1` wherever one appears, including the README, `AGENTS.md`, `.env.example`, `deploy/compose.example.yml` and the ADRs
+- **AND** no tracked file contains the address of the former internal gateway example (the test builds that string from parts, so the test file does not contain it either)

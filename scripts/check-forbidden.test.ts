@@ -68,7 +68,7 @@ describe('check-forbidden.sh', () => {
         'https://registry.npmjs.org/zod',
         'http://127.0.0.1:8080/',
         'http://localhost:8080/',
-        'https://gateway.ai.corp.svc.mess.systems/v1',
+        'https://llm.example.com/v1',
         'https://www.w3.org/2000/svg',
         'https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=37-436',
         'http://internal-service:8181/',
