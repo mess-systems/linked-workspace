@@ -12,16 +12,16 @@ describe('B-05 humanizeError', () => {
     expect(humanizeError(e)).toBe('error.invalidArchProject');
   });
 
-  it('maps server codes: forbidden / not_found / invalid_request / server', () => {
+  it('maps server codes: FORBIDDEN / MODEL_NOT_FOUND / VALIDATION_FAILED / INTERNAL', () => {
     const withCode = (code: string): Error & { code: string } => {
       const e = new Error('raw') as Error & { code: string };
       e.code = code;
       return e;
     };
-    expect(humanizeError(withCode('forbidden'))).toBe('error.forbidden');
-    expect(humanizeError(withCode('not_found'))).toBe('error.notFound');
-    expect(humanizeError(withCode('invalid_request'))).toBe('error.validation');
-    expect(humanizeError(withCode('server'))).toBe('error.server');
+    expect(humanizeError(withCode('FORBIDDEN'))).toBe('error.forbidden');
+    expect(humanizeError(withCode('MODEL_NOT_FOUND'))).toBe('error.notFound');
+    expect(humanizeError(withCode('VALIDATION_FAILED'))).toBe('error.validation');
+    expect(humanizeError(withCode('INTERNAL'))).toBe('error.server');
   });
 
   it('maps HTTP status without a code', () => {

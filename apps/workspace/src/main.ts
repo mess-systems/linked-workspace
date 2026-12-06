@@ -30,6 +30,7 @@ import { loadArchProject, parseArchProjectValue } from '@linked-workspace/arch-c
 import { resolveWorkspacePaths, type WorkspacePaths } from './workspace/config.js';
 import { hydrateRoomFromDisk, saveRoomToDisk } from './workspace/hydrate.js';
 import { listModels, readModel, writeModel } from './workspace/models.js';
+import { modelNotFound } from './workspace/errors.js';
 import { listHistoryWithDiffs, readSnapshot, rollbackTo } from './workspace/history.js';
 import { instantiateTemplate, listTemplates } from './workspace/templates.js';
 import {
@@ -217,9 +218,20 @@ function json(res: ServerResponse, status: number, body: unknown, extraHeaders?:
   res.end(JSON.stringify(body));
 }
 
-/** Error response with a stable machine-readable `code` (B-05: toasts localize by code). */
-function errJson(res: ServerResponse, status: number, code: string, message: string): void {
-  json(res, status, { error: message, code });
+/** Error response in the one error shape (lw-chg-010, schemas/errors/error.json). */
+function errJson(res: ServerResponse, status: number, code: string, message: string, extra?: { hint?: string; details?: Record<string, unknown>; doc?: string }): void {
+  const body: Record<string, unknown> = { code, message };
+  if (extra?.hint !== undefined) body.hint = extra.hint;
+  if (extra?.details !== undefined) body.details = extra.details;
+  if (extra?.doc !== undefined) body.doc = extra.doc;
+  json(res, status, body);
+}
+
+/** MODEL_NOT_FOUND with details.available listing every readable model. */
+async function errModelNotFound(res: ServerResponse, archjsonDir: string): Promise<void> {
+  const models = await listModels(archjsonDir);
+  const err = modelNotFound(models.map((m) => ({ id: m.id, name: m.name })));
+  errJson(res, 404, err.code, err.message, { hint: err.hint, details: err.details, doc: err.doc });
 }
 
 let persistence: { provider: unknown } | null = null;
@@ -296,10 +308,10 @@ async function authorizeWrite(
       await auditLog.deny(principal, 'write', JSON.stringify(resource), 'api');
     } catch (err) {
       console.error('[workspace] audit deny record failed', err);
-      errJson(res, 500, 'server', 'Audit log write failed');
+      errJson(res, 500, 'INTERNAL', 'Audit log write failed');
       return null;
     }
-    errJson(res, 403, 'forbidden', 'Forbidden');
+    errJson(res, 403, 'FORBIDDEN', 'Forbidden');
     return null;
   }
   return principal;
@@ -318,10 +330,10 @@ async function authorizeRead(
       await auditLog.deny(principal, 'read', JSON.stringify(resource), 'api');
     } catch (err) {
       console.error('[workspace] audit deny record failed', err);
-      errJson(res, 500, 'server', 'Audit log write failed');
+      errJson(res, 500, 'INTERNAL', 'Audit log write failed');
       return null;
     }
-    errJson(res, 403, 'forbidden', 'Forbidden');
+    errJson(res, 403, 'FORBIDDEN', 'Forbidden');
     return null;
   }
   return principal;
@@ -343,7 +355,7 @@ async function auditWrite(
     return true;
   } catch (err) {
     console.error('[workspace] audit allow record failed', err);
-    errJson(res, 500, 'server', 'Audit log write failed');
+    errJson(res, 500, 'INTERNAL', 'Audit log write failed');
     return false;
   }
 }
@@ -607,8 +619,7 @@ async function serveStatic(reqPath: string, res: ServerResponse): Promise<boolea
   const full = path.normalize(path.join(PUBLIC_DIR, pathname.replace(/^\//, '')));
   const rel = path.relative(PUBLIC_DIR, full);
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
-    res.writeHead(403);
-    res.end('Forbidden');
+    errJson(res, 403, 'FORBIDDEN', 'Forbidden');
     return true;
   }
   if (path.extname(full).toLowerCase() === '.html' && existsSync(full)) {
@@ -657,7 +668,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     try {
       bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
     } catch {
-      errJson(res, 413, 'too_large', 'Body too large');
+      errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
       return true;
     }
     try {
@@ -677,7 +688,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       const { agentSettingsSummary } = await import('./workspace/agent-settings.js');
       json(res, 200, { ok: true, settings: await agentSettingsSummary(workspace.archjsonDir, envAgentConfig()), fileFields: Object.keys(file) });
     } catch (e) {
-      errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+      errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
     }
     return true;
   }
@@ -688,7 +699,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     try {
       bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
     } catch {
-      errJson(res, 413, 'too_large', 'Body too large');
+      errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
       return true;
     }
     try {
@@ -696,7 +707,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       const result = await testAgentConnection(workspace.archjsonDir, envAgentConfig(), body);
       json(res, 200, result);
     } catch (e) {
-      errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+      errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
     }
     return true;
   }
@@ -720,21 +731,33 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     try {
       bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
     } catch {
-      errJson(res, 413, 'too_large', 'Body too large');
+      errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
       return true;
     }
-    const lang = (JSON.parse(bodyRaw || '{}') as { lang?: string }).lang ?? 'en';
+    let body: { lang?: string; name?: string };
     try {
-      const newId = await instantiateTemplate(TEMPLATES_DIR, workspace.archjsonDir, tplId, lang, principal.id);
+      body = JSON.parse(bodyRaw || '{}') as { lang?: string; name?: string };
+    } catch {
+      errJson(res, 400, 'VALIDATION_FAILED', 'Invalid JSON', { hint: 'Send a JSON body such as {"lang":"en","name":"My model"}.' });
+      return true;
+    }
+    const lang = body.lang ?? 'en';
+    try {
+      const newId = await instantiateTemplate(TEMPLATES_DIR, workspace.archjsonDir, tplId, lang, principal.id, body.name);
       if (!newId) {
-        errJson(res, 404, 'not_found', 'Template not found');
+        errJson(res, 404, 'NOT_FOUND', 'Template not found', { hint: 'List templates with GET /api/templates.' });
         return true;
       }
       if (!(await auditWrite(res, principal, 'template.instantiate', `template:${tplId} -> model:${newId}`, 'api')))
         return true;
       json(res, 200, { ok: true, id: newId });
     } catch (e) {
-      errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+      const we = (e as { workspaceError?: { code: string; message: string; hint?: string; details?: Record<string, unknown>; doc?: string } }).workspaceError;
+      if (we) {
+        errJson(res, 409, we.code, we.message, { hint: we.hint, details: we.details, doc: we.doc });
+      } else {
+        errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
+      }
     }
     return true;
   }
@@ -752,7 +775,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     if (req.method === 'GET' && !action) {
       const project = await readModel(workspace.archjsonDir, modelId);
       if (!project) {
-        errJson(res, 404, 'not_found', 'Model not found');
+        await errModelNotFound(res, workspace.archjsonDir);
         return true;
       }
       json(res, 200, project);
@@ -766,7 +789,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       try {
         raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
       } catch {
-        errJson(res, 413, 'too_large', 'Body too large');
+        errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
         return true;
       }
       try {
@@ -774,7 +797,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         await writeModel(workspace.archjsonDir, modelId, project, principal.id);
         json(res, 200, { ok: true, id: modelId });
       } catch (e) {
-        errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+        errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
       }
       return true;
     }
@@ -786,7 +809,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       try {
         bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
       } catch {
-        errJson(res, 413, 'too_large', 'Body too large');
+        errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
         return true;
       }
       try {
@@ -803,14 +826,14 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         }
         const ydoc = docs.get(modelId) as YDoc | undefined;
         if (!ydoc) {
-          json(res, 404, { error: 'Room not loaded in memory; open the diagram first' });
+          errJson(res, 404, 'NOT_FOUND', 'Room not loaded in memory; open the diagram first', { hint: 'Open the diagram in the editor first.' });
           return true;
         }
         await saveRoomToDisk(ydoc, workspace.archjsonDir, modelId, principal.id);
         if (!(await auditWrite(res, principal, 'save', `model:${modelId}`, 'ui'))) return true;
         json(res, 200, { ok: true, id: modelId, project: archProjectFromYDoc(ydoc) });
       } catch (e) {
-        errJson(res, 500, 'server', e instanceof Error ? e.message : String(e));
+        errJson(res, 500, 'INTERNAL', e instanceof Error ? e.message : String(e));
       }
       return true;
     }
@@ -831,19 +854,19 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       try {
         bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
       } catch {
-        errJson(res, 413, 'too_large', 'Body too large');
+        errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
         return true;
       }
       try {
         const body = JSON.parse(bodyRaw) as { seq?: number };
         if (typeof body.seq !== 'number') {
-          errJson(res, 400, 'invalid_request', 'Missing seq');
+          errJson(res, 400, 'VALIDATION_FAILED', 'Missing seq');
           return true;
         }
         const project = await rollbackTo(workspace.archjsonDir, modelId, body.seq);
         json(res, 200, { ok: true, id: modelId, project });
       } catch (e) {
-        errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+        errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
       }
       return true;
     }
@@ -862,9 +885,9 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (msg.includes('ENOENT') || msg.includes('Invalid seq')) {
-        errJson(res, 404, 'not_found', `No snapshot for ${modelId}#${seq}`);
+        errJson(res, 404, 'NOT_FOUND', `No snapshot for ${modelId}#${seq}`);
       } else {
-        errJson(res, 400, 'invalid_request', msg);
+        errJson(res, 400, 'VALIDATION_FAILED', msg);
       }
     }
     return true;
@@ -890,7 +913,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     const elementId = decodeURIComponent(chainMatch[2]!);
     const project = await readModel(workspace.archjsonDir, modelId);
     if (!project) {
-      errJson(res, 404, 'not_found', 'Model not found');
+      await errModelNotFound(res, workspace.archjsonDir);
       return true;
     }
     const { relationChain } = await import('./workspace/lineage.js');
@@ -902,7 +925,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     const modelId = decodeURIComponent(lineageMatch[1]!);
     const project = await readModel(workspace.archjsonDir, modelId);
     if (!project) {
-      errJson(res, 404, 'not_found', 'Model not found');
+      await errModelNotFound(res, workspace.archjsonDir);
       return true;
     }
     const { lineageExport } = await import('./workspace/lineage.js');
@@ -916,7 +939,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     const modelId = decodeURIComponent(qualityMatch[1]!);
     const project = await readModel(workspace.archjsonDir, modelId);
     if (!project) {
-      errJson(res, 404, 'not_found', 'Model not found');
+      await errModelNotFound(res, workspace.archjsonDir);
       return true;
     }
     const { qualityReport } = await import('./workspace/quality.js');
@@ -947,7 +970,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       const principal = await authorizeWrite(req, res, { kind: 'comment', modelId, operation: 'delete' });
       if (!principal) return true;
       const ok = await deleteComment(workspace.archjsonDir, modelId, commentId);
-      json(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'Comment not found' });
+      if (ok) { json(res, 200, { ok: true }); } else { errJson(res, 404, 'NOT_FOUND', 'Comment not found'); }
       return true;
     }
   }
@@ -962,7 +985,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       return true;
     }
     if (req.method !== 'POST' && req.method !== 'GET' && req.method !== 'DELETE') {
-      errJson(res, 405, 'method_not_allowed', 'Method not allowed');
+      errJson(res, 405, 'VALIDATION_FAILED', 'Method not allowed');
       return true;
     }
     let raw = '';
@@ -970,7 +993,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       try {
         raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
       } catch {
-        errJson(res, 413, 'too_large', 'Body too large');
+        errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
         return true;
       }
     }
@@ -978,7 +1001,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     try {
       parsedBody = raw ? JSON.parse(raw) : undefined;
     } catch {
-      errJson(res, 400, 'invalid_request', 'Invalid JSON');
+      errJson(res, 400, 'VALIDATION_FAILED', 'Invalid JSON');
       return true;
     }
     try {
@@ -1002,7 +1025,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       res.writeHead(response.status, headers);
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch (e) {
-      errJson(res, 500, 'server', e instanceof Error ? e.message : String(e));
+      errJson(res, 500, 'INTERNAL', e instanceof Error ? e.message : String(e));
     }
     return true;
   }
@@ -1061,7 +1084,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     if (req.method === 'GET') {
       const page = await readPage(workspace.pagesDir, slug);
       if (!page) {
-        json(res, 404, { error: 'Page not found' });
+        errJson(res, 404, 'NOT_FOUND', 'Page not found');
         return true;
       }
       json(res, 200, {
@@ -1076,7 +1099,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       try {
         raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
       } catch {
-        errJson(res, 413, 'too_large', 'Body too large');
+        errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
         return true;
       }
       let markdown = raw;
@@ -1091,7 +1114,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         const page = await readPage(workspace.pagesDir, slug);
         json(res, 200, { ...page, html: page ? renderPagePreviewHtml(page.markdown) : '' });
       } catch (e) {
-        errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+        errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
       }
       return true;
     }
@@ -1099,9 +1122,9 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       if (!(await authorizeWrite(req, res, { kind: 'page', slug, operation: 'delete' }))) return true;
       try {
         const ok = await deletePage(workspace.pagesDir, slug);
-        json(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'Page not found' });
+        if (ok) { json(res, 200, { ok: true }); } else { errJson(res, 404, 'NOT_FOUND', 'Page not found'); }
       } catch (e) {
-        errJson(res, 400, 'invalid_request', e instanceof Error ? e.message : String(e));
+        errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
       }
       return true;
     }
@@ -1143,10 +1166,10 @@ async function authorizeSettings(
       await auditLog.deny(principal, AGENT_SETTINGS_ACTION, 'settings/agent', 'api');
     } catch (err) {
       console.error('[workspace] audit deny record failed', err);
-      errJson(res, 500, 'server', 'Audit log write failed');
+      errJson(res, 500, 'INTERNAL', 'Audit log write failed');
       return null;
     }
-    errJson(res, 403, 'forbidden', 'Forbidden');
+    errJson(res, 403, 'FORBIDDEN', 'Forbidden');
     return null;
   }
   return principal;
@@ -1248,14 +1271,14 @@ const server = createServer((req, res) => {
         return;
       }
       if (req.method !== 'POST') {
-        json(res, 405, { error: 'Method not allowed' });
+        errJson(res, 405, 'VALIDATION_FAILED', 'Method not allowed');
         return;
       }
       let raw: string;
       try {
         raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
       } catch {
-        errJson(res, 413, 'too_large', 'Body too large');
+        errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
         return;
       }
       let body: {
@@ -1268,11 +1291,11 @@ const server = createServer((req, res) => {
       try {
         body = JSON.parse(raw) as typeof body;
       } catch {
-        json(res, 400, { error: 'Invalid JSON' });
+        errJson(res, 400, 'VALIDATION_FAILED', 'Invalid JSON');
         return;
       }
       if (!body.prompt || typeof body.prompt !== 'string') {
-        json(res, 400, { error: 'Missing prompt' });
+        errJson(res, 400, 'VALIDATION_FAILED', 'Missing prompt', { hint: 'Send a JSON body with a prompt field.' });
         return;
       }
       const room = body.room?.trim() || 'arch-diagram-default';
@@ -1280,7 +1303,7 @@ const server = createServer((req, res) => {
       const principal = await auth.authenticate(req);
       const access = await sessionAccess(principal, room);
       if (!access.canWrite) {
-        errJson(res, 403, 'forbidden', 'Forbidden');
+        errJson(res, 403, 'FORBIDDEN', 'Forbidden');
         return;
       }
       // LW-FR-ACC-006: agent run goes through the same PolicyEngine.
@@ -1291,11 +1314,11 @@ const server = createServer((req, res) => {
         } catch (err) {
           console.error('[workspace] audit deny (agent) failed', err);
         }
-        errJson(res, 403, 'forbidden', 'Forbidden');
+        errJson(res, 403, 'FORBIDDEN', 'Forbidden');
         return;
       }
       if (!agentService) {
-        json(res, 503, { error: 'Agent is not configured (set AGENT_MODEL, AGENT_BASE_URL and AGENT_API_KEY)' });
+        errJson(res, 503, 'NOT_INITIALIZED', 'Agent is not configured (set AGENT_MODEL, AGENT_BASE_URL and AGENT_API_KEY)');
         return;
       }
 
@@ -1352,7 +1375,7 @@ const server = createServer((req, res) => {
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         const isValidation = /^Invalid currentProject:|^Missing prompt/.test(msg);
-        json(res, isValidation ? 400 : 500, { error: msg });
+        errJson(res, isValidation ? 400 : 500, isValidation ? 'VALIDATION_FAILED' : 'INTERNAL', msg);
       }
       return;
     }
@@ -1379,7 +1402,7 @@ const server = createServer((req, res) => {
       const principal = await auth.authenticate(req);
       const access = await sessionAccess(principal, snapshotRoom);
       if (!access.canJoin) {
-        errJson(res, 403, 'forbidden', 'Forbidden');
+        errJson(res, 403, 'FORBIDDEN', 'Forbidden');
         return;
       }
 
@@ -1441,10 +1464,10 @@ const server = createServer((req, res) => {
       if (await serveStatic('/index.html', res)) return;
     }
 
-    json(res, 404, { error: 'Not found' });
+    errJson(res, 404, 'NOT_FOUND', 'Not found');
   })().catch((err) => {
     console.error('[workspace] request failed', err);
-    json(res, 500, { error: 'Internal server error' });
+    errJson(res, 500, 'INTERNAL', 'Internal server error');
   });
 });
 

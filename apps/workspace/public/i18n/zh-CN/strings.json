@@ -507,5 +507,6 @@
   "proposals.op.add_relation": "已添加",
   "proposals.op.update_element": "已更改",
   "proposals.op.remove": "已移除",
-  "proposals.op.place": "已更改"
+  "proposals.op.place": "已更改",
+  "error.duplicateName": "已存在同名模型。"
 }

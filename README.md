@@ -92,6 +92,18 @@ Two canvas tools:
 
 Access levels `read` and `edit` come from the policy engine: without `edit`, `canvas_act` is not listed and a direct call is denied like a canvas write. MCP sessions without an authenticated principal are `agent` principals and may propose, but only a `human` accepts. Every proposal carries its provenance (principal, MCP client name/version, source kind, reason, evidence, confidence) and is stored as a file under `.proposals/<modelId>/` next to the model, visible in git. At most 20 open proposals per principal (`OPEN_PROPOSAL_LIMIT`, see `docs/deployment.md`).
 
+## Model ids and error format
+
+Model ids are readable and stable: `<templateId>-<slug of the model name>`, where the slug is the model name lowercased with every run of characters outside `[a-z0-9]` replaced by one `-`. The id is the file name, so a restart that keeps the data directory keeps every id. Duplicate model names (case-insensitive, after trimming) are rejected with `DUPLICATE_NAME`.
+
+Every HTTP endpoint and MCP tool returns errors in one shape, published as [`schemas/errors/error.json`](schemas/errors/error.json):
+
+```json
+{ "code": "MODEL_NOT_FOUND", "message": "Model not found", "hint": "List the available models with GET /api/models, then retry with one of those ids.", "details": { "available": [{ "id": "...", "name": "..." }] } }
+```
+
+`code` is UPPER_SNAKE_CASE. MCP tool errors carry the same object as `structuredContent` with `isError: true`.
+
 ## Architecture
 
 ```mermaid

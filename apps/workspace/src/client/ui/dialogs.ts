@@ -15,13 +15,15 @@ import { tr } from '../i18n.js';
 const ERROR_CODE_KEYS: Record<string, string> = {
   invalid_arch_project: 'error.invalidArchProject',
   invalid_json: 'error.invalidJson',
-  invalid_request: 'error.validation',
+  VALIDATION_FAILED: 'error.validation',
   validation: 'error.validation',
-  not_found: 'error.notFound',
-  forbidden: 'error.forbidden',
-  unauthorized: 'error.forbidden',
-  too_large: 'error.tooLarge',
-  server: 'error.server',
+  MODEL_NOT_FOUND: 'error.notFound',
+  NOT_FOUND: 'error.notFound',
+  PROPOSAL_NOT_FOUND: 'error.notFound',
+  DUPLICATE_NAME: 'error.duplicateName',
+  FORBIDDEN: 'error.forbidden',
+  TOO_LARGE: 'error.tooLarge',
+  INTERNAL: 'error.server',
 };
 
 export function humanizeError(err: unknown): string {
