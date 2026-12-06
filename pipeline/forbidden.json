@@ -1,0 +1,65 @@
+{
+  "ignorePaths": [
+    "scripts/check-forbidden.sh"
+  ],
+  "patterns": [
+    {
+      "label": "private-ipv4-project",
+      "regex": "\\b(?:10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2\\d|3[01])\\.\\d{1,3}\\.\\d{1,3}|100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])\\.\\d{1,3}\\.\\d{1,3})\\b",
+      "ignorePaths": [
+        "apps/workspace/templates/cloud-web-service/**",
+        "apps/workspace/src/client/cloud-rules.ts",
+        "apps/workspace/src/client/cloud-rules.test.ts"
+      ],
+      "hint": "use the documentation ranges of RFC 5737; the cloud template and its CIDR validator are the only places with an example address plan"
+    }
+  ],
+  "disable": [
+    "private-ipv4"
+  ],
+  "urlHosts": {
+    "enabled": true,
+    "hosts": [
+      "mess.systems",
+      "vitest.dev",
+      "cloudflare.com",
+      "gnu.org",
+      "fsf.org",
+      "lightpanda.io",
+      "figma.com",
+      "scripts.sil.org"
+    ],
+    "ignorePaths": []
+  },
+  "language": {
+    "enabled": true,
+    "scripts": [
+      "Cyrillic",
+      "Han",
+      "Hiragana",
+      "Katakana",
+      "Hangul",
+      "Arabic",
+      "Hebrew",
+      "Thai"
+    ],
+    "allowPaths": [
+      "**/i18n/**",
+      "**/locales/**",
+      "**/l10n/**",
+      "apps/workspace/templates/**",
+      "apps/workspace/public/index.html",
+      "apps/workspace/src/client/canvas-fonts.ts",
+      "apps/workspace/src/client/draft-banner.test.ts",
+      "apps/workspace/src/client/ui/shortcuts.test.ts",
+      "apps/workspace/src/client/ui/index-html-i18n.test.ts",
+      "apps/workspace/tests/e2e/canvas-crisp.spec.ts",
+      "apps/workspace/tests/e2e/clear-view-i18n.spec.ts",
+      "apps/workspace/tests/e2e/shortcuts-l04.spec.ts",
+      "apps/workspace/tests/e2e/i18n-coverage.spec.ts",
+      "apps/workspace/tests/e2e/template-cloud.spec.ts",
+      "DECISIONS-NIGHT.md",
+      "docs/adr/ADR-002-name-and-platform-x.md"
+    ]
+  }
+}

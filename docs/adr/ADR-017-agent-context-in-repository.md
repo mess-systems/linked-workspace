@@ -47,7 +47,7 @@ Chosen option: "Short `AGENTS.md` plus Agent Skills in `.agents/skills/`", becau
 
 ### Confirmation
 
-`scripts/check-skills.test.ts` (part of `bun run test`) validates every skill and its symlink. `bun run check:lockfile` runs in CI. Review of pull requests that touch `AGENTS.md` or `.agents/`.
+`bun run check:skills` (a CI step) validates every skill and its symlink, the size of `AGENTS.md` and the ignore rules for private notes. `bun run check:lockfile` runs in CI. Review of pull requests that touch `AGENTS.md` or `.agents/`.
 
 ## Pros and Cons of the Options
 
