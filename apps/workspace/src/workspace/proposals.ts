@@ -66,6 +66,9 @@ export type Proposal = {
   operations: ProposalOperation[];
   provenance: ProposalProvenance;
   status: ProposalStatus;
+  /** lw-chg-016: idempotency key of the creating call + hash of its body. */
+  idempotencyKey?: string;
+  bodyHash?: string;
   /** Results of validating each operation at creation time. */
   results?: { ok: boolean; id?: string; error?: string }[];
   decidedBy?: { kind: string; id: string };

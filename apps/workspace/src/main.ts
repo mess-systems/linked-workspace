@@ -33,6 +33,7 @@ import { listModels, readModel, writeModel } from './workspace/models.js';
 import { modelNotFound } from './workspace/errors.js';
 import { listHistoryWithDiffs, readSnapshot, rollbackTo } from './workspace/history.js';
 import { instantiateTemplate, listTemplates } from './workspace/templates.js';
+import { formatSse, replayAfter, subscribe, type AgentEvent } from './workspace/events.js';
 import { applyModelWrite, type WritePathDeps } from './workspace/write-path.js';
 import { buildModelExport, type ExportFormat } from './workspace/model-export.js';
 import {
@@ -819,6 +820,41 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
 
   if (url.pathname === '/api/models' && req.method === 'GET') {
     json(res, 200, { models: await listModels(workspace.archjsonDir) });
+    return true;
+  }
+
+  // lw-chg-016: agent event channel (SSE) with the same auth and policy as REST reads.
+  if (url.pathname === '/api/events' && req.method === 'GET') {
+    const principal = await authorizeRead(req, res, { kind: 'events' });
+    if (!principal) return true;
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+      ...cors,
+    });
+    const lastEventId = req.headers['last-event-id'];
+    const lastId = typeof lastEventId === 'string' && lastEventId.length > 0 ? lastEventId : null;
+    for (const ev of replayAfter(lastId)) res.write(formatSse(ev));
+    const listener = (ev: AgentEvent) => {
+      try {
+        res.write(formatSse(ev));
+      } catch {
+        /* client gone; the close handler unsubscribes */
+      }
+    };
+    const unsubscribe = subscribe(listener);
+    const ping = setInterval(() => {
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        /* client gone */
+      }
+    }, 25_000);
+    req.on('close', () => {
+      clearInterval(ping);
+      unsubscribe();
+    });
     return true;
   }
 
