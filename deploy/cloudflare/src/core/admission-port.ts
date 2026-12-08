@@ -53,7 +53,7 @@ export function applyAdmissionOp(ledger: AdmissionLedger, op: AdmissionOp): unkn
     case 'acquire':
       return ledger.acquire(op.sessionId, op.addressHash, op.now);
     case 'touch':
-      return ledger.touch(op.sessionId, op.now);
+      return { state: ledger.touch(op.sessionId, op.now) };
     case 'end':
       ledger.end(op.sessionId, op.now, op.reason);
       return { ok: true };

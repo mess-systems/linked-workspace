@@ -60,7 +60,9 @@ const STRIPPED_HEADERS = ['cookie', 'authorization', 'cf-', 'x-forwarded-'];
 
 function cleanHeaders(req: Request): Headers {
   const h = new Headers(req.headers);
-  for (const name of [...h.keys()]) {
+  const names: string[] = [];
+  h.forEach((_value, name) => names.push(name));
+  for (const name of names) {
     const lower = name.toLowerCase();
     if (lower === 'cookie' || lower === 'authorization' || lower.startsWith('cf-') || lower.startsWith('x-forwarded-')) {
       h.delete(name);
@@ -102,17 +104,26 @@ export interface Router {
 export function createRouter(deps: RouterDeps): Router {
   const { config, clock, admission } = deps;
 
-  const status = (kind: StatusKind, req: Request, statusCode: number, extraHeaders?: Record<string, string>): Response =>
-    htmlResponse(
+  const status = (kind: StatusKind, req: Request, statusCode: number, extraHeaders?: Record<string, string>): Response => {
+    const headers: Record<string, string> = { ...extraHeaders };
+    // The page reloads itself with a script (location.reload keeps the #fragment),
+    // so no HTTP Refresh header is sent.
+    const refreshSeconds = headers['refresh'] ? Number(headers['refresh']) : undefined;
+    delete headers['refresh'];
+    // AC-6: an ended session must clear the cookie, otherwise "Start a new session"
+    // sends the still-valid cookie and loops back into the 410 page.
+    if (kind === 'ended') headers['set-cookie'] = `${COOKIE_NAME}=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
+    return htmlResponse(
       renderStatusPage(kind, {
         acceptLanguage: req.headers.get('accept-language'),
         sourceRef: config.sourceRef,
-        retryAfterSeconds: extraHeaders?.['retry-after'] ? Number(extraHeaders['retry-after']) : undefined,
-        refreshSeconds: extraHeaders?.['refresh'] ? Number(extraHeaders['refresh']) : undefined,
+        retryAfterSeconds: headers['retry-after'] ? Number(headers['retry-after']) : undefined,
+        refreshSeconds,
       }),
       statusCode,
-      extraHeaders,
+      headers,
     );
+  };
 
   const startPage = (req: Request, checkFailed = false): Response =>
     htmlResponse(
@@ -133,7 +144,9 @@ export function createRouter(deps: RouterDeps): Router {
     if (!config.turnstileSecret || !config.sessionKey) return status('not-configured', req, 503);
 
     const ip = clientIp(req);
-    if (!(await deps.burst.allow(`start:${ip}`, now))) return status('too-many-starts', req, 429);
+    // Privacy: the burst limit is keyed by the keyed address hash, never the raw IP.
+    const addrHash = await addressHash(ip, config.sessionKey);
+    if (!(await deps.burst.allow(`start:${addrHash}`, now))) return status('too-many-starts', req, 429);
 
     const token = await readStartToken(req);
     // AC-2: no token, wrong token, expired token or a reused token all refuse the start.
@@ -149,13 +162,16 @@ export function createRouter(deps: RouterDeps): Router {
     if (!verification.success || verification.hostname !== config.demoHost) return startPage(req, true);
 
     const sessionId = newSessionId();
-    const addrHash = await addressHash(ip, config.sessionKey);
-    if (!(await admission.recordStart(addrHash, now))) return status('too-many-starts', req, 429);
-
     const acquired = await admission.acquire(sessionId, addrHash, now);
     if (!acquired.ok) {
       if (acquired.kind === 'full') return status('full', req, 503, { 'retry-after': String(acquired.retryAfterSeconds) });
       return status('paused', req, 503, { 'retry-after': String(acquired.retryAfterSeconds) });
+    }
+    // The daily per-address count is recorded only after a slot was acquired, so a
+    // start refused as full or paused does not burn the visitor's daily quota (AC-8).
+    if (!(await admission.recordStart(addrHash, now))) {
+      await admission.end(sessionId, now, 'start-limit');
+      return status('too-many-starts', req, 429);
     }
 
     const mcpToken = await makeMcpToken(sessionId, config.sessionKey);
@@ -208,7 +224,6 @@ export function createRouter(deps: RouterDeps): Router {
       headers: cleanHeaders(req),
       body: req.body,
       redirect: 'manual',
-      // @ts-expect-error duplex is required for stream bodies (Node undici)
       duplex: 'half',
     } as RequestInit);
     return handle.fetch(target);
@@ -234,7 +249,6 @@ export function createRouter(deps: RouterDeps): Router {
       method: req.method,
       headers: cleanHeaders(req),
       body: req.body,
-      // @ts-expect-error duplex is required for stream bodies (Node undici)
       duplex: 'half',
     } as RequestInit);
     return handle.fetch(target);

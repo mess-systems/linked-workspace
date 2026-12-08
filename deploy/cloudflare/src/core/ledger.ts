@@ -35,8 +35,15 @@ export class AdmissionLedger {
       end_reason TEXT,
       address_hash TEXT NOT NULL,
       reserved_minutes INTEGER NOT NULL,
-      used_minutes INTEGER NOT NULL DEFAULT 0
+      used_minutes INTEGER NOT NULL DEFAULT 0,
+      ended_at INTEGER
     )`);
+    // Existing databases (dev) may lack the column.
+    try {
+      this.db.exec('ALTER TABLE sessions ADD COLUMN ended_at INTEGER');
+    } catch {
+      // column already exists
+    }
     this.db.exec(`CREATE TABLE IF NOT EXISTS starts (
       address_hash TEXT NOT NULL,
       day TEXT NOT NULL,
@@ -53,11 +60,13 @@ export class AdmissionLedger {
     )`);
   }
 
-  /** Delete per-address counts and used check tokens older than two days. */
+  /** Delete per-address counts, used check tokens and ended sessions older than two days. */
   cleanup(now: number): void {
     const twoDaysAgo = now - 2 * 24 * 60 * 60 * 1000;
     this.db.exec('DELETE FROM starts WHERE day < ?', dayKey(twoDaysAgo));
     this.db.exec('DELETE FROM used_tokens WHERE used_at < ?', twoDaysAgo);
+    // Ended sessions keep the address hash; delete them with the same two-day rule.
+    this.db.exec("DELETE FROM sessions WHERE state = 'ended' AND ended_at IS NOT NULL AND ended_at < ?", twoDaysAgo);
   }
 
   /** Strict per-address starts per UTC day (AC-8). Returns false at the daily limit. */
@@ -84,12 +93,21 @@ export class AdmissionLedger {
     return true;
   }
 
-  /** Release leases whose deadline ran out without a report from their container (AC-10). */
+  /**
+   * Release leases that ran out without a report from their container: past the
+   * hard deadline (AC-7, AC-10) or past the idle time (AC-6), so an abandoned
+   * tab frees its slot and its reserved minutes.
+   */
   releaseExpiredLeases(now: number): void {
+    const idleMs = this.limits.IDLE_MINUTES * 60 * 1000;
     const rows = this.db
-      .exec('SELECT id FROM sessions WHERE state = ? AND deadline_at <= ?', 'active', now)
+      .exec('SELECT id, deadline_at, last_activity FROM sessions WHERE state = ?', 'active')
       .toArray();
-    for (const row of rows) this.end(String(row['id']), now, 'lease-expired');
+    for (const row of rows) {
+      const id = String(row['id']);
+      if (Number(row['deadline_at']) <= now) this.end(id, now, 'lease-expired');
+      else if (Number(row['last_activity']) + idleMs <= now) this.end(id, now, 'idle');
+    }
   }
 
   /**
@@ -171,7 +189,7 @@ export class AdmissionLedger {
     const used = Math.min(reserved, Math.max(0, Math.ceil((now - createdAt) / 60_000)));
     const refund = reserved - used;
     const month = monthKey(createdAt);
-    this.db.exec('UPDATE sessions SET state = ?, end_reason = ?, used_minutes = ? WHERE id = ?', 'ended', reason, used, sessionId);
+    this.db.exec('UPDATE sessions SET state = ?, end_reason = ?, used_minutes = ?, ended_at = ? WHERE id = ?', 'ended', reason, used, now, sessionId);
     if (refund > 0) {
       const usageRows = this.db.exec('SELECT minutes FROM usage WHERE month = ?', month).toArray();
       const minutes = usageRows.length > 0 ? Math.max(0, Number(usageRows[0]!['minutes']) - refund) : 0;

@@ -169,8 +169,9 @@ describe('lw-chg-019-public-demo-cloudflare integration', () => {
     const body = await text(c.res);
     expect(body).toContain('data-status="full"');
     expect(body).toContain('status-hint');
-    // no new container was started
+    // no new container was started and no daily quota was burned by the refused start
     expect(h.ledger.counts(h.clock.now()).running).toBe(2);
+    expect(h.ledger.counts(h.clock.now()).startsToday).toBe(2);
     expect(h.backend.portOf(c.sessionId)).toBeUndefined();
     // the running sessions keep working
     expect((await h.waitReady(a.cookie)).status).toBe(200);
@@ -188,9 +189,14 @@ describe('lw-chg-019-public-demo-cloudflare integration', () => {
     expect(res.status).toBe(410);
     const body = await text(res);
     expect(body).toContain('data-status="ended"');
+    // the ended page clears the session cookie, so "Start a new session" does not loop
+    expect(res.headers.get('set-cookie') ?? '').toContain('Max-Age=0');
     expect(h.ledger.counts(h.clock.now()).running).toBe(0);
     // opening the demo again asks for a new session (ended page links to /)
     expect(body).toContain('href="/"');
+    const again = await h.router(new Request('https://demo.example.com/'));
+    expect(again.status).toBe(200);
+    expect(await text(again)).toContain('btn-start-demo');
     // the place is free: another address can start
     const b = await h.start('203.0.113.62');
     expect(b.res.status).toBe(303);
@@ -212,21 +218,23 @@ describe('lw-chg-019-public-demo-cloudflare integration', () => {
   }, 90_000);
 
   it('[lw-chg-019-public-demo-cloudflare/AC-8] starts from one address are limited (burst and daily), others still can; addresses stored as keyed hash only', async () => {
-    const h = await harness({ limits: { START_BURST_PER_MINUTE: 2, STARTS_PER_ADDRESS_PER_DAY: 2 } });
+    // burst (2/min) and daily (10/day) differ, so removing the burst check fails this test
+    const h = await harness({ limits: { START_BURST_PER_MINUTE: 2, STARTS_PER_ADDRESS_PER_DAY: 10, MAX_SESSIONS: 10 } });
     const ip = '203.0.113.81';
     const r1 = await h.start(ip);
     const r2 = await h.start(ip);
     expect(r1.res.status).toBe(303);
     expect(r2.res.status).toBe(303);
-    // burst exhausted within the same minute
+    // burst exhausted within the same minute; the refused start burns no daily quota
     const burst = await h.start(ip);
     expect(burst.res.status).toBe(429);
     expect(await text(burst.res)).toContain('data-status="too-many-starts"');
-    // after the minute passes the burst allows again, but the daily cap (3) refuses the third start of the day
+    expect(h.ledger.counts(h.clock.now()).startsToday).toBe(2);
+    // after the minute passes the burst allows again and the daily cap (10) does not refuse
     h.clock.set(START_TIME + 61_000);
     const daily = await h.start(ip);
-    expect(daily.res.status).toBe(429);
-    expect(h.ledger.counts(h.clock.now()).startsToday).toBe(2);
+    expect(daily.res.status).toBe(303);
+    expect(h.ledger.counts(h.clock.now()).startsToday).toBe(3);
     // another address can still start
     const other = await h.start('203.0.113.82');
     expect(other.res.status).toBe(303);
@@ -234,11 +242,16 @@ describe('lw-chg-019-public-demo-cloudflare integration', () => {
     const rows = (await openSqlite(h.dbFile)).exec('SELECT address_hash FROM starts').toArray();
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) expect(String(row.address_hash)).not.toContain('203.0.113');
+    // ended sessions are deleted with the same two-day rule, so the address hash is not retained
+    for (const r of [r1, r2, daily, other]) h.ledger.end(r.sessionId, h.clock.now(), 'test-end');
+    h.ledger.cleanup(START_TIME + 3 * 24 * 60 * 60 * 1000);
+    const sessionRows = (await openSqlite(h.dbFile)).exec('SELECT address_hash FROM sessions').toArray();
+    expect(sessionRows.length).toBe(0);
   }, 90_000);
 
   it('[lw-chg-019-public-demo-cloudflare/AC-9] the monthly budget stops new sessions with the paused page; running sessions end normally', async () => {
     // budget exactly one session's reservation: the second start is refused
-    const h = await harness({ limits: { MONTHLY_CONTAINER_MINUTES: 20, SESSION_MAX_MINUTES: 20 } });
+    const h = await harness({ limits: { MONTHLY_CONTAINER_MINUTES: 20, SESSION_MAX_MINUTES: 20, IDLE_MINUTES: 60 } });
     const a = await h.start('203.0.113.91');
     expect(a.res.status).toBe(303);
     expect(h.ledger.counts(h.clock.now()).minutesThisMonth).toBe(20);
@@ -246,11 +259,16 @@ describe('lw-chg-019-public-demo-cloudflare integration', () => {
     expect(b.res.status).toBe(503);
     expect(await text(b.res)).toContain('data-status="paused"');
     expect(h.ledger.counts(h.clock.now()).running).toBe(1);
-    // the running session still works and ends at its normal limit
+    // the running session still works
     expect((await h.waitReady(a.cookie)).status).toBe(200);
-    h.clock.set(START_TIME + 21 * 60 * 1000);
+    // early end of the session (the Session DO alarm path) refunds the unused part
+    // of its reservation: reserved 20 min, used 5 min at +5m, so 15 min go back
+    h.clock.set(START_TIME + 5 * 60_000);
+    h.ledger.end(a.sessionId, h.clock.now(), 'early');
+    expect(h.ledger.counts(h.clock.now()).minutesThisMonth).toBe(5);
+    // the ended session answers 410 from now on
     expect((await h.get('/', a.cookie)).status).toBe(410);
-    // after the end, the unused part was refunded and a new session can start next month
+    // next UTC month has a fresh budget and a start works again
     h.clock.set(Date.UTC(2027, 0, 1, 0, 0, 0)); // January 2027: new UTC month
     const c = await h.start('203.0.113.93');
     expect(c.res.status).toBe(303);
@@ -284,17 +302,27 @@ describe('lw-chg-019-public-demo-cloudflare integration', () => {
   }, 90_000);
 
   it('[lw-chg-019-public-demo-cloudflare/AC-11] missing secrets refuse every start with the not-configured page, the check is never skipped', async () => {
-    const h = await harness({ turnstileSecret: '', sessionKey: '' });
-    const res = await h.start('203.0.113.111', GOOD_TOKEN);
-    expect(res.res.status).toBe(503);
-    expect(await text(res.res)).toContain('data-status="not-configured"');
-    expect(h.ledger.counts(h.clock.now()).running).toBe(0);
-    // even a token that the siteverify would accept is refused
-    const res2 = await h.start('203.0.113.112', GOOD_TOKEN);
-    expect(res2.res.status).toBe(503);
-    // the start page is still served
-    const page = await h.router(new Request('https://demo.example.com/'));
-    expect(page.status).toBe(200);
+    // both secrets missing, and each one missing alone: the check is never skipped
+    for (const opts of [
+      { turnstileSecret: '', sessionKey: '' },
+      { turnstileSecret: '' },
+      { sessionKey: '' },
+    ] as const) {
+      const h = await harness(opts);
+      const res = await h.start('203.0.113.111', GOOD_TOKEN);
+      expect(res.res.status).toBe(503);
+      const body = await text(res.res);
+      expect(body).toContain('data-status="not-configured"');
+      expect(body).toContain('The demo is not configured');
+      expect(h.ledger.counts(h.clock.now()).running).toBe(0);
+      // even a token that the siteverify would accept is refused
+      const res2 = await h.start('203.0.113.112', GOOD_TOKEN);
+      expect(res2.res.status).toBe(503);
+      // the start page is still served
+      const page = await h.router(new Request('https://demo.example.com/'));
+      expect(page.status).toBe(200);
+      await h.destroy();
+    }
   }, 60_000);
 
   it('[lw-chg-019-public-demo-cloudflare/AC-14] own MCP address reaches only its own session; a made-up address is refused before any backend', async () => {

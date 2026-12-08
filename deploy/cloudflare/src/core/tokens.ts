@@ -64,15 +64,13 @@ export async function checkCookieValue(value: string, sessionKey: string, now: n
   const expires = Number(expiresStr);
   if (!Number.isFinite(expires)) return { ok: false, reason: 'malformed' };
   const expected = await hmacSha256Hex(sessionKey, `cookie:${id}.${expires}`);
+  // Constant-time compare (WebWorker SubtleCrypto has no timingSafeEqual).
   const a = te.encode(mac);
   const b = te.encode(expected);
-  if (a.length !== b.length || !crypto.subtle.timingSafeEqual?.(a, b)) {
-    // timingSafeEqual may be absent; fall back to constant-time-ish compare
-    if (a.length !== b.length) return { ok: false, reason: 'bad-mac' };
-    let diff = 0;
-    for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
-    if (diff !== 0) return { ok: false, reason: 'bad-mac' };
-  }
+  if (a.length !== b.length) return { ok: false, reason: 'bad-mac' };
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
+  if (diff !== 0) return { ok: false, reason: 'bad-mac' };
   if (expires <= now) return { ok: false, reason: 'expired', id, expires };
   return { ok: true, id, expires };
 }

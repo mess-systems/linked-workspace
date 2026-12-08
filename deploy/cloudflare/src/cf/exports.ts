@@ -5,7 +5,9 @@
  * tests drive with a recording context.
  */
 import { DurableObject } from 'cloudflare:workers';
-import type { DurableObjectState } from 'cloudflare:workers';
+// DurableObjectState is not exported by this workers-types version; the base
+// class types the constructor parameter structurally.
+type DurableObjectState = ConstructorParameters<typeof DurableObject>[0];
 import { AdmissionCore } from './admission-do.js';
 import { SessionCore, type DoCtxLike } from './session-core.js';
 import { limitsFromVars } from '../core/limits.js';
@@ -29,7 +31,7 @@ export class SessionDO extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.core = new SessionCore(ctx as unknown as DoCtxLike, env, limitsFromVars(env as Record<string, string | undefined>));
+    this.core = new SessionCore(ctx as unknown as DoCtxLike, env, limitsFromVars(env as unknown as Record<string, string | undefined>));
   }
 
   override async fetch(req: Request): Promise<Response> {

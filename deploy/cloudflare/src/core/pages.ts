@@ -58,14 +58,14 @@ main { flex: 1; display: flex; align-items: center; justify-content: center; pad
 
 function shell(lang: WorkerLang, sourceRef: string, content: string, refreshSeconds?: number): string {
   const c = workerCatalogs[lang];
-  const refresh = refreshSeconds ? `<meta http-equiv="refresh" content="${refreshSeconds}">` : '';
+  // Reload via script, not meta refresh: location.reload() keeps the URL
+  // fragment (#model/...), a meta refresh would drop it.
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-${refresh}
-<title>linked-workspace — ${esc(wt(c, 'demo.topbar.badge'))}</title>
+<title>linked-workspace - ${esc(wt(c, 'demo.topbar.badge'))}</title>
 <style>${CSS}</style>
 </head>
 <body>
@@ -88,6 +88,7 @@ ${refresh}
   <span class="sep">|</span>
   <a href="${SOURCE_REPO}/tree/${esc(sourceRef)}" target="_blank" rel="noopener noreferrer">${esc(wt(c, 'demo.footer.source'))} <span class="ref">${esc(sourceRef.slice(0, 8))}</span></a>
 </footer>
+${refreshSeconds ? `<script>setTimeout(function () { location.reload(); }, ${refreshSeconds * 1000});</script>` : ''}
 </body>
 </html>`;
 }
@@ -150,13 +151,23 @@ const STATUS_ICON: Record<StatusKind, string> = {
   'not-configured': '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.8 1 1.55 1H21a2 2 0 1 1 0 4h-.09c-.75 0-1.31.4-1.55 1z"/></svg>',
 };
 
+/** Status kinds use hyphens in data-status; the i18n catalogs use camelCase keys. */
+const STATUS_KEY: Record<StatusKind, string> = {
+  starting: 'starting',
+  ended: 'ended',
+  full: 'full',
+  'too-many-starts': 'tooMany',
+  paused: 'paused',
+  'not-configured': 'notConfigured',
+};
+
 export function renderStatusPage(kind: StatusKind, opts: StatusPageOptions): string {
   const lang = pickLang(opts.acceptLanguage);
   const c = workerCatalogs[lang];
-  const p = `demo.status.${kind}`;
+  const p = `demo.status.${STATUS_KEY[kind]}`;
   const minutes = Math.max(1, Math.ceil((opts.retryAfterSeconds ?? 300) / 60));
   const hint = kind === 'full' ? wt(c, `${p}.hint`, { minutes }) : wt(c, `${p}.hint`);
-  const actionHref = kind === 'ended' || kind === 'too-many-starts' || kind === 'full' ? '/' : `${SOURCE_REPO}/tree/${esc(opts.sourceRef)}`;
+  const actionHref = kind === 'ended' || kind === 'too-many-starts' || kind === 'full' || kind === 'starting' ? '/' : `${SOURCE_REPO}/tree/${esc(opts.sourceRef)}`;
   const actionExternal = kind === 'paused' || kind === 'not-configured';
   const progress = kind === 'starting' ? '<div class="progress" data-testid="status-progress"><div></div></div>' : '';
   const content = `<div class="card" data-testid="status-card" data-status="${esc(kind)}">

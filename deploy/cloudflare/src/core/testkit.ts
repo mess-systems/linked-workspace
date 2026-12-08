@@ -222,10 +222,16 @@ export async function mcpConnect(h: Harness, mcpToken: string): Promise<McpSessi
   const { pathToFileURL } = await import('node:url');
   const req = createRequire(join(repoRoot, 'apps/workspace/package.json'));
   const clientPath = pathToFileURL(req.resolve('@modelcontextprotocol/client')).href;
-  const sdk = (await import(clientPath)) as typeof import('@modelcontextprotocol/client');
+  // Resolved at runtime from the workspace app's devDependency; typed structurally
+  // so the deploy package does not need the SDK as its own dependency.
+  interface McpSdk {
+    Client: new (info: unknown, opts?: unknown) => { connect(t: unknown): Promise<void>; callTool(r: unknown): Promise<unknown>; close(): Promise<void> };
+    StreamableHTTPClientTransport: new (url: URL) => unknown;
+  }
+  const sdk = (await import(clientPath)) as unknown as McpSdk;
   const client = new sdk.Client(
     { name: 'lw-demo-test', version: '0.0.1' },
-    { versionNegotiation: { mode: { pin: '2026-07-28' } } } as never,
+    { versionNegotiation: { mode: { pin: '2026-07-28' } } },
   );
   await client.connect(new sdk.StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp/${mcpToken}`)));
   return {

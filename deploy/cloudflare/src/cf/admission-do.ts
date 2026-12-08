@@ -15,7 +15,7 @@ export class AdmissionCore {
   readonly ledger: AdmissionLedger;
 
   constructor(sql: SqlDb, env: Env) {
-    this.ledger = new AdmissionLedger(sql, systemClock, limitsFromVars(env as Record<string, string | undefined>));
+    this.ledger = new AdmissionLedger(sql, systemClock, limitsFromVars(env as unknown as Record<string, string | undefined>));
     this.ledger.init();
   }
 

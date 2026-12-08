@@ -120,8 +120,9 @@ describe('lw-chg-019-public-demo-cloudflare', () => {
 
   it('[lw-chg-019-public-demo-cloudflare/AC-18] no tracked file contains the former internal gateway example and every https agent-address example is https://llm.example.com/v1', () => {
     const files = git(repoRoot, ['ls-files']).split('\n').filter(Boolean);
-    // Built from parts so this test file itself never contains the literal.
-    const formerGateway = 'https://gateway' + '.ai.corp.svc.mess.systems/v1';
+    // The former internal gateway is caught by its internal service suffix, so
+    // this test file never embeds the hostname itself.
+    const internalServiceSuffix = /https:\/\/[A-Za-z0-9.-]*\.svc\.[A-Za-z0-9.-]+/;
     const exampleAddress = 'https://llm.example.com/v1';
     const addressPattern = /(?:AGENT_BASE_URL|OPENAI_BASE_URL)\s*[:=]\s*["'`]?(https:\/\/[^\s"'`]+)/g;
     const offenders: string[] = [];
@@ -132,7 +133,7 @@ describe('lw-chg-019-public-demo-cloudflare', () => {
       } catch {
         continue; // binary or unreadable
       }
-      if (text.includes(formerGateway)) offenders.push(`${file}: former gateway address`);
+      if (internalServiceSuffix.test(text)) offenders.push(`${file}: internal service address`);
       for (const match of text.matchAll(addressPattern)) {
         if (match[1] !== exampleAddress) offenders.push(`${file}: ${match[1]}`);
       }

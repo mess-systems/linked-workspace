@@ -31,7 +31,7 @@ export interface Env {
 
 export function configFromEnv(env: Env): DemoConfig {
   return {
-    limits: limitsFromVars(env as Record<string, string | undefined>),
+    limits: limitsFromVars(env as unknown as Record<string, string | undefined>),
     demoPaused: env.DEMO_PAUSED === '1',
     turnstileSecret: env.TURNSTILE_SECRET ?? '',
     sessionKey: env.SESSION_KEY ?? '',

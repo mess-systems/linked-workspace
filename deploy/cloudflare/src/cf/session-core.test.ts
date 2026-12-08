@@ -8,6 +8,8 @@ import { openSqlite } from '../core/sql.js';
 import { DEFAULT_LIMITS } from '../core/limits.js';
 import type { Env } from './env.js';
 
+const realNow = Date.now.bind(Date);
+
 function recordingCtx() {
   const calls: {
     start?: { image: string; instance?: string; enableInternet: boolean; env: Record<string, string> };
@@ -120,16 +122,41 @@ describe('lw-chg-019 SessionDO core', () => {
     for (const v of Object.values(cenv)) {
       expect(v).not.toContain('super-secret');
     }
-    // idle backstop and hard-deadline alarm
+    // idle backstop, and the alarm sits at the earlier of deadline and idle end
     expect(calls.inactivityMs).toBe(3 * 60 * 1000);
-    expect(calls.alarms).toContain(deadline);
+    const lastActivity = (await storage.get<number>('lastActivity'))!;
+    expect(calls.alarms).toContain(Math.min(deadline, lastActivity + 3 * 60 * 1000));
     // the request was proxied to port 8080
     expect(calls.proxied).toContain('/api/workspace');
 
-    // alarm at the hard deadline destroys the container and ends the lease
+    // alarm before either deadline reschedules instead of destroying
     await core.alarm();
+    expect(calls.destroys).toBe(0);
+
+    // alarm at the hard deadline destroys the container and ends the lease
+    await storage.put('lastActivity', Date.now()); // keep idle from firing first
+    Object.defineProperty(Date, 'now', { value: () => deadline + 1, configurable: true });
+    try {
+      await core.alarm();
+    } finally {
+      Object.defineProperty(Date, 'now', { value: () => realNow(), configurable: true });
+    }
     expect(calls.destroys).toBe(1);
-    expect(admissionCalls).toContainEqual({ op: 'end', sessionId: 'sess-ac12', now: expect.any(Number), reason: 'alarm' });
+    expect(admissionCalls).toContainEqual({ op: 'end', sessionId: 'sess-ac12', now: expect.any(Number), reason: 'max-length' });
+
+    // alarm at the idle end (activity long past) ends with reason idle
+    const { calls: calls2, container: container2, storage: storage2 } = recordingCtx();
+    storage2.sql = await openSqlite(':memory:');
+    const ctx2: DoCtxLike = { id: { name: 'sess-ac12b' }, container: container2, storage: storage2 };
+    const admissionCalls2: unknown[] = [];
+    const env2 = { ...env, ADMISSION: { idFromName: () => 'adm', get: () => ({ fetch: async (req: Request) => { admissionCalls2.push(await req.json()); return new Response('{"ok":true}', { headers: { 'content-type': 'application/json' } }); } }) } };
+    const core2 = new SessionCore(ctx2, env2 as unknown as Env, { ...DEFAULT_LIMITS, IDLE_MINUTES: 3 });
+    const farDeadline = Date.now() + 60 * 60 * 1000;
+    await core2.fetch(new Request('https://session.example.com/init', { method: 'POST', body: JSON.stringify({ mcpUrl: '', sourceRef: 'x', demoHost: 'demo.example.com', deadline: farDeadline }) }));
+    await storage2.put('lastActivity', Date.now() - 4 * 60 * 1000); // idle 3m already passed
+    await core2.alarm();
+    expect(calls2.destroys).toBe(1);
+    expect(admissionCalls2).toContainEqual({ op: 'end', sessionId: 'sess-ac12b', now: expect.any(Number), reason: 'idle' });
   });
 
   it('[lw-chg-019-public-demo-cloudflare/AC-12] containerEnv carries no agent or secret keys', () => {

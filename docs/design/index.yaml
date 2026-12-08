@@ -363,7 +363,7 @@ items:
     node: "102:666"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=102-666
     requirements: []
-    status: implemented
+    status: ready-for-dev
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
@@ -373,13 +373,13 @@ items:
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-026
     title: "Demo start page: check failed"
     node: "102:716"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=102-716
     requirements: []
-    status: implemented
+    status: ready-for-dev
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
@@ -389,13 +389,13 @@ items:
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-027
     title: "Demo status: starting"
     node: "101:616"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-616
     requirements: []
-    status: implemented
+    status: ready-for-dev
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
@@ -405,13 +405,13 @@ items:
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-028
     title: "Demo status: session ended"
     node: "101:660"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-660
     requirements: []
-    status: implemented
+    status: ready-for-dev
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
@@ -427,7 +427,7 @@ items:
     node: "101:704"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-704
     requirements: []
-    status: implemented
+    status: ready-for-dev
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
@@ -437,13 +437,13 @@ items:
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-030
     title: "Demo status: too many starts"
     node: "101:748"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-748
     requirements: []
-    status: implemented
+    status: ready-for-dev
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
@@ -453,13 +453,13 @@ items:
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-031
     title: "Demo status: paused until next month"
     node: "101:792"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-792
     requirements: []
-    status: implemented
+    status: ready-for-dev
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
@@ -475,7 +475,7 @@ items:
     node: "101:836"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=101-836
     requirements: []
-    status: implemented
+    status: ready-for-dev
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
@@ -485,13 +485,13 @@ items:
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-033
     title: "Demo editor: footer and Connect agent button"
     node: "102:256"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=102-256
     requirements: []
-    status: implemented
+    status: ready-for-dev
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
@@ -507,7 +507,7 @@ items:
     node: "102:798"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=102-798
     requirements: []
-    status: implemented
+    status: ready-for-dev
     figma_dev_status: READY_FOR_DEV
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare

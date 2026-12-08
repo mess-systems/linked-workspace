@@ -704,8 +704,9 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       outDir: workspace.outDir,
       defaultView: workspace.defaultView ?? null,
       opaEnabled: policy.enabled,
-      agentEnabled: Boolean(agentService),
-      agentModel: effectiveAgent().model,
+      agentEnabled: Boolean(agentService) && config.DEMO_MODE !== '1',
+      // demo mode never reveals the configured model (AC-13)
+      agentModel: config.DEMO_MODE === '1' ? null : effectiveAgent().model,
       demoMode: config.DEMO_MODE === '1',
       ...(config.DEMO_MODE === '1'
         ? { sourceRef: config.SOURCE_REF ?? null, demoMcpUrl: config.DEMO_MCP_URL ?? null }

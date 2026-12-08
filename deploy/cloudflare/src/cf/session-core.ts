@@ -81,6 +81,22 @@ export class SessionCore {
     );
   }
 
+  private async lastActivity(): Promise<number> {
+    return (await this.ctx.storage.get<number>('lastActivity')) ?? 0;
+  }
+
+  /**
+   * One alarm per DO: schedule it at the earlier of the hard deadline (AC-7) and
+   * the idle end (AC-6), refreshed on every request.
+   */
+  private async scheduleAlarm(now: number): Promise<void> {
+    const se = await this.sessionEnv();
+    const last = await this.lastActivity();
+    const idleDeadline = last > 0 ? last + this.limits.IDLE_MINUTES * 60 * 1000 : now + this.limits.IDLE_MINUTES * 60 * 1000;
+    const next = se.deadline > 0 ? Math.min(se.deadline, idleDeadline) : idleDeadline;
+    if (next > now) await this.ctx.storage.setAlarm(next);
+  }
+
   /** Start the container on first use: internet off, no outbound intercepts (AC-12). */
   async ensureContainer(): Promise<void> {
     if (this.ctx.container.running) return;
@@ -93,7 +109,7 @@ export class SessionCore {
     });
     // Platform backstop for the idle end (AC-6); the Session alarm is the real enforcement.
     await this.ctx.container.setInactivityTimeout(this.limits.IDLE_MINUTES * 60 * 1000);
-    if (se.deadline > 0) await this.ctx.storage.setAlarm(se.deadline);
+    await this.scheduleAlarm(Date.now());
   }
 
   async isReady(): Promise<boolean> {
@@ -116,14 +132,25 @@ export class SessionCore {
     const url = new URL(req.url);
     if (url.pathname === '/init') {
       const opts = (await req.json()) as SessionEnv;
-      await this.ctx.storage.put('sessionEnv', opts);
-      if (opts.deadline > 0) await this.ctx.storage.setAlarm(opts.deadline);
+      // Merge with the stored env: a re-created handle (deadline 0) must not
+      // clobber the original deadline or drop the alarm.
+      const stored = (await this.ctx.storage.get<SessionEnv>('sessionEnv')) ?? null;
+      const merged: SessionEnv = { ...opts, deadline: opts.deadline > 0 ? opts.deadline : (stored?.deadline ?? 0) };
+      await this.ctx.storage.put('sessionEnv', merged);
+      await this.ctx.storage.put('lastActivity', Date.now());
+      // Start the container at init, not on the first proxied request: the
+      // router polls /ready before forwarding, which would otherwise never
+      // reach the fetch path that starts the container (cold-start deadlock).
+      await this.ensureContainer();
       return json({ ok: true });
     }
     if (url.pathname === '/ready') {
       return json({ ready: await this.isReady() });
     }
     await this.ensureContainer();
+    // Every proxied request is activity: refresh the idle alarm (AC-6).
+    await this.ctx.storage.put('lastActivity', Date.now());
+    await this.scheduleAlarm(Date.now());
     const port = this.ctx.container.getTcpPort(8080);
     // HTTP and WebSocket both go to port 8080; an Upgrade header makes the
     // Fetcher return the 101 response with its webSocket, which proxies as-is.
@@ -131,8 +158,23 @@ export class SessionCore {
     return port.fetch(target);
   }
 
-  /** Hard deadline of the session (AC-7): destroy the container and end the lease. */
+  /**
+   * The single alarm fires at the earlier of the hard deadline (AC-7) and the
+   * idle end (AC-6): destroy the container, end the lease with the matching
+   * reason, and reschedule if the alarm fired early (spurious wakeup).
+   */
   async alarm(): Promise<void> {
+    const now = Date.now();
+    const se = await this.sessionEnv();
+    const last = await this.lastActivity();
+    const idleDeadline = last > 0 ? last + this.limits.IDLE_MINUTES * 60 * 1000 : 0;
+    const idleDue = idleDeadline > 0 && now >= idleDeadline;
+    const deadlineDue = se.deadline > 0 && now >= se.deadline;
+    if (!idleDue && !deadlineDue) {
+      await this.scheduleAlarm(now);
+      return;
+    }
+    const reason = deadlineDue ? 'max-length' : 'idle';
     try {
       await this.ctx.container.destroy();
     } catch {
@@ -145,7 +187,7 @@ export class SessionCore {
         await stub.fetch(
           new Request('https://admission.example.com/rpc', {
             method: 'POST',
-            body: JSON.stringify({ op: 'end', sessionId: name, now: Date.now(), reason: 'alarm' }),
+            body: JSON.stringify({ op: 'end', sessionId: name, now, reason }),
           }),
         );
       } catch {

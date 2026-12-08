@@ -52,6 +52,14 @@ export async function mountDemoMode(): Promise<void> {
 
   document.body.classList.add('demo-mode');
 
+  // The Agent nav item is the default active one; in demo mode it is hidden, so
+  // move the active marker to the first visible nav item.
+  const agentNav = document.getElementById('settings-nav-agent');
+  if (agentNav?.classList.contains('active')) {
+    agentNav.classList.remove('active');
+    document.querySelector('#settings-nav .settings-nav-item')?.classList.add('active');
+  }
+
   // Footer with the AGPL-3.0-only source offer of the running version (AC-15).
   const footer = $('demo-footer');
   if (footer) {
