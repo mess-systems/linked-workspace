@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_VIEW_ID } from '@linked-workspace/arch-core';
 import { renderArchJsonFileToPngBuffer } from '@linked-workspace/arch-render/headless';
 import { extractTarget, resolveTargetInput, resolveTargetOut, type ResolvedTarget } from '../target.js';
+import { createHash } from 'node:crypto';
+import { emitJson, jsonFailure, takeJsonFlag } from './cli-json.js';
 
 const headlessDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(headlessDir, '../../../..');
@@ -12,7 +14,7 @@ const defaultFixturePath = join(repoRoot, 'tools/fixtures/arch-diagram/sample.ar
 const defaultOutPath = join(repoRoot, 'tools/out/render-fixture/fixture.png');
 
 const USAGE =
-  'Usage: bun packages/arch-cli/src/commands/render-fixture.ts [--target <name>] [--input <file.archjson>] [--out <file.png>] [--view <viewId>] [--time-layer <id|base>] [--skip-time-layer <id> ...]';
+  'Usage: bun packages/arch-cli/src/commands/render-fixture.ts [--target <name>] [--json] [--input <file.archjson>] [--out <file.png>] [--view <viewId>] [--time-layer <id|base>] [--skip-time-layer <id> ...]';
 
 function parseHeadlessArgs(argv: string[], target?: ResolvedTarget): {
   input: string;
@@ -92,18 +94,35 @@ function parseHeadlessArgs(argv: string[], target?: ResolvedTarget): {
 }
 
 async function main(): Promise<void> {
-  const { target, rest } = extractTarget(process.argv.slice(2));
-  const { input, out, viewId, timeLayerId, skipTimeLayerIds } = parseHeadlessArgs(rest, target);
-  const buf = await renderArchJsonFileToPngBuffer(input, {
-    viewId,
-    timeLayerId,
-    skipTimeLayerIds,
-    // lw-chg-003: render with the repository fonts only (private aliases).
-    fontsDir: join(repoRoot, 'apps/workspace/public/fonts'),
-  });
-  await mkdir(dirname(out), { recursive: true });
-  await writeFile(out, buf);
-  console.log('wrote', out);
+  const { json, rest: argv } = takeJsonFlag(process.argv.slice(2));
+  try {
+    const { target, rest } = extractTarget(argv);
+    const { input, out, viewId, timeLayerId, skipTimeLayerIds } = parseHeadlessArgs(rest, target);
+    const buf = await renderArchJsonFileToPngBuffer(input, {
+      viewId,
+      timeLayerId,
+      skipTimeLayerIds,
+      // lw-chg-003: render with the repository fonts only (private aliases).
+      fontsDir: join(repoRoot, 'apps/workspace/public/fonts'),
+    });
+    await mkdir(dirname(out), { recursive: true });
+    await writeFile(out, buf);
+    if (json) {
+      emitJson({
+        ok: true,
+        input,
+        out,
+        viewId,
+        bytes: buf.length,
+        sha256: `sha256:${createHash('sha256').update(buf).digest('hex')}`,
+      });
+    } else {
+      console.log('wrote', out);
+    }
+  } catch (err) {
+    if (json) jsonFailure(err, 'RENDER_FAILED');
+    throw err;
+  }
 }
 
 main().catch((err) => {

@@ -10,18 +10,21 @@
  *
  * Tools: `canvas_snapshot`, `canvas_act` (with optional dryRun), plus the
  * lw-chg-013 lifecycle tools `list_models`, `get_model`, `proposal_list`,
- * `proposal_get`, and `validate_operations`. canvas_act never changes the
- * model or the canvas unless a person accepts the proposal.
+ * `proposal_get`, and `validate_operations`, plus the read-only
+ * lw-chg-017 `render_png` (one view as a PNG image). canvas_act never changes
+ * the model or the canvas unless a person accepts the proposal.
  *
  * Provenance: the principal comes from the AuthProvider (an MCP session
  * without an authenticated principal is an `agent` principal whose id is the
  * client name), the client name/version from the MCP initialization envelope.
  * The caller cannot set either.
  */
+import { createHash } from 'node:crypto';
 import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
-import { findView, type ArchProject } from '@linked-workspace/arch-core';
+import { findView, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
+import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
 import { z } from 'zod/v4';
 import { listModels, readModel } from './models.js';
 import { modelNotFound, type WorkspaceError } from './errors.js';
@@ -58,6 +61,8 @@ export type CanvasMcpDeps = {
   auth: AuthProvider;
   policy: PolicyEngine;
   audit: AuditLog;
+  /** lw-chg-017: repository fonts for render_png; when unset, system fonts are used. */
+  fontsDir?: string;
 };
 
 export type McpClientInfo = { name: string; version: string };
@@ -262,8 +267,16 @@ const validateOperationsInputSchema = z.object({
   viewId: z.string().min(1).optional(),
   operations: z.array(operationSchema).max(200),
 });
+const renderPngInputSchema = z.object({
+  modelId: z.string().min(1),
+  viewId: z.string().min(1).optional(),
+});
 
-type ToolResult = { content: { type: 'text'; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+type ToolResult = {
+  content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[];
+  structuredContent?: Record<string, unknown>;
+  isError?: boolean;
+};
 
 /**
  * One error shape for MCP tools (lw-chg-010): isError: true with the error
@@ -476,7 +489,14 @@ function toolDescriptors(canEdit: boolean) {
     inputSchema: z.toJSONSchema(actInputSchema) as { type: 'object'; [k: string]: unknown },
     outputSchema: z.toJSONSchema(actOutputSchema) as { type: 'object'; [k: string]: unknown },
   };
-  const readTools = [snapshot, listModels, getModel, proposalList, proposalGet];
+  const renderPng = {
+    name: 'render_png',
+    title: 'Render view to PNG',
+    description:
+      'Render one view of a model to a PNG image (returned as image content). viewId omitted means the first view. Read-only.',
+    inputSchema: z.toJSONSchema(renderPngInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const readTools = [snapshot, listModels, getModel, proposalList, proposalGet, renderPng];
   return canEdit ? [...readTools, validateOps, act] : readTools;
 }
 
@@ -724,6 +744,45 @@ async function handleValidateOperations(
   return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
 }
 
+/** lw-chg-017 AC-4: render one view of a model to PNG image content. */
+async function handleRenderPng(deps: CanvasMcpDeps, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = renderPngInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid render_png arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+      hint: 'Fix the arguments and retry.',
+    });
+  }
+  const project = await readModel(deps.archjsonDir, parsed.data.modelId);
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+  const viewId = parsed.data.viewId ?? project.views[0]?.id;
+  if (parsed.data.viewId && !project.views.some((v) => v.id === parsed.data.viewId)) {
+    return toolErrorShape({
+      code: 'NOT_FOUND',
+      message: `View not found: ${parsed.data.viewId}`,
+      hint: `Known views: ${project.views.map((v) => v.id).join(', ')}.`,
+    });
+  }
+  const png = await renderArchJsonToPngBuffer(stringifyArchProject(project), {
+    viewId: viewId ?? undefined,
+    fontsDir: deps.fontsDir,
+  });
+  const structured = {
+    modelId: parsed.data.modelId,
+    viewId: viewId ?? null,
+    bytes: png.length,
+    sha256: `sha256:${createHash('sha256').update(png).digest('hex')}`,
+  };
+  return {
+    content: [
+      { type: 'image', data: png.toString('base64'), mimeType: 'image/png' },
+      { type: 'text', text: JSON.stringify(structured) },
+    ],
+    structuredContent: structured,
+  };
+}
+
 /** Build initialize instructions: workspace name, model list, propose-then-review. */
 export async function buildMcpInstructions(deps: CanvasMcpDeps): Promise<string> {
   const models = await listModels(deps.archjsonDir);
@@ -788,6 +847,9 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
     }
     if (params.name === 'proposal_get') {
       return (await requireRead('proposal_get')) ?? handleProposalGet(deps, params.arguments);
+    }
+    if (params.name === 'render_png') {
+      return (await requireRead('render_png')) ?? handleRenderPng(deps, params.arguments);
     }
     if (params.name === 'validate_operations') {
       return handleValidateOperations(deps, session, params.arguments);

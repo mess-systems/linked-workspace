@@ -1199,7 +1199,15 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     try {
       const { createCanvasHttpHandler } = await import('./workspace/mcp.js');
       const handler = createCanvasHttpHandler(
-        { archjsonDir: workspace.archjsonDir, pagesDir: workspace.pagesDir, auth, policy, audit: auditLog },
+        {
+          archjsonDir: workspace.archjsonDir,
+          pagesDir: workspace.pagesDir,
+          auth,
+          policy,
+          audit: auditLog,
+          // lw-chg-017: render_png uses the repository fonts only.
+          fontsDir: path.join(PUBLIC_DIR, 'fonts'),
+        },
         { headers: req.headers },
         parsedBody,
         MAX_AGENT_HTTP_BODY,

@@ -168,6 +168,7 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
         'list_models',
         'proposal_get',
         'proposal_list',
+        'render_png',
         'validate_operations',
       ]);
     } finally {
@@ -187,6 +188,7 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
         'list_models',
         'proposal_get',
         'proposal_list',
+        'render_png',
         'validate_operations',
       ]);
     } finally {

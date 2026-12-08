@@ -7,6 +7,7 @@ import { markdownRelativeImageHref } from '@linked-workspace/arch-export/node';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
 import { extractTarget, resolveTargetInput, resolveTargetOut , repoRoot } from '../target.js';
 import { parseMarkdownExportArgs } from './export-markdown-args.js';
+import { emitJson, jsonFailure, takeJsonFlag } from './cli-json.js';
 
 function siblingPngPath(mdOutPath: string): string {
   const d = dirname(mdOutPath);
@@ -16,34 +17,51 @@ function siblingPngPath(mdOutPath: string): string {
 }
 
 async function main(): Promise<void> {
-  const { target, rest } = extractTarget(process.argv.slice(2));
-  const { input, out, withPng, viewId } = parseMarkdownExportArgs(rest, {
-    resolveInput: (p) => resolveTargetInput(p, target),
-    resolveOut: (p) => resolveTargetOut(p, target),
-    defaultOutFor: target
-      ? (resolvedInput) =>
-          join(target.outDir, `${basename(resolvedInput, extname(resolvedInput))}.md`)
-      : undefined,
-  });
-  const raw = await readFile(input, 'utf8');
-  const project = loadArchProject(raw);
-  const title = `Architecture diagram (${basename(input)})`;
-  let body = renderArchProjectToMarkdown(project, { baseTitle: title, viewId });
+  const { json, rest: argv } = takeJsonFlag(process.argv.slice(2));
+  try {
+    const { target, rest } = extractTarget(argv);
+    const { input, out, withPng, viewId } = parseMarkdownExportArgs(rest, {
+      resolveInput: (p) => resolveTargetInput(p, target),
+      resolveOut: (p) => resolveTargetOut(p, target),
+      defaultOutFor: target
+        ? (resolvedInput) =>
+            join(target.outDir, `${basename(resolvedInput, extname(resolvedInput))}.md`)
+        : undefined,
+    });
+    const raw = await readFile(input, 'utf8');
+    const project = loadArchProject(raw);
+    const title = `Architecture diagram (${basename(input)})`;
+    let body = renderArchProjectToMarkdown(project, { baseTitle: title, viewId });
+    let pngPath: string | undefined;
 
-  if (withPng) {
-    const pngPath = siblingPngPath(out);
-    const pngView = viewId ?? DEFAULT_VIEW_ID;
-    const pngBuf = await renderArchJsonToPngBuffer(raw, { fontsDir: join(repoRoot(), 'apps/workspace/public/fonts'), viewId: pngView });
-    await mkdir(dirname(pngPath), { recursive: true });
-    await mkdir(dirname(out), { recursive: true });
-    await writeFile(pngPath, pngBuf);
-    const rel = markdownRelativeImageHref(out, pngPath);
-    body = prependDiagramImageAfterTitle(body, rel);
-    console.log('wrote', pngPath);
+    if (withPng) {
+      pngPath = siblingPngPath(out);
+      const pngView = viewId ?? DEFAULT_VIEW_ID;
+      const pngBuf = await renderArchJsonToPngBuffer(raw, { fontsDir: join(repoRoot(), 'apps/workspace/public/fonts'), viewId: pngView });
+      await mkdir(dirname(pngPath), { recursive: true });
+      await mkdir(dirname(out), { recursive: true });
+      await writeFile(pngPath, pngBuf);
+      const rel = markdownRelativeImageHref(out, pngPath);
+      body = prependDiagramImageAfterTitle(body, rel);
+      if (!json) console.log('wrote', pngPath);
+    }
+
+    await writeFile(out, body, 'utf8');
+    if (json) {
+      emitJson({
+        ok: true,
+        input,
+        out,
+        bytes: Buffer.byteLength(body, 'utf8'),
+        ...(pngPath ? { png: pngPath } : {}),
+      });
+    } else {
+      console.log('wrote', out);
+    }
+  } catch (e) {
+    if (json) jsonFailure(e, 'EXPORT_FAILED');
+    throw e;
   }
-
-  await writeFile(out, body, 'utf8');
-  console.log('wrote', out);
 }
 
 main().catch((e) => {
