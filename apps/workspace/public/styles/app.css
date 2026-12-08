@@ -1110,7 +1110,9 @@ select:focus, input:focus, textarea:focus {
 /* ---- lw-chg-019: demo mode (public demo footer, Connect agent panel) ---- */
 :root { --demo-footer-height: 28px; }
 
-body.demo-mode #btn-agent,
+/* #topbar is in the selector: #topbar .btn:has(> .lw-icon) has higher
+   specificity (1,2,0) than body.demo-mode #btn-agent (1,1,1). */
+body.demo-mode #topbar #btn-agent,
 body.demo-mode #dock-tab-agent,
 body.demo-mode #settings-nav-agent,
 body.demo-mode #settings-agent-tab { display: none; }

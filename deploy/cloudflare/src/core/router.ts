@@ -137,6 +137,8 @@ export function createRouter(deps: RouterDeps): Router {
       200,
     );
 
+  const handles = new Map<string, SessionHandle>();
+
   async function handleStart(req: Request): Promise<Response> {
     const now = clock.now();
     if (config.demoPaused) return status('paused', req, 503);
@@ -194,8 +196,6 @@ export function createRouter(deps: RouterDeps): Router {
       },
     });
   }
-
-  const handles = new Map<string, SessionHandle>();
 
   async function proxyToSession(req: Request, sessionId: string): Promise<Response> {
     const state = await admission.touch(sessionId, clock.now());

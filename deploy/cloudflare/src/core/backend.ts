@@ -98,11 +98,26 @@ export class ProcessBackend implements SessionFactory {
         await new Promise((r) => setTimeout(r, 200));
       }
     })();
+    // The router strips the visitor's cookies, but the session server separates
+    // the browser UI from scripted callers by its own lw_ui cookie (lw-chg-012).
+    // Fetch it once from the backend and inject it into every proxied request, so
+    // browser edits are accepted as human writes inside the session only.
+    let uiCookie: string | null = null;
+    const ensureUiCookie = async (): Promise<void> => {
+      if (uiCookie) return;
+      const res = await fetchFn(base + '/');
+      const setCookie = res.headers.get('set-cookie') ?? '';
+      const m = /lw_ui=([^;]+)/.exec(setCookie);
+      if (m) uiCookie = `lw_ui=${m[1]}`;
+    };
     return {
       ready: isReady,
-      fetch: (req: Request) => {
+      fetch: async (req: Request) => {
         const url = new URL(req.url);
-        return fetchFn(new Request(`${base}${url.pathname}${url.search}`, req));
+        await ensureUiCookie();
+        const headers = new Headers(req.headers);
+        if (uiCookie) headers.set('cookie', uiCookie);
+        return fetchFn(new Request(`${base}${url.pathname}${url.search}`, { method: req.method, headers, body: req.body, duplex: 'half' } as RequestInit));
       },
     };
   }

@@ -152,9 +152,29 @@ export class SessionCore {
     await this.ctx.storage.put('lastActivity', Date.now());
     await this.scheduleAlarm(Date.now());
     const port = this.ctx.container.getTcpPort(8080);
+    // The router strips the visitor's cookies, but the session server separates
+    // the browser UI from scripted callers by its own lw_ui cookie (lw-chg-012).
+    // Fetch it once from the container and inject it into proxied requests, so
+    // browser edits are accepted as human writes inside the session only.
+    let uiToken = await this.ctx.storage.get<string>('uiToken');
+    if (!uiToken) {
+      const hello = await port.fetch(new Request('http://127.0.0.1:8080/'));
+      const m = /lw_ui=([^;]+)/.exec(hello.headers.get('set-cookie') ?? '');
+      if (m) {
+        uiToken = m[1]!;
+        await this.ctx.storage.put('uiToken', uiToken);
+      }
+    }
+    const headers = new Headers(req.headers);
+    if (uiToken) headers.set('cookie', `lw_ui=${uiToken}`);
     // HTTP and WebSocket both go to port 8080; an Upgrade header makes the
     // Fetcher return the 101 response with its webSocket, which proxies as-is.
-    const target = new Request(`http://127.0.0.1:8080${url.pathname}${url.search}`, req);
+    const target = new Request(`http://127.0.0.1:8080${url.pathname}${url.search}`, {
+      method: req.method,
+      headers,
+      body: req.body,
+      duplex: 'half',
+    } as RequestInit);
     return port.fetch(target);
   }
 
