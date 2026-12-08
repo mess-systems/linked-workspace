@@ -4,9 +4,9 @@ No GitHub issue exists yet. Start only after `lw-chg-004-mcp-canvas-snapshot-act
 
 ## 1. Partial accept
 
-- [ ] 1.1 Per-operation checkboxes and Accept selected in the review panel; dependents of an unselected `tempId` disabled with a reason (verified by AC-1)
-- [ ] 1.2 Apply only the selected operations through the REV-002 path, re-validate, set state `partially-accepted`, audit both subjects (verified by AC-1)
-- [ ] 1.3 Playwright e2e at three viewports, title carries `[lw-chg-009-proposal-partial-accept/AC-1]`
+- [x] 1.1 Per-operation checkboxes and Accept selected in the review panel; dependents of an unselected `tempId` disabled with a reason (verified by AC-1)
+- [x] 1.2 Apply only the selected operations through the REV-002 path, re-validate, set state `partially-accepted`, audit both subjects (verified by AC-1)
+- [x] 1.3 Playwright e2e at three viewports, title carries `[lw-chg-009-proposal-partial-accept/AC-1]`
 
 ## 2. Close out
 

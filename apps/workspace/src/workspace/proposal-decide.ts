@@ -4,6 +4,10 @@
  * LW-FR-REV-005/006, AC-11..AC-14). Only a `human` principal with write
  * access decides; a stale proposal cannot be accepted; accepting applies
  * every operation through the normal save path and audits both principals.
+ * lw-chg-009-proposal-partial-accept (LW-FR-REV-007, AC-1): `accept` with
+ * `selectedOperations` applies only those operations, refuses a selection
+ * that references a tempId of an unselected operation, and sets the status
+ * to `partially-accepted` (or `accepted` when every operation is selected).
  */
 import type { PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import type { ArchProject } from '@linked-workspace/arch-core';
@@ -19,6 +23,7 @@ import {
   readProposal,
   updateProposal,
   type Proposal,
+  type ProposalOperation,
 } from './proposals.js';
 import { applyModelWrite } from './write-path.js';
 
@@ -30,8 +35,38 @@ export type DecideDeps = {
 };
 
 export type DecideResult =
-  | { ok: true; status: 'accepted' | 'rejected'; project?: ArchProject; applied?: 'room' | 'file'; revision?: string }
+  | { ok: true; status: 'accepted' | 'partially-accepted' | 'rejected'; project?: ArchProject; applied?: 'room' | 'file'; revision?: string }
   | { ok: false; status: number; code: string; message: string; details?: Record<string, unknown> };
+
+/** Fields of an operation that may point at the tempId of another operation. */
+function referencedTempIds(op: ProposalOperation): string[] {
+  const out: string[] = [];
+  for (const v of [op.ref, op.source, op.target, op.anchor, op.container]) {
+    if (typeof v === 'string') out.push(v);
+  }
+  if (Array.isArray(op.refs)) out.push(...op.refs.filter((r): r is string => typeof r === 'string'));
+  return out;
+}
+
+/**
+ * AC-1 (lw-chg-009): a selected operation may not reference the tempId of an
+ * unselected operation. Returns an error message naming both indexes, or null.
+ */
+function dependentOnUnselected(operations: ProposalOperation[], selected: Set<number>): string | null {
+  const creatorOfTempId = new Map<string, number>();
+  operations.forEach((op, i) => {
+    if (op.tempId) creatorOfTempId.set(op.tempId, i);
+  });
+  for (const i of selected) {
+    for (const ref of referencedTempIds(operations[i]!)) {
+      const creator = creatorOfTempId.get(ref);
+      if (creator !== undefined && !selected.has(creator)) {
+        return `operation ${i} refers to an element created by unselected operation ${creator}`;
+      }
+    }
+  }
+  return null;
+}
 
 async function readRawModel(archjsonDir: string, modelId: string): Promise<string | null> {
   const p = modelFilePath(archjsonDir, modelId);
@@ -49,6 +84,7 @@ export async function decideProposal(
   modelId: string,
   proposalId: string,
   action: 'accept' | 'reject',
+  selectedOperations?: number[],
 ): Promise<DecideResult> {
   // Access through the same PolicyEngine as canvas writes (LW-FR-ACC-009).
   const allowed = await deps.policy.allow({
@@ -88,8 +124,36 @@ export async function decideProposal(
   }
   const project = await readModel(deps.archjsonDir, modelId);
   if (!project) return { ok: false, status: 404, code: 'MODEL_NOT_FOUND', message: 'Model not found' };
-  // Re-validate every operation against the current model before applying (AC-14).
-  const outcome = validateOperations(project, undefined, proposal.operations);
+
+  // Partial accept (lw-chg-009, AC-1): the caller may name the operations to
+  // apply. The selection must be a non-empty set of valid indexes, and a
+  // selected operation may not reference a tempId of an unselected one.
+  let operations = proposal.operations;
+  let partial = false;
+  if (selectedOperations !== undefined) {
+    const valid =
+      selectedOperations.length > 0 &&
+      selectedOperations.every((i) => Number.isInteger(i) && i >= 0 && i < proposal.operations.length) &&
+      new Set(selectedOperations).size === selectedOperations.length;
+    if (!valid) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'INVALID_SELECTION',
+        message: `operations must be a non-empty list of unique indexes between 0 and ${proposal.operations.length - 1}`,
+      };
+    }
+    const selected = new Set(selectedOperations);
+    const depError = dependentOnUnselected(proposal.operations, selected);
+    if (depError) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: depError };
+    }
+    operations = selectedOperations.map((i) => proposal.operations[i]!);
+    partial = selected.size < proposal.operations.length;
+  }
+
+  // Re-validate the operations against the current model before applying (AC-14).
+  const outcome = validateOperations(project, undefined, operations);
   if (!outcome.ok) {
     return {
       ok: false,
@@ -98,7 +162,7 @@ export async function decideProposal(
       message: `Proposal no longer validates: ${outcome.errors.map((e) => e.message).join('; ')}`,
     };
   }
-  const { preview } = await applyOperations(project, undefined, proposal.operations);
+  const { preview } = await applyOperations(project, undefined, operations);
   const written = await applyModelWrite(
     { archjsonDir: deps.archjsonDir, audit: deps.audit, getRoom: deps.getRoom },
     {
@@ -119,8 +183,9 @@ export async function decideProposal(
       details: written.error.details,
     };
   }
+  const nextStatus = partial ? 'partially-accepted' : 'accepted';
   await updateProposal(deps.archjsonDir, modelId, proposalId, {
-    status: 'accepted',
+    status: nextStatus,
     decidedBy: { kind: principal.type, id: principal.id },
     decidedAt: new Date().toISOString(),
   });
@@ -134,7 +199,7 @@ export async function decideProposal(
   await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
   return {
     ok: true,
-    status: 'accepted',
+    status: nextStatus,
     project: written.project,
     applied: written.applied,
     revision: written.revision,
