@@ -22,6 +22,7 @@ import {
   updateProposal,
   type Proposal,
 } from './proposals.js';
+import { publish } from './events.js';
 import { applyModelWrite } from './write-path.js';
 
 export type DecideDeps = {
@@ -80,6 +81,7 @@ export async function decideProposal(
       decidedAt: new Date().toISOString(),
     });
     await deps.audit.allow(principal, 'proposal.reject', `proposal:${proposalId}`, 'api');
+    announceDecision(modelId, proposalId, 'rejected', principal);
     return { ok: true, status: 'rejected' };
   }
 
@@ -218,6 +220,7 @@ export async function decideProposal(
     authenticated: false,
   };
   await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
+  announceDecision(modelId, proposalId, 'accepted', principal);
   return {
     ok: true,
     status: 'accepted',
@@ -225,6 +228,11 @@ export async function decideProposal(
     applied: written.applied,
     revision: written.revision,
   };
+}
+
+/** lw-chg-016 AC-3: announce a decision on the agent event channel. */
+function announceDecision(modelId: string, proposalId: string, status: string, principal: Principal): void {
+  publish('proposal.decided', { proposalId, modelId, status, by: { kind: principal.type, id: principal.id } });
 }
 
 /** Raw model text (for byte-for-byte comparisons in AC-11). */

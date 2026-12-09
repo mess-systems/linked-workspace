@@ -108,6 +108,12 @@ Every model write goes through one path: validate, apply to the open room when o
 
 When the server serves the editor HTML it sets an `HttpOnly; SameSite=Strict; Path=/` cookie named `lw_ui` (random per process). A REST request that carries that cookie, and a same-origin `Origin` when the header is present, is treated as the human principal of the current auth mode. In `no-auth` mode a REST caller without the cookie is an `agent` principal with id `rest-anonymous`. Agents cannot `PUT` / `save` / `import` (`403 AGENT_WRITE_REQUIRES_PROPOSAL`, hint names `canvas_act`) and cannot accept or reject proposals (`403 FORBIDDEN`). This separates the browser UI from scripted callers on the same machine; it is not authentication. First-party tests load `/` once to obtain the cookie before REST writes; `mess-arch` and other file tools keep writing through the filesystem.
 
+## Events and idempotency (agents)
+
+`GET /api/events` is a server-sent events stream for agents (needs read access). Event types: `models.changed` (`id`, `revision`, `source`), `proposal.decided` (`proposalId`, `status`, `by`), `model.created`. The server keeps the last 500 events or 10 minutes in memory per process; send `Last-Event-ID: <id>` to replay everything after that id. An unknown `Last-Event-ID` replays nothing; resync with `canvas_snapshot`, which carries the current `revision`. The stream sends a ping every 25 s so proxies do not close it.
+
+`canvas_act` accepts an optional `idempotencyKey` (`[A-Za-z0-9._-]{1,128}`). Retrying the same key with the same body returns the original proposal with `idempotentReplay: true` and creates no new proposal or audit entry; the same key with a different body is refused with `CONFLICT`.
+
 ## Model ids and error format
 
 Model ids are readable and stable: `<templateId>-<slug of the model name>`, where the slug is the model name lowercased with every run of characters outside `[a-z0-9]` replaced by one `-`. The id is the file name, so a restart that keeps the data directory keeps every id. Duplicate model names (case-insensitive, after trimming) are rejected with `DUPLICATE_NAME`.

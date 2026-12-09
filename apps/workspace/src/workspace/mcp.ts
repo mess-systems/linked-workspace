@@ -18,6 +18,7 @@
  * client name), the client name/version from the MCP initialization envelope.
  * The caller cannot set either.
  */
+import { createHash } from 'node:crypto';
 import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
@@ -276,6 +277,8 @@ const actInputSchema = z.object({
   operations: z.array(operationSchema).max(200),
   /** When true, validate and preview only; create no proposal and no audit allow. */
   dryRun: z.boolean().optional(),
+  /** lw-chg-016 AC-1/AC-2: repeat-safe calls; the key is stored with the proposal. */
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9._-]{1,128}$/).optional(),
 });
 
 const opResultSchema = z.object({
@@ -597,6 +600,20 @@ async function handleSnapshot(deps: CanvasMcpDeps, session: Session, rawArgs: un
   };
 }
 
+/** Canonical JSON (sorted keys) so equal bodies hash equal regardless of key order. */
+function canonicalJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  if (v && typeof v === 'object') {
+    return `{${Object.keys(v as Record<string, unknown>).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson((v as Record<string, unknown>)[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'null';
+}
+
+function bodyHashOf(args: Record<string, unknown>): string {
+  const { idempotencyKey: _drop, ...rest } = args;
+  return `sha256:${createHash('sha256').update(canonicalJson(rest), 'utf8').digest('hex')}`;
+}
+
 async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown, clientInfo: McpClientInfo | null): Promise<ToolResult> {
   const parsed = actInputSchema.safeParse(rawArgs);
   if (!parsed.success) return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid canvas_act arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
@@ -614,6 +631,41 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   }
   const project = await readModel(deps.archjsonDir, args.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+
+  // lw-chg-016 AC-1/AC-2: idempotency dedupe by principal + key, stored on the
+  // proposal file so a repeat after a restart returns the same proposal.
+  const idemKey = args.idempotencyKey;
+  let idemHash: string | null = null;
+  if (idemKey) {
+    idemHash = bodyHashOf(args as Record<string, unknown>);
+    const hit = (await listProposals(deps.archjsonDir, args.modelId)).find(
+      (p) =>
+        p.idempotencyKey === idemKey &&
+        p.provenance.principal.kind === principal.type &&
+        p.provenance.principal.id === principal.id,
+    );
+    if (hit) {
+      if (hit.bodyHash !== idemHash) {
+        return toolErrorShape({
+          code: 'CONFLICT',
+          message: `idempotencyKey "${idemKey}" was already used with a different body`,
+          hint: 'Use a new idempotencyKey for a new request; the stored proposal is unchanged.',
+          details: { proposalId: hit.id },
+        });
+      }
+      // Same key + same body: return the stored proposal, no new audit entry.
+      const output = {
+        proposalId: hit.id,
+        status: hit.status,
+        results: hit.results ?? [],
+        preview: {},
+        warnings: [],
+        conflicts: [] as string[],
+        idempotentReplay: true,
+      };
+      return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+    }
+  }
 
   // Provenance is validated server-side; the caller cannot set the principal.
   const provErr = validateProvenance({
@@ -669,6 +721,7 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
     modelId: args.modelId,
     baseRevision: args.baseRevision,
     operations: args.operations as ProposalOperation[],
+    ...(idemKey ? { idempotencyKey: idemKey, bodyHash: idemHash ?? undefined } : {}),
     provenance: {
       principal: { kind: principal.type, id: principal.id },
       client: clientInfo,
