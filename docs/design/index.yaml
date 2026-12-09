@@ -368,11 +368,12 @@ items:
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/pages.ts renderStartPage; deploy/cloudflare/src/core/demo-ac.test.ts (AC-2); apps/workspace/tests/e2e/lw-chg-019-demo.spec.ts (AC-1 start page)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-026
     title: "Demo start page: check failed"
     node: "102:716"
@@ -383,11 +384,12 @@ items:
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/pages.ts check-failed state; deploy/cloudflare/src/core/demo-ac.test.ts (AC-2 refused starts)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-027
     title: "Demo status: starting"
     node: "101:616"
@@ -398,11 +400,12 @@ items:
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/pages.ts renderStatusPage starting; deploy/cloudflare/src/dev-server.ts cold-start flow"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-028
     title: "Demo status: session ended"
     node: "101:660"
@@ -413,7 +416,8 @@ items:
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/router.ts ended status (410); deploy/cloudflare/src/core/demo-ac.test.ts (AC-6/AC-7 session end)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -428,11 +432,12 @@ items:
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/router.ts full status (503 + Retry-After); demo-ac.test.ts (AC-5 session cap)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-030
     title: "Demo status: too many starts"
     node: "101:748"
@@ -443,11 +448,12 @@ items:
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "deploy/cloudflare/src/core/router.ts too-many-starts (429); demo-ac.test.ts (AC-8 burst/daily limits)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-031
     title: "Demo status: paused until next month"
     node: "101:792"
@@ -458,7 +464,8 @@ items:
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "DEMO_PAUSED handling in deploy/cloudflare/src/core/router.ts; demo-ac.test.ts (AC-9 monthly budget pause)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -473,11 +480,12 @@ items:
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "missing-secrets 503 not-configured in deploy/cloudflare/src/core/router.ts; demo-ac.test.ts (AC-11)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
-    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1)."
+    note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Implemented on feat/lw-chg-019-public-demo-cloudflare but not merged yet; screenshot evidence so far is light/en only, dark and ru/zh-CN runs pending, so not marked implemented."
   - id: LW-UI-033
     title: "Demo editor: footer and Connect agent button"
     node: "102:256"
@@ -488,7 +496,8 @@ items:
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "apps/workspace/src/client/demo.ts footer and Connect agent button; apps/workspace/tests/e2e/lw-chg-019-demo.spec.ts (AC-15 footer, three viewports)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat
@@ -503,7 +512,8 @@ items:
     figma_version: null
     change: lw-chg-019-public-demo-cloudflare
     issues: []
-    evidence: []
+    evidence:
+      - "apps/workspace/src/client/demo.ts connect-agent panel with the session MCP address; e2e lw-chg-019-demo.spec.ts (AC-14)"
     approved_by: Pavel
     approved_at: 2026-12-06
     approved_via: chat

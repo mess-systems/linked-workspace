@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { mountCollabFromDocument } from './collab-app.js';
 import { mountWorkspaceShell } from './shell.js';
+import { mountDemoMode } from './demo.js';
 import { initThemeControls } from './theme.js';
 import { initI18n } from './i18n.js';
 import { initIcons, initTopBarIcons } from './ui/icons.js';
@@ -33,6 +34,11 @@ function mount(): void {
     mountWorkspaceShell();
   } catch (err) {
     console.error('[arch] workspace shell failed to mount:', err);
+  }
+  try {
+    void mountDemoMode();
+  } catch (err) {
+    console.error('[arch] demo mode failed to mount:', err);
   }
   try {
     mountCollabFromDocument();

@@ -1,0 +1,15 @@
+{
+  "name": "@linked-workspace/cloudflare-demo",
+  "private": true,
+  "type": "module",
+  "description": "Public demo of linked-workspace on Cloudflare: Worker, Admission and Session Durable Objects, one container per session.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "dev:local": "bun src/dev-server.ts",
+    "deploy:dry-run": "wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261203.1",
+    "wrangler": "4.171.0"
+  }
+}

@@ -4,7 +4,8 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "deploy/*"
   ],
   "packageManager": "bun@1.4.4",
   "engines": {
@@ -21,6 +22,7 @@
     "collab:test:architect": "bun scripts/collab-persona-proxy.ts --port 6181 --id architect-alice --role architect --type human",
     "collab:test:maintainer": "bun scripts/collab-persona-proxy.ts --port 6182 --id maintainer-bob --role maintainer --type human",
     "collab:test:viewer": "bun scripts/collab-persona-proxy.ts --port 6183 --id viewer-eve --role viewer --type human",
+    "check:deploy": "tsc -p deploy/cloudflare/tsconfig.json",
     "check:boundaries": "bun scripts/check-boundaries.ts",
     "test": "bunx vitest run",
     "verify": "bun run check:boundaries && bun run lint && bun run build && bun run test && bun run render:fixture && bun run render:fixture:cloud && bun run render:fixture:conformance",

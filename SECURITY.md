@@ -4,7 +4,7 @@ linked-workspace is a networked workspace that can hold a model of your systems.
 
 ## Supported versions
 
-This is a first version, not a formal release. Once releases exist, only the latest release receives security fixes. Do not publish an instance to the internet until authentication and CORS are in place.
+This is a first version, not a formal release. Once releases exist, only the latest release receives security fixes. Do not publish an instance to the internet until authentication and CORS are in place; the only sanctioned public instance is the demo at https://demo.mess.systems, which isolates every visitor in a temporary container with no outbound network ([ADR-020](docs/adr/ADR-020-public-demo-on-cloudflare.md)).
 
 ## Reporting a vulnerability
 

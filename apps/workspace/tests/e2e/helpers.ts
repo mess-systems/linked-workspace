@@ -5,6 +5,8 @@ import { expect, request, type Page } from '@playwright/test';
 export const E2E_PORT = process.env.LW_E2E_PORT ?? '8196';
 export const BASE = `http://127.0.0.1:${E2E_PORT}`;
 export const LLM_BASE = `http://127.0.0.1:${process.env.LW_E2E_LLM_PORT ?? '8197'}`;
+// lw-chg-019: base of the locally running demo Worker (playwright.config.ts webServer).
+export const DEMO_BASE = `http://127.0.0.1:${process.env.LW_E2E_DEMO_PORT ?? '8198'}`;
 export const ROOM = 'e2e-room';
 
 export const SEED_PROJECT = {

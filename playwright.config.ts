@@ -8,6 +8,10 @@ import { join } from 'node:path';
 const PORT = process.env.LW_E2E_PORT ?? '8196';
 const LLM_PORT = process.env.LW_E2E_LLM_PORT ?? '8197';
 const BASE = `http://127.0.0.1:${PORT}`;
+// lw-chg-019: the demo Worker runs locally via deploy/cloudflare/src/dev-server.ts.
+export const DEMO_PORT = process.env.LW_E2E_DEMO_PORT ?? '8198';
+export const DEMO_SITEVERIFY_PORT = process.env.LW_E2E_DEMO_SITEVERIFY_PORT ?? '8199';
+export const DEMO_BASE = `http://127.0.0.1:${DEMO_PORT}`;
 
 const dataDir = mkdtempSync(join(tmpdir(), 'lw-e2e-'));
 
@@ -46,6 +50,28 @@ export default defineConfig({
         AGENT_BASE_URL: `http://127.0.0.1:${LLM_PORT}/v1`,
         AGENT_API_KEY: 'test-key',
         AGENT_MODEL: 'mock-model',
+      },
+    },
+    {
+      // lw-chg-019: the demo Worker with the ProcessBackend (real workspace
+      // server process per session, local Siteverify with the prefilled token).
+      command: 'bun deploy/cloudflare/src/dev-server.ts',
+      url: `${DEMO_BASE}/`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        LD_LIBRARY_PATH: '/usr/lib:/lib',
+        LW_DEMO_PORT: DEMO_PORT,
+        LW_DEMO_SITEVERIFY_PORT: DEMO_SITEVERIFY_PORT,
+        DEMO_HOST: 'demo.example.com',
+        MCP_BASE_URL: DEMO_BASE,
+        // The spec starts one session per test; keep the guard rails far away.
+        MAX_SESSIONS: '50',
+        IDLE_MINUTES: '60',
+        START_BURST_PER_MINUTE: '100',
+        STARTS_PER_ADDRESS_PER_DAY: '1000',
+        MONTHLY_CONTAINER_MINUTES: '100000',
       },
     },
   ],

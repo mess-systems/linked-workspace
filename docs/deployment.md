@@ -85,6 +85,18 @@ identity headers when configured.
 whoami. A network error or timeout **denies** unless `OPA_FAIL_OPEN=1` is set explicitly.
 Example policy: `deploy/opa/arch_diagram.rego` (+ `data.json`, tests).
 
+## Public demo (Cloudflare)
+
+A public demo of the workspace runs at https://demo.mess.systems on Cloudflare: one Worker
+plus one container per visitor session. The deployment scripts, the runbook (start limits,
+container lifecycle, rollback, first deploy) and the measured container numbers live in
+[docs/demo-operations.md](demo-operations.md) and [docs/demo-measurements.md](demo-measurements.md);
+the change record and limits are in
+[ADR-020](adr/ADR-020-public-demo-on-cloudflare.md) and the OpenSpec change
+`lw-chg-019-public-demo-cloudflare`. The worker source is `deploy/cloudflare/`; the session
+image is the repository `Dockerfile`. For local development of the worker itself, run
+`bun deploy/cloudflare/src/dev-server.ts` and open http://127.0.0.1:8787/.
+
 ## Health and readiness
 
 - `GET /health` - 200 once the process accepts connections.

@@ -1,0 +1,58 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "lw-demo",
+  "main": "src/cf/worker.ts",
+  "compatibility_date": "2026-12-06",
+  // First deploys go to a workers.dev address only. The maintainer adds the
+  // Custom Domain (demo.mess.systems) by hand after the smoke test, so this
+  // committed file deliberately has no "routes" entry and no custom domain.
+  "workers_dev": true,
+  // Sample logs low so log ingestion stays inside the included usage.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false, "head_sampling_rate": 0.01 }
+  },
+  "containers": [
+    {
+      "name": "lw-demo-session",
+      "class_name": "SessionDO",
+      // The durable_object policy has no max_instances; the session cap lives in
+      // the Admission Durable Object (enforced in application code).
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": { "dockerfile": "../../Dockerfile", "build_context": "../.." }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "ADMISSION", "class_name": "AdmissionDO" },
+      { "name": "SESSION", "class_name": "SessionDO" }
+    ]
+  },
+  "exports": {
+    "AdmissionDO": { "type": "durable-object", "storage": "sqlite" },
+    "SessionDO": { "type": "durable-object", "storage": "sqlite", "container": "lw-demo-session" }
+  },
+  "ratelimits": [
+    { "name": "START_BURST", "namespace_id": "lw-demo-start-burst", "simple": { "limit": 3, "period": 60 } }
+  ],
+  "vars": {
+    "MAX_SESSIONS": "3",
+    "IDLE_MINUTES": "3",
+    "SESSION_MAX_MINUTES": "20",
+    "START_BURST_PER_MINUTE": "3",
+    "STARTS_PER_ADDRESS_PER_DAY": "10",
+    "MONTHLY_CONTAINER_MINUTES": "6000",
+    "DEMO_PAUSED": "0",
+    "DEMO_HOST": "demo.mess.systems",
+    "MCP_BASE_URL": "https://demo.mess.systems",
+    // Placeholder only: the real site key goes into the deployed Worker vars by
+    // the maintainer. No secret and no account id in this file.
+    "TURNSTILE_SITE_KEY": "PLACEHOLDER-SITE-KEY",
+    // Overridden at deploy time: deploy.sh passes --var SOURCE_REF:<git rev-parse HEAD>.
+    "SOURCE_REF": "dev",
+    // basic: 100 container-hours stay under the 5 USD/month ceiling (docs/demo-measurements.md).
+    "CONTAINER_INSTANCE": "basic"
+  }
+}

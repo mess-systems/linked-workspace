@@ -72,6 +72,7 @@
       </div>
     </div>
     <button class="btn btn-accent" id="btn-agent" type="button" data-i18n-title="agent.title" title="Ask the diagram agent (A)"><span data-i18n="menu.agent">Agent</span></button>
+    <button class="btn btn-accent" id="btn-connect-agent" type="button" hidden data-testid="btn-connect-agent" data-i18n-title="demo.connectAgentTitle" data-i18n-aria-label="demo.connectAgentTitle" title="Connect your own agent through MCP" aria-label="Connect your own agent through MCP" data-i18n="demo.connectAgent">Connect agent</button>
     <button class="btn btn-icon" id="btn-proposals" type="button" data-testid="btn-proposals" data-i18n-title="proposals.button" data-i18n-aria-label="proposals.button" title="Proposal review" aria-label="Proposal review">
       <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
       <span class="btn-count" id="proposals-count" data-testid="proposals-count" aria-hidden="true" hidden></span>
@@ -273,7 +274,7 @@
     <aside id="right-dock" data-i18n-aria-label="dock.aria" aria-label="Side dock">
       <header id="dock-header">
         <div id="dock-tabs" role="tablist">
-          <button type="button" class="dock-tab" role="tab" data-dock-tab="agent" data-i18n="menu.agent">Agent</button>
+          <button type="button" class="dock-tab" role="tab" id="dock-tab-agent" data-dock-tab="agent" data-i18n="menu.agent">Agent</button>
           <button type="button" class="dock-tab" role="tab" data-dock-tab="library" data-i18n="dock.library">Library</button>
           <button type="button" class="dock-tab" role="tab" data-dock-tab="inspector" data-i18n="dock.inspector">Inspector</button>
           <button type="button" class="dock-tab" role="tab" data-dock-tab="history" data-i18n="history.title">History</button>
@@ -402,6 +403,8 @@
       <span id="collab-readonly" hidden data-i18n-title="status.readOnlyTitle" title="Read-only mode"><span class="sep">|</span><span data-icon="eye"></span> <span data-i18n="status.readOnly">read-only</span></span>
       <span id="agent-model-label" data-i18n-title="agent.modelTitle" title="Diagram agent LLM">llm: off</span>
       <span class="sep">|</span>
+      <span id="demo-session-badge" class="badge" hidden data-testid="demo-session-badge" data-i18n="demo.sessionBadge">Demo session</span>
+      <span class="sep" id="demo-session-sep" hidden>|</span>
       <div id="collab-identity">
         <button type="button" id="btn-display-color" class="user-dot self" data-i18n-title="user.colorTitle" data-i18n-aria-label="user.colorAria" title="Change your color" aria-label="Change your color"></button>
         <button type="button" id="btn-display-name" data-i18n-title="user.nameTitle2" data-i18n-aria-label="user.nameTitle2" class="collab-display-name" title="Change your name">You</button>
@@ -599,7 +602,7 @@
       <p id="settings-admin-note" hidden></p>
       <nav id="settings-nav" data-i18n-aria-label="settings.navAria" aria-label="Settings sections">
         <button type="button" class="settings-nav-item" data-i18n="settings.navGeneral">General</button>
-        <button type="button" class="settings-nav-item active" data-i18n="settings.agentTab">Agent</button>
+        <button type="button" class="settings-nav-item active" id="settings-nav-agent" data-i18n="settings.agentTab">Agent</button>
         <button type="button" class="settings-nav-item" data-i18n="settings.navShortcuts">Hotkeys</button>
         <button type="button" class="settings-nav-item" data-i18n="settings.navAbout">About</button>
       </nav>
@@ -627,6 +630,38 @@
           <button class="btn" id="settings-modal-close" type="button" data-i18n="dialog.cancel">Cancel</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ======================= Demo mode: footer strip (28px) ======================= -->
+  <footer id="demo-footer" hidden data-testid="demo-footer">
+    <span class="demo-footer-tag" data-i18n="demo.footer.tag">Public demo</span>
+    <span class="demo-footer-note" data-i18n="demo.footer.data">data is temporary, shown only to you</span>
+    <span class="sep">|</span>
+    <a id="demo-licence-link" href="https://github.com/mess-systems/linked-workspace/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="demo.footer.licence">AGPL-3.0-only</a>
+    <span class="sep">|</span>
+    <a id="demo-source-link" href="https://github.com/mess-systems/linked-workspace" target="_blank" rel="noopener noreferrer"><span data-i18n="demo.footer.source">Source code</span> <span id="demo-source-ref" class="mono"></span></a>
+  </footer>
+
+  <!-- ======================= Demo mode: Connect your agent panel ======================= -->
+  <div id="connect-agent-panel" hidden data-testid="connect-agent-panel" role="dialog" aria-modal="false" data-i18n-aria-label="demo.panel.title" aria-label="Connect your agent">
+    <div class="popup-head">
+      <span class="popup-title" data-i18n="demo.panel.title">Connect your agent</span>
+      <span class="popup-head-spacer"></span>
+      <button type="button" class="popup-close" id="connect-agent-close" data-i18n-aria-label="dialog.close" aria-label="Close" data-icon="x"></button>
+    </div>
+    <p class="connect-agent-body" data-i18n="demo.panel.body">Give this address to an MCP client. It works for this session only and stops working when the session ends.</p>
+    <label class="label" for="demo-mcp-url" data-i18n="demo.panel.mcpAddress">MCP address</label>
+    <div class="connect-agent-url-row">
+      <code id="demo-mcp-url" class="mono" data-testid="demo-mcp-url"></code>
+      <button type="button" class="btn btn-icon" id="demo-mcp-copy" data-testid="demo-mcp-copy" data-i18n-title="demo.panel.copyAddress" data-i18n-aria-label="demo.panel.copyAddress" title="Copy address" aria-label="Copy address" data-icon="copy"></button>
+    </div>
+    <label class="label" data-i18n="demo.panel.exampleConfig">Example client configuration</label>
+    <pre id="demo-mcp-config" class="mono" data-testid="demo-mcp-config"></pre>
+    <p class="connect-agent-note" data-i18n="demo.panel.agentOff">The built-in agent is off in the demo. Your own agent proposes changes, and you review them here.</p>
+    <div class="popup-row">
+      <button class="btn btn-accent" id="demo-copy-address" type="button" data-testid="demo-copy-address" data-i18n="demo.panel.copyAddress">Copy address</button>
+      <button class="btn" id="demo-copy-config" type="button" data-testid="demo-copy-config" data-i18n="demo.panel.copyConfig">Copy configuration</button>
     </div>
   </div>
 

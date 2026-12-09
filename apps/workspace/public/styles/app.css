@@ -1112,3 +1112,47 @@ select:focus, input:focus, textarea:focus {
     border: 0;
   }
 }
+
+/* ---- lw-chg-019: demo mode (public demo footer, Connect agent panel) ---- */
+:root { --demo-footer-height: 28px; }
+
+/* #topbar is in the selector: #topbar .btn:has(> .lw-icon) has higher
+   specificity (1,2,0) than body.demo-mode #btn-agent (1,1,1). */
+body.demo-mode #topbar #btn-agent,
+body.demo-mode #dock-tab-agent,
+body.demo-mode #settings-nav-agent,
+body.demo-mode #settings-agent-tab { display: none; }
+
+body.demo-mode #statusbar { bottom: var(--demo-footer-height); }
+body.demo-mode #page-pane { bottom: var(--demo-footer-height); }
+
+#demo-footer {
+  position: fixed; left: 0; right: 0; bottom: 0; height: var(--demo-footer-height);
+  background: var(--bg-subtle); border-top: 1px solid var(--border-default);
+  display: flex; align-items: center; gap: var(--space-2); padding: 0 13px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); z-index: 95;
+}
+#demo-footer .sep { color: var(--border-default); }
+#demo-footer .demo-footer-tag { color: var(--text-primary); font-weight: 600; text-transform: uppercase; letter-spacing: var(--type-label-tracking, 0.08em); }
+#demo-footer a { color: var(--text-link); text-decoration: none; }
+#demo-footer a:hover { text-decoration: underline; }
+#demo-footer #demo-source-ref { color: var(--text-secondary); }
+
+#connect-agent-panel {
+  position: fixed; top: calc(var(--topbar-height) + 16px); right: 16px; width: 380px; max-width: calc(100vw - 32px);
+  background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+  box-shadow: 0 12px 48px color-mix(in srgb, var(--bg-inverse) 25%, transparent);
+  padding: 16px; z-index: 300; display: flex; flex-direction: column; gap: 10px;
+}
+#connect-agent-panel[hidden] { display: none; }
+#connect-agent-panel .connect-agent-body { color: var(--text-secondary); font-size: 13px; margin: 0; }
+#connect-agent-panel .connect-agent-note { color: var(--text-secondary); font-size: 12px; margin: 0; display: flex; gap: 6px; }
+#connect-agent-panel .connect-agent-url-row { display: flex; align-items: center; gap: 6px; }
+#connect-agent-panel #demo-mcp-url {
+  flex: 1; background: var(--bg-subtle); border: 1px solid var(--border-default); border-radius: var(--radius-sm);
+  padding: 8px 10px; font-size: 12px; overflow-x: auto; white-space: nowrap; color: var(--text-primary);
+}
+#connect-agent-panel #demo-mcp-config {
+  background: var(--bg-code); border: 1px solid var(--border-default); border-radius: var(--radius-sm);
+  padding: 10px; font-size: 12px; margin: 0; overflow-x: auto; white-space: pre; color: var(--text-primary);
+}

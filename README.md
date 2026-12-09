@@ -18,11 +18,11 @@ Choose your entry point: [For leaders](#for-leaders) or [For engineers](#for-eng
 - Changes go through files, so they can be reviewed like code.
 - Several people can edit a diagram at the same time.
 - An agent may propose a change. It does not apply the change itself.
-- You run it yourself. There is no mess.systems-hosted service in this version.
+- A public demo runs at [https://demo.mess.systems](https://demo.mess.systems): no sign-in, temporary data, the built-in agent off. You can also run the workspace yourself.
 
 **What it costs.** The software is free (AGPL-3.0-only). You need a machine that can run [Bun](https://bun.sh), or Docker. The optional agent uses an OpenAI-compatible API that you configure; without that configuration the rest of the product still works.
 
-**What it is not.** Not a hosted service, not a replacement for every modelling tool, not an official ArchiMate tool. It can work with an ArchiMate-style type catalog that you supply. "ArchiMate" is used only as an adjective for that style of model.
+**What it is not.** Not a managed multi-user service for other people's models, not a replacement for every modelling tool, not an official ArchiMate tool. It can work with an ArchiMate-style type catalog that you supply. "ArchiMate" is used only as an adjective for that style of model.
 
 ## For engineers
 
@@ -73,7 +73,11 @@ docker compose up --build
 # → http://localhost:8080/
 ```
 
-Do not publish an instance to the internet until authentication and CORS are in place (planned, not in this version). Behind your own reverse proxy, restrict who can reach it.
+## Public demo
+
+A public demo runs at [https://demo.mess.systems](https://demo.mess.systems). One temporary session per visitor: no sign-in, no account, and everything you draw is yours alone and is removed when the session ends (after 3 minutes without activity, 20 minutes at most, at most 3 sessions at once). The built-in diagram agent is off in the demo; connect your own agent through the MCP address shown in the "Connect your agent" panel. The footer names the AGPL-3.0-only licence and links the exact source commit that runs. Details and limits: [docs/demo-operations.md](docs/demo-operations.md) and [ADR-020](docs/adr/ADR-020-public-demo-on-cloudflare.md). Run your own instance for anything private; see the warning below.
+
+Do not publish an instance to the internet until authentication and CORS are in place (planned, not in this version). Behind your own reverse proxy, restrict who can reach it. The only sanctioned public instance is the demo at https://demo.mess.systems, which runs each visitor in an isolated container with no outbound network.
 
 ## Connect an agent (MCP)
 
@@ -214,4 +218,4 @@ The UI follows the [mess.systems brand](https://github.com/mess-systems/brand): 
 
 The product name is **linked-workspace**. In text we write “linked-workspace from mess.systems”. The repository is `mess-systems/linked-workspace`. The CLI is `mess-arch`. Internal packages keep the `arch-` prefix, and the model file format remains `.archjson`. See [docs/adr/ADR-002-name-and-platform-x.md](docs/adr/ADR-002-name-and-platform-x.md).
 
-There is no public hosted instance yet. A public demo is planned at `demo.mess.systems`; that address is reserved for linked-workspace ([ADR-020](docs/adr/ADR-020-public-demo-on-cloudflare.md)). A working instance, if one is published later, follows the mess.systems naming standard: `app.linked-workspace.x.mess.systems`. Access is controlled by the deployment's identity provider and policy.
+A public demo runs at [https://demo.mess.systems](https://demo.mess.systems). Each visitor gets a temporary, isolated session: no sign-in and no account, everything you type is visible only to you and is deleted when the session ends, and the built-in diagram agent is off (you can connect your own agent to the session's MCP address). The demo address is reserved for linked-workspace ([ADR-020](docs/adr/ADR-020-public-demo-on-cloudflare.md)). A working instance for your own models, if one is published later, follows the mess.systems naming standard: `app.linked-workspace.x.mess.systems`. Access is controlled by the deployment's identity provider and policy.
