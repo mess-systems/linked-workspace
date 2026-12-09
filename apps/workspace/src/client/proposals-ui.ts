@@ -3,8 +3,13 @@
  * Proposal review panel (LW-UI-022, lw-chg-004-mcp-canvas-snapshot-act,
  * LW-FR-REV-005/006): lists MCP proposals for the open model and lets a human
  * accept all or reject. Author, client, reason, evidence and confidence are
- * rendered as plain text only. Backend: GET /api/models/:id/proposals,
- * POST /api/models/:id/proposals/:pid/accept|reject.
+ * rendered as plain text only. lw-chg-009-proposal-partial-accept
+ * (LW-FR-REV-007, AC-1) adds per-operation checkboxes in the left inset of the
+ * operation list and an Accept selected action: an operation that refers to
+ * the tempId of an unselected operation cannot be selected, and accepting
+ * applies only the selected operations. Backend: GET /api/models/:id/proposals,
+ * POST /api/models/:id/proposals/:pid/accept|reject (accept may carry
+ * { operations: number[] } for a partial accept).
  */
 import { tr } from './i18n.js';
 import { toastApi } from './ui/toast.js';
@@ -23,6 +28,9 @@ export type ProposalView = {
     ref?: string;
     source?: string;
     target?: string;
+    anchor?: string;
+    container?: string;
+    refs?: string[];
     x?: number;
     y?: number;
     confidence?: number;
@@ -106,14 +114,85 @@ function metaRow(labelKey: string, value: string, testid?: string): HTMLElement 
   return row;
 }
 
-/** One operation row with a badge (Added / Changed / Removed). */
-function operationRow(op: ProposalView['operations'][number], index: number): HTMLElement {
+/** Fields of an operation that may point at the tempId of another operation. */
+function referencedTempIds(op: ProposalView['operations'][number]): string[] {
+  const out: string[] = [];
+  for (const v of [op.ref, op.source, op.target, op.anchor, op.container]) {
+    if (typeof v === 'string') out.push(v);
+  }
+  if (Array.isArray(op.refs)) out.push(...op.refs.filter((r): r is string => typeof r === 'string'));
+  return out;
+}
+
+/**
+ * AC-1 (lw-chg-009): deps[i] is the set of operation indexes whose tempId
+ * operation i refers to. An operation whose dependency is unselected cannot
+ * be selected.
+ */
+function operationDependencies(p: ProposalView): Set<number>[] {
+  const creatorOfTempId = new Map<string, number>();
+  p.operations.forEach((op, i) => {
+    if (op.tempId) creatorOfTempId.set(op.tempId, i);
+  });
+  return p.operations.map((op) => {
+    const deps = new Set<number>();
+    for (const ref of referencedTempIds(op)) {
+      const creator = creatorOfTempId.get(ref);
+      if (creator !== undefined) deps.add(creator);
+    }
+    return deps;
+  });
+}
+
+/** Unselect `removed` and every operation that transitively depends on it. */
+function cascadeUnselect(deps: Set<number>[], selected: Set<number>, removed: number): void {
+  const toRemove = new Set([removed]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    deps.forEach((d, i) => {
+      if (toRemove.has(i)) return;
+      for (const j of d) {
+        if (toRemove.has(j)) {
+          toRemove.add(i);
+          changed = true;
+          break;
+        }
+      }
+    });
+  }
+  for (const i of toRemove) selected.delete(i);
+}
+
+/** One operation row: selection checkbox in the left inset, badge, text. */
+function operationRow(
+  op: ProposalView['operations'][number],
+  index: number,
+  selected: Set<number>,
+  deps: Set<number>[],
+  onChange: () => void,
+): HTMLElement {
   const row = el('div', 'proposal-op-row', `proposal-op-${index}`);
+  const blocked = [...deps[index]!].some((j) => !selected.has(j));
+  const check = el('input', 'proposal-op-check', `proposal-op-check-${index}`) as HTMLInputElement;
+  check.type = 'checkbox';
+  check.checked = selected.has(index);
+  check.disabled = blocked;
+  if (blocked) check.title = tr('proposals.dependentReason');
+  check.setAttribute('aria-label', `${tr('proposals.operations')} ${index + 1}`);
+  check.addEventListener('change', () => {
+    if (check.checked) {
+      selected.add(index);
+    } else {
+      cascadeUnselect(deps, selected, index);
+    }
+    onChange();
+  });
   const badge = el('span', `proposal-op-badge proposal-op-${op.op}`);
   badge.textContent = tr(`proposals.op.${op.op}`);
   const text = el('p', 'proposal-op-text');
   text.textContent = describeOperation(op);
-  row.append(badge, text);
+  row.append(check, badge, text);
   return row;
 }
 
@@ -149,6 +228,9 @@ export function installProposalsPanel(getModelId: () => string): void {
   let selectedId: string | null = null;
   let proposals: ProposalView[] = [];
   let canEdit = true;
+  // lw-chg-009 AC-1: per-proposal operation selection for partial accept.
+  let selectedForId: string | null = null;
+  let selectedOps = new Set<number>();
 
   let signature = '';
 
@@ -255,6 +337,12 @@ export function installProposalsPanel(getModelId: () => string): void {
     prov.appendChild(metaRow('proposals.confidence', typeof confidence === 'number' ? String(confidence) : tr('proposals.none'), 'proposal-confidence'));
     detail.appendChild(prov);
 
+    // Selection starts with every operation checked (AC-1).
+    if (selectedForId !== p.id) {
+      selectedForId = p.id;
+      selectedOps = new Set(p.operations.map((_, i) => i));
+    }
+    const deps = operationDependencies(p);
     if (isDocument) {
       // lw-chg-014 LW-UI-024: summary of added/changed/removed counts instead of an operation list.
       const summary = el('div', 'proposal-operations', 'proposal-summary');
@@ -292,11 +380,14 @@ export function installProposalsPanel(getModelId: () => string): void {
       const opsLabel = el('p', 'proposal-ops-label');
       opsLabel.textContent = tr('proposals.operations');
       ops.appendChild(opsLabel);
-      p.operations.forEach((op, i) => ops.appendChild(operationRow(op, i)));
+      p.operations.forEach((op, i) => ops.appendChild(operationRow(op, i, selectedOps, deps, renderDetail)));
       detail.appendChild(ops);
     }
 
     const actions = el('div', 'proposal-actions');
+    const acceptSelected = el('button', 'btn btn-sm', 'proposal-accept-selected') as HTMLButtonElement;
+    acceptSelected.type = 'button';
+    acceptSelected.textContent = tr('proposals.acceptSelected');
     const accept = el('button', 'btn btn-primary btn-sm', 'proposal-accept') as HTMLButtonElement;
     accept.type = 'button';
     accept.textContent = tr('proposals.acceptAll');
@@ -306,10 +397,19 @@ export function installProposalsPanel(getModelId: () => string): void {
     const dis = p.stale || !canEdit;
     accept.disabled = dis;
     reject.disabled = dis;
+    // Partial accept needs a strict subset: empty or all selected is not partial.
+    acceptSelected.disabled = dis || selectedOps.size === 0 || selectedOps.size === p.operations.length;
+    acceptSelected.addEventListener('click', () =>
+      void decide(
+        p.id,
+        'accept',
+        [...selectedOps].sort((a, b) => a - b),
+      ),
+    );
     accept.addEventListener('click', () => void decide(p.id, 'accept'));
     reject.addEventListener('click', () => void decide(p.id, 'reject'));
     const row = el('div', 'proposal-actions-row');
-    row.append(accept, reject);
+    row.append(acceptSelected, accept, reject);
     actions.appendChild(row);
     const hint = el('p', 'proposal-hint', 'proposal-hint');
     if (p.stale) hint.textContent = tr('proposals.staleHint');
@@ -321,7 +421,7 @@ export function installProposalsPanel(getModelId: () => string): void {
     detail.appendChild(actions);
   }
 
-  async function decide(id: string, action: 'accept' | 'reject'): Promise<void> {
+  async function decide(id: string, action: 'accept' | 'reject', operations?: number[]): Promise<void> {
     const p = proposals.find((x) => x.id === id);
     // lw-chg-014: a model_create proposal lives under its target model id, not the open one.
     const modelId = p?.modelId ?? getModelId();
@@ -329,11 +429,18 @@ export function installProposalsPanel(getModelId: () => string): void {
     try {
       const res = await fetchJson<{ ok: boolean; modelId?: string }>(
         `/api/models/${encodeURIComponent(modelId)}/proposals/${encodeURIComponent(id)}/${action}`,
-        { method: 'POST' },
+        {
+          method: 'POST',
+          headers: operations ? { 'content-type': 'application/json' } : undefined,
+          body: operations ? JSON.stringify({ operations }) : undefined,
+        },
       );
       selectedId = null;
+      selectedForId = null;
       await refresh();
-      toastApi.success(tr(action === 'accept' ? 'proposals.accepted' : 'proposals.rejected'));
+      toastApi.success(
+        tr(action === 'accept' ? (operations ? 'proposals.acceptedPartial' : 'proposals.accepted') : 'proposals.rejected'),
+      );
       window.dispatchEvent(new Event('lw:proposals-changed'));
       // lw-chg-014 LW-UI-024 footnote / AC-1: accepting a new-model proposal opens the model.
       if (action === 'accept' && p?.kind === 'model_create' && res.modelId) {

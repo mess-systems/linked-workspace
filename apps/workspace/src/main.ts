@@ -1306,7 +1306,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     return true;
   }
 
-  // LW-FR-REV-005/006: proposal review endpoints (list, accept all, reject).
+  // LW-FR-REV-005/006/007: proposal review endpoints (list, accept all, partial accept, reject).
   const proposalsMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/proposals(?:\/([^/]+)\/(accept|reject))?$/);
   if (proposalsMatch) {
     const modelId = decodeURIComponent(proposalsMatch[1]!);
@@ -1336,6 +1336,34 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     if (req.method === 'POST' && proposalId && action) {
       const principal = await authorizeWrite(req, res, { kind: 'proposal', modelId, proposalId, operation: action });
       if (!principal) return true;
+      // lw-chg-009 (AC-1): accept may carry { operations: number[] } to apply
+      // only the selected operations (partial accept).
+      let selectedOperations: number[] | undefined;
+      if (action === 'accept') {
+        let raw: string;
+        try {
+          raw = await readHttpBody(req, 16 * 1024);
+        } catch {
+          errJson(res, 413, 'TOO_LARGE', 'Body too large');
+          return true;
+        }
+        if (raw.trim().length > 0) {
+          let body: { operations?: unknown };
+          try {
+            body = JSON.parse(raw) as { operations?: unknown };
+          } catch {
+            errJson(res, 400, 'INVALID_JSON', 'Body must be a JSON object');
+            return true;
+          }
+          if (body.operations !== undefined) {
+            if (!Array.isArray(body.operations) || body.operations.some((i) => typeof i !== 'number')) {
+              errJson(res, 400, 'INVALID_BODY', 'operations must be an array of operation indexes');
+              return true;
+            }
+            selectedOperations = body.operations as number[];
+          }
+        }
+      }
       // lw-chg-014: a model_create proposal lives under its target model id, which
       // may differ from the open model in the URL; resolve the proposal's own id.
       let effectiveModelId = modelId;
@@ -1355,6 +1383,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         effectiveModelId,
         proposalId,
         action,
+        selectedOperations,
       );
       if (!result.ok) {
         errJson(res, result.status, result.code, result.message, { hint: result.hint, details: result.details });

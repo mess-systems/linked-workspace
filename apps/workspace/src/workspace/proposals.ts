@@ -4,9 +4,9 @@
  *
  * Proposals are files under `<archjsonDir>/.proposals/<modelId>/<id>.json`,
  * next to the model, written atomically (temp file + rename) and visible in
- * git. They are never read as models. Statuses: pending | accepted | rejected
- * | stale. A proposal is stale when its baseRevision differs from the current
- * model revision.
+ * git. They are never read as models. Statuses: pending | accepted |
+ * partially-accepted | rejected | stale. A proposal is stale when its
+ * baseRevision differs from the current model revision.
  */
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -57,7 +57,7 @@ export type ProposalProvenance = {
   reason: string;
 };
 
-export type ProposalStatus = 'pending' | 'accepted' | 'rejected' | 'stale';
+export type ProposalStatus = 'pending' | 'accepted' | 'partially-accepted' | 'rejected' | 'stale';
 
 /**
  * lw-chg-014: a proposal is either a list of canvas operations (lw-chg-004,
