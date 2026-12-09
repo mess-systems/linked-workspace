@@ -31,7 +31,7 @@ See `design.md` and `tasks.md`.
 
 ## Traceability
 
-- Status: approved
+- Status: done
 - Requirements: LW-FR-AGT-005, LW-FR-AGT-001, LW-FR-AGT-017
 - Design: LW-UI-005
 - Milestone: v0.2.0

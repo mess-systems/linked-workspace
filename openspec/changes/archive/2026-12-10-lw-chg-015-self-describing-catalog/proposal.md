@@ -29,7 +29,7 @@ See `design.md` and `tasks.md`.
 
 ## Traceability
 
-- Status: approved
+- Status: done
 - Requirements: LW-FR-AGT-020
 - Design: none
 - Milestone: v0.2.0

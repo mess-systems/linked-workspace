@@ -15,9 +15,9 @@ Depends on: `lw-chg-010-stable-ids-structured-errors`, `lw-chg-012-one-write-pat
 
 ## 3. Close out
 
-- [ ] 3.1 Pull request description lists every scenario with steps, expected result and test title
-- [ ] 3.2 Mark the change done and regenerate `docs/plan/NEXT.md` after merge
-- [ ] 3.3 Update the coverage rows of the requirements in mess-systems/requirements
+- [x] 3.1 Pull request description lists every scenario with steps, expected result and test title
+- [x] 3.2 Mark the change done and regenerate `docs/plan/NEXT.md` after merge
+- [x] 3.3 Update the coverage rows of the requirements in mess-systems/requirements
 
 ## 4. Merge order and post-merge integration plan (review Q-02/Q-04, plan only)
 
