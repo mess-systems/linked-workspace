@@ -64,6 +64,12 @@ jobs:
       - name: Render cloud template fixture
         run: bun run render:fixture:cloud
 
+      - name: Render conformance fixture
+        run: bun run render:fixture:conformance
+
+      - name: Validate conformance fixture (lw-chg-017 AC-5)
+        run: bun run mess-arch -- validate:archjson -- tools/fixtures/conformance/conformance.archjson
+
       - name: Check brand tokens
         run: |
           git clone --depth 1 https://github.com/mess-systems/brand.git /tmp/mess-systems-brand

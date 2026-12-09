@@ -1,0 +1,97 @@
+# Agent guide
+
+How to drive a linked-workspace programmatically. The workspace speaks the
+Model Context Protocol, [specification revision
+2026-07-28](https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/docs/specification/2026-07-28),
+on the official TypeScript SDK. The same tools are also on the HTTP API the
+editor uses (see `README.md`); this page covers the agent (MCP) surface.
+
+## Connect
+
+Two transports:
+
+```sh
+# Streamable HTTP from a running workspace (review stand: bun run preview prints the address):
+#   http://127.0.0.1:8080/mcp
+
+# stdio, workspace directory as the only data root:
+bun run mess-arch -- mcp -- --workspace /path/to/workspace
+# models live in <dir>/archjson, proposals in <dir>/archjson/.proposals/<modelId>/
+```
+
+`initialize` returns instructions that name the workspace, list its models,
+and describe the propose-then-review workflow: agents propose, humans accept.
+
+## Tools
+
+Read-only tools (listed for every principal with read access):
+
+- `list_models`: models the caller may read (`id`, `name`, `views`, `revision`).
+- `get_model`: the whole document, or one view with full fidelity when `viewId` is set.
+- `canvas_snapshot`: full view of one model: elements with tags and documentation,
+  relations with labels, layout with container membership, view metadata, catalog,
+  allowed operations, pending proposals. Gate fields with `include`; omit for all.
+- `proposal_list` / `proposal_get`: proposal status (`open` / `accepted` / `rejected`),
+  `stale`, author, client, decision and timestamps.
+- `render_png`: render one view of a model to a PNG. The result carries an image
+  content item plus structured content `{ modelId, viewId, bytes, sha256 }`.
+  `viewId` omitted means the first view. Use it to verify a change visually.
+
+Edit-gated tools (need `write` access; without it they are not listed and a
+direct call is denied):
+
+- `validate_operations`: the same validation and preview as `canvas_act`,
+  creates nothing.
+- `canvas_act`: validates operations and creates **one proposal** with a preview.
+  With `dryRun: true` it returns the preview only and creates no proposal. It never
+  changes the `.archjson` file or the canvas; a person accepts or rejects in the
+  Proposal review panel. Operations: `add_element`, `update_element`, `add_relation`,
+  `remove`, `place`, `auto_layout`. Send the current `revision` as `baseRevision`;
+  an optional `idempotencyKey` makes a retry return the original proposal instead of
+  creating a second one.
+- `model_create`: propose creating a whole new model from a template id and name,
+  or from a raw archjson document; the proposal carries a diff summary and a preview
+  PNG, and accepting it creates the model.
+- `canvas_import`: propose replacing a whole model with an imported archjson document
+  (size-capped); the proposal carries the diff against the current model.
+- `describe_type`: catalog metadata for one element or relation type (allowed
+  relations, property registry, default size, example).
+
+## A full workflow
+
+1. `list_models`, then `canvas_snapshot` (or `get_model`) for the current state and
+   `revision`.
+2. `validate_operations` with your operations to check them and see the preview.
+3. `canvas_act` with `baseRevision` to create the proposal.
+4. Poll `proposal_list` / `proposal_get` until a human accepts or rejects it
+   (or watch `GET /api/events`, below).
+5. `render_png` the view to verify the result as an image.
+
+To create a new model instead, call `model_create` and wait for the accept.
+
+## Events
+
+`GET /api/events` (read access) is a server-sent events stream: `models.changed`
+(`id`, `revision`, `source`), `proposal.decided` (`proposalId`, `status`, `by`),
+`model.created`. The server replays the last 500 events or 10 minutes when you
+send `Last-Event-ID`; an unknown id replays nothing, so resync with
+`canvas_snapshot`, which carries the current `revision`.
+
+## Errors
+
+Every tool error is one object, published as
+[`schemas/errors/error.json`](../schemas/errors/error.json):
+`{ "code": "MODEL_NOT_FOUND", "message": "...", "hint": "...", "details": {...} }`,
+returned with `isError: true` and the object as `structuredContent`. Common codes:
+`MODEL_NOT_FOUND`, `VALIDATION_FAILED`, `CONFLICT` (stale `baseRevision` or a reused
+`idempotencyKey` with a different body), `STALE_PROPOSAL`, `FORBIDDEN`,
+`AGENT_WRITE_REQUIRES_PROPOSAL` (agents must propose, not write), `PROPOSAL_LIMIT`,
+`TOO_LARGE`.
+
+## Keeping a workspace
+
+The preview stand (`bun run preview`) uses a throwaway data directory; nothing
+in it survives a restart. To keep models, run the server (or `mess-arch mcp`)
+with a persistent `DATA_DIR` / `--workspace <dir>` and keep that directory under
+version control: models are plain `.archjson` files, and proposals are files
+under `.proposals/`, so both show up in git diffs.

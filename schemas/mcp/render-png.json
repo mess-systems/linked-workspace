@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mess.systems/schemas/linked-workspace/mcp/render-png.json",
+  "title": "render_png input",
+  "description": "Input of the render_png MCP tool (lw-chg-017-agent-docs-and-conformance). Renders one view of a model to a PNG image; read-only.",
+  "type": "object",
+  "required": ["modelId"],
+  "additionalProperties": false,
+  "properties": {
+    "modelId": { "type": "string", "minLength": 1 },
+    "viewId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Omitted means the first view of the model."
+    }
+  }
+}
