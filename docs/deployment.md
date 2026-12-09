@@ -104,6 +104,7 @@ image is the repository `Dockerfile`. For local development of the worker itself
 
 ## Backup and restore
 
-Back up the `DATA_DIR` workspace directory (models + wiki). The Yjs cache is disposable.
+Back up the `DATA_DIR` workspace directory (models + wiki + the `.audit/audit.jsonl` journal,
+which both the HTTP server and the stdio MCP server write there). The Yjs cache is disposable.
 Restoring the workspace directory into a fresh `DATA_DIR` brings up the same models and
 pages; the session cache rebuilds from files.

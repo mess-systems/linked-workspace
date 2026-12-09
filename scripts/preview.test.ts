@@ -5,7 +5,7 @@ import { busyPortMessage, DEFAULT_PREVIEW_PORT, isPortFree, parsePreviewArgs } f
 
 describe('preview options', () => {
   it('defaults to 8180 with a build and no mock agent', () => {
-    expect(parsePreviewArgs([], {})).toEqual({ port: 8180, mockPort: 8181, mockAgent: false, build: true });
+    expect(parsePreviewArgs([], {})).toEqual({ port: 8180, mockPort: 8181, mockAgent: false, build: true, keepData: false });
     expect(DEFAULT_PREVIEW_PORT).toBe(8180);
   });
 

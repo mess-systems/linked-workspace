@@ -238,7 +238,7 @@ describe(`${CHANGE} write path`, () => {
         expect(histA.length).toBe(2);
         expect(histB.length).toBe(2);
 
-        const audit = await readFile(join(WORKSPACE_REPO_ROOT, '.audit', 'audit.jsonl'), 'utf8');
+        const audit = await readFile(join(dataDir, '.audit', 'audit.jsonl'), 'utf8');
         const lines = audit
           .trim()
           .split('\n')
