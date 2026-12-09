@@ -28,10 +28,11 @@ its reviewer rulings (`reviews/opa-plan/qwen-review.md` outside the repository).
 ## Traceability
 
 - Requirements: LW-FR-AUD-001, LW-FR-AUD-002.
-- Issues: none yet; maintainer files at approval.
+- Issues: #80
 - Design: none.
 - Milestone: v0.3.0 (target).
-- Status: proposed
+- Status: approved
+- Approval: approved by Pavel in chat on 2026-12-10 (OPA batch); issues filed by Qwen under his delegation.
 
 ## Out of scope
 
