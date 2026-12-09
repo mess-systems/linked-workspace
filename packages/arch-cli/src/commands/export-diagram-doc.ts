@@ -6,9 +6,10 @@ import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headles
 import { prependDiagramImageAfterTitle, renderArchProjectToMarkdown } from '@linked-workspace/arch-export';
 import { markdownRelativeImageHref } from '@linked-workspace/arch-export/node';
 import { extractTarget, resolveTargetInput, resolveTargetOut, type ResolvedTarget , repoRoot } from '../target.js';
+import { emitJson, jsonFailure, takeJsonFlag } from './cli-json.js';
 
 const USAGE =
-  'Usage: bun run export:diagram-doc -- [--target <name>] --input <file.archjson> [--out <file.md>] [--png <file.png>] [--view <id>]\n' +
+  'Usage: bun run export:diagram-doc -- [--target <name>] [--json] --input <file.archjson> [--out <file.md>] [--png <file.png>] [--view <id>]\n' +
   'With --target, --out defaults to <outDir>/<input stem>.md and relative paths resolve against the target.\n' +
   'Omitting --view on a multi-view project uses the first view for both Markdown and the embedded PNG.';
 
@@ -76,7 +77,9 @@ function parseArgs(argv: string[], target?: ResolvedTarget): { input: string; ou
 }
 
 async function main(): Promise<void> {
-  const { target, rest } = extractTarget(process.argv.slice(2));
+  const { json, rest: argv } = takeJsonFlag(process.argv.slice(2));
+  try {
+  const { target, rest } = extractTarget(argv);
   const { input, out, png, viewId } = parseArgs(rest, target);
   const raw = await readFile(input, 'utf8');
   const project = loadArchProject(raw);
@@ -102,8 +105,16 @@ async function main(): Promise<void> {
   await mkdir(dirname(out), { recursive: true });
   await writeFile(png, pngBuf);
   await writeFile(out, combined, 'utf8');
-  console.log('wrote', png);
-  console.log('wrote', out);
+  if (json) {
+    emitJson({ ok: true, input, out, png, bytes: Buffer.byteLength(combined, 'utf8') });
+  } else {
+    console.log('wrote', png);
+    console.log('wrote', out);
+  }
+  } catch (e) {
+    if (json) jsonFailure(e, 'EXPORT_FAILED');
+    throw e;
+  }
 }
 
 main().catch((e) => {

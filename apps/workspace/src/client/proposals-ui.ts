@@ -17,7 +17,9 @@ import { toastApi } from './ui/toast.js';
 export type ProposalView = {
   id: string;
   modelId: string;
-  baseRevision: string;
+  baseRevision?: string;
+  /** lw-chg-014: 'operations' (absent), 'model_create' or 'import'. */
+  kind?: 'operations' | 'model_create' | 'import';
   operations: {
     op: string;
     tempId?: string;
@@ -34,6 +36,14 @@ export type ProposalView = {
     confidence?: number;
     evidence?: { kind: string; ref: string; observedAt?: string; note?: string }[];
   }[];
+  /** lw-chg-014: whole-document proposals carry a diff summary and model_create a name. */
+  diffSummary?: {
+    added: { elements: number; relations: number; views: number };
+    changed: { elements: number; relations: number; views: number };
+    removed: { elements: number; relations: number; views: number };
+  };
+  name?: string;
+  templateId?: string;
   provenance: {
     principal: { kind: string; id: string };
     client: { name: string; version: string } | null;
@@ -46,6 +56,26 @@ export type ProposalView = {
   stale?: boolean;
   results?: { ok: boolean; id?: string; error?: string }[];
 };
+
+/** lw-chg-014 LW-UI-024: list title for a whole-document proposal. */
+function proposalTitle(p: ProposalView): string {
+  if (p.kind === 'model_create') return tr('proposals.kind.modelCreate').replace('{name}', p.name ?? '');
+  if (p.kind === 'import') return tr('proposals.kind.import');
+  return p.provenance.reason || p.id;
+}
+
+/** lw-chg-014 LW-UI-024: meta line under the list title ("agent · pending · import · base r42"). */
+function proposalSub(p: ProposalView): string {
+  const staleMark = p.stale ? ` · ${tr('proposals.staleMark')}` : '';
+  if (p.kind === 'model_create') {
+    return `${p.provenance.principal.kind} · ${p.status} · ${tr('proposals.kindTag.newModel')}${staleMark}`;
+  }
+  if (p.kind === 'import') {
+    const base = p.baseRevision ? ` · base ${p.baseRevision.replace(/^sha256:/, '').slice(0, 4)}` : '';
+    return `${p.provenance.principal.kind} · ${p.status} · ${tr('proposals.kindTag.import')}${base}${staleMark}`;
+  }
+  return `${p.provenance.principal.kind} · ${p.status} · ${p.operations.length} ${tr('proposals.operationsCount')}${staleMark}`;
+}
 
 function $(id: string): HTMLElement | null {
   return document.getElementById(id);
@@ -255,10 +285,9 @@ export function installProposalsPanel(getModelId: () => string): void {
       item.type = 'button';
       if (p.id === selectedId) item.classList.add('selected');
       const title = el('p', 'proposal-item-title');
-      title.textContent = p.provenance.reason || p.id;
+      title.textContent = proposalTitle(p);
       const sub = el('p', 'proposal-item-sub');
-      const staleMark = p.stale ? ` · ${tr('proposals.staleMark')}` : '';
-      sub.textContent = `${p.provenance.principal.kind} · ${p.status} · ${p.operations.length} ${tr('proposals.operationsCount')}${staleMark}`;
+      sub.textContent = proposalSub(p);
       item.append(title, sub);
       item.addEventListener('click', () => {
         selectedId = p.id;
@@ -294,10 +323,15 @@ export function installProposalsPanel(getModelId: () => string): void {
       metaRow('proposals.sourceKind', p.provenance.source.kind, 'proposal-source-kind'),
       metaRow('proposals.reason', p.provenance.reason, 'proposal-reason'),
     );
-    const evidence = p.operations
-      .flatMap((op) => op.evidence ?? [])
-      .map((e) => `${e.kind}: ${e.ref}${e.note ? `: ${e.note}` : ''}`)
-      .join('\n');
+    const isDocument = p.kind === 'model_create' || p.kind === 'import';
+    const evidence = isDocument
+      ? p.templateId
+        ? `Template ${p.templateId}`
+        : tr('proposals.evidenceDocument')
+      : p.operations
+          .flatMap((op) => op.evidence ?? [])
+          .map((e) => `${e.kind}: ${e.ref}${e.note ? `: ${e.note}` : ''}`)
+          .join('\n');
     prov.appendChild(metaRow('proposals.evidence', evidence || tr('proposals.none'), 'proposal-evidence'));
     const confidence = p.operations.map((op) => op.confidence).find((c) => typeof c === 'number');
     prov.appendChild(metaRow('proposals.confidence', typeof confidence === 'number' ? String(confidence) : tr('proposals.none'), 'proposal-confidence'));
@@ -309,12 +343,46 @@ export function installProposalsPanel(getModelId: () => string): void {
       selectedOps = new Set(p.operations.map((_, i) => i));
     }
     const deps = operationDependencies(p);
-    const ops = el('div', 'proposal-operations');
-    const opsLabel = el('p', 'proposal-ops-label');
-    opsLabel.textContent = tr('proposals.operations');
-    ops.appendChild(opsLabel);
-    p.operations.forEach((op, i) => ops.appendChild(operationRow(op, i, selectedOps, deps, renderDetail)));
-    detail.appendChild(ops);
+    if (isDocument) {
+      // lw-chg-014 LW-UI-024: summary of added/changed/removed counts instead of an operation list.
+      const summary = el('div', 'proposal-operations', 'proposal-summary');
+      const label = el('p', 'proposal-ops-label');
+      label.textContent = p.kind === 'import' ? tr('proposals.summaryImport') : tr('proposals.summary');
+      summary.appendChild(label);
+      const diff = p.diffSummary;
+      if (diff) {
+        const buckets: [string, string, typeof diff.added][] = [
+          ['added', 'proposals.diff.added', diff.added],
+          ['changed', 'proposals.diff.changed', diff.changed],
+          ['removed', 'proposals.diff.removed', diff.removed],
+        ];
+        for (const [bucket, labelKey, counts] of buckets) {
+          const rows: [string, number][] = [
+            ['elements', counts.elements],
+            ['relations', counts.relations],
+            ['views', counts.views],
+          ];
+          for (const [unit, n] of rows) {
+            if (n === 0) continue;
+            const row = el('div', 'proposal-op-row', `proposal-summary-${bucket}-${unit}`);
+            const badge = el('span', `proposal-op-badge proposal-op-${bucket === 'added' ? 'add_element' : bucket === 'changed' ? 'update_element' : 'remove'}`);
+            badge.textContent = tr(labelKey);
+            const text = el('p', 'proposal-op-text');
+            text.textContent = tr(`proposals.diff.${unit}`).replace('{count}', String(n));
+            row.append(badge, text);
+            summary.appendChild(row);
+          }
+        }
+      }
+      detail.appendChild(summary);
+    } else {
+      const ops = el('div', 'proposal-operations');
+      const opsLabel = el('p', 'proposal-ops-label');
+      opsLabel.textContent = tr('proposals.operations');
+      ops.appendChild(opsLabel);
+      p.operations.forEach((op, i) => ops.appendChild(operationRow(op, i, selectedOps, deps, renderDetail)));
+      detail.appendChild(ops);
+    }
 
     const actions = el('div', 'proposal-actions');
     const acceptSelected = el('button', 'btn btn-sm', 'proposal-accept-selected') as HTMLButtonElement;
@@ -344,20 +412,29 @@ export function installProposalsPanel(getModelId: () => string): void {
     row.append(acceptSelected, accept, reject);
     actions.appendChild(row);
     const hint = el('p', 'proposal-hint', 'proposal-hint');
-    hint.textContent = p.stale ? tr('proposals.staleHint') : !canEdit ? tr('proposals.rightsHint') : tr('proposals.hint');
+    if (p.stale) hint.textContent = tr('proposals.staleHint');
+    else if (!canEdit) hint.textContent = tr('proposals.rightsHint');
+    else if (p.kind === 'model_create') hint.textContent = tr('proposals.hintModelCreate');
+    else if (p.kind === 'import') hint.textContent = tr('proposals.hintImport');
+    else hint.textContent = tr('proposals.hint');
     actions.appendChild(hint);
     detail.appendChild(actions);
   }
 
   async function decide(id: string, action: 'accept' | 'reject', operations?: number[]): Promise<void> {
-    const modelId = getModelId();
+    const p = proposals.find((x) => x.id === id);
+    // lw-chg-014: a model_create proposal lives under its target model id, not the open one.
+    const modelId = p?.modelId ?? getModelId();
     if (!modelId) return;
     try {
-      await fetchJson(`/api/models/${encodeURIComponent(modelId)}/proposals/${encodeURIComponent(id)}/${action}`, {
-        method: 'POST',
-        headers: operations ? { 'content-type': 'application/json' } : undefined,
-        body: operations ? JSON.stringify({ operations }) : undefined,
-      });
+      const res = await fetchJson<{ ok: boolean; modelId?: string }>(
+        `/api/models/${encodeURIComponent(modelId)}/proposals/${encodeURIComponent(id)}/${action}`,
+        {
+          method: 'POST',
+          headers: operations ? { 'content-type': 'application/json' } : undefined,
+          body: operations ? JSON.stringify({ operations }) : undefined,
+        },
+      );
       selectedId = null;
       selectedForId = null;
       await refresh();
@@ -365,6 +442,10 @@ export function installProposalsPanel(getModelId: () => string): void {
         tr(action === 'accept' ? (operations ? 'proposals.acceptedPartial' : 'proposals.accepted') : 'proposals.rejected'),
       );
       window.dispatchEvent(new Event('lw:proposals-changed'));
+      // lw-chg-014 LW-UI-024 footnote / AC-1: accepting a new-model proposal opens the model.
+      if (action === 'accept' && p?.kind === 'model_create' && res.modelId) {
+        window.location.hash = `#model/${res.modelId}`;
+      }
     } catch (err) {
       toastApi.error(err instanceof Error ? err.message : String(err));
     }
