@@ -24,4 +24,4 @@ Recorded from the 2026-12-09 review; do not act on it here (maintainer merges).
 
 - Merge order: `lw-chg-014` first, then `lw-chg-015`/`lw-chg-016`, then `lw-chg-017` (`lw-chg-002`, `lw-chg-009`, `lw-chg-019` are independent). `docs/agents.md` of lw-chg-017 documents `model_create`/`canvas_import`/`describe_type`/`GET /api/events`, so it must not merge before 014/015/016.
 - DECISIONS-NIGHT entry numbers collide across the parallel branches (014=42, 015=43, 016=44, 017=45, 002=46, 009=47, 019=42, plus this plan's entries); renumber sequentially at merge in the merge order above.
-- [ ] Post-merge integration: add `idempotencyKey` to `model_create` and `canvas_import` (016 scoped it to `canvas_act` only), with a same-key/same-body replay test and a same-key/different-body CONFLICT test.
+- [x] Post-merge integration: add `idempotencyKey` to `model_create` and `canvas_import` (016 scoped it to `canvas_act` only), with a same-key/same-body replay test and a same-key/different-body CONFLICT test.

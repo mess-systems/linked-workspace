@@ -43,6 +43,7 @@ import {
   createProposal,
   isModelCreateProposalStale,
   isProposalStale,
+  listModelCreateProposals,
   listProposals,
   openProposalLimit,
   readProposal,
@@ -341,6 +342,7 @@ const modelCreateInputSchema = z.object({
   archjson: z.string().min(1).optional(),
   reason: z.string().max(4000),
   source: sourceSchema,
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9._-]{1,128}$/).optional(),
 });
 
 /** lw-chg-014 AC-5/AC-9: canvas_import carries a whole document against one base revision. */
@@ -350,6 +352,7 @@ const canvasImportInputSchema = z.object({
   archjson: z.string().min(1),
   reason: z.string().max(4000),
   source: sourceSchema,
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9._-]{1,128}$/).optional(),
 });
 
 /**
@@ -631,6 +634,26 @@ function bodyHashOf(args: Record<string, unknown>): string {
   return `sha256:${createHash('sha256').update(canonicalJson(rest), 'utf8').digest('hex')}`;
 }
 
+/** lw-chg-016 post-merge: the stored proposal of this principal + key (optionally of one kind). */
+function idempotentHit(proposals: Proposal[], key: string, principal: Principal, kind?: string): Proposal | undefined {
+  return proposals.find(
+    (p) =>
+      p.idempotencyKey === key &&
+      (kind === undefined || p.kind === kind) &&
+      p.provenance.principal.kind === principal.type &&
+      p.provenance.principal.id === principal.id,
+  );
+}
+
+function idempotencyConflict(key: string, hit: Proposal): ToolResult {
+  return toolErrorShape({
+    code: 'CONFLICT',
+    message: `idempotencyKey "${key}" was already used with a different body`,
+    hint: 'Use a new idempotencyKey for a new request; the stored proposal is unchanged.',
+    details: { proposalId: hit.id },
+  });
+}
+
 async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown, clientInfo: McpClientInfo | null): Promise<ToolResult> {
   const parsed = actInputSchema.safeParse(rawArgs);
   if (!parsed.success) return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid canvas_act arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
@@ -804,6 +827,26 @@ async function handleModelCreate(deps: CanvasMcpDeps, session: Session, rawArgs:
     await deps.audit.deny(principal, 'mcp:model_create', 'model_create', 'mcp');
     return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with write access to call model_create.' });
   }
+  // lw-chg-016 post-merge AC-1/AC-2: same key + same body replays the stored proposal.
+  const idemKey = args.idempotencyKey;
+  let idemHash: string | null = null;
+  if (idemKey) {
+    idemHash = bodyHashOf(args as Record<string, unknown>);
+    const hit = idempotentHit(await listModelCreateProposals(deps.archjsonDir), idemKey, principal, 'model_create');
+    if (hit) {
+      if (hit.bodyHash !== idemHash) return idempotencyConflict(idemKey, hit);
+      const output = {
+        proposalId: hit.id,
+        modelId: hit.modelId,
+        kind: 'model_create',
+        status: hit.status,
+        diffSummary: hit.diffSummary,
+        preview: hit.previewPng ? { format: 'png', base64: hit.previewPng } : null,
+        idempotentReplay: true,
+      };
+      return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+    }
+  }
   try {
     const { proposal, modelId } = await createModelCreateProposal({
       archjsonDir: deps.archjsonDir,
@@ -817,6 +860,7 @@ async function handleModelCreate(deps: CanvasMcpDeps, session: Session, rawArgs:
       principal: { kind: principal.type, id: principal.id },
       client: clientInfo,
       transport: session.transport,
+      ...(idemKey ? { idempotencyKey: idemKey, bodyHash: idemHash ?? undefined } : {}),
     });
     await deps.audit.allow(principal, 'mcp:model_create', `proposal:${proposal.id}`, 'mcp');
     const output = {
@@ -852,6 +896,26 @@ async function handleCanvasImport(deps: CanvasMcpDeps, session: Session, rawArgs
     await deps.audit.deny(principal, 'mcp:canvas_import', 'canvas_import', 'mcp');
     return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with write access to call canvas_import.' });
   }
+  // lw-chg-016 post-merge AC-1/AC-2: same key + same body replays the stored proposal.
+  const idemKey = args.idempotencyKey;
+  let idemHash: string | null = null;
+  if (idemKey) {
+    idemHash = bodyHashOf(args as Record<string, unknown>);
+    const hit = idempotentHit(await listProposals(deps.archjsonDir, args.modelId), idemKey, principal, 'import');
+    if (hit) {
+      if (hit.bodyHash !== idemHash) return idempotencyConflict(idemKey, hit);
+      const output = {
+        proposalId: hit.id,
+        modelId: args.modelId,
+        kind: 'import',
+        status: hit.status,
+        diffSummary: hit.diffSummary,
+        preview: hit.previewPng ? { format: 'png', base64: hit.previewPng } : null,
+        idempotentReplay: true,
+      };
+      return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+    }
+  }
   try {
     const proposal = await createImportProposal({
       archjsonDir: deps.archjsonDir,
@@ -864,6 +928,7 @@ async function handleCanvasImport(deps: CanvasMcpDeps, session: Session, rawArgs
       principal: { kind: principal.type, id: principal.id },
       client: clientInfo,
       transport: session.transport,
+      ...(idemKey ? { idempotencyKey: idemKey, bodyHash: idemHash ?? undefined } : {}),
     });
     await deps.audit.allow(principal, 'mcp:canvas_import', `proposal:${proposal.id}`, 'mcp');
     const output = {
