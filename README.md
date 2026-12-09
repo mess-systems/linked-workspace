@@ -93,7 +93,7 @@ Canvas and lifecycle tools:
 - `proposal_list` / `proposal_get`: proposal status (`open` / `accepted` / `rejected`), `stale`, author, client, decision and timestamps. Read-only.
 - `validate_operations`: same validation and preview as `canvas_act`, creates nothing. Needs edit access.
 - `canvas_act`: validates operations and creates **one proposal** with a preview. With `dryRun: true`, returns the preview only and creates no proposal. Never changes the `.archjson` file or the canvas; a person accepts or rejects in the Proposal review panel.
-- `model_create`: proposes a **new model** — `{name, templateId? | archjson, reason, source}` — as one `model_create` proposal with the full document, a diff summary and a rendered PNG preview. The target model id is `<templateId>-<slug of name>`; the model is created only when a person accepts.
+- `model_create`: proposes a **new model** (`{name, templateId? | archjson, reason, source}`) as one `model_create` proposal with the full document, a diff summary and a rendered PNG preview. The target model id is `<templateId>-<slug of name>`; the model is created only when a person accepts.
 - `canvas_import`: proposes replacing an existing model with a whole `.archjson` document as one proposal against one `baseRevision` (`{modelId, baseRevision, archjson, reason, source}`), not limited by the 200-operation cap and bounded by `LW_IMPORT_MAX_BYTES` (`TOO_LARGE` over the limit). A stale import cannot be accepted.
 
 `initialize` returns instructions that name this workspace, list models, and describe the propose-then-review workflow.
