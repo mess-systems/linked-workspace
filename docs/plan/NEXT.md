@@ -2,7 +2,7 @@
 
 # What is next
 
-Open milestones: v0.2.0.
+Open milestones: v0.2.0, v0.3.0 (target)..
 
 Read this file first, then the change, then the requirements it links. See "Work intake" in [AGENTS.md](../../AGENTS.md).
 
@@ -18,7 +18,11 @@ None.
 
 ## Blocked
 
-None.
+| Change | Requirements | Milestone | Blockers |
+|---|---|---|---|
+| [lw-chg-022-opa-graph-policy-as-data](../../openspec/changes/lw-chg-022-opa-graph-policy-as-data/proposal.md) | LW-FR-AGT-020, LW-NFR-SEC-005 | v0.3.0 (target). | change not approved; no issue yet |
+| [lw-chg-023-opa-decision-logs-to-audit](../../openspec/changes/lw-chg-023-opa-decision-logs-to-audit/proposal.md) | LW-FR-AUD-001, LW-FR-AUD-002 | v0.3.0 (target). | change not approved; no issue yet |
+| [lw-chg-024-opa-client-affordances](../../openspec/changes/lw-chg-024-opa-client-affordances/proposal.md) | LW-FR-EDT-009, LW-FR-AGT-020 | v0.3.0 (target). | change not approved; no issue yet |
 
 ## Gates outside this file
 
