@@ -38,10 +38,11 @@ rulings in its reviewer rulings (`reviews/opa-plan/qwen-review.md` outside the r
 ## Traceability
 
 - Requirements: LW-FR-AGT-020, LW-NFR-SEC-005.
-- Issues: none yet; maintainer files at approval.
+- Issues: #79
 - Design: none (no new UI surface beyond localized reason text in existing panels).
 - Milestone: v0.3.0 (target).
-- Status: proposed
+- Status: approved
+- Approval: approved by Pavel in chat on 2026-12-10 (OPA batch); issues filed by Qwen under his delegation.
 
 ## Out of scope
 

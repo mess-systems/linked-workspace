@@ -29,10 +29,11 @@ its reviewer rulings (`reviews/opa-plan/qwen-review.md` outside the repository).
 ## Traceability
 
 - Requirements: LW-FR-EDT-009, LW-FR-AGT-020.
-- Issues: none yet; maintainer files at approval.
+- Issues: #81
 - Design: none (existing UI surfaces, reasons already localized by lw-chg-022).
 - Milestone: v0.3.0 (target).
-- Status: proposed
+- Status: approved
+- Approval: approved by Pavel in chat on 2026-12-10 (OPA batch); issues filed by Qwen under his delegation.
 
 ## Out of scope
 
