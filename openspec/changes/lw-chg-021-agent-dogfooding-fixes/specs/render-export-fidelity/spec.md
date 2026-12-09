@@ -29,15 +29,17 @@ The export layout SHALL include every node's actual size and every frame border.
 - **THEN** the exported PNG and the proposal preview contain the whole node and the whole frame border
 - **AND** the canvas bounds are computed from `node.width ?? NODE_WIDTH` and `node.height ?? NODE_HEIGHT` plus frame extents
 
-### Requirement: Containers are visible or explicitly documented
+### Requirement: Containers are visible
 
-The product SHALL not silently drop a grouping the schema accepts.
+The product SHALL not silently drop a grouping the schema accepts (maintainer decision D10,
+2026-12-10: render, do not document invisibility).
 
 #### Scenario: AC-3 view.containers render as frames
 
 - **WHEN** a view declares `containers` grouping nodes
 - **THEN** the canvas and the export draw the containers as frames with their labels
-- **OR** (if the maintainer chooses documentation instead) the schema docs and `docs/agents.md` state that only `GROUPING` elements are visible, and `validateLayout` warns when a view uses `containers`
+- **AND** the frame drawing is the same code path as `GROUPING` frames, so labels, borders and export bounds behave identically
+- **AND** a view mixing `containers` and `GROUPING` elements renders both without double frames
 
 ### Requirement: Edge labels stay inside their frame
 

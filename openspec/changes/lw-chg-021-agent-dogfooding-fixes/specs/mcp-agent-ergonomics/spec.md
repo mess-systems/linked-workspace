@@ -32,6 +32,7 @@ protocol-version error.
 - **THEN** the error message states that the endpoint requires the revision envelope and names the supported client (`@modelcontextprotocol/client` >= 2.4 with the pinned revision)
 - **AND** the message does not claim the requested version is unsupported while listing it as supported
 - **AND** README "Connect an agent (MCP)" documents the client requirement
+- **AND** the legacy era stays unsupported: no legacy code path, no envelope-less auto-accept, no backward-compatibility shim (maintainer decision D11, 2026-12-10)
 
 ### Requirement: An agent can read back its own model_create proposal
 

@@ -2,7 +2,7 @@
 
 ## 1. Design and approval (maintainer)
 
-- [ ] 1.1 Answer Q1 (containers render vs document) and Q2 (legacy era) in design.md
+- [x] 1.1 Answer Q1 (containers render vs document) and Q2 (legacy era) in design.md - answered 2026-12-10: D10 render containers, D11 reject legacy with an actionable message, no legacy/backward-compat ever
 - [ ] 1.2 File requirement IDs and the GitHub issue; attach the friction-log evidence PNGs
 - [ ] 1.3 Approve the change (Status proposed -> approved)
 
@@ -10,7 +10,7 @@
 
 - [ ] 2.1 AC-1 font subset aliases + unicode-range fallback stack; glyph-coverage test for Latin and Cyrillic (F3)
 - [ ] 2.2 AC-2 export bounds from actual node sizes and frame extents; wide/tall/frame regression model (F4)
-- [ ] 2.3 AC-3 containers rendered as frames, or documented invisible + validateLayout warning, per Q1 (F5)
+- [ ] 2.3 AC-3 containers rendered as frames via the GROUPING frame code path; mixed containers+GROUPING view test (F5, D10)
 - [ ] 2.4 AC-4 edge labels inside GROUPING frames stay inside; tall-frame distinct positions test (F6)
 - [ ] 2.5 AC-5 avatar title/description layout geometry test (F7)
 - [ ] 2.6 AC-6 readiness probe imports lazy MCP graph; /mcp 503 MCP_UNAVAILABLE without paths; preview start-commit + HEAD-drift warning (F1)

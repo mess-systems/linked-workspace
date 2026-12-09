@@ -31,14 +31,15 @@ paths. This change fixes them without touching the proposal lifecycle.
 - D9 (F11): `bun run preview --keep-data` preserves the copy and prints its path; stop always
   reminds where the data lived.
 
-## Open questions (maintainer)
+## Decisions (maintainer, 2026-12-10)
 
-- Q1 (F5): render `view.containers` as frames (preferred: the schema accepts them, agents use
-  them) or document them as invisible and warn in `validateLayout`? AC-3 accepts either branch;
-  the choice decides the renderer work item.
-- Q2 (F2): keep legacy era rejected with a better message (preferred, small) or additionally
-  serve the legacy era (larger surface, needs SDK support check)?
-- Q3: requirement IDs and the GitHub issue to file at approval; evidence PNGs from
+- D10 (Q1, F5): render `view.containers` as frames, reusing the `GROUPING` frame drawing.
+  The schema and the renderer must not disagree; documenting invisibility was rejected.
+- D11 (Q2, F2): keep the legacy era rejected, with an actionable message and a README client
+  requirement. Standing maintainer principle: **no legacy, no backward compatibility, no cruft**
+  in this project - serving the legacy era or auto-accepting envelope-less requests is out of
+  scope permanently, not deferred.
+- Q3 (open): requirement IDs and the GitHub issue to file at approval; evidence PNGs from
   `lw-agent-findings/evidence/` to attach to that issue (they stay outside the repository).
 
 ## Risks

@@ -37,15 +37,16 @@ them makes the agent path usable end-to-end and the exports trustworthy.
 Two capability deltas, one change:
 
 - `render-export-fidelity`: Latin glyphs render (F3); export bounds respect node sizes (F4);
-  `view.containers` render as frames or are explicitly documented as invisible (F5, decision
-  open); edge labels inside a `GROUPING` frame stay inside it (F6); `user_avatar` text layout
-  does not clip (F7).
+  `view.containers` render as frames through the `GROUPING` code path (F5, maintainer decision
+  D10 of 2026-12-10); edge labels inside a `GROUPING` frame stay inside it (F6); `user_avatar`
+  text layout does not clip (F7).
 - `mcp-agent-ergonomics`: stale lazy-module graph fails readiness and answers a structured
   `503 MCP_UNAVAILABLE` without filesystem paths (F1); envelope-less `initialize` gets an
-  actionable message (F2); `proposal_list`/`proposal_get` resolve `model_create` by target id
-  (F8); preview PNG leaves the tool text (image block or structured-only plus a short summary)
-  (F9); audit log lives in `DATA_DIR` for both transports (F10); preview stand warns about its
-  temporary data and can keep it (F11).
+  actionable message while the legacy era stays unsupported - no legacy, no backward
+  compatibility (F2, maintainer decision D11 of 2026-12-10); `proposal_list`/`proposal_get`
+  resolve `model_create` by target id (F8); preview PNG leaves the tool text (image block or
+  structured-only plus a short summary) (F9); audit log lives in `DATA_DIR` for both transports
+  (F10); preview stand warns about its temporary data and can keep it (F11).
 
 No new runtime dependency. No change to the proposal lifecycle: agents still only propose.
 
