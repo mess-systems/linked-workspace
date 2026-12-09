@@ -39,6 +39,39 @@ function importDoc(): unknown {
   };
 }
 
+/**
+ * AC-8 document with a non-zero count in every bucket and unit: added,
+ * changed and removed elements, relations and views (the renderer skips zero
+ * rows, so every row below must be visible).
+ */
+function diffDoc(): unknown {
+  return {
+    name: 'e2e',
+    elements: [
+      { id: 'analyst', type: 'BUSINESS_ACTOR', name: 'Analyst' },
+      { id: 'api', type: 'APPLICATION_COMPONENT', name: 'API Gateway v2' },
+      { id: 'cache', type: 'SYSTEM_SOFTWARE', name: 'Cache' },
+    ],
+    relations: [
+      { id: 'r2', type: 'ACCESS', source: 'api', target: 'cache', label: 'SQL v2' },
+      { id: 'r3', type: 'SERVING', source: 'api', target: 'cache' },
+    ],
+    views: [
+      {
+        id: 'default',
+        name: 'Default View',
+        viewNodes: [
+          { elementId: 'analyst', x: 200, y: 300 },
+          { elementId: 'api', x: 460, y: 300 },
+          { elementId: 'cache', x: 720, y: 300 },
+        ],
+        viewEdges: [{ relationId: 'r2' }, { relationId: 'r3' }],
+      },
+      { id: 'extra', name: 'Extra', viewNodes: [{ elementId: 'cache', x: 900, y: 300 }], viewEdges: [] },
+    ],
+  };
+}
+
 async function openProposalsPanel(page: import('@playwright/test').Page): Promise<void> {
   await page.click('#btn-proposals');
   await expect(page.locator('#right-dock')).toHaveClass(/open/);
@@ -51,13 +84,13 @@ test.beforeEach(async () => {
   await seedModel(room);
 });
 
-forEachViewport(`[${CHANGE}/AC-8] import proposal shows "Import: whole model" with the diff counts`, async ({ page }) => {
+forEachViewport('[lw-chg-014-new-model-and-import-proposals/AC-8] import proposal shows "Import: whole model" with added/changed/removed counts for elements, relations and views', async ({ page }) => {
   const client = await mcpClient();
   try {
     const revision = await snapshotRevision(client, room);
     const res = await client.callTool({
       name: 'canvas_import',
-      arguments: { modelId: room, baseRevision: revision, archjson: JSON.stringify(importDoc()), reason: 'Landing zone import', source: { kind: 'import' } },
+      arguments: { modelId: room, baseRevision: revision, archjson: JSON.stringify(diffDoc()), reason: 'Landing zone import', source: { kind: 'import' } },
     });
     expect(res.isError).toBeFalsy();
   } finally {
@@ -73,8 +106,21 @@ forEachViewport(`[${CHANGE}/AC-8] import proposal shows "Import: whole model" wi
   const detail = page.getByTestId('proposal-detail');
   await expect(detail).toBeVisible();
   await expect(page.getByTestId('proposal-summary')).toBeVisible();
-  await expect(page.getByTestId('proposal-summary-added-elements')).toContainText('1');
-  await expect(page.getByTestId('proposal-summary-changed-views')).toContainText('1');
+  // Every bucket x unit row of LW-UI-024 is rendered with its count.
+  const expected: [string, string][] = [
+    ['added-elements', '1'],
+    ['added-relations', '1'],
+    ['added-views', '1'],
+    ['changed-elements', '1'],
+    ['changed-relations', '1'],
+    ['changed-views', '1'],
+    ['removed-elements', '1'],
+    ['removed-relations', '1'],
+    ['removed-views', '2'],
+  ];
+  for (const [suffix, count] of expected) {
+    await expect(page.getByTestId(`proposal-summary-${suffix}`)).toContainText(count);
+  }
   await expect(page.getByTestId('proposal-source-kind')).toContainText('import');
   await expect(page.getByTestId('proposal-hint')).toContainText('whole document');
   await expect(page.getByTestId('proposal-accept')).toBeEnabled();
