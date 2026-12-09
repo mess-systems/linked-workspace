@@ -68,6 +68,9 @@ No new runtime dependency. No change to the proposal lifecycle: agents still onl
   LW-FR-AUD-001, LW-FR-AUD-004 (existing IDs in mess-systems/requirements; the newer
   AGT-010..021 IDs referenced by earlier changes are still pending filing there - known lag).
 - Issues: #74 (evidence PNGs from lw-agent-findings/evidence/ attach there).
+- Status: approved
+- Approval: approved by Pavel in chat on 2026-12-10 (approved_via: chat), after decisions
+  D10/D11. Merging the pull request records it. No Figma frame is involved.
 - Design: no Figma frame needed (behaviour and export fidelity, no new UI surface).
 - Evidence (outside the repository, maintainer-local, attached to the issue at approval):
   the sibling directory `lw-agent-findings/` of this repository - `FRICTION-LOG.md`,
@@ -75,10 +78,3 @@ No new runtime dependency. No change to the proposal lifecycle: agents still onl
   opencode session export `opencode_session` in the workspace parent directory.
 - Reviewer verification of F2/F3/F4/F8 against `main` at b5d63e5: confirmed (file:line above).
 
-## Status
-
-approved
-approved_by: Pavel
-approved_at: 2026-12-10
-approved_via: chat
-Approval: maintainer explicit yes in chat on 2026-12-10, after decisions D10/D11.
