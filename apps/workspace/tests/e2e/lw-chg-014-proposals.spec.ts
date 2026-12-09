@@ -172,6 +172,32 @@ test(`[${CHANGE}/AC-1] accepting a model_create proposal creates the model, list
   }
 });
 
+test(`[${CHANGE}/AC-1] HTTP template instantiate by an agent principal returns a pending model_create proposal and creates no model`, async ({ request }) => {
+  // No UI session cookie: in the no-auth e2e server this is an agent principal.
+  const name = `Agent Shop ${Date.now().toString(36)}`;
+  const res = await request.post('/api/templates/cloud-web-service/instantiate', {
+    headers: { 'content-type': 'application/json' },
+    data: { lang: 'en', name },
+  });
+  expect(res.status()).toBe(200);
+  const body = (await res.json()) as { proposalId: string; modelId: string; kind: string; status: string };
+  expect(body.kind).toBe('model_create');
+  expect(body.status).toBe('pending');
+  expect(body.modelId).toMatch(/^cloud-web-service-/);
+  // The proposal path never creates the model directly.
+  const get = await request.get(`/api/models/${encodeURIComponent(body.modelId)}`);
+  expect(get.status()).toBe(404);
+  // Decide the proposal so no pending model_create leaks into other specs'
+  // review panels (they are listed workspace-wide).
+  const api = await apiContext();
+  try {
+    const rej = await api.post(`/api/models/${encodeURIComponent(body.modelId)}/proposals/${body.proposalId}/reject`);
+    expect(rej.ok(), `reject failed: ${rej.status()} ${await rej.text()}`).toBe(true);
+  } finally {
+    await api.dispose();
+  }
+});
+
 test(`[${CHANGE}/AC-6] accepting an import proposal updates the open tab without a reload`, async ({ page }) => {
   await openRoom(page, room);
   const client = await mcpClient();
