@@ -15,6 +15,7 @@ Read this file first, then the change, then the requirement and design it links.
 | [lw-chg-016-agent-events-and-idempotency](../../openspec/changes/lw-chg-016-agent-events-and-idempotency/proposal.md) | LW-FR-AGT-017 | none | v0.2.0 | #32 |
 | [lw-chg-017-agent-docs-and-conformance](../../openspec/changes/lw-chg-017-agent-docs-and-conformance/proposal.md) | LW-FR-AGT-005, LW-FR-AGT-001, LW-FR-AGT-017 | LW-UI-005 | v0.2.0 | #33 |
 | [lw-chg-019-public-demo-cloudflare](../../openspec/changes/lw-chg-019-public-demo-cloudflare/proposal.md) | LW-NFR-SEC-006, LW-NFR-SEC-007, LW-NFR-OPS-004, LW-NFR-OPS-005 | LW-UI-025, LW-UI-026, LW-UI-027, LW-UI-028, LW-UI-029, LW-UI-030, LW-UI-031, LW-UI-032, LW-UI-033, LW-UI-034 | v0.2.0 | #44 |
+| [lw-chg-021-agent-dogfooding-fixes](../../openspec/changes/lw-chg-021-agent-dogfooding-fixes/proposal.md) | LW-FR-AGT-002, LW-FR-AGT-005, LW-FR-AGT-006, LW-FR-RND-001, LW-FR-RND-002 | none | none | #74 |
 
 ## In progress
 
