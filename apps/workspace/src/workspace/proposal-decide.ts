@@ -6,12 +6,14 @@
  * every operation through the normal save path and audits both principals.
  */
 import type { PolicyEngine, Principal } from '@linked-workspace/arch-access';
-import type { ArchProject } from '@linked-workspace/arch-core';
+import { loadArchProject, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
 import { readFile } from 'node:fs/promises';
 import type { Doc as YDoc } from 'yjs';
 import { type AuditLog } from './audit.js';
 import { applyOperations, validateOperations } from './canvas-ops.js';
+import { duplicateName } from './errors.js';
 import { readModel } from './models.js';
+import { findDuplicateName } from './model-ids.js';
 import { modelFilePath } from './paths.js';
 import {
   isProposalStale,
@@ -31,8 +33,8 @@ export type DecideDeps = {
 };
 
 export type DecideResult =
-  | { ok: true; status: 'accepted' | 'rejected'; project?: ArchProject; applied?: 'room' | 'file'; revision?: string }
-  | { ok: false; status: number; code: string; message: string; details?: Record<string, unknown> };
+  | { ok: true; status: 'accepted' | 'rejected'; id?: string; project?: ArchProject; applied?: 'room' | 'file'; revision?: string }
+  | { ok: false; status: number; code: string; message: string; hint?: string; details?: Record<string, unknown> };
 
 async function readRawModel(archjsonDir: string, modelId: string): Promise<string | null> {
   const p = modelFilePath(archjsonDir, modelId);
@@ -83,10 +85,94 @@ export async function decideProposal(
     return { ok: true, status: 'rejected' };
   }
 
+  // Accept: lw-chg-014 whole-document proposals go through the same write path.
+  const kind = proposal.kind ?? 'operations';
+  if (kind === 'model_create') {
+    // AC-2: the target id is fixed at proposal time; it must still be free, and the name still unique.
+    const existing = await readModel(deps.archjsonDir, modelId);
+    if (existing) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: `Model ${modelId} already exists`, hint: 'Choose another name and propose again.' };
+    }
+    const dup = await findDuplicateName(deps.archjsonDir, proposal.name ?? '');
+    if (dup) {
+      const we = duplicateName(dup);
+      return { ok: false, status: 409, code: we.code, message: we.message, hint: we.hint, details: we.details };
+    }
+    const document = proposal.document;
+    if (!document) return { ok: false, status: 409, code: 'CONFLICT', message: 'Proposal carries no document' };
+    let project: ArchProject;
+    try {
+      project = { ...loadArchProject(stringifyArchProject(document)), name: proposal.name ?? document.name };
+    } catch (e) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: `Proposal document no longer validates: ${e instanceof Error ? e.message : String(e)}` };
+    }
+    const written = await applyModelWrite(
+      { archjsonDir: deps.archjsonDir, audit: deps.audit, getRoom: deps.getRoom },
+      { modelId, project, principal, auditAction: 'apply_proposal', auditSource: 'api', skipAudit: true },
+    );
+    if (!written.ok) {
+      return { ok: false, status: written.status, code: written.error.code, message: written.error.message, hint: written.error.hint, details: written.error.details };
+    }
+    await updateProposal(deps.archjsonDir, modelId, proposalId, {
+      status: 'accepted',
+      decidedBy: { kind: principal.type, id: principal.id },
+      decidedAt: new Date().toISOString(),
+    });
+    const proposer: Principal = {
+      type: proposal.provenance.principal.kind as Principal['type'],
+      id: proposal.provenance.principal.id,
+      role: 'agent',
+      authenticated: false,
+    };
+    await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
+    return { ok: true, status: 'accepted', id: modelId, project: written.project, applied: written.applied, revision: written.revision };
+  }
+  if (kind === 'import') {
+    // AC-7: a stale import cannot be accepted.
+    const current = await modelRevision(deps.archjsonDir, modelId);
+    if (isProposalStale(proposal, current)) {
+      return {
+        ok: false,
+        status: 409,
+        code: 'STALE_PROPOSAL',
+        message: 'Proposal is stale: the model moved on; a new proposal is needed',
+        hint: 'Take a new snapshot with canvas_snapshot and propose the import again from that revision.',
+      };
+    }
+    const document = proposal.document;
+    if (!document) return { ok: false, status: 409, code: 'CONFLICT', message: 'Proposal carries no document' };
+    let project: ArchProject;
+    try {
+      project = loadArchProject(stringifyArchProject(document));
+    } catch (e) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: `Proposal document no longer validates: ${e instanceof Error ? e.message : String(e)}` };
+    }
+    const written = await applyModelWrite(
+      { archjsonDir: deps.archjsonDir, audit: deps.audit, getRoom: deps.getRoom },
+      { modelId, project, principal, auditAction: 'apply_proposal', auditSource: 'api', skipAudit: true },
+    );
+    if (!written.ok) {
+      return { ok: false, status: written.status, code: written.error.code, message: written.error.message, hint: written.error.hint, details: written.error.details };
+    }
+    await updateProposal(deps.archjsonDir, modelId, proposalId, {
+      status: 'accepted',
+      decidedBy: { kind: principal.type, id: principal.id },
+      decidedAt: new Date().toISOString(),
+    });
+    const proposer: Principal = {
+      type: proposal.provenance.principal.kind as Principal['type'],
+      id: proposal.provenance.principal.id,
+      role: 'agent',
+      authenticated: false,
+    };
+    await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
+    return { ok: true, status: 'accepted', id: modelId, project: written.project, applied: written.applied, revision: written.revision };
+  }
+
   // Accept: stale proposals cannot be accepted (AC-13).
   const current = await modelRevision(deps.archjsonDir, modelId);
   if (isProposalStale(proposal, current)) {
-    return { ok: false, status: 409, code: 'STALE_PROPOSAL', message: 'Proposal is stale: the model moved on; a new proposal is needed' };
+    return { ok: false, status: 409, code: 'STALE_PROPOSAL', message: 'Proposal is stale: the model moved on; a new proposal is needed', hint: 'Take a new snapshot with canvas_snapshot and propose again from that revision.' };
   }
   const project = await readModel(deps.archjsonDir, modelId);
   if (!project) return { ok: false, status: 404, code: 'MODEL_NOT_FOUND', message: 'Model not found' };

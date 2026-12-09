@@ -9,6 +9,8 @@ Input and output schemas of the canvas MCP tools (MCP specification revision
   `dryRun`).
 - [`canvas-act-output.json`](canvas-act-output.json): output of `canvas_act`
   (proposal id when created, or `dryRun` preview without a proposal).
+- [`describe-type.json`](describe-type.json) / [`describe-type-output.json`](describe-type-output.json):
+  input and output of `describe_type` (lw-chg-015 self-describing catalog).
 
 Lifecycle tools (`list_models`, `get_model`, `proposal_list`, `proposal_get`,
 `validate_operations`) use the same error shape as other MCP tools; their

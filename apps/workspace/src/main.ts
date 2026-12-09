@@ -32,8 +32,8 @@ import { hydrateRoomFromDisk, saveRoomToDisk } from './workspace/hydrate.js';
 import { listModels, readModel, writeModel } from './workspace/models.js';
 import { modelNotFound } from './workspace/errors.js';
 import { listHistoryWithDiffs, readSnapshot, rollbackTo } from './workspace/history.js';
-import { instantiateTemplate, listTemplates } from './workspace/templates.js';
 import { formatSse, replayAfter, subscribe, type AgentEvent } from './workspace/events.js';
+import { instantiateTemplate, listTemplates, readTemplateProject } from './workspace/templates.js';
 import { applyModelWrite, type WritePathDeps } from './workspace/write-path.js';
 import { buildModelExport, type ExportFormat } from './workspace/model-export.js';
 import {
@@ -795,6 +795,44 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       return true;
     }
     const lang = body.lang ?? 'en';
+    // lw-chg-014 task 1.4: an agent principal instantiating a template over HTTP
+    // gets a model_create proposal, never a direct write.
+    if (principal.type === 'agent') {
+      try {
+        const { createModelCreateProposal } = await import('./workspace/proposal-document.js');
+        let name = body.name?.trim();
+        if (!name) {
+          const tpl = await readTemplateProject(TEMPLATES_DIR, tplId, lang);
+          if (!tpl) {
+            errJson(res, 404, 'NOT_FOUND', 'Template not found', { hint: 'List templates with GET /api/templates.' });
+            return true;
+          }
+          name = tpl.name;
+        }
+        const { proposal, modelId } = await createModelCreateProposal({
+          archjsonDir: workspace.archjsonDir,
+          templatesDir: TEMPLATES_DIR,
+          fontsDir: path.join(PUBLIC_DIR, 'fonts'),
+          name,
+          templateId: tplId,
+          reason: `Template instantiate: ${tplId} as "${name}"`,
+          sourceKind: 'agent',
+          principal: { kind: principal.type, id: principal.id },
+          client: null,
+          transport: 'http',
+        });
+        await auditLog.allow(principal, 'template.instantiate.proposal', `proposal:${proposal.id}`, 'api');
+        json(res, 200, { ok: true, proposalId: proposal.id, modelId, kind: 'model_create', status: 'pending' });
+      } catch (e) {
+        const we = e as { code?: string; message?: string; hint?: string; details?: Record<string, unknown> };
+        if (we && typeof we.code === 'string') {
+          errJson(res, we.code === 'DUPLICATE_NAME' ? 409 : we.code === 'NOT_FOUND' ? 404 : 400, we.code, we.message ?? 'Invalid request', { hint: we.hint, details: we.details });
+        } else {
+          errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
+        }
+      }
+      return true;
+    }
     try {
       const created = await instantiateTemplate(TEMPLATES_DIR, writePathDeps(), tplId, lang, principal, body.name);
       if (!created) {
@@ -1235,7 +1273,16 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     try {
       const { createCanvasHttpHandler } = await import('./workspace/mcp.js');
       const handler = createCanvasHttpHandler(
-        { archjsonDir: workspace.archjsonDir, pagesDir: workspace.pagesDir, auth, policy, audit: auditLog },
+        {
+          archjsonDir: workspace.archjsonDir,
+          pagesDir: workspace.pagesDir,
+          auth,
+          policy,
+          audit: auditLog,
+          // lw-chg-014: model_create loads shipped templates and renders the preview PNG.
+          templatesDir: TEMPLATES_DIR,
+          fontsDir: path.join(PUBLIC_DIR, 'fonts'),
+        },
         { headers: req.headers },
         parsedBody,
         MAX_AGENT_HTTP_BODY,
@@ -1264,7 +1311,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     const modelId = decodeURIComponent(proposalsMatch[1]!);
     const proposalId = proposalsMatch[2] ? decodeURIComponent(proposalsMatch[2]) : undefined;
     const action = proposalsMatch[3] as 'accept' | 'reject' | undefined;
-    const { listProposals, readProposal, updateProposal, modelRevision, isProposalStale } = await import(
+    const { listProposals, listModelCreateProposals, readProposal, updateProposal, modelRevision, isProposalStale, isModelCreateProposalStale } = await import(
       './workspace/proposals.js'
     );
     if (req.method === 'GET' && !proposalId) {
@@ -1275,12 +1322,26 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         ...p,
         stale: isProposalStale(p, current),
       }));
+      // lw-chg-014: model_create proposals target a model that does not exist
+      // yet, so they are listed for every open model; they go stale when the
+      // target id is taken (for example by another accepted proposal). The
+      // same helper backs the MCP views, so both surfaces agree (Q-05).
+      for (const p of await listModelCreateProposals(workspace.archjsonDir)) {
+        proposals.push({ ...p, stale: await isModelCreateProposalStale(workspace.archjsonDir, p) });
+      }
       json(res, 200, { proposals });
       return true;
     }
     if (req.method === 'POST' && proposalId && action) {
       const principal = await authorizeWrite(req, res, { kind: 'proposal', modelId, proposalId, operation: action });
       if (!principal) return true;
+      // lw-chg-014: a model_create proposal lives under its target model id, which
+      // may differ from the open model in the URL; resolve the proposal's own id.
+      let effectiveModelId = modelId;
+      if (!(await readProposal(workspace.archjsonDir, modelId, proposalId))) {
+        const match = (await listModelCreateProposals(workspace.archjsonDir)).find((p) => p.id === proposalId);
+        if (match) effectiveModelId = match.modelId;
+      }
       const { decideProposal } = await import('./workspace/proposal-decide.js');
       const result = await decideProposal(
         {
@@ -1290,17 +1351,18 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
           getRoom: (id) => docs.get(id) as YDoc | undefined,
         },
         principal,
-        modelId,
+        effectiveModelId,
         proposalId,
         action,
       );
       if (!result.ok) {
-        errJson(res, result.status, result.code, result.message, { details: result.details });
+        errJson(res, result.status, result.code, result.message, { hint: result.hint, details: result.details });
         return true;
       }
       json(res, 200, {
         ok: true,
         id: proposalId,
+        ...(result.id ? { modelId: result.id } : {}),
         status: result.status,
         ...(result.project ? { project: result.project } : {}),
         ...(result.applied ? { applied: result.applied } : {}),

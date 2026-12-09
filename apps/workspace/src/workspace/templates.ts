@@ -32,7 +32,8 @@ function normalizeLang(lang: string | null | undefined): string {
   return SUPPORTED_LANGS.has(l) ? l : 'en';
 }
 
-async function readTemplateProject(
+/** Read one template's `<lang>.archjson` (en fallback); null when absent. Exported for lw-chg-014 model_create proposals. */
+export async function readTemplateProject(
   templatesDir: string,
   id: string,
   lang: string,

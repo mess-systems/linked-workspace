@@ -12,8 +12,10 @@
 import {
   ARCH_ELEMENT_SEMANTICS,
   ARCH_RELATION_TYPES,
+  catalogDefaultSize,
   findView,
   parseArchProjectValue,
+  propertyAllowedValues,
   type ArchElement,
   type ArchProject,
   type ArchRelation,
@@ -27,6 +29,34 @@ const PLACE_H = 64;
 
 function boxOf(n: { x: number; y: number; width?: number; height?: number }): { x: number; y: number; w: number; h: number } {
   return { x: n.x, y: n.y, w: n.width ?? PLACE_W, h: n.height ?? PLACE_H };
+}
+
+/**
+ * lw-chg-015: default node size from the catalog for an element id, falling
+ * back to the historical place size for unknown types.
+ */
+function defaultSizeOf(project: ArchProject, elementId: string): { w: number; h: number } {
+  const el = project.elements.find((e) => e.id === elementId);
+  const d = el ? catalogDefaultSize(el.type) : undefined;
+  return { w: d?.w ?? PLACE_W, h: d?.h ?? PLACE_H };
+}
+
+/**
+ * lw-chg-015 AC-2: validate a properties object against the property registry.
+ * Returns an error details object (with `allowed`) or null.
+ */
+function validatePropertiesAgainstRegistry(props: unknown): { message: string; details: Record<string, unknown> } | null {
+  if (typeof props !== 'object' || props === null || Array.isArray(props)) return null;
+  for (const [key, value] of Object.entries(props as Record<string, unknown>)) {
+    const allowed = propertyAllowedValues(key);
+    if (allowed && typeof value === 'string' && !allowed.includes(value)) {
+      return {
+        message: `property "${key}" has unknown value "${value}"`,
+        details: { allowed, key, value },
+      };
+    }
+  }
+  return null;
 }
 
 function rectsHit(
@@ -106,7 +136,7 @@ export const EVIDENCE_KINDS = ['trace', 'k8s-event', 'sso-client', 'repo-file', 
 
 export type ValidationOutcome =
   | { ok: true; results: OperationResult[] }
-  | { ok: false; results: OperationResult[]; errors: { index: number; message: string }[] };
+  | { ok: false; results: OperationResult[]; errors: { index: number; message: string; details?: Record<string, unknown> }[] };
 
 export const catalogTypes = {
   elements: Object.keys(ARCH_ELEMENT_SEMANTICS),
@@ -124,8 +154,11 @@ function validateOperation(
   project: ArchProject,
   viewId: string | undefined,
   tempIds: Set<string>,
-): string | null {
-  const fail = (msg: string): string => `operation ${index}: ${msg}`;
+): { message: string; details?: Record<string, unknown> } | null {
+  const fail = (msg: string, details?: Record<string, unknown>) => ({
+    message: `operation ${index}: ${msg}`,
+    ...(details ? { details } : {}),
+  });
   switch (op.op) {
     case 'add_element': {
       if (typeof op.type !== 'string' || !catalogTypes.elements.includes(op.type)) {
@@ -162,6 +195,11 @@ function validateOperation(
       }
       if ('name' in op.set && (typeof op.set.name !== 'string' || (op.set.name as string).trim().length === 0)) {
         return fail('name must be a non-empty string');
+      }
+      // lw-chg-015 AC-2: registered property vocabularies are validated; unknown keys stay free.
+      if ('properties' in op.set) {
+        const regErr = validatePropertiesAgainstRegistry(op.set.properties);
+        if (regErr) return fail(regErr.message, regErr.details);
       }
       return null;
     }
@@ -247,7 +285,7 @@ async function arrangeView(view: ReturnType<typeof findView>, project: ArchProje
   }
   const rectOf = (c: Ctn) =>
     c.node
-      ? { x: c.node.x, y: c.node.y, w: c.node.width ?? PLACE_W, h: c.node.height ?? PLACE_H }
+      ? { x: c.node.x, y: c.node.y, ...(() => { const d = defaultSizeOf(project, c.node!.elementId); return { w: c.node!.width ?? d.w, h: c.node!.height ?? d.h }; })() }
       : { x: c.spec!.x, y: c.spec!.y, w: c.spec!.width, h: c.spec!.height };
   const setOrigin = (c: Ctn, x: number, y: number) => {
     if (c.node) {
@@ -294,8 +332,9 @@ async function arrangeView(view: ReturnType<typeof findView>, project: ArchProje
   const nodeParent = new Map<string, string | null>();
   for (const n of view.viewNodes) {
     if (groupingIds.has(n.elementId)) continue;
-    const w = n.width ?? PLACE_W;
-    const h = n.height ?? PLACE_H;
+    const ds = defaultSizeOf(project, n.elementId);
+    const w = n.width ?? ds.w;
+    const h = n.height ?? ds.h;
     let best: Ctn | null = null;
     for (const c of ctns) {
       if (!centerIn(n.x, n.y, w, h, c)) continue;
@@ -332,7 +371,7 @@ async function arrangeView(view: ReturnType<typeof findView>, project: ArchProje
     const nested = childrenCtns(id);
     if (nodes.length === 0 && nested.length === 0) return;
     const boxes = [
-      ...nodes.map((n) => ({ id: n.elementId, width: n.width ?? PLACE_W, height: n.height ?? PLACE_H })),
+      ...nodes.map((n) => { const d = defaultSizeOf(project, n.elementId); return { id: n.elementId, width: n.width ?? d.w, height: n.height ?? d.h }; }),
       ...nested.map((c) => {
         const r = rectOf(c);
         return { id: c.id, width: r.w, height: r.h };
@@ -357,8 +396,9 @@ async function arrangeView(view: ReturnType<typeof findView>, project: ArchProje
       let maxR = r.x + pad;
       let maxB = r.y + pad;
       for (const n of nodes) {
-        maxR = Math.max(maxR, n.x + (n.width ?? PLACE_W));
-        maxB = Math.max(maxB, n.y + (n.height ?? PLACE_H));
+        const dn = defaultSizeOf(project, n.elementId);
+        maxR = Math.max(maxR, n.x + (n.width ?? dn.w));
+        maxB = Math.max(maxB, n.y + (n.height ?? dn.h));
       }
       for (const c of nested) {
         const cr = rectOf(c);
@@ -452,8 +492,9 @@ export async function applyOperations(
       case 'place': {
         const id = resolveRef(op.ref!);
         const gap = op.gap ?? 40;
-        const nw = op.w ?? PLACE_W;
-        const nh = op.h ?? PLACE_H;
+        const self = defaultSizeOf(project, id);
+        const nw = op.w ?? self.w;
+        const nh = op.h ?? self.h;
         let x = op.x ?? 0;
         let y = op.y ?? 0;
         // lw-chg-011: strategy-based placement relative to an anchor.
@@ -466,8 +507,9 @@ export async function applyOperations(
           const anchorVn = view.viewNodes.find((n) => n.elementId === anchorId);
           const ax = anchorContainer?.x ?? anchorVn?.x ?? 0;
           const ay = anchorContainer?.y ?? anchorVn?.y ?? 0;
-          const aw = anchorContainer?.width ?? anchorVn?.width ?? PLACE_W;
-          const ah = anchorContainer?.height ?? anchorVn?.height ?? PLACE_H;
+          const ad = anchorVn ? defaultSizeOf(project, anchorVn.elementId) : { w: PLACE_W, h: PLACE_H };
+          const aw = anchorContainer?.width ?? anchorVn?.width ?? ad.w;
+          const ah = anchorContainer?.height ?? anchorVn?.height ?? ad.h;
           const self = new Set([id]);
           if (anchorContainer || anchorVn) {
             switch (op.strategy) {
@@ -524,8 +566,9 @@ export async function applyOperations(
                 let cursorX = ax;
                 refs.forEach((r, i) => {
                   const rvn = view.viewNodes.find((n) => n.elementId === r);
-                  const rw = rvn?.width ?? PLACE_W;
-                  const rh = rvn?.height ?? PLACE_H;
+                  const rd = rvn ? defaultSizeOf(project, rvn.elementId) : { w: PLACE_W, h: PLACE_H };
+                  const rw = rvn?.width ?? rd.w;
+                  const rh = rvn?.height ?? rd.h;
                   const ignore = new Set(refs.slice(i));
                   const slot = firstFree(view.viewNodes, i === 0 ? ax : cursorX, ay, rw, rh, rw + gap, 0, ignore);
                   if (rvn) {
@@ -549,8 +592,9 @@ export async function applyOperations(
                 const cols = Math.max(1, Math.ceil(Math.sqrt(refs.length)));
                 refs.forEach((r, i) => {
                   const rvn = view.viewNodes.find((n) => n.elementId === r);
-                  const rw = rvn?.width ?? PLACE_W;
-                  const rh = rvn?.height ?? PLACE_H;
+                  const rd = rvn ? defaultSizeOf(project, rvn.elementId) : { w: PLACE_W, h: PLACE_H };
+                  const rw = rvn?.width ?? rd.w;
+                  const rh = rvn?.height ?? rd.h;
                   const idealX = ax + (i % cols) * (PLACE_W + gap);
                   const idealY = ay + Math.floor(i / cols) * (PLACE_H + gap);
                   const ignore = new Set(refs.slice(i));
@@ -628,8 +672,8 @@ export function validateOperations(
   operations.forEach((op, index) => {
     const err = validateOperation(op, index, project, viewId, tempIds);
     if (err) {
-      results.push({ ok: false, error: err });
-      errors.push({ index, message: err });
+      results.push({ ok: false, error: err.message });
+      errors.push({ index, message: err.message, ...(err.details ? { details: err.details } : {}) });
     } else {
       results.push({ ok: true });
       if (op.tempId) tempIds.add(op.tempId);
