@@ -108,7 +108,7 @@ When the server serves the editor HTML it sets an `HttpOnly; SameSite=Strict; Pa
 
 ## Events and idempotency (agents)
 
-`GET /api/events` is a server-sent events stream for agents (needs read access). Event types: `models.changed` (`id`, `revision`, `source`), `proposal.decided` (`proposalId`, `status`, `by`), `model.created`. The server keeps the last 500 events or 10 minutes in memory per process; send `Last-Event-ID: <id>` to replay everything after that id. An unknown `Last-Event-ID` replays nothing — resync with `canvas_snapshot`, which carries the current `revision`. The stream sends a ping every 25 s so proxies do not close it.
+`GET /api/events` is a server-sent events stream for agents (needs read access). Event types: `models.changed` (`id`, `revision`, `source`), `proposal.decided` (`proposalId`, `status`, `by`), `model.created`. The server keeps the last 500 events or 10 minutes in memory per process; send `Last-Event-ID: <id>` to replay everything after that id. An unknown `Last-Event-ID` replays nothing; resync with `canvas_snapshot`, which carries the current `revision`. The stream sends a ping every 25 s so proxies do not close it.
 
 `canvas_act` accepts an optional `idempotencyKey` (`[A-Za-z0-9._-]{1,128}`). Retrying the same key with the same body returns the original proposal with `idempotentReplay: true` and creates no new proposal or audit entry; the same key with a different body is refused with `CONFLICT`.
 
