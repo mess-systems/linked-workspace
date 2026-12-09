@@ -12,8 +12,6 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { BASE, ROOM, openRoom, seedModel, apiContext } from './helpers.js';
 import { forEachViewport } from './viewports.js';
 
-const CHANGE = 'lw-chg-009-proposal-partial-accept';
-
 async function mcpClient(): Promise<Client> {
   const client = new Client(
     { name: 'e2e-partial-client', version: '1.0.0' },
@@ -78,7 +76,7 @@ test.beforeEach(async () => {
   await seedModel(room);
 });
 
-forEachViewport(`[${CHANGE}/AC-1] accepting two of three operations applies only those two, state becomes partially-accepted`, async ({ page }) => {
+forEachViewport('[lw-chg-009-proposal-partial-accept/AC-1] accepting two of three operations applies only those two, state becomes partially-accepted', async ({ page }) => {
   const proposalId = await createProposal(room, PARTIAL_OPS);
   const before = await modelJson(room);
   expect(before.elements.map((e) => e.name)).not.toContain('Cache');
