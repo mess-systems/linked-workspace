@@ -515,5 +515,20 @@
   "inspector.documentation": "Документация",
   "inspector.tags": "Метки (через запятую)",
   "inspector.properties": "Свойства (key=value построчно)",
-  "inspector.typeRejected": "Такого типа нет в каталоге, поэтому он не сохранён."
+  "inspector.typeRejected": "Такого типа нет в каталоге, поэтому он не сохранён.",
+  "proposals.kind.modelCreate": "Новая модель: {name}",
+  "proposals.kind.import": "Импорт: вся модель",
+  "proposals.kindTag.newModel": "новая модель",
+  "proposals.kindTag.import": "импорт",
+  "proposals.summary": "Итог",
+  "proposals.summaryImport": "Изменения относительно текущей модели",
+  "proposals.diff.added": "Добавлено",
+  "proposals.diff.changed": "Изменено",
+  "proposals.diff.removed": "Удалено",
+  "proposals.diff.elements": "{count} элементов",
+  "proposals.diff.relations": "{count} связей",
+  "proposals.diff.views": "{count} видов",
+  "proposals.evidenceDocument": "документ archjson",
+  "proposals.hintModelCreate": "«Принять все» создаёт модель и открывает её. «Отклонить» ничего не меняет.",
+  "proposals.hintImport": "«Принять все» применяет весь документ целиком. Устаревший импорт принять нельзя."
 }
