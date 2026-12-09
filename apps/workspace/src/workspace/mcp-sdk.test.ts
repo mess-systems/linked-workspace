@@ -163,10 +163,13 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
       const names = tools.tools.map((t) => t.name).sort();
       expect(names).toEqual([
         'canvas_act',
+        // lw-chg-014: whole-document proposal tools, advertised with edit access.
+        'canvas_import',
         'canvas_snapshot',
         'describe_type',
         'get_model',
         'list_models',
+        'model_create',
         'proposal_get',
         'proposal_list',
         'validate_operations',
@@ -183,10 +186,13 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
       const names = tools.tools.map((t) => t.name).sort();
       expect(names).toEqual([
         'canvas_act',
+        // lw-chg-014: whole-document proposal tools, advertised with edit access.
+        'canvas_import',
         'canvas_snapshot',
         'describe_type',
         'get_model',
         'list_models',
+        'model_create',
         'proposal_get',
         'proposal_list',
         'validate_operations',

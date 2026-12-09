@@ -3,12 +3,16 @@
  * lw-chg-010-stable-ids-structured-errors: scenarios checked against the
  * running workspace (real HTTP endpoints and the real MCP endpoint).
  * Every test title carries [lw-chg-010-stable-ids-structured-errors/AC-n].
+ * Since lw-chg-014 an agent principal instantiating a template over HTTP gets
+ * a model_create proposal, so the direct-creation scenarios below call the
+ * endpoint with the UI session cookie (a human principal).
  */
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { apiContext } from './helpers.js';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
 
 const CHANGE = 'lw-chg-010-stable-ids-structured-errors';
@@ -25,15 +29,22 @@ const unique = `Payments ${Date.now().toString(36)}`;
 
 test.describe.configure({ mode: 'serial' });
 
-test(`[${CHANGE}/AC-1] a model named from the template gets a readable id`, async ({ request }) => {
-  const res = await request.post('/api/templates/cloud-web-service/instantiate', {
-    headers: JSON_HEADERS,
-    data: { lang: 'en', name: unique },
-  });
-  expect(res.status()).toBe(200);
-  const body = (await res.json()) as { id: string };
-  const slug = unique.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  expect(body.id).toBe(`cloud-web-service-${slug}`);
+test(`[${CHANGE}/AC-1] a model named from the template gets a readable id`, async () => {
+  // Human principal via the UI session cookie: direct creation (lw-chg-014
+  // routes agent principals to a model_create proposal instead).
+  const api = await apiContext();
+  try {
+    const res = await api.post('/api/templates/cloud-web-service/instantiate', {
+      headers: JSON_HEADERS,
+      data: { lang: 'en', name: unique },
+    });
+    expect(res.status()).toBe(200);
+    const body = (await res.json()) as { id: string };
+    const slug = unique.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    expect(body.id).toBe(`cloud-web-service-${slug}`);
+  } finally {
+    await api.dispose();
+  }
 });
 
 test(`[${CHANGE}/AC-2] the created id opens the model over HTTP and canvas_snapshot succeeds for it`, async ({ request, baseURL }) => {
@@ -51,24 +62,34 @@ test(`[${CHANGE}/AC-2] the created id opens the model over HTTP and canvas_snaps
   }
 });
 
-test(`[${CHANGE}/AC-3] same name apart from case and spaces is rejected with DUPLICATE_NAME and the existing id`, async ({ request }) => {
-  const res = await request.post('/api/templates/cloud-web-service/instantiate', {
-    headers: JSON_HEADERS,
-    data: { lang: 'en', name: `  ${unique.toUpperCase()} ` },
-  });
-  expect(res.status()).toBe(409);
-  const body = (await res.json()) as { code: string; details?: { existing?: { id: string } } };
-  expect(body.code).toBe('DUPLICATE_NAME');
-  expect(body.details?.existing?.id).toContain('cloud-web-service-payments');
-  expect(validError(body)).toBe(true);
+test(`[${CHANGE}/AC-3] same name apart from case and spaces is rejected with DUPLICATE_NAME and the existing id`, async () => {
+  const api = await apiContext();
+  try {
+    const res = await api.post('/api/templates/cloud-web-service/instantiate', {
+      headers: JSON_HEADERS,
+      data: { lang: 'en', name: `  ${unique.toUpperCase()} ` },
+    });
+    expect(res.status()).toBe(409);
+    const body = (await res.json()) as { code: string; details?: { existing?: { id: string } } };
+    expect(body.code).toBe('DUPLICATE_NAME');
+    expect(body.details?.existing?.id).toContain('cloud-web-service-payments');
+    expect(validError(body)).toBe(true);
+  } finally {
+    await api.dispose();
+  }
 });
 
-test(`[${CHANGE}/AC-3] without a name the second instantiate of a template succeeds with a numbered name`, async ({ request }) => {
-  const a = await request.post('/api/templates/cloud-web-service/instantiate', { headers: JSON_HEADERS, data: { lang: 'en' } });
-  const b = await request.post('/api/templates/cloud-web-service/instantiate', { headers: JSON_HEADERS, data: { lang: 'en' } });
-  expect(a.status()).toBe(200);
-  expect(b.status()).toBe(200);
-  expect(((await a.json()) as { id: string }).id).not.toBe(((await b.json()) as { id: string }).id);
+test(`[${CHANGE}/AC-3] without a name the second instantiate of a template succeeds with a numbered name`, async () => {
+  const api = await apiContext();
+  try {
+    const a = await api.post('/api/templates/cloud-web-service/instantiate', { headers: JSON_HEADERS, data: { lang: 'en' } });
+    const b = await api.post('/api/templates/cloud-web-service/instantiate', { headers: JSON_HEADERS, data: { lang: 'en' } });
+    expect(a.status()).toBe(200);
+    expect(b.status()).toBe(200);
+    expect(((await a.json()) as { id: string }).id).not.toBe(((await b.json()) as { id: string }).id);
+  } finally {
+    await api.dispose();
+  }
 });
 
 test(`[${CHANGE}/AC-4] unknown id over HTTP and over MCP lists the available models`, async ({ request, baseURL }) => {
