@@ -654,6 +654,19 @@ function idempotencyConflict(key: string, hit: Proposal): ToolResult {
   });
 }
 
+export { isStaleModuleGraphError } from './mcp-errors.js';
+
+/**
+ * lw-chg-021 AC-9 (F9): the model-facing text is a short summary; the preview PNG
+ * travels as an image content block and stays in structuredContent for clients.
+ */
+function documentProposalResult(output: Record<string, unknown>, previewPng?: string | null): ToolResult {
+  const { preview: _preview, ...summary } = output;
+  const content: ToolResult['content'] = [{ type: 'text', text: JSON.stringify(summary) }];
+  if (previewPng) content.push({ type: 'image', data: previewPng, mimeType: 'image/png' });
+  return { content, structuredContent: output };
+}
+
 async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown, clientInfo: McpClientInfo | null): Promise<ToolResult> {
   const parsed = actInputSchema.safeParse(rawArgs);
   if (!parsed.success) return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid canvas_act arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
@@ -844,7 +857,7 @@ async function handleModelCreate(deps: CanvasMcpDeps, session: Session, rawArgs:
         preview: hit.previewPng ? { format: 'png', base64: hit.previewPng } : null,
         idempotentReplay: true,
       };
-      return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+      return documentProposalResult(output, hit.previewPng);
     }
   }
   try {
@@ -871,7 +884,7 @@ async function handleModelCreate(deps: CanvasMcpDeps, session: Session, rawArgs:
       diffSummary: proposal.diffSummary,
       preview: proposal.previewPng ? { format: 'png', base64: proposal.previewPng } : null,
     };
-    return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+    return documentProposalResult(output, proposal.previewPng);
   } catch (e) {
     const we = e as WsError;
     if (we && typeof we.code === 'string') return toolErrorShape(we);
@@ -913,7 +926,7 @@ async function handleCanvasImport(deps: CanvasMcpDeps, session: Session, rawArgs
         preview: hit.previewPng ? { format: 'png', base64: hit.previewPng } : null,
         idempotentReplay: true,
       };
-      return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+      return documentProposalResult(output, hit.previewPng);
     }
   }
   try {
@@ -939,7 +952,7 @@ async function handleCanvasImport(deps: CanvasMcpDeps, session: Session, rawArgs
       diffSummary: proposal.diffSummary,
       preview: proposal.previewPng ? { format: 'png', base64: proposal.previewPng } : null,
     };
-    return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+    return documentProposalResult(output, proposal.previewPng);
   } catch (e) {
     const we = e as WsError;
     if (we && typeof we.code === 'string') return toolErrorShape(we);
@@ -996,7 +1009,17 @@ async function handleProposalList(deps: CanvasMcpDeps, rawArgs: unknown): Promis
     });
   }
   const project = await readModel(deps.archjsonDir, parsed.data.modelId);
-  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+  if (!project) {
+    // lw-chg-021 AC-8 (F8): a model_create proposal's target id may not exist yet;
+    // resolve it like REST does instead of answering MODEL_NOT_FOUND.
+    const creates = (await listModelCreateProposals(deps.archjsonDir)).filter((p) => p.modelId === parsed.data.modelId);
+    if (creates.length === 0) return toolErrorShape(await mcpModelNotFound(deps));
+    const proposals = await Promise.all(creates.map((p) => proposalPublicView(deps.archjsonDir, p, null)));
+    return {
+      content: [{ type: 'text', text: JSON.stringify({ proposals }) }],
+      structuredContent: { proposals },
+    };
+  }
   const current = revisionOfProject(project);
   const proposals = await Promise.all(
     (await listProposals(deps.archjsonDir, parsed.data.modelId)).map((p) => proposalPublicView(deps.archjsonDir, p, current)),
@@ -1017,7 +1040,15 @@ async function handleProposalGet(deps: CanvasMcpDeps, rawArgs: unknown): Promise
     });
   }
   const project = await readModel(deps.archjsonDir, parsed.data.modelId);
-  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+  if (!project) {
+    // lw-chg-021 AC-8 (F8): read back a model_create proposal by its target id.
+    const create = (await listModelCreateProposals(deps.archjsonDir)).find(
+      (p) => p.modelId === parsed.data.modelId && p.id === parsed.data.proposalId,
+    );
+    if (!create) return toolErrorShape(await mcpModelNotFound(deps));
+    const view = await proposalPublicView(deps.archjsonDir, create, null);
+    return { content: [{ type: 'text', text: JSON.stringify(view) }], structuredContent: view };
+  }
   const proposal = await readProposal(deps.archjsonDir, parsed.data.modelId, parsed.data.proposalId);
   if (!proposal) {
     return toolErrorShape({
@@ -1224,8 +1255,8 @@ export function createCanvasHttpHandler(
   // names MCP revision 2026-07-28 and the official TypeScript SDK.
   const b = parsedBody as { method?: string; params?: { protocolVersion?: string } } | null;
   if (b && b.method === 'initialize') {
-    const pv = b.params?.protocolVersion;
-    if (typeof pv === 'string' && pv !== '2026-07-28' && pv !== '2025-11-25' && pv !== '2025-06-18') {
+    const pv0 = b.params?.protocolVersion;
+    if (typeof pv0 === 'string' && pv0 !== '2026-07-28' && pv0 !== '2025-11-25' && pv0 !== '2025-06-18') {
       return {
         fetch: async () =>
           new Response(
@@ -1233,6 +1264,23 @@ export function createCanvasHttpHandler(
               code: 'VALIDATION_FAILED',
               message: 'Unsupported MCP protocol revision.',
               hint: 'Use MCP protocol revision 2026-07-28 with the official TypeScript SDK (@modelcontextprotocol/server).',
+            }),
+            { status: 400, headers: { 'Content-Type': 'application/json' } },
+          ),
+      } as unknown as McpHttpHandler;
+    }
+    // lw-chg-021 AC-7 (F2): an envelope-less initialize used to get a self-contradictory
+    // "unsupported version" error. Name the real requirement instead. Legacy stays unsupported.
+    const meta = (b.params as Record<string, unknown> | undefined)?._meta;
+    if (!meta || typeof meta !== 'object') {
+      return {
+        fetch: async () =>
+          new Response(
+            JSON.stringify({
+              code: 'VALIDATION_FAILED',
+              message:
+                'This endpoint serves only the MCP 2026-07-28 revision envelope; a plain JSON-RPC initialize without _meta is not served.',
+              hint: 'Use @modelcontextprotocol/client >= 2.4 with versionNegotiation pinned to 2026-07-28 (README: Connect an agent (MCP)). Legacy revisions are not supported.',
             }),
             { status: 400, headers: { 'Content-Type': 'application/json' } },
           ),

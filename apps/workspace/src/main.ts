@@ -28,6 +28,7 @@ import { createAuthProvider, createPolicyEngine, type Principal } from '@linked-
 import { loadServerConfig } from './config.js';
 import { loadArchProject, parseArchProjectValue } from '@linked-workspace/arch-core';
 import { resolveWorkspacePaths, type WorkspacePaths } from './workspace/config.js';
+import { isStaleModuleGraphError } from './workspace/mcp-errors.js';
 import { hydrateRoomFromDisk, saveRoomToDisk } from './workspace/hydrate.js';
 import { listModels, readModel, writeModel } from './workspace/models.js';
 import { modelNotFound } from './workspace/errors.js';
@@ -130,7 +131,9 @@ const TEMPLATES_DIR = existsSync(path.join(appRoot, 'templates'))
   ? path.join(appRoot, 'templates')
   : path.join(workspace.repoRoot, 'apps', 'workspace', 'templates');
 await ensureDefaultIndex(workspace.pagesDir);
-const auditLog = new AuditLog(workspace.repoRoot ?? appRoot);
+// lw-chg-021 AC-10 (F10): the audit log lives with the workspace data so a
+// DATA_DIR backup covers it, for both HTTP and stdio transports.
+const auditLog = new AuditLog(workspace.root);
 // LW-NFR-OPS-006: OTLP export is OFF unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
 const telemetry = new Telemetry(loadTelemetryConfig());
 
@@ -1320,7 +1323,16 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       res.writeHead(response.status, headers);
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch (e) {
-      errJson(res, 500, 'INTERNAL', e instanceof Error ? e.message : String(e));
+      // lw-chg-021 AC-6 (F1): a stale lazy-module graph (a merge added an export)
+      // fails linking here. Answer structurally, without filesystem paths.
+      const msg = e instanceof Error ? e.message : String(e);
+      if (isStaleModuleGraphError(msg)) {
+        errJson(res, 503, 'MCP_UNAVAILABLE', 'MCP module graph is stale', {
+          hint: 'Restart the workspace process so it loads the current working tree.',
+        });
+      } else {
+        errJson(res, 500, 'INTERNAL', msg);
+      }
     }
     return true;
   }
@@ -1794,6 +1806,14 @@ const server = createServer((req, res) => {
       }
       if (schemaErrors.length > 0) {
         json(res, 503, { status: 'not-ready', errors: schemaErrors });
+        return;
+      }
+      // lw-chg-021 AC-6 (F1): probe the lazily imported MCP module graph so a
+      // stale graph fails readiness instead of every /mcp request.
+      try {
+        await import('./workspace/mcp.js');
+      } catch {
+        json(res, 503, { status: 'not-ready', code: 'MCP_UNAVAILABLE' });
         return;
       }
       json(res, 200, { status: 'ready', dataDir: workspace.archjsonDir });

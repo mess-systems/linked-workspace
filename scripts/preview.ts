@@ -9,6 +9,7 @@
  *   PORT=8200 bun run preview
  *   bun run preview -- --mock-agent    # also start the mock model so the agent dock answers
  *   bun run preview -- --no-build      # skip the build when dist/ is current
+ *   bun run preview -- --keep-data     # preserve the throwaway data copy on stop
  *
  * The server binds all interfaces (app default). Run it on a network you trust.
  */
@@ -48,6 +49,10 @@ if (opts.build) {
 const dataDir = mkdtempSync(join(tmpdir(), 'lw-preview-'));
 cpSync(join(root, 'tools', 'fixtures', 'workspace'), join(dataDir, 'workspace'), { recursive: true });
 
+// lw-chg-021 AC-6: remember the commit the stand started from, to warn about drift.
+const startCommit =
+  spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout?.trim() ?? 'unknown';
+
 const children: ChildProcess[] = [];
 let stopping = false;
 
@@ -55,7 +60,18 @@ function stop(code: number): void {
   if (stopping) return;
   stopping = true;
   for (const c of children) c.kill('SIGTERM');
-  rmSync(dataDir, { recursive: true, force: true });
+  // lw-chg-021 AC-6/AC-11: warn about HEAD drift and about the data lifecycle.
+  const headNow =
+    spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout?.trim() ?? 'unknown';
+  if (headNow !== startCommit) {
+    console.warn(`preview: working tree HEAD moved (${startCommit} -> ${headNow}); restart the stand after merges.`);
+  }
+  if (opts.keepData) {
+    console.log(`preview: data kept at ${join(dataDir, 'workspace')}`);
+  } else {
+    rmSync(dataDir, { recursive: true, force: true });
+    console.log(`preview: throwaway data removed (was ${join(dataDir, 'workspace')}); use --keep-data to preserve it.`);
+  }
   process.exit(code);
 }
 process.on('SIGINT', () => stop(0));
@@ -114,6 +130,7 @@ console.log(`Review stand ready: ${url}`);
 console.log(`MCP (Streamable HTTP): ${url.replace(/\/$/, '')}/mcp`);
 console.log(`MCP (stdio): bun run mess-arch -- mcp -- --workspace ${join(dataDir, 'workspace')}`);
 console.log(`Fixture data (throwaway copy): ${join(dataDir, 'workspace')}`);
+console.log(`preview: started from commit ${startCommit}${opts.keepData ? ' (--keep-data)' : ''}`);
 if (opts.mockAgent) console.log('Agent: mock model (keywords: echo, propose, slow, fail401, fail500, empty)');
 else console.log('Agent: off (restart with --mock-agent to try the agent dock)');
 console.log('Press Ctrl+C to stop.');

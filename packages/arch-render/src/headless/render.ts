@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
@@ -76,12 +77,22 @@ export async function renderArchJsonFileToPngBuffer(
 
 let fontsRegisteredFor: string | null = null;
 
-/** Register all repository fonts under their private aliases (once per dir). */
+/**
+ * Register repository fonts under their private aliases (once per dir).
+ * lw-chg-021 AC-1: prefer fonts-manifest.headless.json, whose faces merge every
+ * unicode subset of a family/weight. @napi-rs/canvas resolves a family to the first
+ * registered face, so per-subset registration rendered Latin as tofu whenever a
+ * Cyrillic subset came first in the browser manifest.
+ */
 export async function registerRepositoryFonts(fontsDir?: string): Promise<void> {
   if (!fontsDir || fontsRegisteredFor === fontsDir) return;
-  const manifest = JSON.parse(
-    await readFile(join(fontsDir, 'fonts-manifest.json'), 'utf8'),
-  ) as { file: string; family: string; weight: number }[];
+  const headless = join(fontsDir, 'fonts-manifest.headless.json');
+  const manifestPath = existsSync(headless) ? headless : join(fontsDir, 'fonts-manifest.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
+    file: string;
+    family: string;
+    weight: number;
+  }[];
   for (const entry of manifest) {
     GlobalFonts.registerFromPath(join(fontsDir, entry.file), entry.family);
   }

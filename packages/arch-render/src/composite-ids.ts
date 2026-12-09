@@ -9,6 +9,11 @@ export function groupFrameDiagramId(viewId: string, compositeId: string): string
   return `groupframe:${viewId}:${compositeId}`;
 }
 
+/** lw-chg-021 AC-3: backing rect for a `view.containers` entry, same GROUPING path. */
+export function containerFrameDiagramId(viewId: string, containerId: string): string {
+  return `containerframe:${viewId}:${containerId}`;
+}
+
 /**
  * Parse ids produced by `compositeDiagramId` / `groupFrameDiagramId`.
  * `compositeId` must not contain `:`.

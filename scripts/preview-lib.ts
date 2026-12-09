@@ -9,6 +9,8 @@ export interface PreviewOptions {
   mockPort: number;
   mockAgent: boolean;
   build: boolean;
+  /** lw-chg-021 AC-11: preserve the throwaway data copy on stop. */
+  keepData: boolean;
 }
 
 function toPort(value: string, label: string): number {
@@ -24,6 +26,7 @@ export function parsePreviewArgs(argv: string[], env: Record<string, string | un
   let port = env.PORT ? toPort(env.PORT, 'PORT') : DEFAULT_PREVIEW_PORT;
   let mockAgent = false;
   let build = true;
+  let keepData = false;
   const args = argv[0] === '--' ? argv.slice(1) : argv;
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i]!;
@@ -36,12 +39,14 @@ export function parsePreviewArgs(argv: string[], env: Record<string, string | un
       mockAgent = true;
     } else if (a === '--no-build') {
       build = false;
+    } else if (a === '--keep-data') {
+      keepData = true;
     } else {
-      throw new Error(`unknown option ${a}. Options: --port <n>, --mock-agent, --no-build`);
+      throw new Error(`unknown option ${a}. Options: --port <n>, --mock-agent, --no-build, --keep-data`);
     }
   }
   const mockPort = port + 1 <= 65535 ? port + 1 : port - 1;
-  return { port, mockPort, mockAgent, build };
+  return { port, mockPort, mockAgent, build, keepData };
 }
 
 /** True when nothing listens on the port on any interface (the server binds all interfaces). */

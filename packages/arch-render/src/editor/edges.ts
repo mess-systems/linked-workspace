@@ -163,7 +163,9 @@ export function drawEdge(
       const nx = n.x * viewport.scale + viewport.offsetX;
       const ny = n.y * viewport.scale + viewport.offsetY;
       const nw = (n.width ?? 180) * viewport.scale;
-      const nh = (n.height ?? 80) * viewport.scale;
+      // lw-chg-021 AC-4 (F6): a GROUPING frame only owns its title band; pushing
+      // labels off the whole frame piled them at its borders or outside the canvas.
+      const nh = (n.type === 'GROUPING' ? Math.min(n.height ?? 80, 24) : (n.height ?? 80)) * viewport.scale;
       const lx = midX - labelW / 2;
       const ly = midY - labelH / 2;
       const overlaps =

@@ -26,8 +26,10 @@ export function computeDiagramExportLayout(spec: RenderView): DiagramExportLayou
   for (const node of spec.nodes) {
     minX = Math.min(minX, node.x);
     minY = Math.min(minY, node.y);
-    maxX = Math.max(maxX, node.x + NODE_WIDTH);
-    maxY = Math.max(maxY, node.y + NODE_HEIGHT);
+    // lw-chg-021 AC-2 (friction F4): actual node and frame sizes, not the defaults,
+    // otherwise wide nodes and GROUPING borders are clipped in exports and previews.
+    maxX = Math.max(maxX, node.x + (node.width ?? NODE_WIDTH));
+    maxY = Math.max(maxY, node.y + (node.height ?? NODE_HEIGHT));
   }
   if (!spec.nodes.length) {
     return { width: 800, height: 600, viewport: { offsetX: 0, offsetY: 0, scale: 1 } };
