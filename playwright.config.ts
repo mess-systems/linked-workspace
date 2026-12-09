@@ -10,7 +10,8 @@ const LLM_PORT = process.env.LW_E2E_LLM_PORT ?? '8197';
 const BASE = `http://127.0.0.1:${PORT}`;
 // lw-chg-019: the demo Worker runs locally via deploy/cloudflare/src/dev-server.ts.
 export const DEMO_PORT = process.env.LW_E2E_DEMO_PORT ?? '8198';
-export const DEMO_SITEVERIFY_PORT = process.env.LW_E2E_DEMO_SITEVERIFY_PORT ?? '8199';
+// 8200, not 8199: lw-chg-017's agent-off spec runs its own instance on LW_E2E_OFF_PORT (8199).
+export const DEMO_SITEVERIFY_PORT = process.env.LW_E2E_DEMO_SITEVERIFY_PORT ?? '8200';
 export const DEMO_BASE = `http://127.0.0.1:${DEMO_PORT}`;
 
 const dataDir = mkdtempSync(join(tmpdir(), 'lw-e2e-'));
