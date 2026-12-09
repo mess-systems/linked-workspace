@@ -21,7 +21,7 @@
 import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
-import { findView, type ArchProject } from '@linked-workspace/arch-core';
+import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, CATALOG_TYPES, findView, propertyAllowedValues, type ArchProject } from '@linked-workspace/arch-core';
 import { z } from 'zod/v4';
 import { listModels, readModel } from './models.js';
 import { modelNotFound, type WorkspaceError } from './errors.js';
@@ -117,6 +117,45 @@ export async function authenticateHeaders(
 const SNAPSHOT_INCLUDE = ['elements', 'relations', 'layout', 'view', 'catalog'] as const;
 const snapshotIncludeSchema = z.enum(SNAPSHOT_INCLUDE);
 
+/** lw-chg-015 AC-5: compact catalog — label and layer per type; details via describe_type. */
+function compactCatalog() {
+  return {
+    elements: Object.entries(ARCH_ELEMENT_SEMANTICS).map(([type, def]) => ({
+      type,
+      label: def.label,
+      layer: def.aspect,
+    })),
+    relations: Object.entries(ARCH_RELATION_TYPES).map(([type, def]) => ({ type, label: def.label })),
+    describe:
+      'Use the describe_type tool with {"type": "<TYPE>"} for one type: allowed relations with direction, property keys with allowed values, default size and an example.',
+  };
+}
+
+const describeTypeInputSchema = z.object({
+  type: z.string().min(1),
+});
+
+/** lw-chg-015 AC-1: describe one catalog type. Unknown type → null (caller errors with the catalog). */
+function describeType(type: string) {
+  const sem = (ARCH_ELEMENT_SEMANTICS as Record<string, { aspect: string; label: string }>)[type];
+  const meta = CATALOG_TYPES[type];
+  if (!sem || !meta) return null;
+  const values: Record<string, string[]> = {};
+  for (const key of meta.properties.optional) {
+    const allowed = propertyAllowedValues(key);
+    if (allowed) values[key] = allowed;
+  }
+  return {
+    type,
+    label: sem.label,
+    layer: sem.aspect,
+    allowedRelations: meta.allowedRelations,
+    properties: { required: meta.properties.required, optional: meta.properties.optional, values },
+    defaultSize: meta.defaultSize,
+    example: meta.example,
+  };
+}
+
 const snapshotInputSchema = z.object({
   modelId: z.string().min(1),
   viewId: z.string().min(1).optional(),
@@ -182,7 +221,13 @@ const snapshotOutputSchema = z.object({
     .optional(),
   presentationDefaults: z.record(z.string(), z.unknown()).optional(),
   aspectPresentation: z.record(z.string(), z.unknown()).optional(),
-  catalog: z.object({ elements: z.array(z.string()), relations: z.array(z.string()) }).optional(),
+  catalog: z
+    .object({
+      elements: z.array(z.object({ type: z.string(), label: z.string(), layer: z.string() })),
+      relations: z.array(z.object({ type: z.string(), label: z.string() })),
+      describe: z.string(),
+    })
+    .optional(),
   operations: z.array(z.string()),
   pendingProposals: z.array(
     z.object({ id: z.string(), author: z.object({ kind: z.string(), id: z.string() }), status: z.string() }),
@@ -370,7 +415,7 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
     pendingProposals: pending,
   };
   if (include.has('catalog')) {
-    snapshot.catalog = catalogTypes;
+    snapshot.catalog = compactCatalog();
   }
   if (include.has('elements')) {
     snapshot.elements = project.elements.map((e) => ({
@@ -497,6 +542,13 @@ function toolDescriptors(canEdit: boolean) {
     description: 'Return one proposal by id with status, stale, author, client, decision and timestamps. Read-only.',
     inputSchema: z.toJSONSchema(proposalGetInputSchema) as { type: 'object'; [k: string]: unknown },
   };
+  const describeTypeTool = {
+    name: 'describe_type',
+    title: 'Describe a type',
+    description:
+      'Describe one element type from the catalog: label, layer, allowed relations with direction, required and optional property keys with allowed values, default node size and one example. Read-only.',
+    inputSchema: z.toJSONSchema(describeTypeInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
   const validateOps = {
     name: 'validate_operations',
     title: 'Validate operations',
@@ -526,7 +578,7 @@ function toolDescriptors(canEdit: boolean) {
       'Propose replacing a model with a whole .archjson document as ONE proposal against one baseRevision: {modelId, baseRevision, archjson, reason, source}. Not limited by the 200-operation cap; bounded by LW_IMPORT_MAX_BYTES (TOO_LARGE over the limit). Carries a diff summary and a rendered preview. A stale proposal cannot be accepted. A person accepts it in the review panel.',
     inputSchema: z.toJSONSchema(canvasImportInputSchema) as { type: 'object'; [k: string]: unknown },
   };
-  const readTools = [snapshot, listModels, getModel, proposalList, proposalGet];
+  const readTools = [snapshot, listModels, getModel, proposalList, proposalGet, describeTypeTool];
   return canEdit ? [...readTools, validateOps, act, modelCreate, canvasImport] : readTools;
 }
 
@@ -591,7 +643,7 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
       code: 'VALIDATION_FAILED',
       message: `canvas_act rejected, no proposal created. ${detail}`,
       hint: 'Fix the operations and retry.',
-      details: { results: outcome.results },
+      details: { results: outcome.results, errors: outcome.errors },
     });
   }
 
@@ -641,6 +693,28 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
     content: [{ type: 'text', text: JSON.stringify(output) }],
     structuredContent: output,
   };
+}
+
+/** lw-chg-015 AC-1: describe_type returns the full metadata of one catalog type. */
+async function handleDescribeType(deps: CanvasMcpDeps, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = describeTypeInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid describe_type arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+      hint: 'Pass {"type": "<TYPE>"} with a type from the canvas_snapshot catalog.',
+    });
+  }
+  const described = describeType(parsed.data.type);
+  if (!described) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `type "${parsed.data.type}" is not in the catalog`,
+      hint: 'Call canvas_snapshot with include ["catalog"] and pick a type from it.',
+      details: { catalog: Object.keys(CATALOG_TYPES) },
+    });
+  }
+  return { content: [{ type: 'text', text: JSON.stringify(described) }], structuredContent: described as unknown as Record<string, unknown> };
 }
 
 /** lw-chg-014 AC-1/AC-4: model_create stores a model_create proposal, never a model. */
@@ -933,6 +1007,9 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
     }
     if (params.name === 'proposal_get') {
       return (await requireRead('proposal_get')) ?? handleProposalGet(deps, params.arguments);
+    }
+    if (params.name === 'describe_type') {
+      return (await requireRead('describe_type')) ?? handleDescribeType(deps, params.arguments);
     }
     if (params.name === 'validate_operations') {
       return handleValidateOperations(deps, session, params.arguments);

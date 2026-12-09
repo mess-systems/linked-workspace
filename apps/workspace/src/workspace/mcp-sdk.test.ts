@@ -166,6 +166,7 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
         // lw-chg-014: whole-document proposal tools, advertised with edit access.
         'canvas_import',
         'canvas_snapshot',
+        'describe_type',
         'get_model',
         'list_models',
         'model_create',
@@ -188,6 +189,7 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
         // lw-chg-014: whole-document proposal tools, advertised with edit access.
         'canvas_import',
         'canvas_snapshot',
+        'describe_type',
         'get_model',
         'list_models',
         'model_create',
@@ -220,8 +222,8 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
       expect(sc.elements).toHaveLength(2);
       expect(sc.relations).toHaveLength(1);
       expect(sc.layout).toHaveLength(2);
-      expect((sc.catalog as { elements: string[] }).elements).toContain('APPLICATION_COMPONENT');
-      expect((sc.catalog as { relations: string[] }).relations).toContain('SERVING');
+      expect((sc.catalog as { elements: { type: string }[] }).elements.map((e) => e.type)).toContain('APPLICATION_COMPONENT');
+      expect((sc.catalog as { relations: { type: string }[] }).relations.map((r) => r.type)).toContain('SERVING');
       expect(sc.operations).toContain('add_element');
       expect(sc.pendingProposals).toEqual([]);
       const err = validateAgainst(SNAPSHOT_SCHEMA, sc);
