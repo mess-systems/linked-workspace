@@ -39,8 +39,10 @@ paths. This change fixes them without touching the proposal lifecycle.
   requirement. Standing maintainer principle: **no legacy, no backward compatibility, no cruft**
   in this project - serving the legacy era or auto-accepting envelope-less requests is out of
   scope permanently, not deferred.
-- Q3 (open): requirement IDs and the GitHub issue to file at approval; evidence PNGs from
-  `lw-agent-findings/evidence/` to attach to that issue (they stay outside the repository).
+- D12 (Q3, closed 2026-12-10): issue #74 filed; requirement IDs referenced are the existing
+  LW-FR-AGT-002/005/006, LW-FR-RND-001/002, LW-FR-AUD-001/004. Evidence PNGs from
+  `lw-agent-findings/evidence/` attach to #74 (they stay outside the repository). Milestone for
+  the change is unset: naming the next milestone is a maintainer decision.
 
 ## Risks
 

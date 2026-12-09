@@ -3,8 +3,8 @@
 ## 1. Design and approval (maintainer)
 
 - [x] 1.1 Answer Q1 (containers render vs document) and Q2 (legacy era) in design.md - answered 2026-12-10: D10 render containers, D11 reject legacy with an actionable message, no legacy/backward-compat ever
-- [ ] 1.2 File requirement IDs and the GitHub issue; attach the friction-log evidence PNGs
-- [ ] 1.3 Approve the change (Status proposed -> approved)
+- [x] 1.2 File requirement IDs and the GitHub issue; attach the friction-log evidence PNGs - issue #74 (2026-12-10); existing requirement IDs referenced; PNG attachment pending
+- [x] 1.3 Approve the change (Status proposed -> approved) - maintainer chat yes 2026-12-10, recorded in proposal.md
 
 ## 2. Implementation (one commit per item, tests titled [lw-chg-021-agent-dogfooding-fixes/AC-n])
 

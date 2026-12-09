@@ -64,8 +64,10 @@ No new runtime dependency. No change to the proposal lifecycle: agents still onl
 
 ## Traceability
 
-- Requirements: none yet; requirement IDs to be filed with the issue at approval.
-- Issues: none yet; open one at approval and attach the evidence below.
+- Requirements: LW-FR-AGT-002, LW-FR-AGT-005, LW-FR-AGT-006, LW-FR-RND-001, LW-FR-RND-002,
+  LW-FR-AUD-001, LW-FR-AUD-004 (existing IDs in mess-systems/requirements; the newer
+  AGT-010..021 IDs referenced by earlier changes are still pending filing there - known lag).
+- Issues: #74 (evidence PNGs from lw-agent-findings/evidence/ attach there).
 - Design: no Figma frame needed (behaviour and export fidelity, no new UI surface).
 - Evidence (outside the repository, maintainer-local, attached to the issue at approval):
   the sibling directory `lw-agent-findings/` of this repository - `FRICTION-LOG.md`,
@@ -75,4 +77,8 @@ No new runtime dependency. No change to the proposal lifecycle: agents still onl
 
 ## Status
 
-proposed
+approved
+approved_by: Pavel
+approved_at: 2026-12-10
+approved_via: chat
+Approval: maintainer explicit yes in chat on 2026-12-10 («я даю свой approval»), after decisions D10/D11.
