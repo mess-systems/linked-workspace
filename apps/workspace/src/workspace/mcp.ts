@@ -23,8 +23,8 @@ import { createHash } from 'node:crypto';
 import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
-import { findView, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
+import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
 import { z } from 'zod/v4';
 import { listModels, readModel } from './models.js';
 import { modelNotFound, type WorkspaceError } from './errors.js';
@@ -41,6 +41,7 @@ import { validateLayout } from './layout-validation.js';
 import {
   countOpenProposals,
   createProposal,
+  isModelCreateProposalStale,
   isProposalStale,
   listProposals,
   openProposalLimit,
@@ -49,6 +50,8 @@ import {
   type Proposal,
   type ProposalOperation,
 } from './proposals.js';
+import { createImportProposal, createModelCreateProposal } from './proposal-document.js';
+import type { WorkspaceError as WsError } from './errors.js';
 
 export const MCP_SERVER_NAME = 'linked-workspace';
 export const MCP_SERVER_VERSION = '0.2.0';
@@ -62,6 +65,8 @@ export type CanvasMcpDeps = {
   policy: PolicyEngine;
   audit: AuditLog;
   /** lw-chg-017: repository fonts for render_png; when unset, system fonts are used. */
+  /** lw-chg-014: shipped templates for model_create; preview PNG needs fontsDir. */
+  templatesDir?: string;
   fontsDir?: string;
 };
 
@@ -115,6 +120,45 @@ export async function authenticateHeaders(
 
 const SNAPSHOT_INCLUDE = ['elements', 'relations', 'layout', 'view', 'catalog'] as const;
 const snapshotIncludeSchema = z.enum(SNAPSHOT_INCLUDE);
+
+/** lw-chg-015 AC-5: compact catalog — label and layer per type; details via describe_type. */
+function compactCatalog() {
+  return {
+    elements: Object.entries(ARCH_ELEMENT_SEMANTICS).map(([type, def]) => ({
+      type,
+      label: def.label,
+      layer: def.aspect,
+    })),
+    relations: Object.entries(ARCH_RELATION_TYPES).map(([type, def]) => ({ type, label: def.label })),
+    describe:
+      'Use the describe_type tool with {"type": "<TYPE>"} for one type: allowed relations with direction, property keys with allowed values, default size and an example.',
+  };
+}
+
+const describeTypeInputSchema = z.object({
+  type: z.string().min(1),
+});
+
+/** lw-chg-015 AC-1: describe one catalog type. Unknown type → null (caller errors with the catalog). */
+function describeType(type: string) {
+  const sem = (ARCH_ELEMENT_SEMANTICS as Record<string, { aspect: string; label: string }>)[type];
+  const meta = CATALOG_TYPES[type];
+  if (!sem || !meta) return null;
+  const values: Record<string, string[]> = {};
+  for (const key of meta.properties.optional) {
+    const allowed = propertyAllowedValues(key);
+    if (allowed) values[key] = allowed;
+  }
+  return {
+    type,
+    label: sem.label,
+    layer: sem.aspect,
+    allowedRelations: meta.allowedRelations,
+    properties: { required: meta.properties.required, optional: meta.properties.optional, values },
+    defaultSize: meta.defaultSize,
+    example: meta.example,
+  };
+}
 
 const snapshotInputSchema = z.object({
   modelId: z.string().min(1),
@@ -181,7 +225,13 @@ const snapshotOutputSchema = z.object({
     .optional(),
   presentationDefaults: z.record(z.string(), z.unknown()).optional(),
   aspectPresentation: z.record(z.string(), z.unknown()).optional(),
-  catalog: z.object({ elements: z.array(z.string()), relations: z.array(z.string()) }).optional(),
+  catalog: z
+    .object({
+      elements: z.array(z.object({ type: z.string(), label: z.string(), layer: z.string() })),
+      relations: z.array(z.object({ type: z.string(), label: z.string() })),
+      describe: z.string(),
+    })
+    .optional(),
   operations: z.array(z.string()),
   pendingProposals: z.array(
     z.object({ id: z.string(), author: z.object({ kind: z.string(), id: z.string() }), status: z.string() }),
@@ -230,6 +280,8 @@ const actInputSchema = z.object({
   operations: z.array(operationSchema).max(200),
   /** When true, validate and preview only; create no proposal and no audit allow. */
   dryRun: z.boolean().optional(),
+  /** lw-chg-016 AC-1/AC-2: repeat-safe calls; the key is stored with the proposal. */
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9._-]{1,128}$/).optional(),
 });
 
 const opResultSchema = z.object({
@@ -277,6 +329,28 @@ type ToolResult = {
   structuredContent?: Record<string, unknown>;
   isError?: boolean;
 };
+const sourceSchema = z.object({
+  kind: z.enum(['agent', 'collector', 'import', 'human']),
+  confidence: z.number().min(0).max(1).optional(),
+});
+
+/** lw-chg-014 AC-4: model_create needs a name and exactly one of templateId / archjson. */
+const modelCreateInputSchema = z.object({
+  name: z.string().min(1).max(200),
+  templateId: z.string().regex(/^[A-Za-z0-9._-]+$/).optional(),
+  archjson: z.string().min(1).optional(),
+  reason: z.string().max(4000),
+  source: sourceSchema,
+});
+
+/** lw-chg-014 AC-5/AC-9: canvas_import carries a whole document against one base revision. */
+const canvasImportInputSchema = z.object({
+  modelId: z.string().min(1),
+  baseRevision: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+  archjson: z.string().min(1),
+  reason: z.string().max(4000),
+  source: sourceSchema,
+});
 
 /**
  * One error shape for MCP tools (lw-chg-010): isError: true with the error
@@ -354,7 +428,7 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
     pendingProposals: pending,
   };
   if (include.has('catalog')) {
-    snapshot.catalog = catalogTypes;
+    snapshot.catalog = compactCatalog();
   }
   if (include.has('elements')) {
     snapshot.elements = project.elements.map((e) => ({
@@ -422,16 +496,23 @@ function mcpProposalStatus(p: Proposal): 'open' | 'accepted' | 'rejected' {
   return 'open';
 }
 
-function proposalPublicView(p: Proposal, currentRevision: string | null) {
+async function proposalPublicView(archjsonDir: string, p: Proposal, currentRevision: string | null) {
+  // Q-05: model_create staleness (target id taken) comes from the same shared
+  // helper as the REST list, so both surfaces agree.
+  const stale = p.status === 'stale' || isProposalStale(p, currentRevision) || (await isModelCreateProposalStale(archjsonDir, p));
   return {
     id: p.id,
     modelId: p.modelId,
+    kind: p.kind ?? 'operations',
     status: mcpProposalStatus(p),
-    stale: p.status === 'stale' || isProposalStale(p, currentRevision),
+    stale,
     author: p.provenance.principal,
     client: p.provenance.client,
     reason: p.provenance.reason,
-    baseRevision: p.baseRevision,
+    baseRevision: p.baseRevision ?? null,
+    ...(p.name !== undefined ? { name: p.name } : {}),
+    ...(p.templateId !== undefined ? { templateId: p.templateId } : {}),
+    ...(p.diffSummary !== undefined ? { diffSummary: p.diffSummary } : {}),
     createdAt: p.provenance.createdAt,
     decision: p.decidedBy
       ? { principal: p.decidedBy, decidedAt: p.decidedAt ?? null }
@@ -474,6 +555,13 @@ function toolDescriptors(canEdit: boolean) {
     description: 'Return one proposal by id with status, stale, author, client, decision and timestamps. Read-only.',
     inputSchema: z.toJSONSchema(proposalGetInputSchema) as { type: 'object'; [k: string]: unknown },
   };
+  const describeTypeTool = {
+    name: 'describe_type',
+    title: 'Describe a type',
+    description:
+      'Describe one element type from the catalog: label, layer, allowed relations with direction, required and optional property keys with allowed values, default node size and one example. Read-only.',
+    inputSchema: z.toJSONSchema(describeTypeInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
   const validateOps = {
     name: 'validate_operations',
     title: 'Validate operations',
@@ -496,8 +584,22 @@ function toolDescriptors(canEdit: boolean) {
       'Render one view of a model to a PNG image (returned as image content). viewId omitted means the first view. Read-only.',
     inputSchema: z.toJSONSchema(renderPngInputSchema) as { type: 'object'; [k: string]: unknown },
   };
-  const readTools = [snapshot, listModels, getModel, proposalList, proposalGet, renderPng];
-  return canEdit ? [...readTools, validateOps, act] : readTools;
+  const modelCreate = {
+    name: 'model_create',
+    title: 'Create model (proposal)',
+    description:
+      'Propose a NEW model: input {name, templateId? | archjson, reason, source}. Exactly one of templateId (a shipped template id) or archjson (the whole document as a string). Creates a model_create proposal with the full document, a diff summary and a rendered PNG preview; never creates the model. A person accepts it in the review panel. The target model id is <templateId>-<slug of name> (templateId "custom" for a raw document).',
+    inputSchema: z.toJSONSchema(modelCreateInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const canvasImport = {
+    name: 'canvas_import',
+    title: 'Import document (proposal)',
+    description:
+      'Propose replacing a model with a whole .archjson document as ONE proposal against one baseRevision: {modelId, baseRevision, archjson, reason, source}. Not limited by the 200-operation cap; bounded by LW_IMPORT_MAX_BYTES (TOO_LARGE over the limit). Carries a diff summary and a rendered preview. A stale proposal cannot be accepted. A person accepts it in the review panel.',
+    inputSchema: z.toJSONSchema(canvasImportInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const readTools = [snapshot, listModels, getModel, proposalList, proposalGet, describeTypeTool, renderPng];
+  return canEdit ? [...readTools, validateOps, act, modelCreate, canvasImport] : readTools;
 }
 
 type CallToolParams = { name: string; arguments?: Record<string, unknown> };
@@ -513,6 +615,20 @@ async function handleSnapshot(deps: CanvasMcpDeps, session: Session, rawArgs: un
     content: [{ type: 'text', text: JSON.stringify(built.snapshot) }],
     structuredContent: built.snapshot,
   };
+}
+
+/** Canonical JSON (sorted keys) so equal bodies hash equal regardless of key order. */
+function canonicalJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  if (v && typeof v === 'object') {
+    return `{${Object.keys(v as Record<string, unknown>).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson((v as Record<string, unknown>)[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'null';
+}
+
+function bodyHashOf(args: Record<string, unknown>): string {
+  const { idempotencyKey: _drop, ...rest } = args;
+  return `sha256:${createHash('sha256').update(canonicalJson(rest), 'utf8').digest('hex')}`;
 }
 
 async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown, clientInfo: McpClientInfo | null): Promise<ToolResult> {
@@ -532,6 +648,41 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   }
   const project = await readModel(deps.archjsonDir, args.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+
+  // lw-chg-016 AC-1/AC-2: idempotency dedupe by principal + key, stored on the
+  // proposal file so a repeat after a restart returns the same proposal.
+  const idemKey = args.idempotencyKey;
+  let idemHash: string | null = null;
+  if (idemKey) {
+    idemHash = bodyHashOf(args as Record<string, unknown>);
+    const hit = (await listProposals(deps.archjsonDir, args.modelId)).find(
+      (p) =>
+        p.idempotencyKey === idemKey &&
+        p.provenance.principal.kind === principal.type &&
+        p.provenance.principal.id === principal.id,
+    );
+    if (hit) {
+      if (hit.bodyHash !== idemHash) {
+        return toolErrorShape({
+          code: 'CONFLICT',
+          message: `idempotencyKey "${idemKey}" was already used with a different body`,
+          hint: 'Use a new idempotencyKey for a new request; the stored proposal is unchanged.',
+          details: { proposalId: hit.id },
+        });
+      }
+      // Same key + same body: return the stored proposal, no new audit entry.
+      const output = {
+        proposalId: hit.id,
+        status: hit.status,
+        results: hit.results ?? [],
+        preview: {},
+        warnings: [],
+        conflicts: [] as string[],
+        idempotentReplay: true,
+      };
+      return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+    }
+  }
 
   // Provenance is validated server-side; the caller cannot set the principal.
   const provErr = validateProvenance({
@@ -561,7 +712,7 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
       code: 'VALIDATION_FAILED',
       message: `canvas_act rejected, no proposal created. ${detail}`,
       hint: 'Fix the operations and retry.',
-      details: { results: outcome.results },
+      details: { results: outcome.results, errors: outcome.errors },
     });
   }
 
@@ -587,6 +738,7 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
     modelId: args.modelId,
     baseRevision: args.baseRevision,
     operations: args.operations as ProposalOperation[],
+    ...(idemKey ? { idempotencyKey: idemKey, bodyHash: idemHash ?? undefined } : {}),
     provenance: {
       principal: { kind: principal.type, id: principal.id },
       client: clientInfo,
@@ -611,6 +763,123 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
     content: [{ type: 'text', text: JSON.stringify(output) }],
     structuredContent: output,
   };
+}
+
+/** lw-chg-015 AC-1: describe_type returns the full metadata of one catalog type. */
+async function handleDescribeType(deps: CanvasMcpDeps, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = describeTypeInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid describe_type arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+      hint: 'Pass {"type": "<TYPE>"} with a type from the canvas_snapshot catalog.',
+    });
+  }
+  const described = describeType(parsed.data.type);
+  if (!described) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `type "${parsed.data.type}" is not in the catalog`,
+      hint: 'Call canvas_snapshot with include ["catalog"] and pick a type from it.',
+      details: { catalog: Object.keys(CATALOG_TYPES) },
+    });
+  }
+  return { content: [{ type: 'text', text: JSON.stringify(described) }], structuredContent: described as unknown as Record<string, unknown> };
+}
+
+/** lw-chg-014 AC-1/AC-4: model_create stores a model_create proposal, never a model. */
+async function handleModelCreate(deps: CanvasMcpDeps, session: Session, rawArgs: unknown, clientInfo: McpClientInfo | null): Promise<ToolResult> {
+  const parsed = modelCreateInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid model_create arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
+  }
+  const args = parsed.data;
+  const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
+  const allowed = await deps.policy.allow({
+    action: 'write',
+    principal,
+    resource: { kind: 'mcp', tool: 'model_create' },
+  });
+  if (!allowed) {
+    await deps.audit.deny(principal, 'mcp:model_create', 'model_create', 'mcp');
+    return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with write access to call model_create.' });
+  }
+  try {
+    const { proposal, modelId } = await createModelCreateProposal({
+      archjsonDir: deps.archjsonDir,
+      templatesDir: deps.templatesDir,
+      fontsDir: deps.fontsDir,
+      name: args.name,
+      templateId: args.templateId,
+      archjsonRaw: args.archjson,
+      reason: args.reason,
+      sourceKind: args.source.kind,
+      principal: { kind: principal.type, id: principal.id },
+      client: clientInfo,
+      transport: session.transport,
+    });
+    await deps.audit.allow(principal, 'mcp:model_create', `proposal:${proposal.id}`, 'mcp');
+    const output = {
+      proposalId: proposal.id,
+      modelId,
+      kind: 'model_create',
+      status: 'pending' as const,
+      diffSummary: proposal.diffSummary,
+      preview: proposal.previewPng ? { format: 'png', base64: proposal.previewPng } : null,
+    };
+    return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+  } catch (e) {
+    const we = e as WsError;
+    if (we && typeof we.code === 'string') return toolErrorShape(we);
+    throw e;
+  }
+}
+
+/** lw-chg-014 AC-5/AC-7/AC-9: canvas_import stores one whole-document proposal. */
+async function handleCanvasImport(deps: CanvasMcpDeps, session: Session, rawArgs: unknown, clientInfo: McpClientInfo | null): Promise<ToolResult> {
+  const parsed = canvasImportInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid canvas_import arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
+  }
+  const args = parsed.data;
+  const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
+  const allowed = await deps.policy.allow({
+    action: 'write',
+    principal,
+    resource: { kind: 'mcp', tool: 'canvas_import' },
+  });
+  if (!allowed) {
+    await deps.audit.deny(principal, 'mcp:canvas_import', 'canvas_import', 'mcp');
+    return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with write access to call canvas_import.' });
+  }
+  try {
+    const proposal = await createImportProposal({
+      archjsonDir: deps.archjsonDir,
+      fontsDir: deps.fontsDir,
+      modelId: args.modelId,
+      baseRevision: args.baseRevision,
+      archjsonRaw: args.archjson,
+      reason: args.reason,
+      sourceKind: args.source.kind,
+      principal: { kind: principal.type, id: principal.id },
+      client: clientInfo,
+      transport: session.transport,
+    });
+    await deps.audit.allow(principal, 'mcp:canvas_import', `proposal:${proposal.id}`, 'mcp');
+    const output = {
+      proposalId: proposal.id,
+      modelId: args.modelId,
+      kind: 'import',
+      status: 'pending' as const,
+      diffSummary: proposal.diffSummary,
+      preview: proposal.previewPng ? { format: 'png', base64: proposal.previewPng } : null,
+    };
+    return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+  } catch (e) {
+    const we = e as WsError;
+    if (we && typeof we.code === 'string') return toolErrorShape(we);
+    throw e;
+  }
 }
 
 async function handleListModels(deps: CanvasMcpDeps): Promise<ToolResult> {
@@ -664,8 +933,8 @@ async function handleProposalList(deps: CanvasMcpDeps, rawArgs: unknown): Promis
   const project = await readModel(deps.archjsonDir, parsed.data.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
   const current = revisionOfProject(project);
-  const proposals = (await listProposals(deps.archjsonDir, parsed.data.modelId)).map((p) =>
-    proposalPublicView(p, current),
+  const proposals = await Promise.all(
+    (await listProposals(deps.archjsonDir, parsed.data.modelId)).map((p) => proposalPublicView(deps.archjsonDir, p, current)),
   );
   return {
     content: [{ type: 'text', text: JSON.stringify({ proposals }) }],
@@ -692,7 +961,7 @@ async function handleProposalGet(deps: CanvasMcpDeps, rawArgs: unknown): Promise
       hint: 'List proposals with proposal_list and retry with a known id.',
     });
   }
-  const view = proposalPublicView(proposal, revisionOfProject(project));
+  const view = await proposalPublicView(deps.archjsonDir, proposal, revisionOfProject(project));
   return { content: [{ type: 'text', text: JSON.stringify(view) }], structuredContent: view };
 }
 
@@ -794,7 +1063,7 @@ export async function buildMcpInstructions(deps: CanvasMcpDeps): Promise<string>
     `You are connected to the ${MCP_SERVER_NAME} workspace MCP server.`,
     'Models in this workspace:',
     modelLines,
-    'Workflow: explore with list_models, get_model and canvas_snapshot; validate with validate_operations or canvas_act dryRun; propose changes with canvas_act; a human reviews and accepts or rejects the proposal. Do not expect canvas_act to change the live model by itself.',
+    'Workflow: explore with list_models, get_model and canvas_snapshot; validate with validate_operations or canvas_act dryRun; propose changes with canvas_act, propose a whole-document replacement with canvas_import, or propose a new model with model_create; a human reviews and accepts or rejects the proposal. Do not expect canvas_act, canvas_import or model_create to change the live model by themselves.',
   ].join('\n');
 }
 
@@ -851,11 +1120,20 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
     if (params.name === 'render_png') {
       return (await requireRead('render_png')) ?? handleRenderPng(deps, params.arguments);
     }
+    if (params.name === 'describe_type') {
+      return (await requireRead('describe_type')) ?? handleDescribeType(deps, params.arguments);
+    }
     if (params.name === 'validate_operations') {
       return handleValidateOperations(deps, session, params.arguments);
     }
     if (params.name === 'canvas_act') {
       return handleAct(deps, session, params.arguments, clientInfo);
+    }
+    if (params.name === 'model_create') {
+      return handleModelCreate(deps, session, params.arguments, clientInfo);
+    }
+    if (params.name === 'canvas_import') {
+      return handleCanvasImport(deps, session, params.arguments, clientInfo);
     }
     const err = new Error(`Unknown tool: ${params.name}`) as Error & { code?: number };
     err.code = -32601;

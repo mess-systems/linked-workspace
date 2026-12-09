@@ -100,6 +100,8 @@ Canvas and lifecycle tools:
 - `validate_operations`: same validation and preview as `canvas_act`, creates nothing. Needs edit access.
 - `canvas_act`: validates operations and creates **one proposal** with a preview. With `dryRun: true`, returns the preview only and creates no proposal. Never changes the `.archjson` file or the canvas; a person accepts or rejects in the Proposal review panel.
 - `render_png`: renders one view of a model to a PNG image (image content plus `{ modelId, viewId, bytes, sha256 }`). Read-only.
+- `model_create`: proposes a **new model** (`{name, templateId? | archjson, reason, source}`) as one `model_create` proposal with the full document, a diff summary and a rendered PNG preview. The target model id is `<templateId>-<slug of name>`; the model is created only when a person accepts.
+- `canvas_import`: proposes replacing an existing model with a whole `.archjson` document as one proposal against one `baseRevision` (`{modelId, baseRevision, archjson, reason, source}`), not limited by the 200-operation cap and bounded by `LW_IMPORT_MAX_BYTES` (`TOO_LARGE` over the limit). A stale import cannot be accepted.
 
 `initialize` returns instructions that name this workspace, list models, and describe the propose-then-review workflow.
 
@@ -112,6 +114,12 @@ Every model write goes through one path: validate, apply to the open room when o
 `GET /api/models/:id/export?format=archjson|markdown|png` exports with the same libraries as the editor Export menu (`view` selects the PNG / Markdown view; default is the first view).
 
 When the server serves the editor HTML it sets an `HttpOnly; SameSite=Strict; Path=/` cookie named `lw_ui` (random per process). A REST request that carries that cookie, and a same-origin `Origin` when the header is present, is treated as the human principal of the current auth mode. In `no-auth` mode a REST caller without the cookie is an `agent` principal with id `rest-anonymous`. Agents cannot `PUT` / `save` / `import` (`403 AGENT_WRITE_REQUIRES_PROPOSAL`, hint names `canvas_act`) and cannot accept or reject proposals (`403 FORBIDDEN`). This separates the browser UI from scripted callers on the same machine; it is not authentication. First-party tests load `/` once to obtain the cookie before REST writes; `mess-arch` and other file tools keep writing through the filesystem.
+
+## Events and idempotency (agents)
+
+`GET /api/events` is a server-sent events stream for agents (needs read access). Event types: `models.changed` (`id`, `revision`, `source`), `proposal.decided` (`proposalId`, `status`, `by`), `model.created`. The server keeps the last 500 events or 10 minutes in memory per process; send `Last-Event-ID: <id>` to replay everything after that id. An unknown `Last-Event-ID` replays nothing; resync with `canvas_snapshot`, which carries the current `revision`. The stream sends a ping every 25 s so proxies do not close it.
+
+`canvas_act` accepts an optional `idempotencyKey` (`[A-Za-z0-9._-]{1,128}`). Retrying the same key with the same body returns the original proposal with `idempotentReplay: true` and creates no new proposal or audit entry; the same key with a different body is refused with `CONFLICT`.
 
 ## Model ids and error format
 

@@ -59,13 +59,45 @@ export type ProposalProvenance = {
 
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected' | 'stale';
 
+/**
+ * lw-chg-014: a proposal is either a list of canvas operations (lw-chg-004,
+ * the default when `kind` is absent) or a whole-document proposal
+ * (`model_create` targets a not-yet-existing model id, `import` replaces an
+ * existing one). Document kinds carry `document`, `diffSummary` and a
+ * rendered `previewPng`; `model_create` also carries `name`/`templateId` and
+ * has no base revision (there is no base model).
+ */
+export type ProposalKind = 'operations' | 'model_create' | 'import';
+
+export type DiffCounts = { elements: number; relations: number; views: number };
+
+export type DiffSummary = {
+  added: DiffCounts;
+  changed: DiffCounts;
+  removed: DiffCounts;
+};
+
 export type Proposal = {
   id: string;
   modelId: string;
-  baseRevision: string;
+  baseRevision?: string;
+  kind?: ProposalKind;
   operations: ProposalOperation[];
+  /** Full .archjson document for `model_create` / `import` proposals. */
+  document?: ArchProject;
+  /** Counts of added/changed/removed elements, relations and views by id. */
+  diffSummary?: DiffSummary;
+  /** model_create: the requested model name. */
+  name?: string;
+  /** model_create: the shipped template the document was built from, if any. */
+  templateId?: string;
+  /** model_create/import: base64 PNG of the default view, rendered at creation. */
+  previewPng?: string | null;
   provenance: ProposalProvenance;
   status: ProposalStatus;
+  /** lw-chg-016: idempotency key of the creating call + hash of its body. */
+  idempotencyKey?: string;
+  bodyHash?: string;
   /** Results of validating each operation at creation time. */
   results?: { ok: boolean; id?: string; error?: string }[];
   decidedBy?: { kind: string; id: string };
@@ -186,7 +218,45 @@ export async function updateProposal(
 
 /** A proposal is stale when its base revision differs from the model's current revision. */
 export function isProposalStale(proposal: Proposal, currentRevision: string | null): boolean {
+  if (proposal.baseRevision === undefined) return false;
   return currentRevision !== null && proposal.baseRevision !== currentRevision;
+}
+
+/**
+ * lw-chg-014 (review finding Q-05): a `model_create` proposal is stale when its
+ * target model id is already taken (for example by another accepted proposal).
+ * One helper shared by the REST list (main.ts) and the MCP views (mcp.ts), so
+ * both surfaces report the same stale flag. Operation and import proposals
+ * carry a base revision and stay on isProposalStale.
+ */
+export async function isModelCreateProposalStale(archjsonDir: string, proposal: Proposal): Promise<boolean> {
+  if ((proposal.kind ?? 'operations') !== 'model_create') return false;
+  return (await modelRevision(archjsonDir, proposal.modelId)) !== null;
+}
+
+/**
+ * lw-chg-014: pending `model_create` proposals live under `.proposals/<targetModelId>/`
+ * even though the target model does not exist yet, so they are listed by
+ * scanning all proposal directories, not one model's.
+ */
+export async function listModelCreateProposals(archjsonDir: string): Promise<Proposal[]> {
+  const root = join(archjsonDir, '.proposals');
+  let subdirs: string[];
+  try {
+    subdirs = (await readdir(root, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
+  } catch {
+    return [];
+  }
+  const out: Proposal[] = [];
+  for (const sub of subdirs.sort()) {
+    // Every `.proposals` subdir is named by a model id: proposalsDir creates a
+    // directory only for ids that pass modelFilePath. No extra guard here;
+    // the kind filter below is what keeps non-model_create content out.
+    for (const p of await listProposals(archjsonDir, sub)) {
+      if ((p.kind ?? 'operations') === 'model_create') out.push(p);
+    }
+  }
+  return out;
 }
 
 /** Test helper: remove the proposals directory of a model. */

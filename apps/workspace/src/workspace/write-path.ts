@@ -14,6 +14,7 @@ import type { ArchProject } from '@linked-workspace/arch-core';
 import type { Doc as YDoc } from 'yjs';
 import type { AuditLog, AuditSource } from './audit.js';
 import { makeError, type WorkspaceError } from './errors.js';
+import { publish } from './events.js';
 import { readModel, writeModel } from './models.js';
 import { revisionOfProject } from './proposals.js';
 
@@ -110,6 +111,8 @@ export async function applyModelWrite(
     if (!skipAudit) {
       await deps.audit.allow(principal, auditAction, `model:${modelId}`, auditSource);
     }
+    // lw-chg-016 AC-5: every successful write announces the new revision.
+    publish('models.changed', { id: modelId, revision: revisionOfProject(project), source: auditSource });
     return {
       ok: true,
       applied: 'room',
@@ -122,6 +125,7 @@ export async function applyModelWrite(
   if (!skipAudit) {
     await deps.audit.allow(principal, auditAction, `model:${modelId}`, auditSource);
   }
+  publish('models.changed', { id: modelId, revision: revisionOfProject(project), source: auditSource });
   return {
     ok: true,
     applied: 'file',

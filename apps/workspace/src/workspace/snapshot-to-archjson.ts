@@ -66,7 +66,7 @@ export type CanvasSnapshot = {
   /** Project-level presentation defaults (when include has view). */
   presentationDefaults?: ArchProject['presentationDefaults'];
   aspectPresentation?: ArchProject['aspectPresentation'];
-  catalog?: { elements: string[]; relations: string[] };
+  catalog?: { elements: { type: string; label: string; layer: string }[]; relations: { type: string; label: string }[]; describe: string };
   operations?: string[];
   pendingProposals?: unknown[];
 };

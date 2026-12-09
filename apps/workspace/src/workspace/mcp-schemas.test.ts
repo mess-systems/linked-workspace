@@ -53,7 +53,7 @@ describe('schemas/mcp published schemas', () => {
         name: 'D',
         containers: [{ id: 'box', label: 'Box', x: 0, y: 0, width: 400, height: 300 }],
       },
-      catalog: { elements: ['APPLICATION_COMPONENT'], relations: ['SERVING'] },
+      catalog: { elements: [{ type: 'APPLICATION_COMPONENT', label: 'Application Component', layer: 'application' }], relations: [{ type: 'SERVING', label: 'serves' }], describe: 'Use describe_type' },
       operations: ['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout'],
       pendingProposals: [],
     };

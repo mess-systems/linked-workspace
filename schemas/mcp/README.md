@@ -12,6 +12,8 @@ Input and output schemas of the canvas MCP tools (MCP specification revision
 - [`render-png.json`](render-png.json) / [`render-png-output.json`](render-png-output.json):
   input / structured output of `render_png` (lw-chg-017); the PNG is the image
   content item of the tool result.
+- [`describe-type.json`](describe-type.json) / [`describe-type-output.json`](describe-type-output.json):
+  input and output of `describe_type` (lw-chg-015 self-describing catalog).
 
 Lifecycle tools (`list_models`, `get_model`, `proposal_list`, `proposal_get`,
 `validate_operations`) use the same error shape as other MCP tools; their
