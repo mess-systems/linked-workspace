@@ -412,6 +412,9 @@ describe('lw-chg-013-mcp-lifecycle-and-full-snapshot', () => {
       enabled: true,
       allow: async ({ action }: { action: string; principal: Principal; resource: Record<string, unknown> }) =>
         action === 'read',
+      decide: async ({ action }: { action: string; principal: Principal; resource: Record<string, unknown> }) => ({
+        allowed: action === 'read',
+      }),
       redact: async (view) => view,
     };
     const project = makeFullSnapshotProject();

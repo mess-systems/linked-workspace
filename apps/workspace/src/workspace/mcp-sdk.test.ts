@@ -321,6 +321,9 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
       mode: 'stub',
       enabled: true,
       allow: async ({ action }: { action: string; principal: Principal; resource: Record<string, unknown> }) => action === 'read',
+      decide: async ({ action }: { action: string; principal: Principal; resource: Record<string, unknown> }) => ({
+        allowed: action === 'read',
+      }),
       redact: async (view) => view,
     };
     const fx = await makeFixture(readOnly);

@@ -75,6 +75,7 @@ describe('L-07 history snapshot endpoint logic', () => {
       mode: 'deny-stub',
       enabled: true,
       allow: async (_input: PolicyInput) => false,
+      decide: async (_input: PolicyInput) => ({ allowed: false }),
       redact: async (view) => view,
     };
     const allowed = await denyPolicy.allow({

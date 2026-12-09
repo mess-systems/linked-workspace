@@ -17,6 +17,7 @@ const allowEverything: PolicyEngine = {
   mode: 'stub-allow',
   enabled: true,
   allow: async () => true,
+  decide: async () => ({ allowed: true }),
   redact: async (view) => view,
 };
 
@@ -41,6 +42,7 @@ describe('B-06 authorizeAgentSettings', () => {
       mode: 'stub-deny',
       enabled: true,
       allow: async () => false,
+      decide: async () => ({ allowed: false }),
       redact: async (view) => view,
     };
     expect(await authorizeAgentSettings(denyAll, LOCAL_PRINCIPAL)).toBe(false);

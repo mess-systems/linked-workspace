@@ -2,10 +2,22 @@
 import type { RenderView } from '@linked-workspace/arch-core';
 import type { PolicyInput } from './types.js';
 
+/**
+ * Rich decision of a policy engine (lw-chg-020). `reason` is a human-readable
+ * explanation of a denial, `decisionId` the id OPA attaches when decision logs
+ * are enabled.
+ */
+export type PolicyDecision = {
+  allowed: boolean;
+  reason?: string;
+  decisionId?: string;
+};
+
 export interface PolicyEngine {
   readonly mode: string;
   readonly enabled: boolean;
   allow(input: PolicyInput): Promise<boolean>;
+  decide(input: PolicyInput): Promise<PolicyDecision>;
   redact(view: RenderView, baseInput: PolicyInput): Promise<RenderView>;
 }
 
@@ -19,6 +31,9 @@ class AllowAllPolicy implements PolicyEngine {
   readonly enabled = false;
   async allow(): Promise<boolean> {
     return true;
+  }
+  async decide(): Promise<PolicyDecision> {
+    return { allowed: true };
   }
   async redact(view: RenderView): Promise<RenderView> {
     return view;
@@ -37,15 +52,35 @@ async function withTimeout<T>(p: Promise<T>, timeoutMs: number): Promise<T> {
   }
 }
 
+/**
+ * Parse an OPA decision result: either a boolean (single-rule endpoints such as
+ * `/v1/data/arch/diagram/allow`) or an object `{ allow, reason, violations }`
+ * (lw-chg-020 `data.arch.graph.decision`).
+ */
+function parseResult(result: unknown): PolicyDecision {
+  if (typeof result === 'boolean') return { allowed: result };
+  if (result !== null && typeof result === 'object') {
+    const obj = result as { allow?: unknown; reason?: unknown };
+    const decision: PolicyDecision = { allowed: obj.allow === true };
+    if (typeof obj.reason === 'string' && obj.reason.length > 0) decision.reason = obj.reason;
+    return decision;
+  }
+  return { allowed: false };
+}
+
 /** Open Policy Agent adapter. Network error or timeout denies unless failOpen is set. */
 class OpaPolicy implements PolicyEngine {
   readonly mode = 'opa';
   readonly enabled = true;
-  private cache = new Map<string, { allowed: boolean; expiresAt: number }>();
+  private cache = new Map<string, { decision: PolicyDecision; expiresAt: number }>();
 
   constructor(private readonly cfg: { url: string; timeoutMs: number; failOpen: boolean; cacheTtlMs: number }) {}
 
   async allow(input: PolicyInput): Promise<boolean> {
+    return (await this.decide(input)).allowed;
+  }
+
+  async decide(input: PolicyInput): Promise<PolicyDecision> {
     const cacheKey = JSON.stringify([
       input.action,
       input.principal.type,
@@ -55,9 +90,9 @@ class OpaPolicy implements PolicyEngine {
     ]);
     const now = Date.now();
     const cached = this.cache.get(cacheKey);
-    if (cached && cached.expiresAt > now) return cached.allowed;
+    if (cached && cached.expiresAt > now) return cached.decision;
 
-    const decide = async (): Promise<boolean> => {
+    const evaluate = async (): Promise<PolicyDecision> => {
       const res = await withTimeout(
         fetch(this.cfg.url, {
           method: 'POST',
@@ -66,19 +101,21 @@ class OpaPolicy implements PolicyEngine {
         }),
         this.cfg.timeoutMs,
       );
-      if (!res.ok) return this.cfg.failOpen;
-      const payload = (await res.json()) as { result?: unknown };
-      return payload.result === true;
+      if (!res.ok) return { allowed: this.cfg.failOpen };
+      const payload = (await res.json()) as { result?: unknown; decision_id?: unknown };
+      const decision = parseResult(payload.result);
+      if (typeof payload.decision_id === 'string') decision.decisionId = payload.decision_id;
+      return decision;
     };
 
-    let allowed: boolean;
+    let decision: PolicyDecision;
     try {
-      allowed = await decide();
+      decision = await evaluate();
     } catch {
-      allowed = this.cfg.failOpen;
+      decision = { allowed: this.cfg.failOpen };
     }
-    this.cache.set(cacheKey, { allowed, expiresAt: now + this.cfg.cacheTtlMs });
-    return allowed;
+    this.cache.set(cacheKey, { decision, expiresAt: now + this.cfg.cacheTtlMs });
+    return decision;
   }
 
   async redact(view: RenderView, baseInput: PolicyInput): Promise<RenderView> {
