@@ -62,7 +62,14 @@ bun run test:e2e      # Playwright, builds with the test hook
 
 Before the pull request run `bun run check:all` (forbidden content in both scanners, lockfile, acceptance ids, plan, skills, thresholds, boundaries). At the end run `bun run build` and confirm the production bundle has no `__lw*` test hook except `__lwCanvasSynced`.
 
-A failing existing test is fixed at its cause. Never weaken, skip or delete it. A failure you cannot explain or fix is `blocked` in the report, not hidden.
+  ```bash
+  bun tools/pipeline-checks/bin/pipeline-checks.ts logged e2e -- bun run test:e2e
+  ```
+
+  It prints a short tail, the exit code and the path of the full log in `.pipeline-logs/` (gitignored).
+- A failing existing test is fixed at its cause. Never weaken, skip or delete it. A failure you cannot explain or fix is `blocked` in the report, not hidden.
+
+Before the pull request also run `bun run check:all` and record its exit code in the report (a subset of checks claimed green is not acceptance). Then run the coverage gate scoped to your change: `bun tools/pipeline-checks/bin/pipeline-checks.ts coverage --change <change-name>`; every acceptance id needs a test titled `[<change-name>/AC-n]` or a manual-only declaration in tasks.md.
 
 ## 6. Thresholds
 
