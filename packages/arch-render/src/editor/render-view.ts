@@ -20,10 +20,11 @@ import {
 import type { RenderEdge, RenderNode, RenderView } from '@linked-workspace/arch-core';
 import {
   compositeDiagramId,
+  containerFrameDiagramId,
   groupFrameDiagramId,
   parseSyntheticCompositeDiagramId,
 } from '../composite-ids.js';
-export { compositeDiagramId, groupFrameDiagramId, parseSyntheticCompositeDiagramId };
+export { compositeDiagramId, containerFrameDiagramId, groupFrameDiagramId, parseSyntheticCompositeDiagramId };
 
 /**
  * Merge aspect defaults, project/view presentation layers, and viewNode overrides.
@@ -252,6 +253,26 @@ export function resolveRenderModelForView(
       node.properties = { ...(node.properties ?? {}), documentation: cs.documentation };
     }
     nodes.push(node);
+  }
+
+  // lw-chg-021 AC-3 (friction F5): view.containers are frames as well; draw them
+  // through the same GROUPING path, under the member nodes.
+  for (const c of view.containers ?? []) {
+    const pres = mergedNodePresentation('application', project, view, {});
+    nodes.push({
+      id: containerFrameDiagramId(view.id, c.id),
+      type: 'GROUPING',
+      title: c.label,
+      subtitle: '',
+      x: c.x,
+      y: c.y,
+      kind: pres.kind,
+      strokeColor: pres.stroke,
+      bodyFill: pres.fill,
+      decorativeIcon: pres.icon,
+      width: c.width,
+      height: c.height,
+    });
   }
 
   for (const vn of view.viewNodes) {
