@@ -3,6 +3,8 @@
  * lw-chg-017-agent-docs-and-conformance, agent-docs scenarios over the
  * Streamable HTTP transport:
  *   AC-1: every tool name from tools/list appears in docs/agents.md;
+ *   AC-2: the README MCP section states the preview stand is throwaway and
+ *         how to keep a workspace;
  *   AC-4: render_png returns a non-empty PNG of one view.
  * Every test title carries [lw-chg-017-agent-docs-and-conformance/AC-n].
  */
@@ -136,6 +138,15 @@ describe(`${CHANGE} agent docs and render_png`, () => {
       expect(strings['agent.unconfigured'], `${loc} agent.unconfigured`).toContain('AGENT_API_KEY');
       expect(strings['agent.docsLink'], `${loc} agent.docsLink`).toContain('docs/agents.md');
     }
+  });
+
+  it('[lw-chg-017-agent-docs-and-conformance/AC-2] the README MCP section states the preview stand is throwaway and how to keep a workspace', async () => {
+    const readme = await readFile(join(REPO_ROOT, 'README.md'), 'utf8');
+    expect(readme).toContain('throwaway data directory');
+    expect(readme).toContain('nothing in it survives a restart');
+    // How to keep a workspace: persistent DATA_DIR or --workspace.
+    expect(readme).toMatch(/persistent `DATA_DIR`/);
+    expect(readme).toContain('--workspace');
   });
 
   let http: Awaited<ReturnType<typeof startHttpServer>>;
