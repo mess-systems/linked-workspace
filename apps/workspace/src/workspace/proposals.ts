@@ -220,6 +220,18 @@ export function isProposalStale(proposal: Proposal, currentRevision: string | nu
 }
 
 /**
+ * lw-chg-014 (review finding Q-05): a `model_create` proposal is stale when its
+ * target model id is already taken (for example by another accepted proposal).
+ * One helper shared by the REST list (main.ts) and the MCP views (mcp.ts), so
+ * both surfaces report the same stale flag. Operation and import proposals
+ * carry a base revision and stay on isProposalStale.
+ */
+export async function isModelCreateProposalStale(archjsonDir: string, proposal: Proposal): Promise<boolean> {
+  if ((proposal.kind ?? 'operations') !== 'model_create') return false;
+  return (await modelRevision(archjsonDir, proposal.modelId)) !== null;
+}
+
+/**
  * lw-chg-014: pending `model_create` proposals live under `.proposals/<targetModelId>/`
  * even though the target model does not exist yet, so they are listed by
  * scanning all proposal directories, not one model's.
@@ -234,7 +246,9 @@ export async function listModelCreateProposals(archjsonDir: string): Promise<Pro
   }
   const out: Proposal[] = [];
   for (const sub of subdirs.sort()) {
-    if (!modelFilePath(archjsonDir, sub)) continue;
+    // Every `.proposals` subdir is named by a model id: proposalsDir creates a
+    // directory only for ids that pass modelFilePath. No extra guard here;
+    // the kind filter below is what keeps non-model_create content out.
     for (const p of await listProposals(archjsonDir, sub)) {
       if ((p.kind ?? 'operations') === 'model_create') out.push(p);
     }

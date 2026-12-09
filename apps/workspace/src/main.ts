@@ -1275,7 +1275,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     const modelId = decodeURIComponent(proposalsMatch[1]!);
     const proposalId = proposalsMatch[2] ? decodeURIComponent(proposalsMatch[2]) : undefined;
     const action = proposalsMatch[3] as 'accept' | 'reject' | undefined;
-    const { listProposals, listModelCreateProposals, readProposal, updateProposal, modelRevision, isProposalStale } = await import(
+    const { listProposals, listModelCreateProposals, readProposal, updateProposal, modelRevision, isProposalStale, isModelCreateProposalStale } = await import(
       './workspace/proposals.js'
     );
     if (req.method === 'GET' && !proposalId) {
@@ -1288,10 +1288,10 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       }));
       // lw-chg-014: model_create proposals target a model that does not exist
       // yet, so they are listed for every open model; they go stale when the
-      // target id is taken (for example by another accepted proposal).
+      // target id is taken (for example by another accepted proposal). The
+      // same helper backs the MCP views, so both surfaces agree (Q-05).
       for (const p of await listModelCreateProposals(workspace.archjsonDir)) {
-        const targetExists = (await readModel(workspace.archjsonDir, p.modelId)) !== null;
-        proposals.push({ ...p, stale: targetExists });
+        proposals.push({ ...p, stale: await isModelCreateProposalStale(workspace.archjsonDir, p) });
       }
       json(res, 200, { proposals });
       return true;

@@ -38,6 +38,7 @@ import { validateLayout } from './layout-validation.js';
 import {
   countOpenProposals,
   createProposal,
+  isModelCreateProposalStale,
   isProposalStale,
   listProposals,
   openProposalLimit,
@@ -437,13 +438,16 @@ function mcpProposalStatus(p: Proposal): 'open' | 'accepted' | 'rejected' {
   return 'open';
 }
 
-function proposalPublicView(p: Proposal, currentRevision: string | null) {
+async function proposalPublicView(archjsonDir: string, p: Proposal, currentRevision: string | null) {
+  // Q-05: model_create staleness (target id taken) comes from the same shared
+  // helper as the REST list, so both surfaces agree.
+  const stale = p.status === 'stale' || isProposalStale(p, currentRevision) || (await isModelCreateProposalStale(archjsonDir, p));
   return {
     id: p.id,
     modelId: p.modelId,
     kind: p.kind ?? 'operations',
     status: mcpProposalStatus(p),
-    stale: p.status === 'stale' || isProposalStale(p, currentRevision),
+    stale,
     author: p.provenance.principal,
     client: p.provenance.client,
     reason: p.provenance.reason,
@@ -785,8 +789,8 @@ async function handleProposalList(deps: CanvasMcpDeps, rawArgs: unknown): Promis
   const project = await readModel(deps.archjsonDir, parsed.data.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
   const current = revisionOfProject(project);
-  const proposals = (await listProposals(deps.archjsonDir, parsed.data.modelId)).map((p) =>
-    proposalPublicView(p, current),
+  const proposals = await Promise.all(
+    (await listProposals(deps.archjsonDir, parsed.data.modelId)).map((p) => proposalPublicView(deps.archjsonDir, p, current)),
   );
   return {
     content: [{ type: 'text', text: JSON.stringify({ proposals }) }],
@@ -813,7 +817,7 @@ async function handleProposalGet(deps: CanvasMcpDeps, rawArgs: unknown): Promise
       hint: 'List proposals with proposal_list and retry with a known id.',
     });
   }
-  const view = proposalPublicView(proposal, revisionOfProject(project));
+  const view = await proposalPublicView(deps.archjsonDir, proposal, revisionOfProject(project));
   return { content: [{ type: 'text', text: JSON.stringify(view) }], structuredContent: view };
 }
 
