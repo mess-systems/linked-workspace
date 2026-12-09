@@ -28,7 +28,7 @@ Read-only tools (listed for every principal with read access):
 
 - `list_models`: models the caller may read (`id`, `name`, `views`, `revision`).
 - `get_model`: the whole document, or one view with full fidelity when `viewId` is set.
-- `canvas_snapshot`: full view of one model — elements with tags and documentation,
+- `canvas_snapshot`: full view of one model: elements with tags and documentation,
   relations with labels, layout with container membership, view metadata, catalog,
   allowed operations, pending proposals. Gate fields with `include`; omit for all.
 - `proposal_list` / `proposal_get`: proposal status (`open` / `accepted` / `rejected`),
@@ -93,5 +93,5 @@ returned with `isError: true` and the object as `structuredContent`. Common code
 The preview stand (`bun run preview`) uses a throwaway data directory; nothing
 in it survives a restart. To keep models, run the server (or `mess-arch mcp`)
 with a persistent `DATA_DIR` / `--workspace <dir>` and keep that directory under
-version control — models are plain `.archjson` files, and proposals are files
+version control: models are plain `.archjson` files, and proposals are files
 under `.proposals/`, so both show up in git diffs.

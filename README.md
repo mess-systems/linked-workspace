@@ -80,7 +80,7 @@ Do not publish an instance to the internet until authentication and CORS are in 
 The workspace speaks the Model Context Protocol, revision 2026-07-28
 ([specification source](https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/docs/specification/2026-07-28)) on the official TypeScript SDK. The full agent guide with recipes (connect, list and read, validate, act, review, create a model, verify with a rendered PNG, error codes) is [docs/agents.md](docs/agents.md).
 
-The preview stand (`bun run preview`) uses a throwaway data directory — nothing in it survives a restart. To keep a workspace, run with a persistent `DATA_DIR` (or pass `--workspace <dir>` to `mess-arch mcp`) and keep that directory; models are plain `.archjson` files, so they show up in git.
+The preview stand (`bun run preview`) uses a throwaway data directory; nothing in it survives a restart. To keep a workspace, run with a persistent `DATA_DIR` (or pass `--workspace <dir>` to `mess-arch mcp`) and keep that directory; models are plain `.archjson` files, so they show up in git.
 
 Two transports:
 
