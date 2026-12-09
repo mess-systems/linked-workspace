@@ -42,3 +42,14 @@ A proposal whose base revision is older than the model SHALL be marked stale and
 - **WHEN** a reviewer with write access accepts a proposal of three operations
 - **THEN** every operation appears on the canvas and in the saved file, and the saved file passes the schema
 - **AND** the audit log records the agent that proposed and the person who accepted
+
+### Requirement: A person can accept selected operations
+
+A `human` principal with write access SHALL be able to accept selected operations of a proposal, as required by LW-FR-REV-007.
+
+#### Scenario: AC-1 Accept selected operations
+
+- **WHEN** a reviewer with write access accepts two of the three operations of a proposal
+- **THEN** only those two appear on the canvas and in the saved file, and the saved file passes the schema
+- **AND** the audit log records the agent that proposed and the person who accepted
+- **AND** an operation that refers to an element created by an unselected operation cannot be selected

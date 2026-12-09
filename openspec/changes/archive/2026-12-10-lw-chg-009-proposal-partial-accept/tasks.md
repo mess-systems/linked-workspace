@@ -10,5 +10,5 @@ No GitHub issue exists yet. Start only after `lw-chg-004-mcp-canvas-snapshot-act
 
 ## 2. Close out
 
-- [ ] 2.1 Fill the pull request template for AC-1
-- [ ] 2.2 Update the coverage row of LW-FR-REV-007 in mess-systems/requirements
+- [x] 2.1 Fill the pull request template for AC-1
+- [x] 2.2 Update the coverage row of LW-FR-REV-007 in mess-systems/requirements

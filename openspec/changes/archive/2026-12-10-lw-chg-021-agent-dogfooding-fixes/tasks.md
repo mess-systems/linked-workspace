@@ -24,6 +24,6 @@
 
 ## 3. Close-out
 
-- [ ] 3.1 PR description lists every scenario with steps, expected result and test title
-- [ ] 3.2 Mark the change done, archive it, regenerate docs/plan/NEXT.md
-- [ ] 3.3 Update coverage rows in mess-systems/requirements once the requirement IDs exist
+- [x] 3.1 PR description lists every scenario with steps, expected result and test title
+- [x] 3.2 Mark the change done, archive it, regenerate docs/plan/NEXT.md
+- [x] 3.3 Update coverage rows in mess-systems/requirements once the requirement IDs exist

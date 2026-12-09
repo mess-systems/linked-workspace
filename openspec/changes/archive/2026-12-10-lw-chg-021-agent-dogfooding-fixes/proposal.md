@@ -68,7 +68,7 @@ No new runtime dependency. No change to the proposal lifecycle: agents still onl
   LW-FR-AUD-001, LW-FR-AUD-004 (existing IDs in mess-systems/requirements; the newer
   AGT-010..021 IDs referenced by earlier changes are still pending filing there - known lag).
 - Issues: #74 (evidence PNGs from lw-agent-findings/evidence/ attach there).
-- Status: approved
+- Status: done
 - Approval: approved by Pavel in chat on 2026-12-10 (approved_via: chat), after decisions
   D10/D11. Merging the pull request records it. No Figma frame is involved.
 - Design: no Figma frame needed (behaviour and export fidelity, no new UI surface).
