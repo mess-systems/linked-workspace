@@ -29,6 +29,15 @@ export function checkReport(text: string): string[] {
     }
   }
 
+  const checks = text.split(/^## Checks run\s*$/m)[1]?.split(/^## /m)[0];
+  if (checks !== undefined) {
+    if (!/check:all/i.test(checks)) {
+      problems.push('Checks run must list check:all (the full gate), not a subset of checks');
+    } else if (!/check:all[^\n]*(exit\s*=?\s*0|=\s*0|\bpass\b|\bok\b|\bgreen\b)/i.test(checks)) {
+      problems.push('Checks run: the check:all line needs its result (exit 0 / pass), a subset claimed green is not acceptance');
+    }
+  }
+
   const items = text.split(/^## Implementation items\s*$/m)[1] ?? '';
   const rows = items.split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*-/.test(l) && !/^\|\s*Item\s*\|/i.test(l));
   if (rows.length === 0) problems.push('the implementation items table has no rows');

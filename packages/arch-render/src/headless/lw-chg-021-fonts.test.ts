@@ -49,8 +49,8 @@ describe('lw-chg-021 headless font coverage', () => {
 
   it('[lw-chg-021-agent-dogfooding-fixes/AC-1] Cyrillic labels render like a Cyrillic-only registration', async () => {
     const cyrillicDir = await singleScriptFontsDir('cyrillic');
-    const merged = await renderArchJsonToPngBuffer(model('Шлюз API'), { fontsDir: REPO_FONTS });
-    const cyrillicOnly = await renderArchJsonToPngBuffer(model('Шлюз API'), { fontsDir: cyrillicDir });
+    const merged = await renderArchJsonToPngBuffer(model('\u0428\u043b\u044e\u0437 API'), { fontsDir: REPO_FONTS });
+    const cyrillicOnly = await renderArchJsonToPngBuffer(model('\u0428\u043b\u044e\u0437 API'), { fontsDir: cyrillicDir });
     expect(merged.equals(cyrillicOnly)).toBe(true);
   });
 });

@@ -47,13 +47,11 @@ Screenshots from e2e (`apps/workspace/tests/e2e/artifacts/`), one per viewport, 
 
 Themes and languages checked: <light / dark; en / ru / zh-CN>
 
-## Checks run
+Tick only commands you ran and that were green. Record the exit code of `check:all`; a subset of checks claimed green is not acceptance.
 
 - [ ] `bun run verify`
-- [ ] `bun run test:e2e`
-- [ ] `bun run check:plan` and `bun run check:acceptance`
-- [ ] `bun run check:all` (forbidden in both scanners, lockfile, acceptance, plan, skills, thresholds, boundaries)
-- [ ] `bun run check:lockfile` (when dependencies changed)
+- [ ] `bun run check:all` exit 0 (forbidden, lockfile, acceptance, archive, plan, skills, decisions, thresholds)
+- [ ] end-to-end tests, when the project has them
 
 ## Deviations from the spec
 

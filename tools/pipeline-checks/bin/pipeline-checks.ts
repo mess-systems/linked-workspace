@@ -5,6 +5,7 @@
  *   pipeline-checks forbidden [--config pipeline/forbidden.json]
  *   pipeline-checks lockfile [--base origin/main] [--registry https://registry.npmjs.org/]
  *   pipeline-checks acceptance
+ *   pipeline-checks coverage [--change <name>]   # AC test coverage; scoped on a PR, unscoped on main
  *   pipeline-checks plan [--check | --write]
  *   pipeline-checks thresholds [--range origin/main..HEAD]
  *   pipeline-checks skills
@@ -14,19 +15,21 @@
  *   pipeline-checks clean-tree      # after the tests: fails when they changed tracked files or left new unignored files
  *   pipeline-checks fill-lockfile  # fill empty tarball URLs after bun add
  *   pipeline-checks archive       # fail when a done change is still under openspec/changes/
- *   pipeline-checks all            # what CI runs: forbidden, lockfile, acceptance, archive, plan --check, skills, thresholds
+ *   pipeline-checks decisions     # fail on duplicate entry numbers in the shared decision log
+ *   pipeline-checks all            # what CI runs: forbidden, lockfile, acceptance, archive, plan --check, skills, decisions, thresholds
  *
  * The project root is the current directory (PIPELINE_ROOT overrides it).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runAcceptance } from '../src/acceptance.ts';
+import { runAcceptance, runCoverage } from '../src/acceptance.ts';
 import { runArchive } from '../src/archive.ts';
 import { formatFindings, loadConfig, runForbidden } from '../src/forbidden.ts';
 import { checkLockfile, fillEmptyTarballUrls, PUBLIC_REGISTRY } from '../src/lockfile.ts';
 import { runLogged } from '../src/logged.ts';
 import { runCleanTree } from '../src/clean-tree.ts';
+import { runDecisions } from '../src/decisions.ts';
 import { runPlan } from '../src/plan-next.ts';
 import { renderReleaseNotes, type PullRequest } from '../src/release-notes.ts';
 import { runReport } from '../src/report.ts';
@@ -121,6 +124,8 @@ async function main(): Promise<number> {
     }
     case 'acceptance':
       return report('acceptance', runAcceptance(root)) ? 0 : 1;
+    case 'coverage':
+      return report('coverage', runCoverage(root, opt('--change'))) ? 0 : 1;
     case 'archive':
       return report('archive', runArchive(root)) ? 0 : 1;
     case 'clean-tree':
@@ -182,6 +187,8 @@ async function main(): Promise<number> {
       console.log(`logged: ${name} exit=${r.status} lines=${r.lines} log=${r.logPath}${r.leaked.length > 0 ? ` leaked=${r.leaked.length}` : ''}`);
       return r.status;
     }
+    case 'decisions':
+      return report('decisions', runDecisions(root)) ? 0 : 1;
     case 'all': {
       const results = [
         forbidden(),
@@ -190,12 +197,13 @@ async function main(): Promise<number> {
         report('archive', runArchive(root)),
         report('plan', runPlan(root, false)),
         report('skills', runSkills(root)),
+        report('decisions', runDecisions(root)),
         thresholds(),
       ];
       return results.every(Boolean) ? 0 : 1;
     }
     default:
-      console.error('usage: pipeline-checks <forbidden|lockfile|fill-lockfile|acceptance|archive|plan|thresholds|skills|report|release-notes|logged|clean-tree|all> [options]');
+      console.error('usage: pipeline-checks <forbidden|lockfile|fill-lockfile|acceptance|coverage|archive|plan|thresholds|skills|report|release-notes|logged|clean-tree|decisions|all> [options]');
       return 2;
   }
 }

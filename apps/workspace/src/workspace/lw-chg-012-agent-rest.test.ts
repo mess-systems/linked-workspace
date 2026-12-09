@@ -62,7 +62,7 @@ describe(`${CHANGE} agent REST`, () => {
           expect(body.hint ?? '').toContain('canvas_act');
         }
         expect(await readFile(join(archjsonDir, 'guarded.archjson'), 'utf8')).toBe(before);
-        const auditLines = (await readFile(join(WORKSPACE_REPO_ROOT, '.audit', 'audit.jsonl'), 'utf8'))
+        const auditLines = (await readFile(join(dataDir, '.audit', 'audit.jsonl'), 'utf8'))
           .trim()
           .split('\n')
           .map((l) => JSON.parse(l) as { principalId: string; action: string; result: string });
@@ -112,7 +112,7 @@ describe(`${CHANGE} agent REST`, () => {
           'utf8',
         );
         expect(JSON.parse(raw).status).toBe('pending');
-        const auditLines = (await readFile(join(WORKSPACE_REPO_ROOT, '.audit', 'audit.jsonl'), 'utf8'))
+        const auditLines = (await readFile(join(dataDir, '.audit', 'audit.jsonl'), 'utf8'))
           .trim()
           .split('\n')
           .map((l) => JSON.parse(l) as { principalId: string; action: string; result: string });
