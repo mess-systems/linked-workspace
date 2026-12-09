@@ -965,8 +965,41 @@ export function mountCollabFromDocument(): void {
     ctx.restore();
   }
 
+  /**
+   * lw-chg-002 / LW-UI-021: single registry of write actions (design decision).
+   * In read-only mode every one is disabled at 40% opacity with the reason as
+   * its tooltip; the accessible name (aria-label / data-i18n) is unchanged.
+   */
+  const WRITE_ACTION_IDS = [
+    'btn-save',
+    'btn-add-node',
+    'btn-clear',
+    'btn-import',
+    'btn-agent',
+    'btn-view-new',
+    'btn-view-rename',
+    'btn-view-delete',
+    'btn-connect',
+    'btn-time-layer-new',
+    'btn-undo',
+    'btn-redo',
+    'project-badge',
+  ];
+
+  /** Set or restore the reason tooltip on a write action. */
+  function setReadOnlyReason(el: HTMLElement, readOnly: boolean): void {
+    if (readOnly) {
+      if (el.dataset.origTitle === undefined) el.dataset.origTitle = el.getAttribute('title') ?? '';
+      el.title = tr('readonly.reason');
+    } else if (el.dataset.origTitle !== undefined) {
+      el.title = el.dataset.origTitle;
+      delete el.dataset.origTitle;
+    }
+  }
+
   function applyWriteAccessUi(): void {
     const toggles = [
+      'btn-save',
       'btn-add-node',
       'btn-clear',
       'btn-import',
@@ -986,8 +1019,9 @@ export function mountCollabFromDocument(): void {
       if (el instanceof HTMLButtonElement) {
         el.disabled = importOrAgent ? !ui.canWrite : disabled;
       }
+      // LW-UI-021: disabled write actions sit at 40% opacity.
       el.style.opacity =
-        importOrAgent ? (ui.canWrite ? '1' : '0.55') : disabled ? '0.55' : '1';
+        importOrAgent ? (ui.canWrite ? '1' : '0.4') : disabled ? '0.4' : '1';
       const restingCursor = id === 'project-badge' ? 'pointer' : 'pointer';
       el.style.cursor =
         importOrAgent
@@ -997,10 +1031,24 @@ export function mountCollabFromDocument(): void {
           : disabled
             ? 'not-allowed'
             : restingCursor;
+      setReadOnlyReason(el, disabled);
       if (id === 'project-badge') {
         el.classList.toggle('clickable', ui.canWrite);
       }
     }
+
+    // Status bar names the mode (AC-3, LW-UI-021): eye icon + localized text.
+    const roBadge = document.getElementById('collab-readonly');
+    if (roBadge) roBadge.hidden = ui.canWrite;
+
+    // Context menu: every entry is a write action; in read-only mode each item
+    // is disabled and carries the reason as its tooltip (AC-2).
+    document.querySelectorAll('#context-menu button').forEach((b) => {
+      const el = b as HTMLButtonElement;
+      el.disabled = !ui.canWrite;
+      el.style.opacity = ui.canWrite ? '1' : '0.4';
+      setReadOnlyReason(el, !ui.canWrite);
+    });
 
     // View dropdown is always interactive: the active view is per-client
     // local state, so read-only sessions can still browse views locally.
@@ -1014,8 +1062,9 @@ export function mountCollabFromDocument(): void {
     const delBtn = document.getElementById('btn-view-delete');
     if (delBtn instanceof HTMLButtonElement) {
       delBtn.disabled = !ui.canWrite || ui.viewList.length <= 1;
-      delBtn.style.opacity = delBtn.disabled ? '0.55' : '1';
+      delBtn.style.opacity = delBtn.disabled ? '0.4' : '1';
       delBtn.style.cursor = delBtn.disabled ? 'not-allowed' : 'pointer';
+      setReadOnlyReason(delBtn, !ui.canWrite);
     }
 
     // The LIBRARY button stays enabled (browsing is read-only friendly); the
@@ -1027,16 +1076,17 @@ export function mountCollabFromDocument(): void {
     const connectBtn = document.getElementById('btn-connect') as HTMLButtonElement | null;
     if (connectBtn) {
       connectBtn.disabled = !canEditCanvas();
-      connectBtn.style.opacity = connectBtn.disabled ? '0.55' : '1';
+      connectBtn.style.opacity = connectBtn.disabled ? '0.4' : '1';
       connectBtn.style.cursor = connectBtn.disabled ? 'not-allowed' : 'pointer';
-      connectBtn.title = !ui.canWrite ? 'Read-only session' : '';
+      setReadOnlyReason(connectBtn, !ui.canWrite);
     }
 
     const tlNew = document.getElementById('btn-time-layer-new') as HTMLButtonElement | null;
     if (tlNew) {
       tlNew.disabled = !ui.canWrite;
-      tlNew.style.opacity = tlNew.disabled ? '0.55' : '1';
+      tlNew.style.opacity = tlNew.disabled ? '0.4' : '1';
       tlNew.style.cursor = tlNew.disabled ? 'not-allowed' : 'pointer';
+      setReadOnlyReason(tlNew, !ui.canWrite);
     }
     const cmpSel = document.getElementById('compare-mode-select') as HTMLSelectElement | null;
     if (cmpSel) {
@@ -1058,8 +1108,16 @@ export function mountCollabFromDocument(): void {
   function updateUndoRedoUi(): void {
     const u = document.getElementById('btn-undo') as HTMLButtonElement | null;
     const r = document.getElementById('btn-redo') as HTMLButtonElement | null;
-    if (u) u.disabled = !ui.canWrite || !undoManager.canUndo();
-    if (r) r.disabled = !ui.canWrite || !undoManager.canRedo();
+    if (u) {
+      u.disabled = !ui.canWrite || !undoManager.canUndo();
+      u.style.opacity = ui.canWrite ? '1' : '0.4';
+      setReadOnlyReason(u, !ui.canWrite);
+    }
+    if (r) {
+      r.disabled = !ui.canWrite || !undoManager.canRedo();
+      r.style.opacity = ui.canWrite ? '1' : '0.4';
+      setReadOnlyReason(r, !ui.canWrite);
+    }
   }
 
   undoManager.on('stack-item-added', updateUndoRedoUi);
@@ -1082,8 +1140,8 @@ export function mountCollabFromDocument(): void {
 
   function requireWriteAccess(): boolean {
     if (ui.canWrite) return true;
-    const lbl = document.getElementById('collab-label');
-    if (lbl) lbl.textContent = 'readonly';
+    // lw-chg-002: a blocked write action says why (localized reason toast).
+    toastApi.info(tr('readonly.reason'));
     return false;
   }
 
@@ -1130,6 +1188,11 @@ export function mountCollabFromDocument(): void {
       }
       const payload = (await res.json()) as WhoAmIResponse;
       ui.canWrite = payload.session.canWrite;
+      // Test hook only (compiled out of production bundles): ?readonly=1 simulates
+      // a read-only session in e2e (LW-UI-021); the server policy still decides.
+      if (__LW_TEST_HOOK__ && new URLSearchParams(location.search).get('readonly') === '1') {
+        ui.canWrite = false;
+      }
       applyWriteAccessUi();
       updateRoleBadge(payload.principal.type, payload.principal.role, payload.session.mode);
     } catch {
@@ -3663,6 +3726,13 @@ export function mountCollabFromDocument(): void {
     // L-04: single source of truth — matchShortcut decides, we dispatch by action id.
     const action = matchShortcut(e);
     if (!action) return;
+    // lw-chg-002: keyboard write actions are unavailable in read-only mode and say why.
+    const WRITE_SHORTCUTS = new Set(['undo', 'redo', 'paste', 'duplicate', 'group', 'ungroup', 'save', 'delete', 'add-node', 'tool-connect']);
+    if (WRITE_SHORTCUTS.has(action) && !ui.canWrite) {
+      e.preventDefault();
+      requireWriteAccess();
+      return;
+    }
     switch (action) {
       case 'command-palette': e.preventDefault(); palette.toggle(); return;
       case 'undo': e.preventDefault(); runUndo(); return;

@@ -53,7 +53,7 @@ describe('schemas/mcp published schemas', () => {
         name: 'D',
         containers: [{ id: 'box', label: 'Box', x: 0, y: 0, width: 400, height: 300 }],
       },
-      catalog: { elements: ['APPLICATION_COMPONENT'], relations: ['SERVING'] },
+      catalog: { elements: [{ type: 'APPLICATION_COMPONENT', label: 'Application Component', layer: 'application' }], relations: [{ type: 'SERVING', label: 'serves' }], describe: 'Use describe_type' },
       operations: ['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout'],
       pendingProposals: [],
     };
@@ -76,6 +76,27 @@ describe('schemas/mcp published schemas', () => {
       validateAgainst(schema, { ...valid, source: { kind: 'collector', confidence: 1.5 } }),
     ).not.toBeNull();
     expect(validateAgainst(schema, { ...valid, operations: [{ op: 'explode' }] })).not.toBeNull();
+  });
+
+  it('render-png.json accepts a valid input and rejects an unknown field', async () => {
+    const schema = await loadSchema('render-png.json');
+    expect(validateAgainst(schema, { modelId: 'm' })).toBeNull();
+    expect(validateAgainst(schema, { modelId: 'm', viewId: 'default' })).toBeNull();
+    expect(validateAgainst(schema, { modelId: 'm', extra: 1 })).not.toBeNull();
+    expect(validateAgainst(schema, { viewId: 'default' })).not.toBeNull();
+  });
+
+  it('render-png-output.json validates a fixture render output', async () => {
+    const schema = await loadSchema('render-png-output.json');
+    const output = {
+      modelId: 'm',
+      viewId: 'default',
+      bytes: 38667,
+      sha256: `sha256:${'a'.repeat(64)}`,
+    };
+    expect(validateAgainst(schema, output)).toBeNull();
+    expect(validateAgainst(schema, { ...output, bytes: 3 })).not.toBeNull();
+    expect(validateAgainst(schema, { ...output, sha256: 'nope' })).not.toBeNull();
   });
 
   it('canvas-act-output.json validates a fixture act output', async () => {

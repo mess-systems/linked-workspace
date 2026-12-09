@@ -1062,7 +1062,13 @@ select:focus, input:focus, textarea:focus {
 .proposal-meta-value { font: 400 12px/1.4 var(--font-sans); color: var(--text-primary); word-break: break-word; white-space: pre-wrap; }
 .proposal-operations { display: flex; flex-direction: column; gap: var(--space-2); padding-left: 20px; }
 .proposal-ops-label { font: 500 11px/1.4 var(--font-sans); color: var(--text-secondary); }
-.proposal-op-row { display: flex; gap: var(--space-2); align-items: flex-start; }
+.proposal-op-row { display: flex; gap: var(--space-2); align-items: flex-start; position: relative; }
+/* LW-UI-022 left inset of the operation list: the selection checkbox of lw-chg-009 sits in it. */
+.proposal-op-check {
+  position: absolute; left: -20px; top: 2px; margin: 0;
+  width: 14px; height: 14px; accent-color: var(--text-accent); cursor: pointer;
+}
+.proposal-op-check:disabled { cursor: not-allowed; opacity: 0.45; }
 .proposal-op-badge {
   border: 1px solid var(--status-success); color: var(--status-success);
   font: 500 10px/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: 0.6px;

@@ -4,14 +4,20 @@
  * LW-FR-REV-005/006, AC-11..AC-14). Only a `human` principal with write
  * access decides; a stale proposal cannot be accepted; accepting applies
  * every operation through the normal save path and audits both principals.
+ * lw-chg-009-proposal-partial-accept (LW-FR-REV-007, AC-1): `accept` with
+ * `selectedOperations` applies only those operations, refuses a selection
+ * that references a tempId of an unselected operation, and sets the status
+ * to `partially-accepted` (or `accepted` when every operation is selected).
  */
 import type { PolicyEngine, Principal } from '@linked-workspace/arch-access';
-import type { ArchProject } from '@linked-workspace/arch-core';
+import { loadArchProject, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
 import { readFile } from 'node:fs/promises';
 import type { Doc as YDoc } from 'yjs';
 import { type AuditLog } from './audit.js';
 import { applyOperations, validateOperations } from './canvas-ops.js';
+import { duplicateName } from './errors.js';
 import { readModel } from './models.js';
+import { findDuplicateName } from './model-ids.js';
 import { modelFilePath } from './paths.js';
 import {
   isProposalStale,
@@ -19,7 +25,9 @@ import {
   readProposal,
   updateProposal,
   type Proposal,
+  type ProposalOperation,
 } from './proposals.js';
+import { publish } from './events.js';
 import { applyModelWrite } from './write-path.js';
 
 export type DecideDeps = {
@@ -30,8 +38,38 @@ export type DecideDeps = {
 };
 
 export type DecideResult =
-  | { ok: true; status: 'accepted' | 'rejected'; project?: ArchProject; applied?: 'room' | 'file'; revision?: string }
-  | { ok: false; status: number; code: string; message: string; details?: Record<string, unknown> };
+  | { ok: true; status: 'accepted' | 'partially-accepted' | 'rejected'; id?: string; project?: ArchProject; applied?: 'room' | 'file'; revision?: string }
+  | { ok: false; status: number; code: string; message: string; hint?: string; details?: Record<string, unknown> };
+
+/** Fields of an operation that may point at the tempId of another operation. */
+function referencedTempIds(op: ProposalOperation): string[] {
+  const out: string[] = [];
+  for (const v of [op.ref, op.source, op.target, op.anchor, op.container]) {
+    if (typeof v === 'string') out.push(v);
+  }
+  if (Array.isArray(op.refs)) out.push(...op.refs.filter((r): r is string => typeof r === 'string'));
+  return out;
+}
+
+/**
+ * AC-1 (lw-chg-009): a selected operation may not reference the tempId of an
+ * unselected operation. Returns an error message naming both indexes, or null.
+ */
+function dependentOnUnselected(operations: ProposalOperation[], selected: Set<number>): string | null {
+  const creatorOfTempId = new Map<string, number>();
+  operations.forEach((op, i) => {
+    if (op.tempId) creatorOfTempId.set(op.tempId, i);
+  });
+  for (const i of selected) {
+    for (const ref of referencedTempIds(operations[i]!)) {
+      const creator = creatorOfTempId.get(ref);
+      if (creator !== undefined && !selected.has(creator)) {
+        return `operation ${i} refers to an element created by unselected operation ${creator}`;
+      }
+    }
+  }
+  return null;
+}
 
 async function readRawModel(archjsonDir: string, modelId: string): Promise<string | null> {
   const p = modelFilePath(archjsonDir, modelId);
@@ -49,6 +87,7 @@ export async function decideProposal(
   modelId: string,
   proposalId: string,
   action: 'accept' | 'reject',
+  selectedOperations?: number[],
 ): Promise<DecideResult> {
   // Access through the same PolicyEngine as canvas writes (LW-FR-ACC-009).
   const allowed = await deps.policy.allow({
@@ -78,18 +117,131 @@ export async function decideProposal(
       decidedAt: new Date().toISOString(),
     });
     await deps.audit.allow(principal, 'proposal.reject', `proposal:${proposalId}`, 'api');
+    announceDecision(modelId, proposalId, 'rejected', principal);
     return { ok: true, status: 'rejected' };
+  }
+
+  // Accept: lw-chg-014 whole-document proposals go through the same write path.
+  const kind = proposal.kind ?? 'operations';
+  if (kind === 'model_create') {
+    // AC-2: the target id is fixed at proposal time; it must still be free, and the name still unique.
+    const existing = await readModel(deps.archjsonDir, modelId);
+    if (existing) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: `Model ${modelId} already exists`, hint: 'Choose another name and propose again.' };
+    }
+    const dup = await findDuplicateName(deps.archjsonDir, proposal.name ?? '');
+    if (dup) {
+      const we = duplicateName(dup);
+      return { ok: false, status: 409, code: we.code, message: we.message, hint: we.hint, details: we.details };
+    }
+    const document = proposal.document;
+    if (!document) return { ok: false, status: 409, code: 'CONFLICT', message: 'Proposal carries no document' };
+    let project: ArchProject;
+    try {
+      project = { ...loadArchProject(stringifyArchProject(document)), name: proposal.name ?? document.name };
+    } catch (e) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: `Proposal document no longer validates: ${e instanceof Error ? e.message : String(e)}` };
+    }
+    const written = await applyModelWrite(
+      { archjsonDir: deps.archjsonDir, audit: deps.audit, getRoom: deps.getRoom },
+      { modelId, project, principal, auditAction: 'apply_proposal', auditSource: 'api', skipAudit: true },
+    );
+    if (!written.ok) {
+      return { ok: false, status: written.status, code: written.error.code, message: written.error.message, hint: written.error.hint, details: written.error.details };
+    }
+    await updateProposal(deps.archjsonDir, modelId, proposalId, {
+      status: 'accepted',
+      decidedBy: { kind: principal.type, id: principal.id },
+      decidedAt: new Date().toISOString(),
+    });
+    const proposer: Principal = {
+      type: proposal.provenance.principal.kind as Principal['type'],
+      id: proposal.provenance.principal.id,
+      role: 'agent',
+      authenticated: false,
+    };
+    await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
+    return { ok: true, status: 'accepted', id: modelId, project: written.project, applied: written.applied, revision: written.revision };
+  }
+  if (kind === 'import') {
+    // AC-7: a stale import cannot be accepted.
+    const current = await modelRevision(deps.archjsonDir, modelId);
+    if (isProposalStale(proposal, current)) {
+      return {
+        ok: false,
+        status: 409,
+        code: 'STALE_PROPOSAL',
+        message: 'Proposal is stale: the model moved on; a new proposal is needed',
+        hint: 'Take a new snapshot with canvas_snapshot and propose the import again from that revision.',
+      };
+    }
+    const document = proposal.document;
+    if (!document) return { ok: false, status: 409, code: 'CONFLICT', message: 'Proposal carries no document' };
+    let project: ArchProject;
+    try {
+      project = loadArchProject(stringifyArchProject(document));
+    } catch (e) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: `Proposal document no longer validates: ${e instanceof Error ? e.message : String(e)}` };
+    }
+    const written = await applyModelWrite(
+      { archjsonDir: deps.archjsonDir, audit: deps.audit, getRoom: deps.getRoom },
+      { modelId, project, principal, auditAction: 'apply_proposal', auditSource: 'api', skipAudit: true },
+    );
+    if (!written.ok) {
+      return { ok: false, status: written.status, code: written.error.code, message: written.error.message, hint: written.error.hint, details: written.error.details };
+    }
+    await updateProposal(deps.archjsonDir, modelId, proposalId, {
+      status: 'accepted',
+      decidedBy: { kind: principal.type, id: principal.id },
+      decidedAt: new Date().toISOString(),
+    });
+    const proposer: Principal = {
+      type: proposal.provenance.principal.kind as Principal['type'],
+      id: proposal.provenance.principal.id,
+      role: 'agent',
+      authenticated: false,
+    };
+    await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
+    return { ok: true, status: 'accepted', id: modelId, project: written.project, applied: written.applied, revision: written.revision };
   }
 
   // Accept: stale proposals cannot be accepted (AC-13).
   const current = await modelRevision(deps.archjsonDir, modelId);
   if (isProposalStale(proposal, current)) {
-    return { ok: false, status: 409, code: 'STALE_PROPOSAL', message: 'Proposal is stale: the model moved on; a new proposal is needed' };
+    return { ok: false, status: 409, code: 'STALE_PROPOSAL', message: 'Proposal is stale: the model moved on; a new proposal is needed', hint: 'Take a new snapshot with canvas_snapshot and propose again from that revision.' };
   }
   const project = await readModel(deps.archjsonDir, modelId);
   if (!project) return { ok: false, status: 404, code: 'MODEL_NOT_FOUND', message: 'Model not found' };
-  // Re-validate every operation against the current model before applying (AC-14).
-  const outcome = validateOperations(project, undefined, proposal.operations);
+
+  // Partial accept (lw-chg-009, AC-1): the caller may name the operations to
+  // apply. The selection must be a non-empty set of valid indexes, and a
+  // selected operation may not reference a tempId of an unselected one.
+  let operations = proposal.operations;
+  let partial = false;
+  if (selectedOperations !== undefined) {
+    const valid =
+      selectedOperations.length > 0 &&
+      selectedOperations.every((i) => Number.isInteger(i) && i >= 0 && i < proposal.operations.length) &&
+      new Set(selectedOperations).size === selectedOperations.length;
+    if (!valid) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'INVALID_SELECTION',
+        message: `operations must be a non-empty list of unique indexes between 0 and ${proposal.operations.length - 1}`,
+      };
+    }
+    const selected = new Set(selectedOperations);
+    const depError = dependentOnUnselected(proposal.operations, selected);
+    if (depError) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: depError };
+    }
+    operations = selectedOperations.map((i) => proposal.operations[i]!);
+    partial = selected.size < proposal.operations.length;
+  }
+
+  // Re-validate the operations against the current model before applying (AC-14).
+  const outcome = validateOperations(project, undefined, operations);
   if (!outcome.ok) {
     return {
       ok: false,
@@ -98,7 +250,7 @@ export async function decideProposal(
       message: `Proposal no longer validates: ${outcome.errors.map((e) => e.message).join('; ')}`,
     };
   }
-  const { preview } = await applyOperations(project, undefined, proposal.operations);
+  const { preview } = await applyOperations(project, undefined, operations);
   const written = await applyModelWrite(
     { archjsonDir: deps.archjsonDir, audit: deps.audit, getRoom: deps.getRoom },
     {
@@ -119,8 +271,9 @@ export async function decideProposal(
       details: written.error.details,
     };
   }
+  const nextStatus = partial ? 'partially-accepted' : 'accepted';
   await updateProposal(deps.archjsonDir, modelId, proposalId, {
-    status: 'accepted',
+    status: nextStatus,
     decidedBy: { kind: principal.type, id: principal.id },
     decidedAt: new Date().toISOString(),
   });
@@ -132,13 +285,19 @@ export async function decideProposal(
     authenticated: false,
   };
   await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
+  announceDecision(modelId, proposalId, 'accepted', principal);
   return {
     ok: true,
-    status: 'accepted',
+    status: nextStatus,
     project: written.project,
     applied: written.applied,
     revision: written.revision,
   };
+}
+
+/** lw-chg-016 AC-3: announce a decision on the agent event channel. */
+function announceDecision(modelId: string, proposalId: string, status: string, principal: Principal): void {
+  publish('proposal.decided', { proposalId, modelId, status, by: { kind: principal.type, id: principal.id } });
 }
 
 /** Raw model text (for byte-for-byte comparisons in AC-11). */

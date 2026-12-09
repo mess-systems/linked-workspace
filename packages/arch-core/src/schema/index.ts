@@ -10,6 +10,14 @@ export {
 export type { RenderEdge, RenderNode, RenderView } from './render-model.js';
 
 export {
+  CATALOG_PROPERTIES,
+  CATALOG_TYPES,
+  catalogDefaultSize,
+  propertyAllowedValues,
+} from './catalog-meta.js';
+export type { CatalogPropertyDef, CatalogRelationRule, CatalogTypeMeta } from './catalog-meta.js';
+
+export {
   ARCH_ASPECTS,
   ARCH_ELEMENT_SEMANTICS,
   ARCH_RELATION_TYPES,

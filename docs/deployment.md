@@ -47,6 +47,7 @@ the process before it accepts connections; the message names the variable, never
 | `AGENT_MODEL` / `AGENT_BASE_URL` / `AGENT_API_KEY` | none | agent enabled only when all three set |
 | `AGENT_USER_ID` | none | optional `x-user-id` for gateway attribution |
 | `OPEN_PROPOSAL_LIMIT` | `20` | max open (pending) MCP proposals per principal; `canvas_act` is denied with a message naming the limit and the denial is audited |
+| `LW_IMPORT_MAX_BYTES` | `5242880` (5 MiB) | max raw size of a whole-document `canvas_import` / `model_create` archjson; over the limit the tool answers `TOO_LARGE` naming the limit and stores no proposal (lw-chg-014 AC-9) |
 
 ## Contour with external components
 

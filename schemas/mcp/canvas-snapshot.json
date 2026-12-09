@@ -4,11 +4,23 @@
   "title": "canvas_snapshot output",
   "description": "One view of one model as returned by the canvas_snapshot MCP tool (lw-chg-013-mcp-lifecycle-and-full-snapshot).",
   "type": "object",
-  "required": ["modelId", "viewId", "revision", "operations", "pendingProposals"],
+  "required": [
+    "modelId",
+    "viewId",
+    "revision",
+    "operations",
+    "pendingProposals"
+  ],
   "additionalProperties": false,
   "properties": {
-    "modelId": { "type": "string", "minLength": 1 },
-    "viewId": { "type": "string", "minLength": 1 },
+    "modelId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "viewId": {
+      "type": "string",
+      "minLength": 1
+    },
     "revision": {
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}$",
@@ -18,16 +30,44 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "type", "name"],
+        "required": [
+          "id",
+          "type",
+          "name"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
-          "type": { "type": "string", "minLength": 1 },
-          "name": { "type": "string", "minLength": 1 },
-          "description": { "type": "string" },
-          "documentation": { "type": "string" },
-          "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-          "properties": { "type": "object", "additionalProperties": { "type": "string" } }
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "documentation": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -35,15 +75,39 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "type", "source", "target"],
+        "required": [
+          "id",
+          "type",
+          "source",
+          "target"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
-          "type": { "type": "string", "minLength": 1 },
-          "source": { "type": "string", "minLength": 1 },
-          "target": { "type": "string", "minLength": 1 },
-          "label": { "type": "string" },
-          "properties": { "type": "object", "additionalProperties": { "type": "string" } }
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string"
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -51,69 +115,218 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["ref", "x", "y"],
+        "required": [
+          "ref",
+          "x",
+          "y"
+        ],
         "additionalProperties": false,
         "properties": {
-          "ref": { "type": "string", "minLength": 1 },
-          "x": { "type": "number" },
-          "y": { "type": "number" },
-          "w": { "type": "number", "exclusiveMinimum": 0 },
-          "h": { "type": "number", "exclusiveMinimum": 0 },
-          "container": { "type": "string", "minLength": 1 }
+          "ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "w": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "h": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "container": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
     "view": {
       "type": "object",
-      "required": ["id", "name"],
+      "required": [
+        "id",
+        "name"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "name": { "type": "string", "minLength": 1 },
-        "description": { "type": "string" },
-        "style": { "type": "integer", "minimum": 1, "maximum": 7 },
-        "edgeRouting": { "type": "string" },
-        "containers": { "type": "array", "items": { "type": "object" } },
-        "compositeSymbols": { "type": "array", "items": { "type": "object" } },
-        "presentationDefaults": { "type": "object" },
-        "viewNodes": { "type": "array", "items": { "type": "object" } },
-        "viewEdges": { "type": "array", "items": { "type": "object" } }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "style": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7
+        },
+        "edgeRouting": {
+          "type": "string"
+        },
+        "containers": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "compositeSymbols": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "presentationDefaults": {
+          "type": "object"
+        },
+        "viewNodes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "viewEdges": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
       }
     },
-    "presentationDefaults": { "type": "object", "description": "Project-level presentation defaults." },
-    "aspectPresentation": { "type": "object", "description": "Project-level per-aspect presentation defaults." },
+    "presentationDefaults": {
+      "type": "object",
+      "description": "Project-level presentation defaults."
+    },
+    "aspectPresentation": {
+      "type": "object",
+      "description": "Project-level per-aspect presentation defaults."
+    },
     "catalog": {
       "type": "object",
-      "required": ["elements", "relations"],
+      "required": [
+        "elements",
+        "relations",
+        "describe"
+      ],
       "additionalProperties": false,
       "properties": {
-        "elements": { "type": "array", "items": { "type": "string" } },
-        "relations": { "type": "array", "items": { "type": "string" } }
+        "elements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "label",
+              "layer"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "description": "Element type name."
+              },
+              "label": {
+                "type": "string",
+                "description": "English label."
+              },
+              "layer": {
+                "type": "string",
+                "description": "Aspect (business, application, technology)."
+              }
+            }
+          },
+          "description": "Compact element catalog: every type with its label and layer."
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "describe": {
+          "type": "string",
+          "description": "Hint to call describe_type for the full metadata of one type."
+        }
       }
     },
     "operations": {
       "type": "array",
-      "items": { "type": "string", "enum": ["add_element", "update_element", "add_relation", "remove", "place", "auto_layout"] },
+      "items": {
+        "type": "string",
+        "enum": [
+          "add_element",
+          "update_element",
+          "add_relation",
+          "remove",
+          "place",
+          "auto_layout"
+        ]
+      },
       "description": "Operations the caller may use; empty for read-only principals."
     },
     "pendingProposals": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "author", "status"],
+        "required": [
+          "id",
+          "author",
+          "status"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
           "author": {
             "type": "object",
-            "required": ["kind", "id"],
+            "required": [
+              "kind",
+              "id"
+            ],
             "additionalProperties": false,
             "properties": {
-              "kind": { "type": "string" },
-              "id": { "type": "string" }
+              "kind": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
             }
           },
-          "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "stale"] }
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "stale"
+            ]
+          }
         }
       }
     }

@@ -25,7 +25,7 @@
     "check:deploy": "tsc -p deploy/cloudflare/tsconfig.json",
     "check:boundaries": "bun scripts/check-boundaries.ts",
     "test": "bunx vitest run",
-    "verify": "bun run check:boundaries && bun run lint && bun run build && bun run test && bun run render:fixture && bun run render:fixture:cloud",
+    "verify": "bun run check:boundaries && bun run lint && bun run build && bun run test && bun run render:fixture && bun run render:fixture:cloud && bun run render:fixture:conformance",
     "lint": "eslint .",
     "validate:archjson": "bun packages/arch-cli/src/cli.ts validate:archjson",
     "agent:diagram": "bun packages/arch-cli/src/cli.ts agent:diagram",
@@ -52,6 +52,7 @@
     "release:notes": "bun scripts/release-notes.ts",
     "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test",
     "render:fixture:cloud": "bun packages/arch-cli/src/cli.ts render:fixture -- --input apps/workspace/templates/cloud-web-service/en.archjson --view default --out tools/out/render-fixture/cloud-web-service.png",
+    "render:fixture:conformance": "bun packages/arch-cli/src/cli.ts render:fixture -- --input tools/fixtures/conformance/conformance.archjson --view default --out tools/out/render-fixture/conformance.png",
     "check:archive": "bun tools/pipeline-checks/bin/pipeline-checks.ts archive",
     "check:clean-tree": "bun tools/pipeline-checks/bin/pipeline-checks.ts clean-tree"
   },

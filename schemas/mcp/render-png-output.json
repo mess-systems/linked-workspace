@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mess.systems/schemas/linked-workspace/mcp/render-png-output.json",
+  "title": "render_png structured output",
+  "description": "structuredContent of the render_png MCP tool (lw-chg-017-agent-docs-and-conformance). The PNG itself is the image content item of the same result.",
+  "type": "object",
+  "required": ["modelId", "viewId", "bytes", "sha256"],
+  "additionalProperties": false,
+  "properties": {
+    "modelId": { "type": "string", "minLength": 1 },
+    "viewId": { "type": ["string", "null"] },
+    "bytes": { "type": "integer", "minimum": 8, "description": "PNG byte length; at least the 8-byte PNG signature." },
+    "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}
