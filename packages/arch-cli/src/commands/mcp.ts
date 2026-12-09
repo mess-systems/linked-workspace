@@ -5,7 +5,8 @@
  * is the only data root: models live in <dir>/archjson, proposals in
  * <dir>/archjson/.proposals/<modelId>/.
  */
-import { isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createAuthProvider, createPolicyEngine } from '@linked-workspace/arch-access';
 import { AuditLog } from '@linked-workspace/workspace-app/audit';
 import { loadServerConfig } from '@linked-workspace/workspace-app/config';
@@ -27,12 +28,15 @@ function workspaceArg(argv: string[]): string {
 async function main(): Promise<void> {
   const dir = workspaceArg(process.argv.slice(2));
   const config = loadServerConfig();
+  // lw-chg-017: render_png renders with the repository fonts only.
+  const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
   const deps = {
     archjsonDir: join(dir, 'archjson'),
     pagesDir: join(dir, 'pages'),
     auth: createAuthProvider(config.auth),
     policy: createPolicyEngine(config.policy),
     audit: new AuditLog(dir),
+    fontsDir: join(repoRoot, 'apps/workspace/public/fonts'),
   };
   await serveMcpStdio(deps);
 }

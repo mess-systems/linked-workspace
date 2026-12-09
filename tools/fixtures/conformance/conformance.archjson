@@ -1,0 +1,26 @@
+{
+  "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
+  "name": "Conformance fixture",
+  "documentation": "Golden document of lw-chg-017-agent-docs-and-conformance: rendered in CI and compared against conformance.png within the golden-PNG thresholds.",
+  "elements": [
+    { "id": "analyst", "type": "BUSINESS_ACTOR", "name": "Analyst" },
+    { "id": "api", "type": "APPLICATION_COMPONENT", "name": "API Gateway" },
+    { "id": "db", "type": "SYSTEM_SOFTWARE", "name": "Catalog DB", "properties": { "region": "eu" } }
+  ],
+  "relations": [
+    { "id": "r1", "type": "ACCESS", "source": "analyst", "target": "api", "label": "HTTPS" },
+    { "id": "r2", "type": "ACCESS", "source": "api", "target": "db", "label": "SQL" }
+  ],
+  "views": [
+    {
+      "id": "default",
+      "name": "Default",
+      "viewNodes": [
+        { "elementId": "analyst", "x": 120, "y": 240 },
+        { "elementId": "api", "x": 420, "y": 240 },
+        { "elementId": "db", "x": 720, "y": 240 }
+      ],
+      "viewEdges": [{ "relationId": "r1" }, { "relationId": "r2" }]
+    }
+  ]
+}

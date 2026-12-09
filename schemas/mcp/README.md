@@ -9,6 +9,9 @@ Input and output schemas of the canvas MCP tools (MCP specification revision
   `dryRun`).
 - [`canvas-act-output.json`](canvas-act-output.json): output of `canvas_act`
   (proposal id when created, or `dryRun` preview without a proposal).
+- [`render-png.json`](render-png.json) / [`render-png-output.json`](render-png-output.json):
+  input / structured output of `render_png` (lw-chg-017); the PNG is the image
+  content item of the tool result.
 - [`describe-type.json`](describe-type.json) / [`describe-type-output.json`](describe-type-output.json):
   input and output of `describe_type` (lw-chg-015 self-describing catalog).
 

@@ -10,19 +10,19 @@ type CommandTarget = {
 const CLI_COMMANDS: Record<string, CommandTarget> = {
   'validate:archjson': {
     script: 'packages/arch-cli/src/commands/validate-archjson.ts',
-    usage: 'validate:archjson -- [--target <name>] <path.archjson>',
+    usage: 'validate:archjson -- [--target <name>] [--json] <path.archjson>',
   },
   'render:fixture': {
     script: 'packages/arch-cli/src/commands/render-fixture.ts',
-    usage: 'render:fixture -- [--target <name>] [--input <file.archjson>] [--out <file.png>] [--view <id>]',
+    usage: 'render:fixture -- [--target <name>] [--json] [--input <file.archjson>] [--out <file.png>] [--view <id>]',
   },
   'export:markdown': {
     script: 'packages/arch-cli/src/commands/export-markdown.ts',
-    usage: 'export:markdown -- [--target <name>] --input <file.archjson> --out <file.md> [--with-png] [--view <id>]',
+    usage: 'export:markdown -- [--target <name>] [--json] --input <file.archjson> --out <file.md> [--with-png] [--view <id>]',
   },
   'export:diagram-doc': {
     script: 'packages/arch-cli/src/commands/export-diagram-doc.ts',
-    usage: 'export:diagram-doc -- [--target <name>] --input <file.archjson> [--out <file.md>] [--png <file.png>] [--view <id>]',
+    usage: 'export:diagram-doc -- [--target <name>] [--json] --input <file.archjson> [--out <file.md>] [--png <file.png>] [--view <id>]',
   },
   'import:compose': {
     script: 'packages/arch-cli/src/commands/import-compose.ts',

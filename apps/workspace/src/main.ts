@@ -1279,6 +1279,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
           auth,
           policy,
           audit: auditLog,
+          // lw-chg-017: render_png uses the repository fonts only.
           // lw-chg-014: model_create loads shipped templates and renders the preview PNG.
           templatesDir: TEMPLATES_DIR,
           fontsDir: path.join(PUBLIC_DIR, 'fonts'),
