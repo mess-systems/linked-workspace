@@ -114,6 +114,9 @@ export type ModelCreateInput = {
   principal: { kind: string; id: string };
   client: { name: string; version: string } | null;
   transport: 'http' | 'stdio';
+  /** lw-chg-016 post-merge: idempotency key of the creating call + hash of its body. */
+  idempotencyKey?: string;
+  bodyHash?: string;
 };
 
 /**
@@ -157,6 +160,7 @@ export async function createModelCreateProposal(input: ModelCreateInput): Promis
     name,
     ...(input.templateId !== undefined ? { templateId: input.templateId } : {}),
     previewPng,
+    ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey, bodyHash: input.bodyHash } : {}),
     provenance: provenanceOf(input),
     status: 'pending',
   });
@@ -174,6 +178,9 @@ export type ImportProposalInput = {
   principal: { kind: string; id: string };
   client: { name: string; version: string } | null;
   transport: 'http' | 'stdio';
+  /** lw-chg-016 post-merge: idempotency key of the creating call + hash of its body. */
+  idempotencyKey?: string;
+  bodyHash?: string;
 };
 
 /**
@@ -204,6 +211,7 @@ export async function createImportProposal(input: ImportProposalInput): Promise<
     diffSummary,
     previewPng,
     baseRevision: input.baseRevision,
+    ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey, bodyHash: input.bodyHash } : {}),
     provenance: provenanceOf(input),
     status: 'pending',
   });
