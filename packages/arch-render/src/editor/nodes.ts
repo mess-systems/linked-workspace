@@ -118,8 +118,11 @@ function drawNodeText(
   includeProps: boolean,
 ): void {
   const dpr = devicePixelRatioOf(ctx);
-  const padX = 12 * viewport.scale;
-  const padTop = 24 * viewport.scale;
+  // lw-chg-021 AC-5 (F7): the avatar head owns the top of the box; text starts
+  // below it, inside the shoulders body, so nothing clips or overlaps the circle.
+  const avatar = node.kind === 'user_avatar';
+  const padX = avatar ? Math.max(12 * viewport.scale, w * 0.06 + 6 * viewport.scale) : 12 * viewport.scale;
+  const padTop = avatar ? h * 0.46 + 10 * viewport.scale : 24 * viewport.scale;
   const maxTextW = Math.max(8, w - padX * 2);
   const titleLineH = titlePx * 1.25;
   const subLineH = subPx * 1.3;
