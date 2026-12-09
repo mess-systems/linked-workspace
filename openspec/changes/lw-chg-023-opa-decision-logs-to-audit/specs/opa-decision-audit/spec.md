@@ -9,6 +9,8 @@ Ids are stable; tests carry `[lw-chg-023-opa-decision-logs-to-audit/AC-n]` in th
 
 ### Requirement: Decision logs land in the workspace audit
 
+The workspace SHALL append OPA decision-log uploads to its audit log, correlated by decision_id and free of model bodies and secrets.
+
 #### Scenario: AC-1 Upload appends correlated audit records
 
 - **WHEN** OPA uploads a decision batch with the shared secret

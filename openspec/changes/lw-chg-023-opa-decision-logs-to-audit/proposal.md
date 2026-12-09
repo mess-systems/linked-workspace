@@ -7,8 +7,8 @@ they go nowhere: the workspace audit log (LW-FR-AUD-001/002) records allow/deny 
 to the policy decision that caused it. Correlating the two makes denials investigable and keeps
 one audit surface for humans.
 
-Reviewed plan option 3 (`/home/epa/tmp/opa-plan/opa-implementation-plan.md`), reviewer rulings in
-`/home/epa/tmp/reviews/opa-plan/qwen-review.md`.
+Reviewed plan option 3 (the maintainer-local OPA utilization plan (`opa-plan/opa-implementation-plan.md` outside the repository)), reviewer rulings in
+its reviewer rulings (`reviews/opa-plan/qwen-review.md` outside the repository).
 
 ## What
 

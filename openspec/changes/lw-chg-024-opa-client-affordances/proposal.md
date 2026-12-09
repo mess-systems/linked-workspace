@@ -8,8 +8,8 @@ option 4 proposed shipping a compiled Wasm policy artifact; the reviewer ruling 
 server-computed affordances first: the server already evaluates policy, so ship an affordance
 snapshot and delete the hardcoded list - no new dependency, no ADR change, no cruft.
 
-Reviewed plan: `/home/epa/tmp/opa-plan/opa-implementation-plan.md` option 4; rulings in
-`/home/epa/tmp/reviews/opa-plan/qwen-review.md`.
+Reviewed plan: the maintainer-local OPA utilization plan (`opa-plan/opa-implementation-plan.md` outside the repository) option 4; rulings in
+its reviewer rulings (`reviews/opa-plan/qwen-review.md` outside the repository).
 
 ## What
 

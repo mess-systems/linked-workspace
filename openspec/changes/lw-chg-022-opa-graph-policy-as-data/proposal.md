@@ -9,8 +9,8 @@ rules behind `describe_type`, and read-only `WRITE_ACTION_IDS`. The policy seam
 and denials are bare booleans, so neither the agent nor the review panel can say WHY an action
 was refused.
 
-Reviewed plan: `/home/epa/tmp/opa-plan/opa-implementation-plan.md` options 1+2, with the reviewer
-rulings in `/home/epa/tmp/reviews/opa-plan/qwen-review.md` (ids renumbered from the plan's stale
+Reviewed plan: the maintainer-local OPA utilization plan (`opa-plan/opa-implementation-plan.md` outside the repository) options 1+2, with the reviewer
+rulings in its reviewer rulings (`reviews/opa-plan/qwen-review.md` outside the repository) (ids renumbered from the plan's stale
 020/021/022; reasons as localized codes; cache key must include the model revision).
 
 ## What

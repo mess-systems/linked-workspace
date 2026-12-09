@@ -48,6 +48,8 @@ Every denial SHALL carry a stable reason code and rule id, localized for humans.
 
 ### Requirement: Threat model covers the extended seam
 
+The requirements threat model SHALL carry a row for the data-driven policy seam (LW-NFR-SEC-005).
+
 #### Scenario: AC-6 Threat-model row filed
 
 - **WHEN** the change closes out

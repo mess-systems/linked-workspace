@@ -9,6 +9,8 @@ Ids are stable; tests carry `[lw-chg-024-opa-client-affordances/AC-n]` in the ti
 
 ### Requirement: Affordances come from the server policy seam
 
+The client SHALL disable write actions from a server-computed affordance snapshot with localized reasons, without a hardcoded write-action list.
+
 #### Scenario: AC-1 Snapshot drives disabled actions
 
 - **WHEN** a session loads with a principal whose policy denies some write actions
