@@ -7,8 +7,8 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 Registry of write actions with a disabled state and reason text (verified by AC-1 and AC-2: e2e tests titled with `[lw-chg-002-read-only-mode/AC-n]`)
-- [ ] 2.2 Status bar mode indicator (verified by AC-3: e2e test)
+- [x] 2.1 Registry of write actions with a disabled state and reason text (verified by AC-1 and AC-2: e2e tests titled with `[lw-chg-002-read-only-mode/AC-n]`)
+- [x] 2.2 Status bar mode indicator (verified by AC-3: e2e test)
 - [ ] 2.3 Tests with OpenFastTrace tags `[impl->req~LW-FR-EDT-009~1]` once the requirement file exists
 
 ## 3. Close out
