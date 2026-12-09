@@ -81,4 +81,4 @@ approved
 approved_by: Pavel
 approved_at: 2026-12-10
 approved_via: chat
-Approval: maintainer explicit yes in chat on 2026-12-10 («я даю свой approval»), after decisions D10/D11.
+Approval: maintainer explicit yes in chat on 2026-12-10, after decisions D10/D11.
