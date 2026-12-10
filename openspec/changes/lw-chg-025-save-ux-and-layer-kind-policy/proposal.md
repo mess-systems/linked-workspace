@@ -41,8 +41,7 @@ Maintainer chat decision 2026-12-10: the save UX is unacceptable and must be sig
 - Design: none (existing surfaces; reasons already localized by lw-chg-022 rework).
 - Milestone: v0.3.0 (target).
 - Status: approved
-- Approval: approved by Pavel in chat on 2026-12-10 («нужно предложить улучшить значительно
-  пользовательский опыт и реализовать»); implementation delegated to Mistral Vibe, Qwen reviews.
+- Approval: approved by Pavel in chat on 2026-12-10 (significantly improve the save UX and implement it); implementation delegated to Mistral Vibe, Qwen reviews.
 
 ## Out of scope
 
