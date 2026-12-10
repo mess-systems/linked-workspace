@@ -419,6 +419,11 @@ export function mountCollabFromDocument(): void {
     get provider() {
       return conn.provider;
     },
+    // lw-chg-026: spec revision the minimap last painted (AC-4 e2e assertion).
+    get minimapRevision() {
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define -- read only when e2e reads it, after the let in the minimap block initializes
+      return minimapRevision;
+    },
     clipboard: null,
     pasteGeneration: 0,
     getRoomName,
@@ -872,8 +877,9 @@ export function mountCollabFromDocument(): void {
 
     p.on('synced', () => {
       syncedOnce = true;
-      // lw-chg-025 AC-3: the baseline may have arrived before the first sync;
+      // lw-chg-025/026: the baseline may have arrived before the first sync;
       // recompute divergence now that the doc is complete.
+      reconcileRoomSaveState();
       scheduleDivergenceUi();
       // LW-FR-WIK-002: canvas finished initial sync — deep-links can select now.
       (window as unknown as { __lwCanvasSynced?: boolean }).__lwCanvasSynced = true;
@@ -991,9 +997,20 @@ export function mountCollabFromDocument(): void {
       const res = await fetch(`/api/models/${encodeURIComponent(room)}`);
       if (res.ok) {
         lastServerProject = (await res.json()) as ArchProject;
-        recomputeDivergence();
+        reconcileRoomSaveState();
       }
     } catch { /* baseline filled on first save */ }
+  }
+
+  /** lw-chg-026 AC-1/AC-2: on room open, recompute baseline + divergence + the
+   *  shared saved flag atomically once both the sync and the baseline are in,
+   *  so the chip, chevron and Save label always agree for THIS room. */
+  function reconcileRoomSaveState(): void {
+    if (!syncedOnce || !lastServerProject) return;
+    recomputeDivergence();
+    const saved = divergence.count === 0;
+    if ((meta.get('modelSaved') !== false) !== saved) setSavedFlag(saved);
+    updateSaveUi();
   }
 
   /** lw-chg-025 AC-4: discard unsaved local edits by resyncing to the server revision. */
@@ -2166,6 +2183,7 @@ export function mountCollabFromDocument(): void {
       nodes: Array.isArray(spec.nodes) ? spec.nodes : [],
       edges: Array.isArray(spec.edges) ? spec.edges : [],
     };
+    ui.specRevision++;
     ui.ghostUnderlay =
       ghostUnderlay &&
       (Array.isArray(ghostUnderlay.nodes) || Array.isArray(ghostUnderlay.edges))
@@ -2313,6 +2331,9 @@ export function mountCollabFromDocument(): void {
   // renderMinimap() / the agent preview must not hit the const temporal dead zone.
   const minimapEl = document.getElementById('minimap') as HTMLCanvasElement | null;
   let minimapVp: { offsetX: number; offsetY: number; scale: number } | null = null;
+  /** lw-chg-026: the spec revision the minimap last painted (or hid for). Declared
+   *  here because the first loop() frame runs synchronously and calls renderMinimap(). */
+  let minimapRevision = -1;
 
   function loop(): void {
     // lw-chg-003 / AC-3 fallback: some engines change devicePixelRatio without
@@ -2517,6 +2538,7 @@ export function mountCollabFromDocument(): void {
     if (!ui.showMinimap || ui.spec.nodes.length === 0) {
       minimapEl.classList.add('hidden');
       minimapVp = null;
+      minimapRevision = ui.specRevision;
       return;
     }
     minimapEl.classList.remove('hidden');
@@ -2559,6 +2581,7 @@ export function mountCollabFromDocument(): void {
     mctx.lineWidth = 1.5;
     mctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     mctx.restore();
+    minimapRevision = ui.specRevision;
   }
 
   function minimapPanTo(ev: MouseEvent): void {
@@ -2613,6 +2636,7 @@ export function mountCollabFromDocument(): void {
     try {
       const payload = diagramRenderPayloadFromYDoc(ydoc, ui.activeViewId);
       ui.spec = payload.spec;
+      ui.specRevision++;
       ui.ghostUnderlay = payload.ghostUnderlay;
       ui.positionGhosts = payload.positionGhosts;
     } catch {
@@ -4026,8 +4050,9 @@ export function mountCollabFromDocument(): void {
   document.getElementById('btn-minimap')?.addEventListener('click', () => {
     ui.showMinimap = !ui.showMinimap;
     document.getElementById('btn-minimap')?.classList.toggle('active', ui.showMinimap);
+    // lw-chg-026: repaint via the loop's dirty batch so the minimap never
+    // paints outside the frame that repaints the main canvas.
     ui.dirty = true;
-    renderMinimap();
   });
 
   document.getElementById('btn-auto-layout')?.addEventListener('click', () => {
