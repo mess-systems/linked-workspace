@@ -58,6 +58,45 @@ import { Telemetry, loadTelemetryConfig } from './workspace/telemetry.js';
 const config = loadServerConfig();
 const auth = createAuthProvider(config.auth);
 const policy = createPolicyEngine(config.policy);
+
+/**
+ * lw-chg-025 AC-6: probe the OPA decision URL once at startup. A URL that is
+ * unreachable or does not answer with a decision object (e.g. the server root,
+ * 404) is a configuration error: /ready reports not-ready with the cause and
+ * the UI shows a banner. Fail-closed behavior after startup is unchanged.
+ */
+let opaConfigError: string | null = null;
+const opaUrl = config.policy.mode === 'opa' ? config.policy.url : null;
+const opaTimeoutMs = config.policy.mode === 'opa' ? config.policy.timeoutMs : 0;
+if (opaUrl !== null) {
+  void (async () => {
+    try {
+      const res = await fetch(opaUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          input: {
+            action: 'read',
+            principal: { type: 'human', id: 'startup-probe', role: 'admin', authenticated: true },
+            resource: { field: 'type' },
+          },
+        }),
+        signal: AbortSignal.timeout(opaTimeoutMs),
+      });
+      if (!res.ok) {
+        opaConfigError = `OPA_ALLOW_URL answered HTTP ${res.status} (expected a decision endpoint, e.g. .../v1/data/arch/diagram/decision)`;
+      } else {
+        const payload = (await res.json()) as unknown;
+        if (payload === null || typeof payload !== 'object' || !('result' in payload)) {
+          opaConfigError = 'OPA_ALLOW_URL did not return a decision object with a "result" field';
+        }
+      }
+    } catch (e) {
+      opaConfigError = `OPA_ALLOW_URL unreachable: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    if (opaConfigError !== null) console.error(`[workspace] policy config error: ${opaConfigError}`);
+  })();
+}
 /** Random per process; set on the editor HTML response (lw-chg-012). */
 const UI_SESSION_TOKEN = createUiSessionToken();
 
@@ -723,6 +762,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       outDir: workspace.outDir,
       defaultView: workspace.defaultView ?? null,
       opaEnabled: policy.enabled,
+      opaStatus: opaConfigError !== null ? 'misconfigured' : policy.mode === 'opa' ? 'ok' : 'off',
       agentEnabled: Boolean(agentService) && config.DEMO_MODE !== '1',
       // demo mode never reveals the configured model (AC-13)
       agentModel: config.DEMO_MODE === '1' ? null : effectiveAgent().model,
@@ -1813,6 +1853,11 @@ const server = createServer((req, res) => {
     }
 
     if (url.pathname === '/ready' || url.pathname === '/api/ready') {
+      // lw-chg-025 AC-6: a misconfigured OPA decision URL makes /ready not-ready.
+      if (opaConfigError !== null) {
+        json(res, 503, { status: 'not-ready', cause: 'policy', detail: opaConfigError });
+        return;
+      }
       // LW-NFR-OPS-005/008: /ready returns 503 when the data dir is unavailable
       // or a model file fails the current schema; the error names the file path.
       const dirReady = existsSync(workspace.archjsonDir) && existsSync(workspace.pagesDir);

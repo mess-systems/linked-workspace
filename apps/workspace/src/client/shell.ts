@@ -195,12 +195,15 @@ function wirePreviewLinks(root: HTMLElement): void {
 
 async function refreshNav(): Promise<void> {
   const [ws, models, pages] = await Promise.all([
-    fetchJson<{ name: string }>('/api/workspace'),
+    fetchJson<{ name: string; opaStatus?: string }>('/api/workspace'),
     fetchJson<{ models: ModelItem[] }>('/api/models'),
     fetchJson<{ pages: PageItem[] }>('/api/pages'),
   ]);
   const nameEl = $('workspace-name');
   if (nameEl) nameEl.textContent = ws.name;
+  // lw-chg-025 AC-6: a misconfigured OPA decision URL shows a config banner.
+  const opaBanner = $('opa-banner');
+  if (opaBanner) opaBanner.hidden = ws.opaStatus !== 'misconfigured';
 
   const pagesEl = $('nav-pages');
   if (pagesEl) {
