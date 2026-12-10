@@ -10,6 +10,8 @@ import { MIN_LABEL_PX, NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 import { FONT_MONO, FONT_SANS } from './fonts.js';
 import { alignToDevicePx, cssCanvasSize, deviceBorderWidth, devicePixelRatioOf, halfDeviceOffset } from './device-pixel.js';
 import { drawIcon } from './icons.js';
+import { resolvePackIcon } from '@linked-workspace/arch-core';
+import type { PackIconContext } from './icon-packs.js';
 import { isOffscreen, type DrawLod } from './lod.js';
 import { drawShapeCtx } from './shapes/index.js';
 import { layoutWrappedText } from './text-layout.js';
@@ -197,6 +199,7 @@ export function drawNode(
   viewport: Viewport,
   isSelected: boolean,
   lod: DrawLod = 'full',
+  packIcons?: PackIconContext,
 ): void {
   const theme = getCanvasTheme();
   const archType = elementTypeOrFallback(node);
@@ -350,11 +353,25 @@ export function drawNode(
   }
 
   const icon = node.decorativeIcon ?? null;
-  if (lod === 'full' && icon) {
+  if (lod === 'full') {
     if (layerVis === 'ghost') ctx.globalAlpha = 0.34;
-    const iconX = pos.x + w - 20 * viewport.scale;
-    const iconY = pos.y + 18 * viewport.scale;
-    drawIcon(ctx, icon, iconX, iconY, visualColor, 10 * viewport.scale);
+    // lw-chg-020 AC-2: a matching icon-pack entry wins over the shape/type icon;
+    // without a match the fallback below is unchanged (AC-3).
+    const hit = packIcons ? resolvePackIcon(node.properties, archType, packIcons.packs) : null;
+    if (hit) {
+      const img = packIcons!.images.get(hit.imageKey);
+      if (img) {
+        // Scales with the node, always inside its bounds (AC-2).
+        const side = Math.min(Math.min(w, h) * 0.32, 26 * viewport.scale);
+        const pad = 6 * viewport.scale;
+        ctx.drawImage(img as CanvasImageSource, pos.x + w - pad - side, pos.y + pad, side, side);
+      }
+    } else if (icon) {
+      const iconX = pos.x + w - 20 * viewport.scale;
+      const iconY = pos.y + 18 * viewport.scale;
+      drawIcon(ctx, icon, iconX, iconY, visualColor, 10 * viewport.scale);
+    }
+    if (layerVis === 'ghost') ctx.globalAlpha = 1;
   }
 
   ctx.restore();

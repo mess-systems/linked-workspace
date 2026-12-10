@@ -576,5 +576,7 @@
   "proposals.diff.views": "{count} 个视图",
   "proposals.evidenceDocument": "archjson 文档",
   "proposals.hintModelCreate": "“全部接受”将创建模型并打开它；“拒绝”不会更改工作区。",
-  "proposals.hintImport": "“全部接受”将一次性应用整个文档；过期的导入无法被接受。"
+  "proposals.hintImport": "“全部接受”将一次性应用整个文档；过期的导入无法被接受。",
+  "library.iconPacks": "图标包",
+  "library.iconPackLicense": "许可证"
 }

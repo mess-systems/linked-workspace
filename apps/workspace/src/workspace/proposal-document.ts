@@ -9,7 +9,7 @@
  * (default 5 MiB); an over-limit document is refused with TOO_LARGE naming the
  * limit and creates no proposal.
  */
-import { loadArchProject, stringifyArchProject, diffProjects, type ArchProject } from '@linked-workspace/arch-core';
+import { loadArchProject, stringifyArchProject, diffProjects, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
 
 // Back-compat re-export: diffProjects now lives in arch-core (isomorphic).
 export { diffProjects };
@@ -53,10 +53,10 @@ export function checkDocumentSize(raw: string): void {
 }
 
 /** Render the default view of a document to a base64 PNG preview (null when no fontsDir). */
-async function renderPreview(project: ArchProject, fontsDir: string | undefined): Promise<string | null> {
+async function renderPreview(project: ArchProject, fontsDir: string | undefined, iconPacks?: LoadedIconPack[]): Promise<string | null> {
   if (!fontsDir) return null;
   try {
-    const buf = await renderArchJsonToPngBuffer(stringifyArchProject(project), { fontsDir });
+    const buf = await renderArchJsonToPngBuffer(stringifyArchProject(project), { fontsDir, iconPacks });
     return buf.toString('base64');
   } catch {
     return null;
@@ -84,6 +84,8 @@ export type ModelCreateInput = {
   archjsonDir: string;
   templatesDir?: string;
   fontsDir?: string;
+  /** lw-chg-020: icon packs for the preview PNG. */
+  iconPacks?: LoadedIconPack[];
   name: string;
   templateId?: string;
   /** Raw archjson text when no templateId is given. */
@@ -129,7 +131,7 @@ export async function createModelCreateProposal(input: ModelCreateInput): Promis
   const templateId = input.templateId ?? 'custom';
   const modelId = await stableModelId(archjsonDir, templateId, name);
   const diffSummary = diffProjects(null, document);
-  const previewPng = await renderPreview(document, input.fontsDir);
+  const previewPng = await renderPreview(document, input.fontsDir, input.iconPacks);
   const proposal = await createProposal(archjsonDir, {
     modelId,
     kind: 'model_create',
@@ -149,6 +151,8 @@ export async function createModelCreateProposal(input: ModelCreateInput): Promis
 export type ImportProposalInput = {
   archjsonDir: string;
   fontsDir?: string;
+  /** lw-chg-020: icon packs for the preview PNG. */
+  iconPacks?: LoadedIconPack[];
   modelId: string;
   baseRevision: string;
   archjsonRaw: string;
@@ -181,7 +185,7 @@ export async function createImportProposal(input: ImportProposalInput): Promise<
   checkDocumentSize(input.archjsonRaw);
   const document = parseDocument(input.archjsonRaw);
   const diffSummary = diffProjects(current, document);
-  const previewPng = await renderPreview(document, input.fontsDir);
+  const previewPng = await renderPreview(document, input.fontsDir, input.iconPacks);
   return createProposal(archjsonDir, {
     modelId,
     kind: 'import',

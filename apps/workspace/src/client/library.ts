@@ -10,6 +10,7 @@ import { CLOUD_PRESETS } from './cloud-presets.js';
 import { tr } from './i18n.js';
 import { aspectLabel, typeLabel } from './type-labels.js';
 import { humanizeError } from './ui/dialogs.js';
+import { iconPackSummaries } from './icon-packs.js';
 
 export function installLibrary(collab: CollabContext): void {
   const { ui, ydoc, canvas } = collab;
@@ -192,12 +193,46 @@ export function installLibrary(collab: CollabContext): void {
     });
   }
 
+  /** lw-chg-020 AC-5: list loaded icon packs with license and source. */
+  function renderIconPacks(): void {
+    const host = document.getElementById('library-packs');
+    if (!host) return;
+    void iconPackSummaries().then((packs) => {
+      host.innerHTML = '';
+      if (packs.length === 0) return;
+      const label = document.createElement('div');
+      label.className = 'library-group-label';
+      label.textContent = tr('library.iconPacks');
+      host.appendChild(label);
+      for (const pack of packs) {
+        const item = document.createElement('div');
+        item.className = 'lib-item library-pack';
+        item.setAttribute('data-testid', `icon-pack-${pack.id}`);
+        const name = document.createElement('span');
+        name.className = 'library-pack-name';
+        name.textContent = pack.name;
+        const meta = document.createElement('span');
+        meta.className = 'library-pack-meta';
+        meta.textContent = `${tr('library.iconPackLicense')}: ${pack.license}`;
+        const src = document.createElement('a');
+        src.className = 'library-pack-source';
+        src.href = pack.source;
+        src.target = '_blank';
+        src.rel = 'noreferrer';
+        src.textContent = pack.source;
+        item.append(name, meta, src);
+        host.appendChild(item);
+      }
+    });
+  }
+
   function setLibraryOpen(open: boolean): void {
     ui.libraryOpen = open;
     if (open) {
       if (collab.agent.open) collab.setAgentPanelOpen(false);
       collab.openDock('library');
       renderLibrary();
+      renderIconPacks();
     } else if (collab.dockTab() === 'library') {
       collab.closeDock();
     }

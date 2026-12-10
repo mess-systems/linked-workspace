@@ -110,3 +110,4 @@ export {
   lineageMapsForActiveLayer,
 } from './time-layer-resolve.js';
 export { FONT_MONO, FONT_SANS } from './fonts.js';
+export type { PackIconContext, PackIconImages } from './icon-packs.js';

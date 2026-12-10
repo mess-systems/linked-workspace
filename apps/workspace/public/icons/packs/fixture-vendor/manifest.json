@@ -1,0 +1,10 @@
+{
+  "id": "fixture-vendor",
+  "name": "Fixture Vendor Icons",
+  "license": "CC0-1.0",
+  "source": "https://example.com/fixture-vendor-icons",
+  "entries": [
+    { "provider": "fixturecloud", "kind": "compute", "asset": "compute.svg" },
+    { "provider": "fixturecloud", "type": "SYSTEM_SOFTWARE", "asset": "system.svg" }
+  ]
+}

@@ -5,7 +5,7 @@
  */
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stringifyArchProject } from '@linked-workspace/arch-core';
+import { stringifyArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
 import { renderArchProjectToMarkdown } from '@linked-workspace/arch-export';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
 import { makeError, type WorkspaceError } from './errors.js';
@@ -41,6 +41,7 @@ export async function buildModelExport(
   format: ExportFormat,
   view?: string | null,
   fontsDir: string = defaultFontsDir,
+  iconPacks?: LoadedIconPack[],
 ): Promise<ModelExportResult> {
   const project = await readModel(archjsonDir, modelId);
   if (!project) {
@@ -81,6 +82,7 @@ export async function buildModelExport(
     const body = await renderArchJsonToPngBuffer(raw, {
       viewId: viewId ?? undefined,
       fontsDir,
+      iconPacks,
     });
     return {
       ok: true,

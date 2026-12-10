@@ -576,5 +576,7 @@
   "proposals.diff.views": "{count} видов",
   "proposals.evidenceDocument": "документ archjson",
   "proposals.hintModelCreate": "«Принять все» создаёт модель и открывает её. «Отклонить» ничего не меняет.",
-  "proposals.hintImport": "«Принять все» применяет весь документ целиком. Устаревший импорт принять нельзя."
+  "proposals.hintImport": "«Принять все» применяет весь документ целиком. Устаревший импорт принять нельзя.",
+  "library.iconPacks": "Наборы значков",
+  "library.iconPackLicense": "Лицензия"
 }

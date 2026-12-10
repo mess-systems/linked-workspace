@@ -6,6 +6,7 @@ import { drawGrid } from './grid.js';
 import { drawLegend } from './legend.js';
 import { lodForScale, type DrawLod } from './lod.js';
 import { drawNode } from './nodes.js';
+import type { PackIconContext } from './icon-packs.js';
 import { resolveRenderModel } from './render-view.js';
 import { resolveRenderModelWithTimeLayers } from './time-layer-resolve.js';
 import type { Viewport } from './viewport.js';
@@ -67,6 +68,8 @@ export function renderDiagram(
     positionGhosts?: RenderView['nodes'] | null;
     /** Override auto LOD (export always wants `'full'`). */
     lod?: DrawLod;
+    /** lw-chg-020: icon-pack context (validated packs + decoded SVG images). */
+    packIcons?: PackIconContext;
   },
 ): void {
   const showGrid = options?.showGrid ?? true;
@@ -97,13 +100,13 @@ export function renderDiagram(
       );
     }
     for (const node of gNodes) {
-      drawNode(ctx, { ...node, timeLayerVisual: 'ghost' }, viewport, false, lod);
+      drawNode(ctx, { ...node, timeLayerVisual: 'ghost' }, viewport, false, lod, options?.packIcons);
     }
   }
 
   if (posGhosts && posGhosts.length > 0) {
     for (const node of posGhosts) {
-      drawNode(ctx, { ...node, timeLayerVisual: 'ghost' }, viewport, false, lod);
+      drawNode(ctx, { ...node, timeLayerVisual: 'ghost' }, viewport, false, lod, options?.packIcons);
     }
   }
 
@@ -117,7 +120,7 @@ export function renderDiagram(
   }
 
   for (const node of nodes) {
-    drawNode(ctx, node, viewport, selectedIds.has(node.id), lod);
+    drawNode(ctx, node, viewport, selectedIds.has(node.id), lod, options?.packIcons);
   }
 
   if (options?.showLegend && lod === 'full') {

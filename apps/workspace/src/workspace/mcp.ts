@@ -24,7 +24,7 @@ import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprot
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
-import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
+import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
 import { CATALOG_DOC } from './policy-resource.js';
 import { z } from 'zod/v4';
 import { listModels, readModel } from './models.js';
@@ -70,6 +70,8 @@ export type CanvasMcpDeps = {
   /** lw-chg-014: shipped templates for model_create; preview PNG needs fontsDir. */
   templatesDir?: string;
   fontsDir?: string;
+  /** lw-chg-020: validated icon packs for render_png / proposal previews (AC-2 in headless export). */
+  iconPacks?: LoadedIconPack[];
 };
 
 export type McpClientInfo = { name: string; version: string };
@@ -1152,6 +1154,7 @@ async function handleRenderPng(deps: CanvasMcpDeps, rawArgs: unknown): Promise<T
   const png = await renderArchJsonToPngBuffer(stringifyArchProject(project), {
     viewId: viewId ?? undefined,
     fontsDir: deps.fontsDir,
+    iconPacks: deps.iconPacks,
   });
   const structured = {
     modelId: parsed.data.modelId,

@@ -576,5 +576,7 @@
   "proposals.diff.views": "{count} views",
   "proposals.evidenceDocument": "archjson document",
   "proposals.hintModelCreate": "Accept all creates the model and opens it. Reject leaves the workspace unchanged.",
-  "proposals.hintImport": "Accept all applies the whole document at once. A stale import cannot be accepted."
+  "proposals.hintImport": "Accept all applies the whole document at once. A stale import cannot be accepted.",
+  "library.iconPacks": "Icon packs",
+  "library.iconPackLicense": "License"
 }

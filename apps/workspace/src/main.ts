@@ -168,9 +168,16 @@ const PERSISTENCE_DIR =
 const workspace: WorkspacePaths = resolveWorkspacePaths();
 
 /** L-10: model templates shipped as data (apps/workspace/templates). */
+const { loadIconPacks, packSummaries } = await import('./workspace/icon-packs.js');
 const TEMPLATES_DIR = existsSync(path.join(appRoot, 'templates'))
   ? path.join(appRoot, 'templates')
   : path.join(workspace.repoRoot, 'apps', 'workspace', 'templates');
+// lw-chg-020: icon packs are data under public/icons/packs; loaded once at
+// startup, invalid manifests skipped with a logged warning (AC-1).
+const ICON_PACKS_DIR = path.join(PUBLIC_DIR, 'icons', 'packs');
+const iconPacksLoaded = await loadIconPacks(ICON_PACKS_DIR);
+for (const w of iconPacksLoaded.warnings) console.warn(`[workspace] ${w}`);
+console.log(`[workspace] icon packs: ${iconPacksLoaded.packs.length} loaded (${iconPacksLoaded.packs.map((p) => p.manifest.id).join(', ') || 'none'})`);
 await ensureDefaultIndex(workspace.pagesDir);
 // lw-chg-021 AC-10 (F10): the audit log lives with the workspace data so a
 // DATA_DIR backup covers it, for both HTTP and stdio transports.
@@ -870,6 +877,14 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
   }
 
   // L-10: model templates.
+  // lw-chg-020 AC-5: pack summaries (id, name, license, source, entries) for the
+  // Library panel and the client-side icon loading. SVG assets are static files
+  // under /icons/packs/<pack>/<asset>.
+  if (url.pathname === '/api/icon-packs' && req.method === 'GET') {
+    json(res, 200, { packs: packSummaries(iconPacksLoaded.packs) });
+    return true;
+  }
+
   if (url.pathname === '/api/templates' && req.method === 'GET') {
     const principal = await authorizeRead(req, res, { kind: 'templates' });
     if (!principal) return true;
@@ -917,6 +932,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
           archjsonDir: workspace.archjsonDir,
           templatesDir: TEMPLATES_DIR,
           fontsDir: path.join(PUBLIC_DIR, 'fonts'),
+          iconPacks: iconPacksLoaded.packs,
           name,
           templateId: tplId,
           reason: `Template instantiate: ${tplId} as "${name}"`,
@@ -1019,6 +1035,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         format,
         url.searchParams.get('view'),
         path.join(PUBLIC_DIR, 'fonts'),
+        iconPacksLoaded.packs,
       );
       if (!exported.ok) {
         if (exported.error.code === 'MODEL_NOT_FOUND') {
@@ -1417,6 +1434,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
           // lw-chg-014: model_create loads shipped templates and renders the preview PNG.
           templatesDir: TEMPLATES_DIR,
           fontsDir: path.join(PUBLIC_DIR, 'fonts'),
+          iconPacks: iconPacksLoaded.packs,
         },
         { headers: req.headers },
         parsedBody,
