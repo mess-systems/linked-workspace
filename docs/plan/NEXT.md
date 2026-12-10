@@ -14,7 +14,6 @@ Read this file first, then the change, then the requirements it links. See "Work
 | [lw-chg-022-opa-graph-policy-as-data](../../openspec/changes/lw-chg-022-opa-graph-policy-as-data/proposal.md) | LW-FR-AGT-020, LW-NFR-SEC-005 | v0.3.0 (target). | #79 |
 | [lw-chg-023-opa-decision-logs-to-audit](../../openspec/changes/lw-chg-023-opa-decision-logs-to-audit/proposal.md) | LW-FR-AUD-001, LW-FR-AUD-002 | v0.3.0 (target). | #80 |
 | [lw-chg-024-opa-client-affordances](../../openspec/changes/lw-chg-024-opa-client-affordances/proposal.md) | LW-FR-EDT-009, LW-FR-AGT-020 | v0.3.0 (target). | #81 |
-| [lw-chg-025-save-ux-and-layer-kind-policy](../../openspec/changes/lw-chg-025-save-ux-and-layer-kind-policy/proposal.md) | LW-FR-EDT-009, LW-FR-REV-002, LW-NFR-SEC-005 | v0.3.0 (target). | #83 |
 
 ## In progress
 
