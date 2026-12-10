@@ -1157,3 +1157,9 @@ body.demo-mode #page-pane { bottom: var(--demo-footer-height); }
   background: var(--bg-code); border: 1px solid var(--border-default); border-radius: var(--radius-sm);
   padding: 10px; font-size: 12px; margin: 0; overflow-x: auto; white-space: pre; color: var(--text-primary);
 }
+
+/* lw-chg-020: icon-pack list in the Library panel (license + source). */
+.library-pack { display: flex; flex-direction: column; gap: 2px; cursor: default; }
+.library-pack-name { font: var(--type-small); color: var(--text-primary); }
+.library-pack-meta { font: var(--type-small); color: var(--text-secondary); }
+.library-pack-source { font: var(--type-small); color: var(--text-link); word-break: break-all; }

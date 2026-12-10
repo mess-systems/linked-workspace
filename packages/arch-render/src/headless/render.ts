@@ -2,12 +2,13 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
+import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas';
 import { renderDiagram } from '../editor/canvas.js';
+import type { PackIconContext, PackIconImages } from '../editor/icon-packs.js';
 import { computeDiagramExportLayout } from '../editor/export.js';
 import { resolveRenderModel } from '../editor/render-view.js';
 import { resolveRenderModelWithTimeLayers } from '../editor/time-layer-resolve.js';
-import type { RenderView } from '@linked-workspace/arch-core';
+import type { LoadedIconPack, RenderView } from '@linked-workspace/arch-core';
 import { loadArchProject } from '@linked-workspace/arch-core';
 
 /** Optional render-time selectors. `viewId` chooses one view of an `ArchProject`. */
@@ -24,6 +25,11 @@ export type HeadlessRenderOptions = {
   timeLayerId?: 'base' | string;
   /** Layer ids to skip when composing (hidden layers). */
   skipTimeLayerIds?: ReadonlySet<string>;
+  /**
+   * lw-chg-020: validated icon packs; matching elements draw the pack SVG
+   * instead of the shape/type icon (AC-2), with the same fallback (AC-3).
+   */
+  iconPacks?: LoadedIconPack[];
 };
 
 /**
@@ -54,6 +60,21 @@ export async function renderArchJsonToPngBuffer(
     throw new Error('Could not get 2d context from @napi-rs/canvas');
   }
 
+  // lw-chg-020 AC-2: decode pack SVGs once and hand them to the renderer.
+  let packIcons: PackIconContext | undefined;
+  if (options?.iconPacks && options.iconPacks.length > 0) {
+    const images: PackIconImages = new Map();
+    for (const pack of options.iconPacks) {
+      for (const [asset, svg] of Object.entries(pack.assets)) {
+        try {
+          images.set(`${pack.manifest.id}/${asset}`, await loadImage(Buffer.from(svg, 'utf8')));
+        } catch {
+          /* a broken asset falls back to the shape/type icon for that entry */
+        }
+      }
+    }
+    packIcons = { packs: options.iconPacks, images };
+  }
   renderDiagram(
     ctx as unknown as CanvasRenderingContext2D,
     layout.width,
@@ -61,7 +82,7 @@ export async function renderArchJsonToPngBuffer(
     spec,
     layout.viewport,
     new Set(),
-    { showGrid: false },
+    { showGrid: false, packIcons },
   );
 
   return canvas.toBuffer('image/png');

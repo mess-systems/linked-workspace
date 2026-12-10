@@ -100,3 +100,10 @@ export {
 } from './compose-time-layers.js';
 
 export { loadArchProject, loadArchProjectValue } from './load.js';
+
+export {
+  iconPackEntrySchema,
+  iconPackManifestSchema,
+  resolvePackIcon,
+} from './icon-pack.js';
+export type { IconPackEntry, IconPackManifest, LoadedIconPack, PackIconHit } from './icon-pack.js';

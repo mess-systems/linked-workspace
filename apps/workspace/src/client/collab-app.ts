@@ -74,6 +74,9 @@ import {
 import { renderMermaidFlowchart } from '@linked-workspace/arch-export';
 import { NODE_HEIGHT, NODE_WIDTH } from '@linked-workspace/arch-render';
 import { renderDiagram } from '@linked-workspace/arch-render';
+import type { PackIconContext } from '@linked-workspace/arch-render';
+import { loadPackIconContext } from './icon-packs.js';
+import { resolvePackIcon } from '@linked-workspace/arch-core';
 import {
   computeDiagramExportLayout,
   renderDiagramExport,
@@ -472,6 +475,9 @@ export function mountCollabFromDocument(): void {
   let canvasCssW = 0;
   let canvasCssH = 0;
   let lastSeenDpr = 0;
+  // lw-chg-020: icon-pack context loaded once per page load (packs are data;
+  // adding a pack needs a restart, AC-4).
+  let packIconContext: PackIconContext | null = null;
 
   function resizeCanvas(contentBox?: { width: number; height: number }): void {
     const size = sizeCanvasForDisplay(canvas, c, contentBox);
@@ -2323,7 +2329,18 @@ export function mountCollabFromDocument(): void {
     }
     if (ui.dirty) {
       const vp = viewport();
+      // lw-chg-020: record which nodes draw a pack icon (e2e hook on #canvas).
+      const cEl = document.getElementById('canvas');
+      if (cEl && packIconContext) {
+        const hits = ui.spec.nodes
+          .filter((n) => resolvePackIcon(n.properties, n.type, packIconContext!.packs) !== null)
+          .map((n) => n.id);
+        cEl.dataset.packIcons = hits.join(' ');
+      } else if (cEl) {
+        cEl.dataset.packIcons = '';
+      }
       renderDiagram(c, canvasCssW, canvasCssH, ui.spec, vp, ui.selected, {
+        packIcons: packIconContext ?? undefined,
         showGrid: ui.showGrid,
         showLegend: ui.showLegend,
         ghostUnderlay:
@@ -2741,6 +2758,10 @@ export function mountCollabFromDocument(): void {
     if (input && m) input.value = room;
     void refreshWhoAmI(room);
     connectCollab(room);
+    void loadPackIconContext().then((ctx) => {
+      packIconContext = ctx;
+      ui.dirty = true;
+    });
     void refreshServerBaseline();
     void collab.refreshAgentEnabled();
   }
