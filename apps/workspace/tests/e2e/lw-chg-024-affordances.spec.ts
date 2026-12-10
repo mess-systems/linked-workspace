@@ -69,10 +69,14 @@ forEachViewport(`[${CHANGE}/AC-1] the session snapshot disables exactly the deni
 });
 
 forEachViewport(`[${CHANGE}/AC-2] a model change over SSE refreshes the affordance snapshot without reload`, async ({ page }) => {
-  let calls = 0;
+  let saveSeen = false;
+  // The save itself passes through; seeing it flips the next whoami snapshot.
+  await page.route(`**/api/models/${ROOM}/save`, (route) => {
+    saveSeen = true;
+    return route.continue();
+  });
   await page.route(`**/whoami/${ROOM}**`, (route) => {
-    calls += 1;
-    const denied = calls > 1; // first load: allowed; after the SSE-triggered refetch: save denied
+    const denied = saveSeen; // before the model change: allowed; after: save denied
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
