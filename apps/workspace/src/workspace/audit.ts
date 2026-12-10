@@ -10,7 +10,7 @@ import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Principal } from '@linked-workspace/arch-access';
 
-export type AuditSource = 'ui' | 'api' | 'mcp' | 'agent';
+export type AuditSource = 'ui' | 'api' | 'mcp' | 'agent' | 'opa';
 export type AuditResult = 'allow' | 'deny';
 
 export type AuditRecord = {

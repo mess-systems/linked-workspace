@@ -27,6 +27,8 @@ const envSchema = z.object({
   OPA_TIMEOUT_MS: z.coerce.number().int().positive().default(1000),
   OPA_FAIL_OPEN: z.enum(['0', '1']).default('0'),
   OPA_CACHE_TTL_MS: z.coerce.number().int().nonnegative().default(1500),
+  // lw-chg-023: bearer secret for POST /api/opa-decisions (OPA decision-log uploads).
+  OPA_DECISION_SECRET: z.string().min(1).optional(),
 
   AGENT_MODEL: z.string().min(1).optional(),
   AGENT_BASE_URL: z.string().min(1).optional(),

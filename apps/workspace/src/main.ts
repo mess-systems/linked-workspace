@@ -180,6 +180,8 @@ const telemetry = new Telemetry(loadTelemetryConfig());
 
 const LINKED_WORKSPACE_REPO_ROOT = process.env.LINKED_WORKSPACE_REPO_ROOT ?? workspace.repoRoot ?? repoRootGuess;
 const MAX_AGENT_HTTP_BODY = Number(process.env.AGENT_HTTP_MAX_BODY ?? 1_500_000);
+// lw-chg-023: body cap for decision-log uploads (existing rate/body guardrail).
+const MAX_OPA_DECISIONS_BODY = Number(process.env.OPA_DECISIONS_MAX_BODY ?? 1_000_000);
 const AGENT_HTTP_TIMEOUT_MS = Number(process.env.AGENT_HTTP_TIMEOUT_MS ?? 600_000);
 const AGENT_BASE_URL = process.env.AGENT_BASE_URL ?? '';
 const AGENT_API_KEY = process.env.AGENT_API_KEY ?? '';
@@ -248,6 +250,24 @@ function agentCorsHeaders(): Record<string, string> {
   };
   if (origin) headers['Access-Control-Allow-Origin'] = origin;
   return headers;
+}
+
+/** Raw body bytes with a size cap (lw-chg-023: decision-log uploads are gzip chunks). */
+function readHttpBodyRaw(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('body too large'));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
 }
 
 function readHttpBody(req: IncomingMessage, maxBytes: number): Promise<string> {
@@ -778,6 +798,51 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
   if (req.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
     res.writeHead(204, cors);
     res.end();
+    return true;
+  }
+
+  // lw-chg-023: OPA decision-log uploads land in the audit log, correlated by
+  // decision_id; bearer OPA_DECISION_SECRET, fail-closed 403 (AC-1..AC-3).
+  if (url.pathname === '/api/opa-decisions') {
+    if (req.method !== 'POST') {
+      errJson(res, 405, 'METHOD_NOT_ALLOWED', 'Method not allowed', { hint: 'POST a decision-log batch.' });
+      return true;
+    }
+    const { handleOpaDecisionsUpload } = await import('./workspace/opa-decisions.js');
+    let bodyRaw = '';
+    let raw: Buffer;
+    try {
+      raw = await readHttpBodyRaw(req, MAX_OPA_DECISIONS_BODY);
+    } catch {
+      errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the batch size and retry.' });
+      return true;
+    }
+    try {
+      // OPA decision_logs uploads gzip chunks (Content-Encoding: gzip).
+      if ((req.headers['content-encoding'] ?? '').toLowerCase() === 'gzip') {
+        const { gunzipSync } = await import('node:zlib');
+        bodyRaw = gunzipSync(raw).toString('utf8');
+      } else {
+        bodyRaw = raw.toString('utf8');
+      }
+    } catch {
+      errJson(res, 400, 'BAD_GZIP', 'Body is not valid gzip', { hint: 'Send the decision-log chunk with Content-Encoding: gzip.' });
+      return true;
+    }
+    let parsed: unknown;
+    try {
+      parsed = bodyRaw ? JSON.parse(bodyRaw) : null;
+    } catch {
+      errJson(res, 400, 'BAD_JSON', 'Body is not valid JSON', { hint: 'Send the OPA decision-log batch as JSON.' });
+      return true;
+    }
+    const outcome = await handleOpaDecisionsUpload({
+      secret: config.OPA_DECISION_SECRET,
+      audit: auditLog,
+      authorization: req.headers.authorization,
+      body: parsed,
+    });
+    json(res, outcome.status, outcome.body);
     return true;
   }
 
