@@ -33,6 +33,9 @@ services:
       OPA_DECIDE_URL: "http://opa:8181/v1/data/arch/graph/decision"
       OPA_TIMEOUT_MS: "1000"
       OPA_FAIL_OPEN: "0"
+      # lw-chg-023: bearer secret for the OPA decision-log upload endpoint
+      # POST /api/opa-decisions; the same variable is given to the opa service.
+      OPA_DECISION_SECRET: "${OPA_DECISION_SECRET:-}"
       # LLM/MCP traffic goes through agentgateway only.
       AGENT_MODEL: "${AGENT_MODEL:-}"
       AGENT_BASE_URL: "http://agentgateway:8080/v1"
@@ -72,9 +75,12 @@ services:
 
   opa:
     image: openpolicyagent/opa:1.4.2
-    command: ["run", "--server", "--addr=0.0.0.0:8181", "/policy"]
+    # lw-chg-023: decision logs upload to the app endpoint (deploy/opa/config.yaml).
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "--config-file", "/policy/config.yaml", "/policy"]
     ports:
       - "8181:8181"
+    environment:
+      OPA_DECISION_SECRET: "${OPA_DECISION_SECRET:-}"
     volumes:
       - ./opa:/policy:ro
 

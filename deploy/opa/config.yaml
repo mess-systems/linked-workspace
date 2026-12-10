@@ -1,0 +1,18 @@
+# lw-chg-023: OPA server config for the compose example. Decision logs are
+# uploaded (gzip JSON batch) to the workspace app POST /api/opa-decisions with
+# bearer OPA_DECISION_SECRET and appended to the audit log; console output
+# stays off. The image stays the pinned openpolicyagent/opa:1.4.2.
+services:
+  app:
+    url: http://app:8080
+    credentials:
+      bearer:
+        token_env: OPA_DECISION_SECRET
+
+decision_logs:
+  console: false
+  service: app
+  resource: /api/opa-decisions
+  reporting:
+    min_delay_seconds: 5
+    max_delay_seconds: 10
