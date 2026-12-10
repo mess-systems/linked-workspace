@@ -9,6 +9,8 @@ Ids are stable; tests carry `[lw-chg-025-save-ux-and-layer-kind-policy/AC-n]` in
 
 ### Requirement: Policy decides by layer kind, not layer name
 
+The policy SHALL evaluate writes by layer kind (base/override), never by literal layer name.
+
 #### Scenario: AC-1 Named override layers are writable by entitled roles
 
 - **WHEN** a human with toBe rights saves edits targeting a named override layer (e.g. 2026-q4)
@@ -18,6 +20,8 @@ Ids are stable; tests carry `[lw-chg-025-save-ux-and-layer-kind-policy/AC-n]` in
 
 ### Requirement: Saving is affordance-gated
 
+The client SHALL gate Save and editing by the write affordance of the current target, with a localized reason.
+
 #### Scenario: AC-2 No unsavable optimistic edits
 
 - **WHEN** the current write target is denied for the principal
@@ -25,6 +29,8 @@ Ids are stable; tests carry `[lw-chg-025-save-ux-and-layer-kind-policy/AC-n]` in
 - **AND** an e2e pins that no local divergence can accumulate in that state
 
 ### Requirement: Change visibility and recovery
+
+The client SHALL show divergence state and changed items, and SHALL offer discard resync and actionable failure recovery.
 
 #### Scenario: AC-3 State chip and changed-items list
 
@@ -46,6 +52,8 @@ Ids are stable; tests carry `[lw-chg-025-save-ux-and-layer-kind-policy/AC-n]` in
 - **AND** no dead-end state remains (at least one action always available)
 
 ### Requirement: Configuration and reason hygiene
+
+The workspace SHALL validate OPA configuration at startup and SHALL render denial reasons only as localized codes.
 
 #### Scenario: AC-6 Startup OPA validation
 

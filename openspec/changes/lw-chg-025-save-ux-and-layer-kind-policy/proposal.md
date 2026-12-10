@@ -10,8 +10,7 @@ e.g. `2026-q4`), so human writes to any named layer are denied forever. Secondar
 save-affordance gating, no unsaved-changes list, no discard/revert, raw unlocalized reasons, and a
 misconfigured OPA URL silently denies everything (fail-closed) with no startup signal.
 
-Maintainer: «Мне не нравится пользовательский опыт… Нужно предложить улучшить значительно
-пользовательский опыт и реализовать» (2026-12-10). UX findings U-1..U-5 recorded in
+Maintainer chat decision 2026-12-10: the save UX is unacceptable and must be significantly improved and implemented. UX findings U-1..U-5 recorded in
 `reviews/opa-batch-mistral/rework-addendum-ux.md` (maintainer-local).
 
 ## What
@@ -42,8 +41,7 @@ Maintainer: «Мне не нравится пользовательский оп
 - Design: none (existing surfaces; reasons already localized by lw-chg-022 rework).
 - Milestone: v0.3.0 (target).
 - Status: approved
-- Approval: approved by Pavel in chat on 2026-12-10 («нужно предложить улучшить значительно
-  пользовательский опыт и реализовать»); implementation delegated to Mistral Vibe, Qwen reviews.
+- Approval: approved by Pavel in chat on 2026-12-10 (significantly improve the save UX and implement it); implementation delegated to Mistral Vibe, Qwen reviews.
 
 ## Out of scope
 
