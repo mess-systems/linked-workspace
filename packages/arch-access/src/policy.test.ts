@@ -97,3 +97,86 @@ describe('policy engines', () => {
     });
   });
 });
+
+describe('lw-chg-022-opa-graph-policy-as-data adapter scenarios', () => {
+  let server: { s: import('node:http').Server | null } = { s: null };
+  afterEach(async () => {
+    if (server.s) await new Promise<void>((r) => server.s!.close(() => r()));
+    server.s = null;
+  });
+
+  async function startStub(handler: (body: unknown) => unknown): Promise<string> {
+    const { createServer } = await import('node:http');
+    server.s = createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(handler(raw.length ? JSON.parse(raw) : {})));
+      });
+    });
+    await new Promise<void>((r) => server.s!.listen(0, '127.0.0.1', r));
+    const addr = server.s!.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+    return `http://127.0.0.1:${port}/v1/data/arch/graph/decision`;
+  }
+
+  it('[lw-chg-022-opa-graph-policy-as-data/AC-3] OPA unreachable fails closed with reasonCode opa.unavailable', async () => {
+    // Port 1 is not listening: connection refused.
+    const engine = createPolicyEngine({ mode: 'opa', url: 'http://127.0.0.1:1/allow', decideUrl: 'http://127.0.0.1:1/decision', timeoutMs: 500, failOpen: false, cacheTtlMs: 0 });
+    const d = await engine.decide(input);
+    expect(d.allowed).toBe(false);
+    expect(d.reasonCode).toBe('opa.unavailable');
+  });
+
+  it('[lw-chg-022-opa-graph-policy-as-data/AC-3] OPA_FAIL_OPEN allows with the audited policy.failOpen code', async () => {
+    const engine = createPolicyEngine({ mode: 'opa', url: 'http://127.0.0.1:1/allow', decideUrl: 'http://127.0.0.1:1/decision', timeoutMs: 500, failOpen: true, cacheTtlMs: 0 });
+    const d = await engine.decide(input);
+    expect(d.allowed).toBe(true);
+    expect(d.reasonCode).toBe('policy.failOpen');
+  });
+
+  it('[lw-chg-022-opa-graph-policy-as-data/AC-4] the TTL cache key includes the model revision', async () => {
+    let calls = 0;
+    const url = await startStub(() => {
+      calls++;
+      return { result: { allow: calls === 1 ? false : true, reasonCode: calls === 1 ? 'policy.graph.nesting' : undefined } };
+    });
+    const engine = createPolicyEngine({ mode: 'opa', url, decideUrl: url, timeoutMs: 1000, failOpen: false, cacheTtlMs: 60_000 });
+    const base = { action: 'write', principal: LOCAL_PRINCIPAL, resource: { kind: 'model', modelId: 'm' } };
+    const d1 = await engine.decide({ ...base, revision: 'rev-1' });
+    expect(d1.allowed).toBe(false);
+    expect(d1.reasonCode).toBe('policy.graph.nesting');
+    // Same question, same revision -> served from cache, no new OPA call.
+    const d1b = await engine.decide({ ...base, revision: 'rev-1' });
+    expect(d1b.allowed).toBe(false);
+    expect(calls).toBe(1);
+    // Changed revision -> re-evaluated, never the stale answer.
+    const d2 = await engine.decide({ ...base, revision: 'rev-2' });
+    expect(d2.allowed).toBe(true);
+    expect(calls).toBe(2);
+  });
+
+  it('[lw-chg-022-opa-graph-policy-as-data/AC-1] decide() sends the model/catalog data documents and parses rule + reasonCode', async () => {
+    let seen: unknown;
+    const url = await startStub((body) => {
+      seen = (body as { input: { resource: unknown } }).input.resource;
+      return { result: { allow: false, reason: 'x', reasonCode: 'policy.graph.cidrOverlap', rule: 'arch.graph.violations.cidr-overlap' }, decision_id: 'dec-1' };
+    });
+    const engine = createPolicyEngine({ mode: 'opa', url, decideUrl: url, timeoutMs: 1000, failOpen: false, cacheTtlMs: 0 });
+    const model = { name: 'm', elements: [], relations: [], views: [] };
+    const d = await engine.decide({
+      action: 'write',
+      principal: LOCAL_PRINCIPAL,
+      resource: { kind: 'model', modelId: 'm', model, catalog: { types: {} } },
+      revision: 'abc123',
+    });
+    expect(d.allowed).toBe(false);
+    expect(d.reasonCode).toBe('policy.graph.cidrOverlap');
+    expect(d.rule).toBe('arch.graph.violations.cidr-overlap');
+    expect(d.decisionId).toBe('dec-1');
+    const res = seen as { model: unknown; catalog: unknown };
+    expect(res.model).toEqual(model);
+    expect(res.catalog).toEqual({ types: {} });
+  });
+});
