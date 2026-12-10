@@ -309,7 +309,7 @@ export async function decideProposal(
     authenticated: false,
   };
   await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
-  announceDecision(modelId, proposalId, 'accepted', principal);
+  announceDecision(modelId, proposalId, 'accepted', principal, written.project);
   return {
     ok: true,
     status: nextStatus,
@@ -320,8 +320,10 @@ export async function decideProposal(
 }
 
 /** lw-chg-016 AC-3: announce a decision on the agent event channel. */
-function announceDecision(modelId: string, proposalId: string, status: string, principal: Principal): void {
+function announceDecision(modelId: string, proposalId: string, status: string, principal: Principal, project?: ArchProject): void {
   publish('proposal.decided', { proposalId, modelId, status, by: { kind: principal.type, id: principal.id } });
+  // lw-chg-024 AC-2: applying a proposal changes the model, so affordances may change.
+  if (project) publish('affordances.changed', { id: modelId, revision: revisionOfProject(project) });
 }
 
 /** Raw model text (for byte-for-byte comparisons in AC-11). */

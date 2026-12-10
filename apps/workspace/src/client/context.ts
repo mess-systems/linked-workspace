@@ -54,6 +54,9 @@ export type WriteAffordance = {
   reasonCode?: string;
 };
 
+/** lw-chg-024: per-action affordance snapshot from the server session payload. */
+export type AffordanceSnapshot = Record<string, { allowed: boolean; reasonCode?: string }>;
+
 export function createUiState() {
   return {
     selected: new Set<string>(),
@@ -82,6 +85,8 @@ export function createUiState() {
     canWrite: false,
     /** lw-chg-025: write affordance for the current target layer (from /whoami?layer=). */
     writeAffordance: null as WriteAffordance | null,
+    /** lw-chg-024: per-action affordance snapshot (from the /whoami session payload). */
+    affordances: null as AffordanceSnapshot | null,
     spec: emptyRenderView(),
     activeViewId: 'default',
     viewList: [] as { id: string; name: string }[],

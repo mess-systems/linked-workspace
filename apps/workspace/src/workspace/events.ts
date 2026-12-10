@@ -4,13 +4,15 @@
  * server-sent events on GET /api/events — `models.changed` (id, revision,
  * source), `proposal.decided` (proposalId, status, by), `model.created`.
  *
+ * `affordances.changed` (id, revision — clients re-fetch their per-action
+ * snapshot from /whoami), and `models.changed`/`proposal.decided`/`model.created`.
  * Replay window: the last 500 events or 10 minutes, whichever is smaller, kept
  * in memory (per process). A `Last-Event-ID` that is not in the window replays
  * nothing — the client resyncs with canvas_snapshot, which carries the
  * revision the events point at.
  */
 
-export type AgentEventType = 'models.changed' | 'proposal.decided' | 'model.created';
+export type AgentEventType = 'models.changed' | 'proposal.decided' | 'model.created' | 'affordances.changed';
 
 export type AgentEvent = {
   id: string;

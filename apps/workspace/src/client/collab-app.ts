@@ -15,7 +15,7 @@ import {
   setDisplayName,
 } from './display-name.js';
 import { shortcutHelpHtml } from './ui/shortcuts.js';
-import { createAgentState, createUiState, type CollabContext, type WriteAffordance } from './context.js';
+import { createAgentState, createUiState, type AffordanceSnapshot, type CollabContext, type WriteAffordance } from './context.js';
 import { reconcileLocalView, selectViewLocal } from './local-view.js';
 import { countProposalChanges, filterProposalToChanges, formatDraftBanner } from './draft-banner.js';
 import { tr, trPlural } from './i18n.js';
@@ -303,6 +303,7 @@ type WhoAmIResponse = {
     canWrite: boolean;
     mode: 'readwrite' | 'readonly';
     writeAffordance?: WriteAffordance;
+    affordances?: AffordanceSnapshot;
   };
 };
 
@@ -1152,31 +1153,35 @@ export function mountCollabFromDocument(): void {
   }
 
   /**
-   * lw-chg-002 / LW-UI-021: single registry of write actions (design decision).
-   * In read-only mode every one is disabled at 40% opacity with the reason as
-   * its tooltip; the accessible name (aria-label / data-i18n) is unchanged.
+   * lw-chg-024 AC-1: the write-action list lives server-side
+   * (workspace/affordances.ts WRITE_ACTION_KEYS); the client resolves snapshot
+   * keys to elements by convention - a toolbar DOM id, or `ctx:<action>` for a
+   * context-menu entry - and disables exactly the denied actions with the
+   * localized reason. No hardcoded list remains here.
    */
-  const WRITE_ACTION_IDS = [
-    'btn-save',
-    'btn-add-node',
-    'btn-clear',
-    'btn-import',
-    'btn-agent',
-    'btn-view-new',
-    'btn-view-rename',
-    'btn-view-delete',
-    'btn-connect',
-    'btn-time-layer-new',
-    'btn-undo',
-    'btn-redo',
-    'project-badge',
-  ];
+  function elementForActionKey(key: string): HTMLElement | null {
+    if (key.startsWith('ctx:')) {
+      return document.querySelector(`#context-menu button[data-action="${key.slice(4)}"]`);
+    }
+    return document.getElementById(key);
+  }
+
+  function affordanceFor(key: string): { allowed: boolean; reasonCode?: string } | null {
+    return ui.affordances ? (ui.affordances[key] ?? null) : null;
+  }
+
+  /** Per-action denial from the snapshot; without a snapshot fall back to the session flag. */
+  function actionDenied(key: string): boolean {
+    const aff = affordanceFor(key);
+    return aff !== null ? !aff.allowed : !ui.canWrite;
+  }
 
   /** Set or restore the reason tooltip on a write action. */
-  function setReadOnlyReason(el: HTMLElement, readOnly: boolean): void {
-    if (readOnly) {
+  function setReadOnlyReason(el: HTMLElement, denied: boolean, reasonCode?: string): void {
+    if (denied) {
       if (el.dataset.origTitle === undefined) el.dataset.origTitle = el.getAttribute('title') ?? '';
-      el.title = denialReasonText();
+      const code = reasonCode ?? targetReasonCode();
+      el.title = code && tr(`reason.${code}`) !== `reason.${code}` ? tr(`reason.${code}`) : tr('readonly.reason');
     } else if (el.dataset.origTitle !== undefined) {
       el.title = el.dataset.origTitle;
       delete el.dataset.origTitle;
@@ -1184,23 +1189,14 @@ export function mountCollabFromDocument(): void {
   }
 
   function applyWriteAccessUi(): void {
-    const toggles = [
-      'btn-save',
-      'btn-add-node',
-      'btn-clear',
-      'btn-import',
-      'btn-agent',
-      'btn-view-new',
-      'btn-view-rename',
-      'btn-view-delete',
-      'project-badge',
-    ];
     // Group/Promote have their own selection-aware disabled state.
     updateGroupPromoteUi();
-    for (const id of toggles) {
-      const el = document.getElementById(id);
+    // lw-chg-024 AC-1: drive every write action from the server snapshot.
+    const keys = ui.affordances ? Object.keys(ui.affordances) : [];
+    for (const key of keys) {
+      const el = elementForActionKey(key);
       if (!el) continue;
-      const disabled = !targetWriteAllowed();
+      const disabled = actionDenied(key);
       if (el instanceof HTMLButtonElement) {
         el.disabled = disabled;
       }
@@ -1208,8 +1204,8 @@ export function mountCollabFromDocument(): void {
       el.style.opacity = disabled ? '0.4' : '1';
       const restingCursor = 'pointer';
       el.style.cursor = disabled ? 'not-allowed' : restingCursor;
-      setReadOnlyReason(el, disabled);
-      if (id === 'project-badge') {
+      setReadOnlyReason(el, disabled, affordanceFor(key)?.reasonCode);
+      if (key === 'project-badge') {
         el.classList.toggle('clickable', !disabled);
       }
     }
@@ -1218,13 +1214,15 @@ export function mountCollabFromDocument(): void {
     const roBadge = document.getElementById('collab-readonly');
     if (roBadge) roBadge.hidden = targetWriteAllowed();
 
-    // Context menu: every entry is a write action; in read-only mode each item
-    // is disabled and carries the reason as its tooltip (AC-2).
-    document.querySelectorAll('#context-menu button').forEach((b) => {
+    // Context menu: every entry is a write action keyed `ctx:<data-action>` in
+    // the snapshot; denied entries are disabled with the localized reason (AC-2).
+    document.querySelectorAll('#context-menu button[data-action]').forEach((b) => {
       const el = b as HTMLButtonElement;
-      el.disabled = !ui.canWrite;
-      el.style.opacity = ui.canWrite ? '1' : '0.4';
-      setReadOnlyReason(el, !ui.canWrite);
+      const key = `ctx:${el.getAttribute('data-action') ?? ''}`;
+      const denied = actionDenied(key);
+      el.disabled = denied;
+      el.style.opacity = denied ? '0.4' : '1';
+      setReadOnlyReason(el, denied, affordanceFor(key)?.reasonCode);
     });
 
     // View dropdown is always interactive: the active view is per-client
@@ -1238,10 +1236,11 @@ export function mountCollabFromDocument(): void {
     // Disable the DELETE view button when there's only one view.
     const delBtn = document.getElementById('btn-view-delete');
     if (delBtn instanceof HTMLButtonElement) {
-      delBtn.disabled = !ui.canWrite || ui.viewList.length <= 1;
+      const denied = actionDenied('btn-view-delete');
+      delBtn.disabled = denied || ui.viewList.length <= 1;
       delBtn.style.opacity = delBtn.disabled ? '0.4' : '1';
       delBtn.style.cursor = delBtn.disabled ? 'not-allowed' : 'pointer';
-      setReadOnlyReason(delBtn, !ui.canWrite);
+      setReadOnlyReason(delBtn, denied, affordanceFor('btn-view-delete')?.reasonCode);
     }
 
     // The LIBRARY button stays enabled (browsing is read-only friendly); the
@@ -1252,18 +1251,20 @@ export function mountCollabFromDocument(): void {
 
     const connectBtn = document.getElementById('btn-connect') as HTMLButtonElement | null;
     if (connectBtn) {
-      connectBtn.disabled = !canEditCanvas();
-      connectBtn.style.opacity = connectBtn.disabled ? '0.4' : '1';
-      connectBtn.style.cursor = connectBtn.disabled ? 'not-allowed' : 'pointer';
-      setReadOnlyReason(connectBtn, !ui.canWrite);
+      const denied = actionDenied('btn-connect') || !canEditCanvas();
+      connectBtn.disabled = denied;
+      connectBtn.style.opacity = denied ? '0.4' : '1';
+      connectBtn.style.cursor = denied ? 'not-allowed' : 'pointer';
+      setReadOnlyReason(connectBtn, denied, affordanceFor('btn-connect')?.reasonCode);
     }
 
     const tlNew = document.getElementById('btn-time-layer-new') as HTMLButtonElement | null;
     if (tlNew) {
-      tlNew.disabled = !ui.canWrite;
-      tlNew.style.opacity = tlNew.disabled ? '0.4' : '1';
-      tlNew.style.cursor = tlNew.disabled ? 'not-allowed' : 'pointer';
-      setReadOnlyReason(tlNew, !ui.canWrite);
+      const denied = actionDenied('btn-time-layer-new');
+      tlNew.disabled = denied;
+      tlNew.style.opacity = denied ? '0.4' : '1';
+      tlNew.style.cursor = denied ? 'not-allowed' : 'pointer';
+      setReadOnlyReason(tlNew, denied, affordanceFor('btn-time-layer-new')?.reasonCode);
     }
     const cmpSel = document.getElementById('compare-mode-select') as HTMLSelectElement | null;
     if (cmpSel) {
@@ -1286,14 +1287,16 @@ export function mountCollabFromDocument(): void {
     const u = document.getElementById('btn-undo') as HTMLButtonElement | null;
     const r = document.getElementById('btn-redo') as HTMLButtonElement | null;
     if (u) {
-      u.disabled = !ui.canWrite || !undoManager.canUndo();
-      u.style.opacity = ui.canWrite ? '1' : '0.4';
-      setReadOnlyReason(u, !ui.canWrite);
+      const denied = actionDenied('btn-undo');
+      u.disabled = denied || !undoManager.canUndo();
+      u.style.opacity = denied ? '0.4' : '1';
+      setReadOnlyReason(u, denied, affordanceFor('btn-undo')?.reasonCode);
     }
     if (r) {
-      r.disabled = !ui.canWrite || !undoManager.canRedo();
-      r.style.opacity = ui.canWrite ? '1' : '0.4';
-      setReadOnlyReason(r, !ui.canWrite);
+      const denied = actionDenied('btn-redo');
+      r.disabled = denied || !undoManager.canRedo();
+      r.style.opacity = denied ? '0.4' : '1';
+      setReadOnlyReason(r, denied, affordanceFor('btn-redo')?.reasonCode);
     }
   }
 
@@ -1368,10 +1371,15 @@ export function mountCollabFromDocument(): void {
       const payload = (await res.json()) as WhoAmIResponse;
       ui.canWrite = payload.session.canWrite;
       ui.writeAffordance = payload.session.writeAffordance ?? null;
+      // lw-chg-024 AC-1: per-action affordance snapshot from the session payload.
+      ui.affordances = payload.session.affordances ?? null;
       // Test hook only (compiled out of production bundles): ?readonly=1 simulates
       // a read-only session in e2e (LW-UI-021); the server policy still decides.
       if (__LW_TEST_HOOK__ && new URLSearchParams(location.search).get('readonly') === '1') {
         ui.canWrite = false;
+        if (ui.affordances) {
+          ui.affordances = Object.fromEntries(Object.keys(ui.affordances).map((k) => [k, { allowed: false }]));
+        }
       }
       applyWriteAccessUi();
       updateRoleBadge(payload.principal.type, payload.principal.role, payload.session.mode);
@@ -1380,6 +1388,32 @@ export function mountCollabFromDocument(): void {
       applyWriteAccessUi();
       updateRoleBadge('unknown', 'unknown', 'unknown');
     }
+  }
+
+  /**
+   * lw-chg-024 AC-2: the SSE channel signals policy/model changes; on
+   * `affordances.changed` (and on reconnect `open`) the client re-fetches the
+   * session payload and applies the new per-action snapshot without a reload.
+   */
+  let affordanceEvents: EventSource | null = null;
+  function wireAffordanceEvents(): void {
+    if (affordanceEvents) return;
+    try {
+      affordanceEvents = new EventSource('/api/events');
+    } catch {
+      return;
+    }
+    const refresh = (): void => {
+      void refreshWhoAmI(getRoomName());
+    };
+    affordanceEvents.addEventListener('affordances.changed', refresh);
+    affordanceEvents.addEventListener('models.changed', refresh);
+    affordanceEvents.addEventListener('proposal.decided', refresh);
+    affordanceEvents.addEventListener('open', refresh);
+    window.addEventListener('beforeunload', () => {
+      affordanceEvents?.close();
+      affordanceEvents = null;
+    });
   }
 
   function publishIdentity(): void {
@@ -2730,6 +2764,7 @@ export function mountCollabFromDocument(): void {
     const room = getRoomName();
     void refreshWhoAmI(room);
     connectCollab(room);
+    wireAffordanceEvents();
   });
 
   {
@@ -2741,6 +2776,7 @@ export function mountCollabFromDocument(): void {
     if (input && m) input.value = room;
     void refreshWhoAmI(room);
     connectCollab(room);
+    wireAffordanceEvents();
     void refreshServerBaseline();
     void collab.refreshAgentEnabled();
   }

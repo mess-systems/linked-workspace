@@ -350,6 +350,7 @@ async function sessionAccess(
   canWrite: boolean;
   mode: 'readwrite' | 'readonly';
   writeAffordance: { allowed: boolean; layerKind: 'base' | 'override'; reasonCode?: string };
+  affordances: Record<string, { allowed: boolean; reasonCode?: string }>;
 }> {
   const canJoin = await policy.allow({
     action: 'join',
@@ -367,6 +368,10 @@ async function sessionAccess(
       })
     : { allowed: false };
   const canWrite = decision.allowed;
+  // lw-chg-024 AC-1: per-action affordance snapshot from the policy seam,
+  // carried in the session payload; the client disables exactly these.
+  const { computeAffordances } = await import('./workspace/affordances.js');
+  const affordances = await computeAffordances(policy, principal, layerKind);
   return {
     canJoin,
     canWrite,
@@ -376,6 +381,7 @@ async function sessionAccess(
       layerKind,
       ...(decision.reasonCode !== undefined ? { reasonCode: decision.reasonCode } : {}),
     },
+    affordances,
   };
 }
 
@@ -1928,6 +1934,7 @@ const server = createServer((req, res) => {
           canWrite: access.canWrite,
           mode: access.mode,
           writeAffordance: access.writeAffordance,
+          affordances: access.affordances,
         },
       });
       return;
