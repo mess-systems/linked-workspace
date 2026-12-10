@@ -48,7 +48,11 @@ direct call is denied):
   Proposal review panel. Operations: `add_element`, `update_element`, `add_relation`,
   `remove`, `place`, `auto_layout`. Send the current `revision` as `baseRevision`;
   an optional `idempotencyKey` makes a retry return the original proposal instead of
-  creating a second one.
+  creating a second one. Element fields go in `set`: nest custom properties under
+  `set.properties` (e.g. `{"provider": "aws", "kind": "subnet"}`); `set` is validated and
+  applied identically for `add_element` and `update_element` (lw-chg-027). Icon packs match
+  `properties.provider` + `properties.kind` (or the element type); the Rego graph rules use
+  the separate `properties["cloud.kind"]` vocabulary.
 - `model_create`: propose creating a whole new model from a template id and name,
   or from a raw archjson document; the proposal carries a diff summary and a preview
   PNG, and accepting it creates the model.

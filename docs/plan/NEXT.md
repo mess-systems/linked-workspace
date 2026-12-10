@@ -2,7 +2,7 @@
 
 # What is next
 
-Open milestones: v0.2.0.
+Open milestones: v0.2.0, v0.3.0 (target)..
 
 Read this file first, then the change, then the requirements it links. See "Work intake" in [AGENTS.md](../../AGENTS.md).
 
@@ -11,6 +11,7 @@ Read this file first, then the change, then the requirements it links. See "Work
 | Change | Requirements | Milestone | Issues |
 |---|---|---|---|
 | [lw-chg-019-public-demo-cloudflare](../../openspec/changes/lw-chg-019-public-demo-cloudflare/proposal.md) | LW-NFR-SEC-006, LW-NFR-SEC-007, LW-NFR-OPS-004, LW-NFR-OPS-005 | v0.2.0 | #44 |
+| [lw-chg-027-add-element-set](../../openspec/changes/lw-chg-027-add-element-set/proposal.md) | LW-FR-AGT-005, LW-FR-AGT-020 | v0.3.0 (target). | #101 |
 
 ## In progress
 
