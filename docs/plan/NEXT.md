@@ -2,7 +2,7 @@
 
 # What is next
 
-Open milestones: v0.2.0, v0.3.0 (target)..
+Open milestones: v0.2.0.
 
 Read this file first, then the change, then the requirements it links. See "Work intake" in [AGENTS.md](../../AGENTS.md).
 
@@ -11,11 +11,6 @@ Read this file first, then the change, then the requirements it links. See "Work
 | Change | Requirements | Milestone | Issues |
 |---|---|---|---|
 | [lw-chg-019-public-demo-cloudflare](../../openspec/changes/lw-chg-019-public-demo-cloudflare/proposal.md) | LW-NFR-SEC-006, LW-NFR-SEC-007, LW-NFR-OPS-004, LW-NFR-OPS-005 | v0.2.0 | #44 |
-| [lw-chg-020-canvas-type-icons](../../openspec/changes/lw-chg-020-canvas-type-icons/proposal.md) | LW-FR-RND-001, LW-FR-AGT-020 | v0.3.0 (target). | #71 |
-| [lw-chg-022-opa-graph-policy-as-data](../../openspec/changes/lw-chg-022-opa-graph-policy-as-data/proposal.md) | LW-FR-AGT-020, LW-NFR-SEC-005 | v0.3.0 (target). | #79 |
-| [lw-chg-023-opa-decision-logs-to-audit](../../openspec/changes/lw-chg-023-opa-decision-logs-to-audit/proposal.md) | LW-FR-AUD-001, LW-FR-AUD-002 | v0.3.0 (target). | #80 |
-| [lw-chg-024-opa-client-affordances](../../openspec/changes/lw-chg-024-opa-client-affordances/proposal.md) | LW-FR-EDT-009, LW-FR-AGT-020 | v0.3.0 (target). | #81 |
-| [lw-chg-026-room-view-switch-state](../../openspec/changes/lw-chg-026-room-view-switch-state/proposal.md) | LW-FR-EDT-009, LW-FR-REV-002 | v0.3.0 (target). | #88 |
 
 ## In progress
 
