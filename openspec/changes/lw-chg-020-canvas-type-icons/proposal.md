@@ -3,8 +3,7 @@
 ## Why
 
 Pavel wants to model any architecture of any provider and see recognizable vendor icons on canvas
-nodes, without hardcoding vendor artwork into the renderer (2026-12-10: «иконки я хочу… чтобы можно
-было смоделировать любую архитектуру любого провайдера… это относится и к иконкам»). The earlier
+nodes, without hardcoding vendor artwork into the renderer (maintainer requirement 2026-12-10: model any provider architecture with recognizable icons, icons included). The earlier
 idea record (issue #71) is now scoped: icon packs are DATA (manifest + SVG assets), resolved by
 element properties, with mandatory licensing metadata.
 
