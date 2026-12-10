@@ -168,6 +168,11 @@ function validateOperation(
       if (op.tempId !== undefined && (typeof op.tempId !== 'string' || !/^[A-Za-z0-9._-]+$/.test(op.tempId))) {
         return fail('tempId is invalid');
       }
+      // lw-chg-027: add_element honors the same set contract as update_element.
+      if (op.set !== undefined) {
+        const setErr = validateElementSet(op.set);
+        if (setErr) return fail(setErr.message, setErr.details);
+      }
       return null;
     }
     case 'add_relation': {
@@ -187,20 +192,8 @@ function validateOperation(
       if (typeof op.ref !== 'string' || (!tempIds.has(op.ref) && !project.elements.some((e) => e.id === op.ref))) {
         return fail(`unknown element ref "${op.ref ?? ''}"`);
       }
-      if (typeof op.set !== 'object' || op.set === null || Array.isArray(op.set)) return fail('set must be an object');
-      for (const key of Object.keys(op.set)) {
-        if (!['name', 'description', 'documentation', 'tags', 'properties'].includes(key)) {
-          return fail(`field "${key}" cannot be updated`);
-        }
-      }
-      if ('name' in op.set && (typeof op.set.name !== 'string' || (op.set.name as string).trim().length === 0)) {
-        return fail('name must be a non-empty string');
-      }
-      // lw-chg-015 AC-2: registered property vocabularies are validated; unknown keys stay free.
-      if ('properties' in op.set) {
-        const regErr = validatePropertiesAgainstRegistry(op.set.properties);
-        if (regErr) return fail(regErr.message, regErr.details);
-      }
+      const setErr = validateElementSet(op.set);
+      if (setErr) return fail(setErr.message, setErr.details);
       return null;
     }
     case 'remove': {
@@ -442,6 +435,8 @@ export async function applyOperations(
           name: op.name!,
           ...(typeof op.description === 'string' ? { description: op.description } : {}),
         };
+        // lw-chg-027: properties/tags/description from set must survive accept.
+        Object.assign(element, op.set ?? {});
         next.elements.push(element);
         takenElements.add(id);
         if (op.tempId) tempIds.set(op.tempId, id);
@@ -661,6 +656,26 @@ export async function applyOperations(
  * Validate every operation; atomic: any failure reports all failing indexes
  * and no proposal may be created.
  */
+/** lw-chg-027: shared set contract for add_element and update_element. */
+function validateElementSet(set: unknown): { message: string; details?: Record<string, unknown> } | null {
+  if (typeof set !== 'object' || set === null || Array.isArray(set)) return { message: 'set must be an object' };
+  for (const key of Object.keys(set)) {
+    if (!['name', 'description', 'documentation', 'tags', 'properties'].includes(key)) {
+      return { message: `field "${key}" cannot be updated` };
+    }
+  }
+  const s = set as Record<string, unknown>;
+  if ('name' in s && (typeof s.name !== 'string' || (s.name as string).trim().length === 0)) {
+    return { message: 'name must be a non-empty string' };
+  }
+  // lw-chg-015 AC-2: registered property vocabularies are validated; unknown keys stay free.
+  if ('properties' in s) {
+    const regErr = validatePropertiesAgainstRegistry(s.properties);
+    if (regErr) return { message: regErr.message, details: regErr.details };
+  }
+  return null;
+}
+
 export function validateOperations(
   project: ArchProject,
   viewId: string | undefined,
