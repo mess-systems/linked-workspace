@@ -33,3 +33,9 @@ The workspace SHALL validate and apply `set` identically for add_element and upd
 - **WHEN** the accepted element's properties match a loaded pack entry (provider + kind)
 - **THEN** resolvePackIcon returns that entry's asset for the element
 - **AND** an unmatched element still falls back to the shape/type icon
+
+#### Scenario: AC-5 headless CLI loads packs
+
+- **WHEN** the CLI renders a model whose properties match a pack entry
+- **THEN** the PNG contains the pack icon (differs from rendering with an empty packs dir)
+- **AND** `--packs-dir` selects the packs directory, defaulting to the workspace public packs

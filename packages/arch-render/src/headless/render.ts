@@ -119,3 +119,5 @@ export async function registerRepositoryFonts(fontsDir?: string): Promise<void> 
   }
   fontsRegisteredFor = fontsDir;
 }
+
+export { loadIconPacks, packSummaries, type IconPackLoadResult } from './icon-packs.js';

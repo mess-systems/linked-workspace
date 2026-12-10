@@ -11,8 +11,8 @@
 - [x] 2.2 add_element apply merges set; properties survive accept (AC-1)
 - [x] 2.3 update_element regression test (AC-3)
 - [x] 2.4 Pack-icon resolution from persisted properties test (AC-4)
-- [ ] 2.5 docs/agents.md recipe: properties nested under set.properties; kind vs cloud.kind note
-- [ ] 2.6 Gates: verify, test:e2e, check:all, coverage --change; fresh clone before push
+- [x] 2.5 docs/agents.md recipe: properties nested under set.properties; kind vs cloud.kind note
+- [x] 2.6 CLI --packs-dir + loader moved to arch-render/headless (AC-5); gates: verify, test:e2e, check:all, coverage --change; fresh clone before push
 
 ## 3. Close-out
 
