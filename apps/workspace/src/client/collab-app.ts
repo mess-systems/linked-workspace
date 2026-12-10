@@ -15,10 +15,10 @@ import {
   setDisplayName,
 } from './display-name.js';
 import { shortcutHelpHtml } from './ui/shortcuts.js';
-import { createAgentState, createUiState, type CollabContext } from './context.js';
+import { createAgentState, createUiState, type CollabContext, type WriteAffordance } from './context.js';
 import { reconcileLocalView, selectViewLocal } from './local-view.js';
 import { countProposalChanges, filterProposalToChanges, formatDraftBanner } from './draft-banner.js';
-import { tr } from './i18n.js';
+import { tr, trPlural } from './i18n.js';
 import { aspectLabel, relationLabel, typeLabel } from './type-labels.js';
 import { RoomConnection, clearLocalAwareness } from './safe-provider.js';
 import { installDock } from './dock.js';
@@ -46,7 +46,7 @@ import type {
   ArchRelation,
   ViewNode,
 } from '@linked-workspace/arch-core';
-import { composeTimeLayeredProject } from '@linked-workspace/arch-core';
+import { composeTimeLayeredProject, diffProjects } from '@linked-workspace/arch-core';
 import { stringifyArchProject } from '@linked-workspace/arch-core';
 import type {
   RenderEdge,
@@ -302,6 +302,7 @@ type WhoAmIResponse = {
     canJoin: boolean;
     canWrite: boolean;
     mode: 'readwrite' | 'readonly';
+    writeAffordance?: WriteAffordance;
   };
 };
 
@@ -575,6 +576,11 @@ export function mountCollabFromDocument(): void {
   const meta = metaMap(ydoc) as Y.Map<unknown>;
   let modelSaved = meta.get('modelSaved') !== false;
   let savePhase: 'idle' | 'saving' | 'failed' = 'idle';
+  // lw-chg-025 AC-3/AC-4: divergence from the last server revision (declared
+  // above every function that can read it).
+  let lastServerProject: ArchProject | null = null;
+  let divergence: { count: number; ids: string[] } = { count: 0, ids: [] };
+  let divergenceTimer: number | null = null;
   let refreshSaveIcon = (): void => {};
   const setSavedFlag = (saved: boolean): void => {
     ydoc.transact(() => {
@@ -594,6 +600,9 @@ export function mountCollabFromDocument(): void {
   window.addEventListener('lw:model-saved', () => {
     savePhase = 'idle';
     setSavedFlag(true);
+    // lw-chg-025 AC-3: the shell's Save button persists via its own route, so
+    // re-fetch the server revision as the new divergence baseline.
+    void refreshServerBaseline();
   });
   window.addEventListener('lw:model-save-failed', () => {
     savePhase = 'failed';
@@ -629,9 +638,20 @@ export function mountCollabFromDocument(): void {
   function updateSaveUi(): void {
     const label = document.getElementById('save-label');
     const dot = document.getElementById('save-dot');
-    const labelKey = savePhase === 'failed' ? 'save.failed' : savePhase === 'saving' ? 'save.saving' : modelSaved ? 'status.saved' : 'save.button';
-    if (label) label.textContent = tr(labelKey);
+    let text: string;
+    if (savePhase === 'failed') text = tr('save.failed');
+    else if (savePhase === 'saving') text = tr('save.saving');
+    else if (modelSaved) text = tr('status.saved');
+    else if (divergence.count > 0) text = trPlural('save.unsaved', divergence.count, { count: divergence.count });
+    else text = tr('save.button');
+    if (label) label.textContent = text;
     if (dot) dot.hidden = modelSaved || savePhase !== 'idle';
+    // lw-chg-025 AC-2: a blocked Save carries the localized reason as its tooltip.
+    const saveBtnEl = document.getElementById('btn-save');
+    if (saveBtnEl) {
+      if (!targetWriteAllowed()) saveBtnEl.title = tr('save.blocked', { reason: denialReasonText() });
+      else saveBtnEl.title = tr('save.title');
+    }
     // lw-chg-018: the save icon follows the state (LW-UI-023). Replace the svg
     // only when the icon name changes, so a saved model paints check first.
     const saveBtn = document.getElementById('btn-save');
@@ -644,9 +664,44 @@ export function mountCollabFromDocument(): void {
         else saveBtn.insertBefore(el, saveBtn.firstChild);
       }
     }
+    renderSaveChangesPanel();
   }
   refreshSaveIcon = updateSaveUi;
   updateSaveUi();
+
+  /** lw-chg-025 AC-3/AC-4: changed-items panel. Default closed — the chip
+   *  label alone signals unsaved state; the chevron toggle (a normal
+   *  menu-wrap menu) opens the list, so it never fights other toolbar menus. */
+  function renderSaveChangesPanel(): void {
+    const wrap = document.getElementById('save-changes-wrap');
+    const panel = document.getElementById('save-changes');
+    if (!wrap || !panel) return;
+    const showToggle = savePhase === 'idle' && !modelSaved && divergence.count > 0;
+    wrap.hidden = !showToggle;
+    if (!showToggle) {
+      panel.hidden = true;
+      document.getElementById('btn-save-changes')?.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    const list = document.getElementById('save-changes-list');
+    const countEl = document.getElementById('save-changes-count');
+    if (!list || !countEl) return;
+    countEl.textContent = trPlural('save.unsaved', divergence.count, { count: divergence.count });
+    list.innerHTML = '';
+    for (const id of divergence.ids.slice(0, 50)) {
+      const li = document.createElement('li');
+      li.textContent = id;
+      li.dataset.testid = `save-change-${id}`;
+      list.appendChild(li);
+    }
+  }
+
+  document.getElementById('btn-discard')?.addEventListener('click', () => void discardUnsaved());
+  {
+    const changesBtn = document.getElementById('btn-save-changes');
+    if (changesBtn) changesBtn.appendChild(makeIcon('chevron-down', 14));
+  }
+
 
   /** Group/Promote are always visible; disabled when the action does not apply. */
   function updateGroupPromoteUi(): void {
@@ -718,7 +773,8 @@ export function mountCollabFromDocument(): void {
     void fetch(`/api/models/${encodeURIComponent(room)}/save`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ project }),
+      // lw-chg-025 AC-1: the server derives layerKind from this target layer.
+      body: JSON.stringify({ project, layer: getActiveTimeLayerId(ydoc) }),
     })
       .then(async (res) => {
         if (!res.ok) {
@@ -726,9 +782,26 @@ export function mountCollabFromDocument(): void {
           console.error('[collab] persist failed', res.status, detail);
           savePhase = 'failed';
           refreshSaveIcon();
+          // lw-chg-025 AC-5: a policy denial shows an actionable toast, never a dead-end.
+          if (res.status === 403) {
+            let reasonCode: string | undefined;
+            try {
+              const body = JSON.parse(detail) as { details?: { reasonCode?: string } };
+              reasonCode = body.details?.reasonCode;
+            } catch { /* keep undefined */ }
+            showSaveDeniedToast(reasonCode);
+          }
         } else {
           savePhase = 'idle';
           setSavedFlag(true);
+          // lw-chg-025 AC-3: the saved project is the new server revision baseline.
+          try {
+            const body = (await res.json()) as { project?: ArchProject };
+            if (body.project) lastServerProject = body.project;
+          } catch { /* keep previous baseline */ }
+          divergence = { count: 0, ids: [] };
+          refreshSaveIcon();
+          renderSaveChangesPanel();
         }
       })
       .catch((err) => {
@@ -736,6 +809,28 @@ export function mountCollabFromDocument(): void {
         savePhase = 'failed';
         refreshSaveIcon();
       });
+  }
+
+  /** lw-chg-025 AC-5: localized reason + target layer + Retry / Discard / Switch-layer. */
+  function showSaveDeniedToast(reasonCode: string | undefined): void {
+    const layer = getActiveTimeLayerId(ydoc);
+    const reason = reasonCode && tr(`reason.${reasonCode}`) !== `reason.${reasonCode}` ? tr(`reason.${reasonCode}`) : tr('readonly.reason');
+    toastApi.errorWithActions(tr('save.failedReason', { reason, layer }), [
+      { label: tr('save.retry'), testid: 'toast-retry', onClick: () => requestPersistToDisk() },
+      { label: tr('save.discard'), testid: 'toast-discard', onClick: () => void discardUnsaved() },
+      { label: tr('save.switchLayer'), testid: 'toast-switch-layer', onClick: () => switchToWritableLayer() },
+    ]);
+  }
+
+  /** lw-chg-025 AC-5: Switch-layer moves to a writable override layer when one exists. */
+  function switchToWritableLayer(): void {
+    const writable = ui.timeLayers.find((tl) => tl.id !== 'base');
+    if (writable) {
+      setActiveTimeLayerId(ydoc, writable.id);
+      void refreshWhoAmI(getRoomName());
+    } else {
+      document.getElementById('btn-time-layer-new')?.click();
+    }
   }
 
   function forEachAwarenessState(fn: (raw: unknown, clientId: number) => void): void {
@@ -777,6 +872,9 @@ export function mountCollabFromDocument(): void {
 
     p.on('synced', () => {
       syncedOnce = true;
+      // lw-chg-025 AC-3: the baseline may have arrived before the first sync;
+      // recompute divergence now that the doc is complete.
+      scheduleDivergenceUi();
       // LW-FR-WIK-002: canvas finished initial sync — deep-links can select now.
       (window as unknown as { __lwCanvasSynced?: boolean }).__lwCanvasSynced = true;
       window.dispatchEvent(new CustomEvent('lw:canvas-synced'));
@@ -827,7 +925,95 @@ export function mountCollabFromDocument(): void {
 
   /** Canvas mutations (drag, delete, add, connect). Baseline is editable; slices write deltas. */
   function canEditCanvas(): boolean {
-    return ui.canWrite;
+    return targetWriteAllowed();
+  }
+
+  /** lw-chg-025 AC-2: Save and editing are gated by the current target layer's affordance. */
+  function targetWriteAllowed(): boolean {
+    return ui.canWrite && (ui.writeAffordance?.allowed ?? true);
+  }
+
+  function targetReasonCode(): string | undefined {
+    return ui.writeAffordance !== null && !ui.writeAffordance.allowed ? ui.writeAffordance.reasonCode : undefined;
+  }
+
+  /** Localized denial reason for the current target; falls back to the generic read-only text. */
+  function denialReasonText(): string {
+    const code = targetReasonCode();
+    if (code) return tr(`reason.${code}`) !== `reason.${code}` ? tr(`reason.${code}`) : tr('readonly.reason');
+    return tr('readonly.reason');
+  }
+
+  function recomputeDivergence(): void {
+    // Never diff a half-synced doc: before the first sync the ydoc may be
+    // empty, which would phantom-count every server item as changed.
+    if (!lastServerProject || !syncedOnce) return;
+    let current: ArchProject;
+    try {
+      current = archProjectFromYDoc(ydoc);
+    } catch {
+      return;
+    }
+    const d = diffProjects(lastServerProject, current);
+    const count =
+      d.added.elements + d.added.relations + d.added.views +
+      d.changed.elements + d.changed.relations + d.changed.views +
+      d.removed.elements + d.removed.relations + d.removed.views;
+    const ids: string[] = [];
+    const collect = (a: { id: string }[] | undefined, b: { id: string }[] | undefined, label: string) => {
+      const bMap = new Map((b ?? []).map((x) => [x.id, JSON.stringify(x)]));
+      for (const [id, body] of new Map((a ?? []).map((x) => [x.id, JSON.stringify(x)]))) {
+        if (!bMap.has(id)) ids.push(`${label}:${id}`);
+        else if (bMap.get(id) !== body) ids.push(`${label}:${id}`);
+      }
+      for (const id of bMap.keys()) if (!(a ?? []).some((x) => x.id === id)) ids.push(`${label}:${id}`);
+    };
+    collect(lastServerProject.elements, current.elements, 'element');
+    collect(lastServerProject.relations, current.relations, 'relation');
+    collect(lastServerProject.views, current.views, 'view');
+    divergence = { count, ids };
+    updateSaveUi();
+    renderSaveChangesPanel();
+  }
+
+  function scheduleDivergenceUi(): void {
+    if (divergenceTimer !== null) window.clearTimeout(divergenceTimer);
+    divergenceTimer = window.setTimeout(() => {
+      divergenceTimer = null;
+      recomputeDivergence();
+    }, 300);
+  }
+
+  /** lw-chg-025 AC-3/AC-4: load the last server revision as the diff baseline. */
+  async function refreshServerBaseline(): Promise<void> {
+    const room = getRoomName();
+    try {
+      const res = await fetch(`/api/models/${encodeURIComponent(room)}`);
+      if (res.ok) {
+        lastServerProject = (await res.json()) as ArchProject;
+        recomputeDivergence();
+      }
+    } catch { /* baseline filled on first save */ }
+  }
+
+  /** lw-chg-025 AC-4: discard unsaved local edits by resyncing to the server revision. */
+  async function discardUnsaved(): Promise<void> {
+    const room = getRoomName();
+    try {
+      const res = await fetch(`/api/models/${encodeURIComponent(room)}`);
+      if (!res.ok) return;
+      const project = (await res.json()) as ArchProject;
+      ydoc.transact(() => replaceProjectInYDoc(ydoc, project));
+      lastServerProject = project;
+      setSavedFlag(true);
+      savePhase = 'idle';
+      divergence = { count: 0, ids: [] };
+      refreshSaveIcon();
+      renderSaveChangesPanel();
+      applyWriteAccessUi();
+    } catch {
+      /* keep local state; the next sync retries */
+    }
   }
 
   function singleSelectedNode(): RenderNode | null {
@@ -990,7 +1176,7 @@ export function mountCollabFromDocument(): void {
   function setReadOnlyReason(el: HTMLElement, readOnly: boolean): void {
     if (readOnly) {
       if (el.dataset.origTitle === undefined) el.dataset.origTitle = el.getAttribute('title') ?? '';
-      el.title = tr('readonly.reason');
+      el.title = denialReasonText();
     } else if (el.dataset.origTitle !== undefined) {
       el.title = el.dataset.origTitle;
       delete el.dataset.origTitle;
@@ -1014,32 +1200,23 @@ export function mountCollabFromDocument(): void {
     for (const id of toggles) {
       const el = document.getElementById(id);
       if (!el) continue;
-      const disabled = !ui.canWrite;
-      const importOrAgent = id === 'btn-import' || id === 'btn-agent';
+      const disabled = !targetWriteAllowed();
       if (el instanceof HTMLButtonElement) {
-        el.disabled = importOrAgent ? !ui.canWrite : disabled;
+        el.disabled = disabled;
       }
       // LW-UI-021: disabled write actions sit at 40% opacity.
-      el.style.opacity =
-        importOrAgent ? (ui.canWrite ? '1' : '0.4') : disabled ? '0.4' : '1';
-      const restingCursor = id === 'project-badge' ? 'pointer' : 'pointer';
-      el.style.cursor =
-        importOrAgent
-          ? ui.canWrite
-            ? restingCursor
-            : 'not-allowed'
-          : disabled
-            ? 'not-allowed'
-            : restingCursor;
+      el.style.opacity = disabled ? '0.4' : '1';
+      const restingCursor = 'pointer';
+      el.style.cursor = disabled ? 'not-allowed' : restingCursor;
       setReadOnlyReason(el, disabled);
       if (id === 'project-badge') {
-        el.classList.toggle('clickable', ui.canWrite);
+        el.classList.toggle('clickable', !disabled);
       }
     }
 
     // Status bar names the mode (AC-3, LW-UI-021): eye icon + localized text.
     const roBadge = document.getElementById('collab-readonly');
-    if (roBadge) roBadge.hidden = ui.canWrite;
+    if (roBadge) roBadge.hidden = targetWriteAllowed();
 
     // Context menu: every entry is a write action; in read-only mode each item
     // is disabled and carries the reason as its tooltip (AC-2).
@@ -1139,9 +1316,9 @@ export function mountCollabFromDocument(): void {
   }
 
   function requireWriteAccess(): boolean {
-    if (ui.canWrite) return true;
-    // lw-chg-002: a blocked write action says why (localized reason toast).
-    toastApi.info(tr('readonly.reason'));
+    if (targetWriteAllowed()) return true;
+    // lw-chg-002/025: a blocked write action says why (localized reason toast).
+    toastApi.info(denialReasonText());
     return false;
   }
 
@@ -1177,7 +1354,9 @@ export function mountCollabFromDocument(): void {
   });
 
   async function refreshWhoAmI(room: string): Promise<void> {
-    const target = `/whoami/${encodeURIComponent(room)}`;
+    // lw-chg-025 AC-2: ask the write affordance for the current target layer.
+    const layer = getActiveTimeLayerId(ydoc);
+    const target = `/whoami/${encodeURIComponent(room)}?layer=${encodeURIComponent(layer)}`;
     try {
       const res = await fetch(target);
       if (!res.ok) {
@@ -1188,6 +1367,7 @@ export function mountCollabFromDocument(): void {
       }
       const payload = (await res.json()) as WhoAmIResponse;
       ui.canWrite = payload.session.canWrite;
+      ui.writeAffordance = payload.session.writeAffordance ?? null;
       // Test hook only (compiled out of production bundles): ?readonly=1 simulates
       // a read-only session in e2e (LW-UI-021); the server policy still decides.
       if (__LW_TEST_HOOK__ && new URLSearchParams(location.search).get('readonly') === '1') {
@@ -2017,11 +2197,17 @@ export function mountCollabFromDocument(): void {
   });
 
   const unsubTimeLayers = subscribeTimeLayers(ydoc, (state) => {
+    const changedLayer = state.activeTimeLayerId !== ui.activeTimeLayerId;
     ui.timeLayers = state.layers;
     ui.activeTimeLayerId = state.activeTimeLayerId;
     ui.compareMode = state.compareMode;
     collab.renderTimeLayerBar();
+    // lw-chg-025 AC-2: the affordance is per target layer; refresh on switch.
+    if (changedLayer) void refreshWhoAmI(getRoomName());
   });
+
+  // lw-chg-025 AC-3: divergence is diffed against the last server revision.
+  ydoc.on('update', () => scheduleDivergenceUi());
 
   document.getElementById('btn-time-layer-new')?.addEventListener('click', () => {
     if (!requireWriteAccess()) return;
@@ -2555,6 +2741,7 @@ export function mountCollabFromDocument(): void {
     if (input && m) input.value = room;
     void refreshWhoAmI(room);
     connectCollab(room);
+    void refreshServerBaseline();
     void collab.refreshAgentEnabled();
   }
 

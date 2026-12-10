@@ -53,6 +53,7 @@ const readOnlyPolicy: PolicyEngine = {
   mode: 'read-only-test',
   enabled: true,
   allow: async (req) => req.action === 'read',
+  decide: async (req) => ({ allowed: req.action === 'read' }),
   redact: async (view) => view,
 };
 

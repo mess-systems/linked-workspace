@@ -47,6 +47,13 @@ export type ClipboardPayload = {
 };
 
 /** Mutable canvas/editor state (formerly the inline `ui` closure object). */
+/** lw-chg-025: per-target write affordance returned by the server. */
+export type WriteAffordance = {
+  allowed: boolean;
+  layerKind: 'base' | 'override';
+  reasonCode?: string;
+};
+
 export function createUiState() {
   return {
     selected: new Set<string>(),
@@ -73,6 +80,8 @@ export function createUiState() {
     pendingConnectSrcHandle: null as string | null,
     pendingConnectTgtHandle: null as string | null,
     canWrite: false,
+    /** lw-chg-025: write affordance for the current target layer (from /whoami?layer=). */
+    writeAffordance: null as WriteAffordance | null,
     spec: emptyRenderView(),
     activeViewId: 'default',
     viewList: [] as { id: string; name: string }[],

@@ -32,7 +32,9 @@ function dismiss(t: Toast): void {
   if (i >= 0) active.splice(i, 1);
 }
 
-export function toast(kind: ToastKind, message: string): void {
+export type ToastAction = { label: string; testid?: string; onClick: () => void };
+
+export function toast(kind: ToastKind, message: string, actions?: ToastAction[]): void {
   const host = region();
   host.setAttribute('aria-live', kind === 'error' ? 'assertive' : 'polite');
   while (active.length >= MAX_TOASTS) dismiss(active[0]!);
@@ -50,6 +52,21 @@ export function toast(kind: ToastKind, message: string): void {
   const entry: Toast = { el, timer: null };
   btn.addEventListener('click', () => dismiss(entry));
   el.appendChild(text);
+  // lw-chg-025 AC-5: actionable toasts (Retry / Discard / Switch-layer).
+  if (actions) {
+    for (const action of actions) {
+      const abtn = document.createElement('button');
+      abtn.type = 'button';
+      abtn.className = 'toast-action';
+      abtn.textContent = action.label;
+      if (action.testid) abtn.dataset.testid = action.testid;
+      abtn.addEventListener('click', () => {
+        dismiss(entry);
+        action.onClick();
+      });
+      el.appendChild(abtn);
+    }
+  }
   el.appendChild(btn);
   host.appendChild(el);
   active.push(entry);
@@ -62,6 +79,7 @@ export const toastApi = {
   info: (message: string): void => toast('info', message),
   success: (message: string): void => toast('success', message),
   error: (message: string): void => toast('error', message),
+  errorWithActions: (message: string, actions: ToastAction[]): void => toast('error', message, actions),
 };
 
 /** Test helper: remove all toasts. */

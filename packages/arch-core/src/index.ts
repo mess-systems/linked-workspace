@@ -4,3 +4,4 @@
 // node builtins (mirrors arch-render/headless).
 export * from './schema/index.js';
 export * from './diagram-document.js';
+export * from './diff.js';

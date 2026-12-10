@@ -51,12 +51,52 @@ import {
 } from './workspace/pages.js';
 import { renderPagePreviewHtml } from './workspace/wikilinks.js';
 import { AuditLog } from './workspace/audit.js';
+import { layerKindOf } from './workspace/layer-kind.js';
 import { AGENT_SETTINGS_ACTION, authorizeAgentSettings } from './workspace/settings-auth.js';
 import { Telemetry, loadTelemetryConfig } from './workspace/telemetry.js';
 
 const config = loadServerConfig();
 const auth = createAuthProvider(config.auth);
 const policy = createPolicyEngine(config.policy);
+
+/**
+ * lw-chg-025 AC-6: probe the OPA decision URL once at startup. A URL that is
+ * unreachable or does not answer with a decision object (e.g. the server root,
+ * 404) is a configuration error: /ready reports not-ready with the cause and
+ * the UI shows a banner. Fail-closed behavior after startup is unchanged.
+ */
+let opaConfigError: string | null = null;
+const opaUrl = config.policy.mode === 'opa' ? config.policy.url : null;
+const opaTimeoutMs = config.policy.mode === 'opa' ? config.policy.timeoutMs : 0;
+if (opaUrl !== null) {
+  void (async () => {
+    try {
+      const res = await fetch(opaUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          input: {
+            action: 'read',
+            principal: { type: 'human', id: 'startup-probe', role: 'admin', authenticated: true },
+            resource: { field: 'type' },
+          },
+        }),
+        signal: AbortSignal.timeout(opaTimeoutMs),
+      });
+      if (!res.ok) {
+        opaConfigError = `OPA_ALLOW_URL answered HTTP ${res.status} (expected a decision endpoint, e.g. .../v1/data/arch/diagram/decision)`;
+      } else {
+        const payload = (await res.json()) as unknown;
+        if (payload === null || typeof payload !== 'object' || !('result' in payload)) {
+          opaConfigError = 'OPA_ALLOW_URL did not return a decision object with a "result" field';
+        }
+      }
+    } catch (e) {
+      opaConfigError = `OPA_ALLOW_URL unreachable: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    if (opaConfigError !== null) console.error(`[workspace] policy config error: ${opaConfigError}`);
+  })();
+}
 /** Random per process; set on the editor HTML response (lw-chg-012). */
 const UI_SESSION_TOKEN = createUiSessionToken();
 
@@ -283,27 +323,38 @@ function whoAmIRoomFromPath(pathname: string): string | null {
 async function sessionAccess(
   principal: Principal,
   room: string,
+  layerId?: string,
 ): Promise<{
   canJoin: boolean;
   canWrite: boolean;
   mode: 'readwrite' | 'readonly';
+  writeAffordance: { allowed: boolean; layerKind: 'base' | 'override'; reasonCode?: string };
 }> {
   const canJoin = await policy.allow({
     action: 'join',
     principal,
     resource: { room },
   });
-  const canWrite = canJoin
-    ? await policy.allow({
+  // lw-chg-025: the session write check targets the requested layer's kind;
+  // without a layer param it keeps the previous override-layer semantics.
+  const layerKind = layerId === undefined ? 'override' : layerKindOf(layerId);
+  const decision = canJoin
+    ? await policy.decide({
         action: 'write',
         principal,
-        resource: { layer: 'toBe', operation: 'session' },
+        resource: { layerKind, operation: 'session' },
       })
-    : false;
+    : { allowed: false };
+  const canWrite = decision.allowed;
   return {
     canJoin,
     canWrite,
     mode: canWrite ? 'readwrite' : 'readonly',
+    writeAffordance: {
+      allowed: decision.allowed,
+      layerKind,
+      ...(decision.reasonCode !== undefined ? { reasonCode: decision.reasonCode } : {}),
+    },
   };
 }
 
@@ -314,8 +365,9 @@ async function authorizeWrite(
   resource: Record<string, unknown>,
 ): Promise<Principal | null> {
   const principal = await resolveRestPrincipal(auth, req, UI_SESSION_TOKEN);
-  const allowed = await policy.allow({ action: 'write', principal, resource });
-  if (!allowed) {
+  // lw-chg-025: decide() so a denial can carry the machine reason code (AC-5/AC-7).
+  const decision = await policy.decide({ action: 'write', principal, resource });
+  if (!decision.allowed) {
     try {
       await auditLog.deny(principal, 'write', JSON.stringify(resource), 'api');
     } catch (err) {
@@ -323,7 +375,9 @@ async function authorizeWrite(
       errJson(res, 500, 'INTERNAL', 'Audit log write failed');
       return null;
     }
-    errJson(res, 403, 'FORBIDDEN', 'Forbidden');
+    errJson(res, 403, 'FORBIDDEN', 'Forbidden', {
+      details: decision.reasonCode !== undefined ? { reasonCode: decision.reasonCode } : undefined,
+    });
     return null;
   }
   return principal;
@@ -708,6 +762,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       outDir: workspace.outDir,
       defaultView: workspace.defaultView ?? null,
       opaEnabled: policy.enabled,
+      opaStatus: opaConfigError !== null ? 'misconfigured' : policy.mode === 'opa' ? 'ok' : 'off',
       agentEnabled: Boolean(agentService) && config.DEMO_MODE !== '1',
       // demo mode never reveals the configured model (AC-13)
       agentModel: config.DEMO_MODE === '1' ? null : effectiveAgent().model,
@@ -1049,9 +1104,6 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     }
 
     if (req.method === 'POST' && action === 'save') {
-      const principal = await authorizeWrite(req, res, { kind: 'model', modelId, operation: 'save' });
-      if (!principal) return true;
-      if (await denyAgentModelWrite(res, principal, 'save', `model:${modelId}`)) return true;
       let bodyRaw = '';
       try {
         bodyRaw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
@@ -1059,6 +1111,24 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
         return true;
       }
+      // lw-chg-025 AC-1: the client sends the target time layer; the policy
+      // input carries its KIND (base | override), never the literal name.
+      let targetLayer: string | undefined;
+      try {
+        const parsed = JSON.parse(bodyRaw || '{}') as { layer?: unknown };
+        if (typeof parsed.layer === 'string' && parsed.layer !== '') targetLayer = parsed.layer;
+      } catch {
+        /* body validated below */
+      }
+      const principal = await authorizeWrite(req, res, {
+        kind: 'model',
+        modelId,
+        operation: 'save',
+        layer: targetLayer ?? 'base',
+        layerKind: layerKindOf(targetLayer),
+      });
+      if (!principal) return true;
+      if (await denyAgentModelWrite(res, principal, 'save', `model:${modelId}`)) return true;
       try {
         if (bodyRaw.trim()) {
           const body = JSON.parse(bodyRaw) as { project?: unknown };
@@ -1740,7 +1810,9 @@ const server = createServer((req, res) => {
 
     if (whoAmIRoom) {
       const principal = await auth.authenticate(req);
-      const access = await sessionAccess(principal, whoAmIRoom);
+      // lw-chg-025 AC-2: ?layer=<id> asks the write affordance for that target layer.
+      const layerParam = url.searchParams.get('layer') ?? undefined;
+      const access = await sessionAccess(principal, whoAmIRoom, layerParam);
       json(res, 200, {
         principal,
         session: {
@@ -1748,6 +1820,7 @@ const server = createServer((req, res) => {
           canJoin: access.canJoin,
           canWrite: access.canWrite,
           mode: access.mode,
+          writeAffordance: access.writeAffordance,
         },
       });
       return;
@@ -1780,6 +1853,11 @@ const server = createServer((req, res) => {
     }
 
     if (url.pathname === '/ready' || url.pathname === '/api/ready') {
+      // lw-chg-025 AC-6: a misconfigured OPA decision URL makes /ready not-ready.
+      if (opaConfigError !== null) {
+        json(res, 503, { status: 'not-ready', cause: 'policy', detail: opaConfigError });
+        return;
+      }
       // LW-NFR-OPS-005/008: /ready returns 503 when the data dir is unavailable
       // or a model file fails the current schema; the error names the file path.
       const dirReady = existsSync(workspace.archjsonDir) && existsSync(workspace.pagesDir);

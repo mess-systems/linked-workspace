@@ -57,6 +57,15 @@
     <button class="btn" id="btn-save" type="button" title="Save model to workspace disk (Ctrl+S)" data-i18n-title="save.title">
       <span class="save-dot" id="save-dot" hidden></span><span id="save-label">Save</span>
     </button>
+    <div class="menu-wrap" id="save-changes-wrap" hidden>
+      <button class="btn" id="btn-save-changes" type="button" aria-haspopup="true" aria-expanded="false" data-testid="btn-save-changes" data-i18n-title="save.changes" title="Show unsaved changes"></button>
+      <div id="save-changes" class="dropdown menu" role="menu" hidden data-testid="save-changes">
+        <div class="menu-title label" id="save-changes-count" data-testid="save-changes-count"></div>
+        <ul id="save-changes-list" data-testid="save-changes-list"></ul>
+        <button class="dropdown-item danger" id="btn-discard" type="button" role="menuitem" data-testid="btn-discard" data-i18n="save.discard">Discard changes</button>
+      </div>
+    </div>
+    <div id="opa-banner" class="banner" role="alert" hidden data-testid="opa-banner" data-i18n="opa.banner"></div>
     <button class="btn" id="btn-import" type="button" data-i18n-title="import.title" title="Import an .archjson model"><span data-i18n="menu.import">Import</span></button>
     <div class="menu-wrap">
       <button class="btn" id="btn-export-menu" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-title="export.menuTitle2" title="Export the diagram (Ctrl+E)"><span data-i18n="menu.export">Export</span></button>

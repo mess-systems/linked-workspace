@@ -69,13 +69,8 @@ export type ProposalStatus = 'pending' | 'accepted' | 'partially-accepted' | 're
  */
 export type ProposalKind = 'operations' | 'model_create' | 'import';
 
-export type DiffCounts = { elements: number; relations: number; views: number };
-
-export type DiffSummary = {
-  added: DiffCounts;
-  changed: DiffCounts;
-  removed: DiffCounts;
-};
+import type { DiffCounts, DiffSummary } from '@linked-workspace/arch-core';
+export type { DiffCounts, DiffSummary };
 
 export type Proposal = {
   id: string;

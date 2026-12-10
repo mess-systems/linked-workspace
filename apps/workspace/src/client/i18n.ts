@@ -48,6 +48,26 @@ export function tr(key: string, vars: Record<string, string | number> = {}): str
   return template.replace(/\{(\w+)\}/g, (_m, k: string) => String(vars[k] ?? `{${k}}`));
 }
 
+/**
+ * Plural-aware translation: picks `<key>.<form>` where form comes from
+ * Intl.PluralRules for the current language (one/few/many/other), falling
+ * back to `<key>.other` and then to the base key. Same fallback discipline
+ * as tr(): safe outside the browser.
+ */
+export function trPlural(key: string, count: number, vars: Record<string, string | number> = {}): string {
+  const all = { ...vars, count };
+  try {
+    const form = new Intl.PluralRules(currentLang()).select(count);
+    const v = tr(`${key}.${form}`, all);
+    if (v !== `${key}.${form}`) return v;
+  } catch {
+    /* no Intl/localStorage — try the fallbacks below */
+  }
+  const other = tr(`${key}.other`, all);
+  if (other !== `${key}.other`) return other;
+  return tr(key, all);
+}
+
 /** Apply catalog to all [data-i18n] elements; missing key keeps the key itself. */
 export function applyCatalog(catalog: Record<string, string>): void {
   document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
