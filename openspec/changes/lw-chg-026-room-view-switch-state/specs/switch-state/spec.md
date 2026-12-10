@@ -27,6 +27,8 @@ chip, chevron and Save label SHALL always agree.
 
 ### Requirement: Minimap and canvas render the same view revision
 
+The client SHALL render the main canvas and the minimap from the same view revision, hiding the minimap for empty views.
+
 #### Scenario: AC-3 Empty view hides the minimap
 
 - **WHEN** the user switches to a view with no nodes and no edges
