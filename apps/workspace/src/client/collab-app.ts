@@ -18,7 +18,7 @@ import { shortcutHelpHtml } from './ui/shortcuts.js';
 import { createAgentState, createUiState, type CollabContext, type WriteAffordance } from './context.js';
 import { reconcileLocalView, selectViewLocal } from './local-view.js';
 import { countProposalChanges, filterProposalToChanges, formatDraftBanner } from './draft-banner.js';
-import { tr } from './i18n.js';
+import { tr, trPlural } from './i18n.js';
 import { aspectLabel, relationLabel, typeLabel } from './type-labels.js';
 import { RoomConnection, clearLocalAwareness } from './safe-provider.js';
 import { installDock } from './dock.js';
@@ -600,6 +600,9 @@ export function mountCollabFromDocument(): void {
   window.addEventListener('lw:model-saved', () => {
     savePhase = 'idle';
     setSavedFlag(true);
+    // lw-chg-025 AC-3: the shell's Save button persists via its own route, so
+    // re-fetch the server revision as the new divergence baseline.
+    void refreshServerBaseline();
   });
   window.addEventListener('lw:model-save-failed', () => {
     savePhase = 'failed';
@@ -639,7 +642,7 @@ export function mountCollabFromDocument(): void {
     if (savePhase === 'failed') text = tr('save.failed');
     else if (savePhase === 'saving') text = tr('save.saving');
     else if (modelSaved) text = tr('status.saved');
-    else if (divergence.count > 0) text = tr('save.unsaved', { count: divergence.count });
+    else if (divergence.count > 0) text = trPlural('save.unsaved', divergence.count, { count: divergence.count });
     else text = tr('save.button');
     if (label) label.textContent = text;
     if (dot) dot.hidden = modelSaved || savePhase !== 'idle';
@@ -661,23 +664,29 @@ export function mountCollabFromDocument(): void {
         else saveBtn.insertBefore(el, saveBtn.firstChild);
       }
     }
+    renderSaveChangesPanel();
   }
   refreshSaveIcon = updateSaveUi;
   updateSaveUi();
 
-  /** lw-chg-025 AC-3/AC-4: panel listing changed items vs the server revision, with Discard. */
+  /** lw-chg-025 AC-3/AC-4: changed-items panel. Default closed — the chip
+   *  label alone signals unsaved state; the chevron toggle (a normal
+   *  menu-wrap menu) opens the list, so it never fights other toolbar menus. */
   function renderSaveChangesPanel(): void {
+    const wrap = document.getElementById('save-changes-wrap');
     const panel = document.getElementById('save-changes');
-    if (!panel) return;
+    if (!wrap || !panel) return;
+    const showToggle = savePhase === 'idle' && !modelSaved && divergence.count > 0;
+    wrap.hidden = !showToggle;
+    if (!showToggle) {
+      panel.hidden = true;
+      document.getElementById('btn-save-changes')?.setAttribute('aria-expanded', 'false');
+      return;
+    }
     const list = document.getElementById('save-changes-list');
     const countEl = document.getElementById('save-changes-count');
     if (!list || !countEl) return;
-    if (savePhase !== 'idle' || modelSaved || divergence.count === 0) {
-      panel.hidden = true;
-      return;
-    }
-    panel.hidden = false;
-    countEl.textContent = tr('save.unsaved', { count: divergence.count });
+    countEl.textContent = trPlural('save.unsaved', divergence.count, { count: divergence.count });
     list.innerHTML = '';
     for (const id of divergence.ids.slice(0, 50)) {
       const li = document.createElement('li');
@@ -688,6 +697,11 @@ export function mountCollabFromDocument(): void {
   }
 
   document.getElementById('btn-discard')?.addEventListener('click', () => void discardUnsaved());
+  {
+    const changesBtn = document.getElementById('btn-save-changes');
+    if (changesBtn) changesBtn.appendChild(makeIcon('chevron-down', 14));
+  }
+
 
   /** Group/Promote are always visible; disabled when the action does not apply. */
   function updateGroupPromoteUi(): void {

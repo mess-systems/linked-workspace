@@ -54,10 +54,11 @@
     </div>
     <span class="topbar-spacer"></span>
     <input type="file" id="import-file" accept=".archjson,application/json" hidden>
-    <div class="menu-wrap">
-      <button class="btn" id="btn-save" type="button" title="Save model to workspace disk (Ctrl+S)" data-i18n-title="save.title">
-        <span class="save-dot" id="save-dot" hidden></span><span id="save-label">Save</span>
-      </button>
+    <button class="btn" id="btn-save" type="button" title="Save model to workspace disk (Ctrl+S)" data-i18n-title="save.title">
+      <span class="save-dot" id="save-dot" hidden></span><span id="save-label">Save</span>
+    </button>
+    <div class="menu-wrap" id="save-changes-wrap" hidden>
+      <button class="btn" id="btn-save-changes" type="button" aria-haspopup="true" aria-expanded="false" data-testid="btn-save-changes" data-i18n-title="save.changes" title="Show unsaved changes"></button>
       <div id="save-changes" class="dropdown menu" role="menu" hidden data-testid="save-changes">
         <div class="menu-title label" id="save-changes-count" data-testid="save-changes-count"></div>
         <ul id="save-changes-list" data-testid="save-changes-list"></ul>

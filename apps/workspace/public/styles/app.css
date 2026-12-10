@@ -674,6 +674,7 @@ select:focus, input:focus, textarea:focus {
 .mono { font-family: var(--font-mono); }
 
 .menu-wrap { position: relative; display: inline-flex; }
+.menu-wrap[hidden] { display: none; }
 .menu-wrap .dropdown { top: calc(100% + var(--space-1)); left: 0; min-width: 220px; }
 .dropdown.menu { display: flex; flex-direction: column; max-height: calc(100vh - 16px); overflow-y: auto; }
 .dropdown.menu[hidden] { display: none; }

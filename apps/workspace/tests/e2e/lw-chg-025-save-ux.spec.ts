@@ -61,10 +61,13 @@ forEachViewport(`[${CHANGE}/AC-3] chip shows Unsaved: N changes with the changed
   await expect(page.locator('#btn-save')).toBeEnabled();
   // 'analyst' stays clear of the floating tool island at every viewport.
   await dragNodeExpectEdit(page, 'analyst');
-  await expect(page.locator('#save-label')).toContainText('Unsaved: 1 changes');
+  await expect(page.locator('#save-label')).toContainText('Unsaved: 1 change');
   const panel = page.locator('#save-changes');
+  // Default closed: the chip label alone signals unsaved state (Q-01).
+  await expect(panel).toBeHidden();
+  await page.click('#btn-save-changes');
   await expect(panel).toBeVisible();
-  await expect(page.locator('#save-changes-count')).toContainText('Unsaved: 1 changes');
+  await expect(page.locator('#save-changes-count')).toContainText('Unsaved: 1 change');
   await expect(page.locator('#save-changes-list li').first()).toContainText('view:default');
   await page.click('#btn-save');
   await expect(page.locator('#save-label')).toContainText('Saved');
@@ -82,6 +85,7 @@ forEachViewport(`[${CHANGE}/AC-4] Discard resyncs local state to the server revi
     return n ? { x: n.x, y: n.y } : null;
   });
   await dragNodeExpectEdit(page, 'analyst');
+  await page.click('#btn-save-changes');
   await expect(page.locator('#save-changes')).toBeVisible();
   await page.click('#btn-discard');
   await expect(page.locator('#save-label')).toContainText('Saved');
