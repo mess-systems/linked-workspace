@@ -31,8 +31,7 @@ divergent contracts while the MCP schema advertises `set` for both.
 - Design: none.
 - Milestone: v0.3.0 (target).
 - Status: approved
-- Approval: approved by Pavel in chat on 2026-12-11 («Можешь сам подключиться по mcp и сделать
-  это?» plus standing «делай всё сам»); implementation Qwen, self-review with fresh-clone gates.
+- Approval: approved by Pavel in chat on 2026-12-11 (connect via MCP and make it work, plus his standing do-it-yourself delegation); implementation Qwen, self-review with fresh-clone gates.
 
 ## Out of scope
 
