@@ -1409,7 +1409,13 @@ export function mountCollabFromDocument(): void {
     affordanceEvents.addEventListener('affordances.changed', refresh);
     affordanceEvents.addEventListener('models.changed', refresh);
     affordanceEvents.addEventListener('proposal.decided', refresh);
-    affordanceEvents.addEventListener('open', refresh);
+    // Re-fetch on reconnect, not on the initial connect (the snapshot already
+    // arrived with the session payload).
+    let seenOpen = false;
+    affordanceEvents.addEventListener('open', () => {
+      if (seenOpen) refresh();
+      seenOpen = true;
+    });
     window.addEventListener('beforeunload', () => {
       affordanceEvents?.close();
       affordanceEvents = null;
