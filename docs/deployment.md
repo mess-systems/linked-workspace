@@ -45,6 +45,7 @@ the process before it accepts connections; the message names the variable, never
 | `OPA_ALLOW_URL` | none | required when `POLICY_MODE=opa`; boolean allow endpoint |
 | `OPA_DECIDE_URL` | none | optional rich-decision endpoint (`/v1/data/arch/graph/decision`); defaults to `OPA_ALLOW_URL` |
 | `OPA_TIMEOUT_MS` / `OPA_FAIL_OPEN` / `OPA_CACHE_TTL_MS` | `1000` / `0` / `1500` | OPA adapter tuning |
+| `OPA_DECISION_SECRET` | none | bearer secret for `POST /api/opa-decisions`; OPA decision logs upload there (lw-chg-023). Set the same value on the app and the opa service |
 | `AGENT_MODEL` / `AGENT_BASE_URL` / `AGENT_API_KEY` | none | agent enabled only when all three set |
 | `AGENT_USER_ID` | none | optional `x-user-id` for gateway attribution |
 | `OPEN_PROPOSAL_LIMIT` | `20` | max open (pending) MCP proposals per principal; `canvas_act` is denied with a message naming the limit and the denial is audited |
@@ -93,6 +94,15 @@ stable reason code plus the deciding rule id, localized in the UI by reason code
 revision is part of both the policy input and the adapter cache key, so a changed model is
 never answered from a stale cache entry. Policy tests run in the pinned OPA image with
 `bun run test:policies` (see [openpolicyagent.org](https://openpolicyagent.org/)).
+
+With `OPA_DECISION_SECRET` set (same value on the app and the `opa` service in
+`deploy/compose.example.yml`), OPA uploads its decision logs to `POST /api/opa-decisions`
+(`deploy/opa/config.yaml`, gzip batches, bearer auth, fail-closed 403 on a missing or wrong
+secret). The app appends one audit record per decision - decision_id, principal, action,
+result, reason/rule codes only, never input bodies or secrets - to `.audit/audit.jsonl`
+inside `DATA_DIR`, so a `DATA_DIR` backup covers the correlated log. App-side denials carry
+the same `decision_id`, which OPA includes in decision responses while decision logging is
+enabled; correlation is one grep for the id (lw-chg-023).
 
 ## Public demo (Cloudflare)
 

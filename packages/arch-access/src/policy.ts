@@ -64,8 +64,12 @@ async function withTimeout<T>(p: Promise<T>, timeoutMs: number): Promise<T> {
 function parseResult(result: unknown): PolicyDecision {
   if (typeof result === 'boolean') return { allowed: result };
   if (result !== null && typeof result === 'object') {
-    const obj = result as { allow?: unknown; reason?: unknown; reasonCode?: unknown; reason_code?: unknown; rule?: unknown; rule_id?: unknown };
+    const obj = result as { allow?: unknown; reason?: unknown; reasonCode?: unknown; reason_code?: unknown; rule?: unknown; rule_id?: unknown; decisionId?: unknown; decision_id?: unknown; id?: unknown };
     const decision: PolicyDecision = { allowed: obj.allow === true };
+    // lw-chg-023 AC-1: when the endpoint returns a decision id, app-side audit
+    // records correlate with the OPA decision-log upload by one grep.
+    const decisionId = typeof obj.decisionId === 'string' && obj.decisionId.length > 0 ? obj.decisionId : typeof obj.decision_id === 'string' && obj.decision_id.length > 0 ? obj.decision_id : typeof obj.id === 'string' && obj.id.length > 0 ? obj.id : undefined;
+    if (decisionId !== undefined) decision.decisionId = decisionId;
     if (typeof obj.reason === 'string' && obj.reason.length > 0) decision.reason = obj.reason;
     const code = typeof obj.reasonCode === 'string' && obj.reasonCode.length > 0 ? obj.reasonCode : typeof obj.reason_code === 'string' && obj.reason_code.length > 0 ? obj.reason_code : undefined;
     if (code !== undefined) decision.reasonCode = code;
