@@ -47,6 +47,7 @@ allowed_domains=(
   lightpanda.io
   figma.com
   scripts.sil.org
+  openpolicyagent.org
   docs.renovatebot.com
   eslint.org
   man7.org
