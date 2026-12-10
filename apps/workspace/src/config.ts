@@ -23,6 +23,7 @@ const envSchema = z.object({
 
   POLICY_MODE: z.enum(['allow-all', 'opa']).default('allow-all'),
   OPA_ALLOW_URL: z.string().min(1).optional(),
+  OPA_DECIDE_URL: z.string().min(1).optional(),
   OPA_TIMEOUT_MS: z.coerce.number().int().positive().default(1000),
   OPA_FAIL_OPEN: z.enum(['0', '1']).default('0'),
   OPA_CACHE_TTL_MS: z.coerce.number().int().nonnegative().default(1500),
@@ -80,6 +81,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     policy = {
       mode: 'opa',
       url: c.OPA_ALLOW_URL,
+      decideUrl: c.OPA_DECIDE_URL,
       timeoutMs: c.OPA_TIMEOUT_MS,
       failOpen: c.OPA_FAIL_OPEN === '1',
       cacheTtlMs: c.OPA_CACHE_TTL_MS,

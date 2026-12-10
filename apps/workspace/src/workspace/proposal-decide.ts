@@ -10,6 +10,7 @@
  * to `partially-accepted` (or `accepted` when every operation is selected).
  */
 import type { PolicyEngine, Principal } from '@linked-workspace/arch-access';
+import { CATALOG_DOC } from './policy-resource.js';
 import { loadArchProject, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
 import { readFile } from 'node:fs/promises';
 import type { Doc as YDoc } from 'yjs';
@@ -23,6 +24,7 @@ import {
   isProposalStale,
   modelRevision,
   readProposal,
+  revisionOfProject,
   updateProposal,
   type Proposal,
   type ProposalOperation,
@@ -39,7 +41,7 @@ export type DecideDeps = {
 
 export type DecideResult =
   | { ok: true; status: 'accepted' | 'partially-accepted' | 'rejected'; id?: string; project?: ArchProject; applied?: 'room' | 'file'; revision?: string }
-  | { ok: false; status: number; code: string; message: string; hint?: string; details?: Record<string, unknown> };
+  | { ok: false; status: number; code: string; message: string; hint?: string; details?: Record<string, unknown>; reasonCode?: string; rule?: string };
 
 /** Fields of an operation that may point at the tempId of another operation. */
 function referencedTempIds(op: ProposalOperation): string[] {
@@ -90,14 +92,36 @@ export async function decideProposal(
   selectedOperations?: number[],
 ): Promise<DecideResult> {
   // Access through the same PolicyEngine as canvas writes (LW-FR-ACC-009).
-  const allowed = await deps.policy.allow({
+  // lw-chg-022 AC-2: decide() surfaces the reason code in the 403 and the audit
+  // line; the current model and catalog go in as OPA data (AC-1).
+  const model = await readModel(deps.archjsonDir, modelId);
+  const decision = await deps.policy.decide({
     action: 'write',
     principal,
-    resource: { kind: 'proposal', modelId, proposalId, operation: action },
+    resource: {
+      kind: 'proposal',
+      modelId,
+      proposalId,
+      operation: action,
+      model: model ?? undefined,
+      catalog: CATALOG_DOC,
+    },
+    revision: model ? revisionOfProject(model) : undefined,
   });
-  if (!allowed) {
-    await deps.audit.deny(principal, `proposal.${action}`, `proposal:${proposalId}`, 'api');
-    return { ok: false, status: 403, code: 'FORBIDDEN', message: 'Forbidden' };
+  if (!decision.allowed) {
+    await deps.audit.deny(principal, `proposal.${action}`, `proposal:${proposalId}`, 'api', {
+      decisionId: decision.decisionId,
+      reasonCode: decision.reasonCode,
+      rule: decision.rule,
+    });
+    return {
+      ok: false,
+      status: 403,
+      code: 'FORBIDDEN',
+      message: 'Forbidden',
+      reasonCode: decision.reasonCode,
+      rule: decision.rule,
+    };
   }
   // Only a human decides (AC-12: an agent cannot accept its own proposal).
   if (principal.type !== 'human') {

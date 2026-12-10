@@ -20,5 +20,5 @@
 ## 3. Close-out
 
 - [ ] 3.1 PR description scenario table; report with check:all exit code
-- [ ] 3.2 Threat-model row PR in mess-systems/requirements (proposed), link in report (AC-6)
+- [ ] 3.2 Threat-model row PR in mess-systems/requirements (proposed), link in report (AC-6, manual-only: cross-repo PR verified by link, no in-repo test)
 - [ ] 3.3 Status done, archive with merge, plan:next

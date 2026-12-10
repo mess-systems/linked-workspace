@@ -83,6 +83,8 @@ export function createUiState() {
     /** lw-chg-025: write affordance for the current target layer (from /whoami?layer=). */
     writeAffordance: null as WriteAffordance | null,
     spec: emptyRenderView(),
+    /** lw-chg-026: bumped on every ui.spec replacement; the minimap records the revision it painted. */
+    specRevision: 0,
     activeViewId: 'default',
     viewList: [] as { id: string; name: string }[],
     projectName: 'untitled',
@@ -148,6 +150,8 @@ export type CollabUiState = ReturnType<typeof createUiState>;
  * value; stable objects (ui, ydoc, undoManager) are shared by reference.
  */
 export interface CollabContext {
+  /** lw-chg-026: the ui.specRevision the minimap last painted (same-revision guarantee). */
+  readonly minimapRevision: number;
   canvas: HTMLCanvasElement;
   ydoc: YDoc;
   undoManager: UndoManager;

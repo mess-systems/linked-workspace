@@ -25,6 +25,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
 import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
+import { CATALOG_DOC } from './policy-resource.js';
 import { z } from 'zod/v4';
 import { listModels, readModel } from './models.js';
 import { modelNotFound, type WorkspaceError } from './errors.js';
@@ -674,18 +675,37 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   if (!parsed.success) return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid canvas_act arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
   const args = parsed.data;
   const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
-  // LW-FR-ACC-009: a direct call without edit gets the same denial as a canvas write.
-  const allowed = await deps.policy.allow({
-    action: 'write',
-    principal,
-    resource: { kind: 'mcp', tool: 'canvas_act' },
-  });
-  if (!allowed) {
-    await deps.audit.deny(principal, 'mcp:canvas_act', 'canvas_act', 'mcp');
-    return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with write access to call canvas_act.' });
-  }
   const project = await readModel(deps.archjsonDir, args.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+  // LW-FR-ACC-009: a direct call without edit gets the same denial as a canvas write.
+  // lw-chg-022 AC-1/AC-2: the current model, the proposed operations and the
+  // catalog go into the policy input as data, so graph rules can deny with a
+  // reason code; the content hash is the cache revision (AC-4).
+  const decision = await deps.policy.decide({
+    action: 'write',
+    principal,
+    resource: {
+      kind: 'mcp',
+      tool: 'canvas_act',
+      modelId: args.modelId,
+      model: project,
+      operations: args.operations,
+      catalog: CATALOG_DOC,
+    },
+    revision: revisionOfProject(project),
+  });
+  if (!decision.allowed) {
+    await deps.audit.deny(principal, 'mcp:canvas_act', 'canvas_act', 'mcp', {
+      decisionId: decision.decisionId,
+      reasonCode: decision.reasonCode,
+      rule: decision.rule,
+    });
+    return toolErrorShape({
+      code: 'FORBIDDEN',
+      message: decision.reasonCode ? `Forbidden by policy (${decision.reasonCode})` : 'Forbidden by policy',
+      hint: 'Ask a principal with write access to call canvas_act.',
+    });
+  }
 
   // lw-chg-016 AC-1/AC-2: idempotency dedupe by principal + key, stored on the
   // proposal file so a repeat after a restart returns the same proposal.

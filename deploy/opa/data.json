@@ -20,5 +20,15 @@
       "canWriteToBe": false,
       "canReadSensitiveProperties": false
     }
+  },
+  "cloud": {
+    "nesting": {
+      "subnet": "network",
+      "vm": "subnet",
+      "zone": "region"
+    }
+  },
+  "env": {
+    "allow_anonymous_join": false
   }
 }

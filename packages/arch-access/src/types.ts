@@ -12,6 +12,8 @@ export type PolicyInput = {
   action: string;
   resource: Record<string, unknown>;
   principal: Principal;
+  /** Model revision; part of the TTL cache key so a changed model is never answered from stale cache (lw-chg-022 AC-4). */
+  revision?: string;
 };
 
 export const ANONYMOUS_PRINCIPAL: Principal = {

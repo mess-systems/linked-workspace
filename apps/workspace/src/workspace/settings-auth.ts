@@ -14,3 +14,13 @@ export async function authorizeAgentSettings(policy: PolicyEngine, principal: Pr
     resource: { kind: 'settings', section: 'agent' },
   });
 }
+
+/** lw-chg-022 AC-2: same gate, but the denial carries the machine reason code. */
+export async function decideAgentSettings(policy: PolicyEngine, principal: Principal) {
+  if (principal.role !== 'admin') return { allowed: false, reasonCode: 'policy.settings.roleDenied' } as const;
+  return policy.decide({
+    action: AGENT_SETTINGS_ACTION,
+    principal,
+    resource: { kind: 'settings', section: 'agent' },
+  });
+}
