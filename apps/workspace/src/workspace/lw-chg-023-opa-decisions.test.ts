@@ -188,6 +188,27 @@ describe(`${CHANGE} decision-log upload`, () => {
     }
   });
 
+  it(`[${CHANGE}/AC-4] the audit file with decision_id records lives inside DATA_DIR and docs name the secret`, async () => {
+    const { dir, audit } = await setup();
+    try {
+      // The audit journal is rooted at the workspace root (DATA_DIR), so a
+      // DATA_DIR backup covers decision_id records.
+      const principal: Principal = { type: 'human', id: 'user-1', role: 'editor', authenticated: true };
+      await audit.deny(principal, 'write', 'model:m1', 'api', { decisionId: 'dec-backup-1', reasonCode: 'policy.graph.nesting' });
+      const raw = await auditText(dir);
+      expect(raw).toContain('dec-backup-1');
+      // docs/deployment.md names OPA_DECISION_SECRET and the DATA_DIR backup coverage.
+      const { readFile: rf } = await import('node:fs/promises');
+      const { fileURLToPath } = await import('node:url');
+      const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
+      const docs = await rf(join(repoRoot, 'docs/deployment.md'), 'utf8');
+      expect(docs).toContain('OPA_DECISION_SECRET');
+      expect(docs).toContain('DATA_DIR');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('bearer token extraction and constant-time compare', () => {
     expect(bearerToken('Bearer abc')).toBe('abc');
     expect(bearerToken('bearer  abc ')).toBe('abc');
