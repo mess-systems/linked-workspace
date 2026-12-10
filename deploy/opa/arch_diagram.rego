@@ -48,20 +48,7 @@ allow if {
 allow if {
   input.action == "read"
   startswith(input.resource.field, "properties.")
-  data.policy.roles[input.principal.role].canReadSensitiveProperties == true
-}
-
-allow if {
-  input.action == "read"
-  startswith(input.resource.field, "properties.")
   data.roles[input.principal.role].canReadSensitiveProperties == true
-}
-
-allow if {
-  input.action == "write"
-  input.resource.layerKind == "override"
-  input.principal.authenticated == true
-  data.policy.roles[input.principal.role].canWriteToBe == true
 }
 
 allow if {
