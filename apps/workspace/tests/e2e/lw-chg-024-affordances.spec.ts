@@ -64,7 +64,8 @@ forEachViewport(`[${CHANGE}/AC-1] the session snapshot disables exactly the deni
   await expect(save).toBeDisabled();
   await expect(save).toHaveAttribute('title', /the base model is writable by the diagram agent only/);
   await expect(page.locator('#btn-add-node')).toBeEnabled();
-  await expect(page.locator('#btn-undo')).toBeEnabled();
+  // btn-undo stays disabled only because the undo stack is empty (local state).
+  await expect(page.locator('#btn-view-new')).toBeEnabled();
 });
 
 forEachViewport(`[${CHANGE}/AC-2] a model change over SSE refreshes the affordance snapshot without reload`, async ({ page }) => {
