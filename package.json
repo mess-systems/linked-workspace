@@ -46,7 +46,7 @@
     "check:forbidden": "bun tools/pipeline-checks/bin/pipeline-checks.ts forbidden && bash scripts/check-forbidden.sh",
     "check:skills": "bun tools/pipeline-checks/bin/pipeline-checks.ts skills",
     "check:thresholds": "bun tools/pipeline-checks/bin/pipeline-checks.ts thresholds",
-    "check:all": "bun run check:forbidden && bun run check:lockfile && bun run check:acceptance && bun run check:archive && bun run check:plan && bun run check:skills && bun run check:thresholds && bun run check:boundaries",
+    "check:all": "bun run check:forbidden && bun run check:lockfile && bun run check:acceptance && bun run check:archive && bun run check:plan && bun run check:skills && bun run check:thresholds && bun run check:boundaries && bun run check:decisions && bun run check:ports",
     "preview": "bun scripts/preview.ts",
     "screenshots": "LW_TEST_HOOK=1 bun run build && bun scripts/capture-theme-screenshots.ts && bun run build",
     "release:notes": "bun scripts/release-notes.ts",
@@ -55,7 +55,9 @@
     "render:fixture:cloud": "bun packages/arch-cli/src/cli.ts render:fixture -- --input apps/workspace/templates/cloud-web-service/en.archjson --view default --out tools/out/render-fixture/cloud-web-service.png",
     "render:fixture:conformance": "bun packages/arch-cli/src/cli.ts render:fixture -- --input tools/fixtures/conformance/conformance.archjson --view default --out tools/out/render-fixture/conformance.png",
     "check:archive": "bun tools/pipeline-checks/bin/pipeline-checks.ts archive",
-    "check:clean-tree": "bun tools/pipeline-checks/bin/pipeline-checks.ts clean-tree"
+    "check:clean-tree": "bun tools/pipeline-checks/bin/pipeline-checks.ts clean-tree",
+    "check:ports": "bun tools/pipeline-checks/bin/pipeline-checks.ts ports",
+    "check:decisions": "bun tools/pipeline-checks/bin/pipeline-checks.ts decisions"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.58",
