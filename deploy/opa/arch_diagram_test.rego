@@ -58,50 +58,90 @@ test_architect_sensitive_property_allowed if {
   }
 }
 
-test_to_be_write_allowed_for_anonymous if {
+test_override_write_allowed_for_anonymous if {
   allow with input as {
     "action": "write",
-    "resource": {"layer": "toBe"},
+    "resource": {"layerKind": "override", "layer": "2026-q4"},
     "principal": {"type": "anonymous", "id": "anonymous", "role": "viewer", "authenticated": false},
   }
 }
 
-test_to_be_write_allowed_for_maintainer if {
+test_override_write_allowed_for_maintainer if {
   allow with input as {
     "action": "write",
-    "resource": {"layer": "toBe"},
+    "resource": {"layerKind": "override", "layer": "2026-q4"},
     "principal": {"type": "human", "id": "alice", "role": "maintainer", "authenticated": true},
   }
 }
 
-test_to_be_write_allowed_for_admin if {
+test_override_write_allowed_for_admin if {
   allow with input as {
     "action": "write",
-    "resource": {"layer": "toBe"},
+    "resource": {"layerKind": "override", "layer": "2026-q4"},
     "principal": {"type": "human", "id": "root", "role": "admin", "authenticated": true},
   }
 }
 
-test_as_is_write_denied_for_human if {
+test_base_write_denied_for_human if {
   not allow with input as {
     "action": "write",
-    "resource": {"layer": "asIs"},
+    "resource": {"layerKind": "base", "layer": "base"},
     "principal": {"type": "human", "id": "alice", "role": "architect", "authenticated": true},
   }
 }
 
-test_as_is_write_denied_for_anonymous if {
+test_base_write_denied_for_anonymous if {
   not allow with input as {
     "action": "write",
-    "resource": {"layer": "asIs"},
+    "resource": {"layerKind": "base", "layer": "base"},
     "principal": {"type": "anonymous", "id": "anonymous", "role": "viewer", "authenticated": false},
   }
 }
 
-test_as_is_write_allowed_for_arch_agent if {
+test_base_write_allowed_for_arch_agent if {
   allow with input as {
     "action": "write",
-    "resource": {"layer": "asIs"},
+    "resource": {"layerKind": "base", "layer": "base"},
     "principal": {"type": "agent", "id": "arch-agent", "role": "agent", "authenticated": true},
   }
+}
+
+# lw-chg-025 AC-1: the kind, never the literal layer name, drives the decision.
+
+test_named_override_layer_allowed_for_entitled_role if {
+  d := decision with input as {
+    "action": "write",
+    "resource": {"layerKind": "override", "layer": "2026-q4", "kind": "model", "operation": "save"},
+    "principal": {"type": "human", "id": "alice", "role": "architect", "authenticated": true},
+  }
+  d.allow == true
+}
+
+test_base_write_denied_for_human_with_reason_code if {
+  d := decision with input as {
+    "action": "write",
+    "resource": {"layerKind": "base", "layer": "base", "kind": "model", "operation": "save"},
+    "principal": {"type": "human", "id": "alice", "role": "architect", "authenticated": true},
+  }
+  d.allow == false
+  d.reasonCode == "policy.write.baseAgentOnly"
+}
+
+test_override_write_denied_for_viewer_with_reason_code if {
+  d := decision with input as {
+    "action": "write",
+    "resource": {"layerKind": "override", "layer": "2026-q4"},
+    "principal": {"type": "human", "id": "eve", "role": "viewer", "authenticated": true},
+  }
+  d.allow == false
+  d.reasonCode == "policy.write.roleDenied"
+}
+
+test_base_write_allowed_for_arch_agent if {
+  d := decision with input as {
+    "action": "write",
+    "resource": {"layerKind": "base", "layer": "base"},
+    "principal": {"type": "agent", "id": "arch-agent", "role": "agent", "authenticated": true},
+  }
+  d.allow == true
 }

@@ -10,6 +10,8 @@ import type { PolicyInput } from './types.js';
 export type PolicyDecision = {
   allowed: boolean;
   reason?: string;
+  /** Machine-stable denial code for localized UI (lw-chg-025 AC-7). */
+  reasonCode?: string;
   decisionId?: string;
 };
 
@@ -60,9 +62,11 @@ async function withTimeout<T>(p: Promise<T>, timeoutMs: number): Promise<T> {
 function parseResult(result: unknown): PolicyDecision {
   if (typeof result === 'boolean') return { allowed: result };
   if (result !== null && typeof result === 'object') {
-    const obj = result as { allow?: unknown; reason?: unknown };
+    const obj = result as { allow?: unknown; reason?: unknown; reasonCode?: unknown; reason_code?: unknown };
     const decision: PolicyDecision = { allowed: obj.allow === true };
     if (typeof obj.reason === 'string' && obj.reason.length > 0) decision.reason = obj.reason;
+    const code = typeof obj.reasonCode === 'string' && obj.reasonCode.length > 0 ? obj.reasonCode : typeof obj.reason_code === 'string' && obj.reason_code.length > 0 ? obj.reason_code : undefined;
+    if (code !== undefined) decision.reasonCode = code;
     return decision;
   }
   return { allowed: false };
