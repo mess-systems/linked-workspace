@@ -92,3 +92,15 @@ forEachViewport(`[${CHANGE}/AC-2] a model change over SSE refreshes the affordan
   await expect(page.locator('#btn-save')).toHaveAttribute('title', /the base model is writable by the diagram agent only/);
   await expect(page.locator('#btn-add-node')).toBeEnabled();
 });
+
+forEachViewport(`[${CHANGE}/AC-3] read-only session: every write action disabled with an accessible reason, as before`, async ({ page }) => {
+  await page.goto(`/?readonly=1#model/${ROOM}`);
+  await page.waitForSelector('#diagram-pane:not(.hidden)', { timeout: 15_000 });
+  await page.waitForFunction(() => (window as unknown as { __lw?: unknown }).__lw !== undefined, undefined, { timeout: 15_000 });
+  await expect(page.locator('#collab-readonly')).toBeVisible();
+  await expect(page.locator('#btn-save')).toBeDisabled();
+  await expect(page.locator('#btn-save')).toHaveAttribute('title', /Read-only: writing is not available/);
+  await expect(page.locator('#btn-add-node')).toBeDisabled();
+  await expect(page.locator('#btn-view-new')).toBeDisabled();
+  await expect(page.locator('#btn-time-layer-new')).toBeDisabled();
+});
