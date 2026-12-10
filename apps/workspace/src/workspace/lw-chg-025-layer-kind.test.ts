@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Server } from 'node:http';
@@ -58,5 +59,29 @@ describe(`${CHANGE} AC-1 layer kind`, () => {
     expect(decision.reasonCode).toBe('policy.write.baseAgentOnly');
     await new Promise<void>((r) => server!.close(() => r()));
     server = null;
+  });
+});
+
+describe(`${CHANGE} AC-7 reason hygiene`, () => {
+  it(`[${CHANGE}/AC-7] no Rego fragments or English-only reason strings reach the client UI code or catalogs`, () => {
+    // Client sources must not embed Rego source fragments.
+    const clientFiles = execSync(
+      "git ls-files 'apps/workspace/src/client/**/*.ts' 'apps/workspace/public/i18n/*/strings.json'",
+      { cwd: join(here, '../../../..'), encoding: 'utf8' },
+    )
+      .trim()
+      .split('\n');
+    const regoFragment = /input\.(action|resource|principal)\b|rego\.v1|package arch\.|\ballow if\b/;
+    for (const f of clientFiles) {
+      const src = readFileSync(join(here, '../../../..', f), 'utf8');
+      expect(src, `${f} must not embed Rego fragments`).not.toMatch(regoFragment);
+    }
+    // Reason codes the UI can render exist in all three catalogs.
+    for (const lang of ['en', 'ru', 'zh-CN']) {
+      const catalog = JSON.parse(readFileSync(join(here, `../../public/i18n/${lang}/strings.json`), 'utf8')) as Record<string, string>;
+      for (const code of ['policy.write.baseAgentOnly', 'policy.write.roleDenied', 'policy.write.denied', 'policy.denied']) {
+        expect(catalog[`reason.${code}`], `${lang} catalog missing reason.${code}`).toBeTruthy();
+      }
+    }
   });
 });
