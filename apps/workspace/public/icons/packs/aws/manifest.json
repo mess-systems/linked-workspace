@@ -4,11 +4,50 @@
   "license": "CC0-1.0",
   "source": "https://github.com/mess-systems/linked-workspace/tree/main/apps/workspace/public/icons/packs/aws",
   "entries": [
-    { "provider": "aws", "kind": "subnet", "asset": "subnet.svg" },
-    { "provider": "aws", "kind": "network", "asset": "vpc.svg" },
-    { "provider": "aws", "kind": "vm", "asset": "ec2.svg" },
-    { "provider": "aws", "kind": "region", "asset": "region.svg" },
-    { "provider": "aws", "kind": "zone", "asset": "zone.svg" },
-    { "provider": "aws", "kind": "internet-gateway", "asset": "igw.svg" }
+    {
+      "provider": "aws",
+      "kind": "subnet",
+      "asset": "subnet.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "network",
+      "asset": "vpc.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "vm",
+      "asset": "ec2.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "region",
+      "asset": "region.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "zone",
+      "asset": "zone.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "internet-gateway",
+      "asset": "igw.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "rds",
+      "asset": "rds.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "lambda",
+      "asset": "lambda.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "load-balancer",
+      "asset": "alb.svg"
+    }
   ]
 }
