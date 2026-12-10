@@ -113,6 +113,8 @@ export async function applyModelWrite(
     }
     // lw-chg-016 AC-5: every successful write announces the new revision.
     publish('models.changed', { id: modelId, revision: revisionOfProject(project), source: auditSource });
+    // lw-chg-024 AC-2: a new revision can change per-action policy outcomes.
+    publish('affordances.changed', { id: modelId, revision: revisionOfProject(project) });
     return {
       ok: true,
       applied: 'room',
@@ -126,6 +128,8 @@ export async function applyModelWrite(
     await deps.audit.allow(principal, auditAction, `model:${modelId}`, auditSource);
   }
   publish('models.changed', { id: modelId, revision: revisionOfProject(project), source: auditSource });
+    // lw-chg-024 AC-2: a new revision can change per-action policy outcomes.
+    publish('affordances.changed', { id: modelId, revision: revisionOfProject(project) });
   return {
     ok: true,
     applied: 'file',
