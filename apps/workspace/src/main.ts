@@ -52,6 +52,7 @@ import {
 import { renderPagePreviewHtml } from './workspace/wikilinks.js';
 import { AuditLog } from './workspace/audit.js';
 import { layerKindOf } from './workspace/layer-kind.js';
+import { modelRevisionOf, modelWriteResource } from './workspace/policy-resource.js';
 import { AGENT_SETTINGS_ACTION, authorizeAgentSettings } from './workspace/settings-auth.js';
 import { Telemetry, loadTelemetryConfig } from './workspace/telemetry.js';
 
@@ -363,22 +364,48 @@ async function authorizeWrite(
   req: IncomingMessage,
   res: ServerResponse,
   resource: Record<string, unknown>,
+  revision?: string,
 ): Promise<Principal | null> {
   const principal = await resolveRestPrincipal(auth, req, UI_SESSION_TOKEN);
-  // lw-chg-025: decide() so a denial can carry the machine reason code (AC-5/AC-7).
-  const decision = await policy.decide({ action: 'write', principal, resource });
+  // lw-chg-025/022: decide() so a denial can carry the machine reason code, rule
+  // id and OPA decision id (AC-2, AC-3); the revision feeds the cache key (AC-4).
+  const decision = await policy.decide({ action: 'write', principal, resource, revision });
   if (!decision.allowed) {
     try {
-      await auditLog.deny(principal, 'write', JSON.stringify(resource), 'api');
+      await auditLog.deny(principal, 'write', JSON.stringify(resource), 'api', {
+        decisionId: decision.decisionId,
+        reasonCode: decision.reasonCode,
+        rule: decision.rule,
+      });
     } catch (err) {
       console.error('[workspace] audit deny record failed', err);
       errJson(res, 500, 'INTERNAL', 'Audit log write failed');
       return null;
     }
     errJson(res, 403, 'FORBIDDEN', 'Forbidden', {
-      details: decision.reasonCode !== undefined ? { reasonCode: decision.reasonCode } : undefined,
+      details:
+        decision.reasonCode !== undefined || decision.rule !== undefined
+          ? {
+              ...(decision.reasonCode !== undefined ? { reasonCode: decision.reasonCode } : {}),
+              ...(decision.rule !== undefined ? { rule: decision.rule } : {}),
+            }
+          : undefined,
     });
     return null;
+  }
+  // lw-chg-022 AC-3: an audited fail-open fallback is visible in the audit log.
+  if (decision.reasonCode === 'policy.failOpen') {
+    try {
+      await auditLog.record({
+        principalType: principal.type,
+        principalId: principal.id,
+        action: 'write',
+        object: JSON.stringify(resource),
+        result: 'allow',
+        source: 'api',
+        reasonCode: decision.reasonCode,
+      });
+    } catch { /* audit best-effort for the fallback marker */ }
   }
   return principal;
 }
@@ -1032,9 +1059,6 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     }
 
     if (req.method === 'PUT' && !action) {
-      const principal = await authorizeWrite(req, res, { kind: 'model', modelId });
-      if (!principal) return true;
-      if (await denyAgentModelWrite(res, principal, 'put', `model:${modelId}`)) return true;
       let raw: string;
       try {
         raw = await readHttpBody(req, MAX_AGENT_HTTP_BODY);
@@ -1042,6 +1066,22 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
         errJson(res, 413, 'TOO_LARGE', 'Body too large', { hint: 'Reduce the request body size and retry.' });
         return true;
       }
+      let putProject: unknown;
+      try {
+        putProject = loadArchProject(raw);
+      } catch (e) {
+        errJson(res, 400, 'VALIDATION_FAILED', e instanceof Error ? e.message : String(e));
+        return true;
+      }
+      // lw-chg-022: the model and catalog go into the policy input as data (AC-1).
+      const principal = await authorizeWrite(
+        req,
+        res,
+        modelWriteResource(undefined, { kind: 'model', modelId, operation: 'put' }, putProject),
+        modelRevisionOf(putProject),
+      );
+      if (!principal) return true;
+      if (await denyAgentModelWrite(res, principal, 'put', `model:${modelId}`)) return true;
       try {
         const project = loadArchProject(raw);
         const written = await applyModelWrite(writePathDeps(), {
@@ -1113,20 +1153,22 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       }
       // lw-chg-025 AC-1: the client sends the target time layer; the policy
       // input carries its KIND (base | override), never the literal name.
+      // lw-chg-022 AC-1: the saved model and the catalog go in as OPA data.
       let targetLayer: string | undefined;
+      let saveProject: unknown;
       try {
-        const parsed = JSON.parse(bodyRaw || '{}') as { layer?: unknown };
+        const parsed = JSON.parse(bodyRaw || '{}') as { layer?: unknown; project?: unknown };
         if (typeof parsed.layer === 'string' && parsed.layer !== '') targetLayer = parsed.layer;
+        saveProject = parsed.project;
       } catch {
         /* body validated below */
       }
-      const principal = await authorizeWrite(req, res, {
-        kind: 'model',
-        modelId,
-        operation: 'save',
-        layer: targetLayer ?? 'base',
-        layerKind: layerKindOf(targetLayer),
-      });
+      const principal = await authorizeWrite(
+        req,
+        res,
+        modelWriteResource(targetLayer, { kind: 'model', modelId, operation: 'save' }, saveProject),
+        saveProject !== undefined ? modelRevisionOf(saveProject) : undefined,
+      );
       if (!principal) return true;
       if (await denyAgentModelWrite(res, principal, 'save', `model:${modelId}`)) return true;
       try {

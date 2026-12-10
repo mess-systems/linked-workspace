@@ -23,6 +23,11 @@ export type AuditRecord = {
   source: AuditSource;
   /** For proposal application: the proposer (agent or human). */
   proposedBy?: string;
+  /** lw-chg-023: OPA decision id, so app audit and OPA decision logs correlate by one grep. */
+  decisionId?: string;
+  /** lw-chg-022: machine-stable reason code / rule id of the policy decision. */
+  reasonCode?: string;
+  rule?: string;
 };
 
 export class AuditLog {
@@ -59,6 +64,7 @@ export class AuditLog {
     action: string,
     object: string,
     source: AuditSource,
+    decision?: { decisionId?: string; reasonCode?: string; rule?: string },
   ): Promise<void> {
     await this.record({
       principalType: principal.type,
@@ -67,6 +73,9 @@ export class AuditLog {
       object,
       result: 'deny',
       source,
+      ...(decision?.decisionId !== undefined ? { decisionId: decision.decisionId } : {}),
+      ...(decision?.reasonCode !== undefined ? { reasonCode: decision.reasonCode } : {}),
+      ...(decision?.rule !== undefined ? { rule: decision.rule } : {}),
     });
   }
 

@@ -30,6 +30,7 @@ services:
       # Policy decision point.
       POLICY_MODE: opa
       OPA_ALLOW_URL: "http://opa:8181/v1/data/arch/diagram/allow"
+      OPA_DECIDE_URL: "http://opa:8181/v1/data/arch/graph/decision"
       OPA_TIMEOUT_MS: "1000"
       OPA_FAIL_OPEN: "0"
       # LLM/MCP traffic goes through agentgateway only.
