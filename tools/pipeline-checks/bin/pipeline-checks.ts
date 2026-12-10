@@ -16,6 +16,7 @@
  *   pipeline-checks fill-lockfile  # fill empty tarball URLs after bun add
  *   pipeline-checks archive       # fail when a done change is still under openspec/changes/
  *   pipeline-checks decisions     # fail on duplicate entry numbers in the shared decision log
+ *   pipeline-checks ports         # fail on duplicate e2e fixture port defaults
  *   pipeline-checks all            # what CI runs: forbidden, lockfile, acceptance, archive, plan --check, skills, decisions, thresholds
  *
  * The project root is the current directory (PIPELINE_ROOT overrides it).
@@ -30,6 +31,7 @@ import { checkLockfile, fillEmptyTarballUrls, PUBLIC_REGISTRY } from '../src/loc
 import { runLogged } from '../src/logged.ts';
 import { runCleanTree } from '../src/clean-tree.ts';
 import { runDecisions } from '../src/decisions.ts';
+import { runPorts } from '../src/ports.ts';
 import { runPlan } from '../src/plan-next.ts';
 import { renderReleaseNotes, type PullRequest } from '../src/release-notes.ts';
 import { runReport } from '../src/report.ts';
@@ -189,6 +191,8 @@ async function main(): Promise<number> {
     }
     case 'decisions':
       return report('decisions', runDecisions(root)) ? 0 : 1;
+    case 'ports':
+      return report('ports', runPorts(root)) ? 0 : 1;
     case 'all': {
       const results = [
         forbidden(),
@@ -198,12 +202,13 @@ async function main(): Promise<number> {
         report('plan', runPlan(root, false)),
         report('skills', runSkills(root)),
         report('decisions', runDecisions(root)),
+        report('ports', runPorts(root)),
         thresholds(),
       ];
       return results.every(Boolean) ? 0 : 1;
     }
     default:
-      console.error('usage: pipeline-checks <forbidden|lockfile|fill-lockfile|acceptance|coverage|archive|plan|thresholds|skills|report|release-notes|logged|clean-tree|decisions|all> [options]');
+      console.error('usage: pipeline-checks <forbidden|lockfile|fill-lockfile|acceptance|coverage|archive|plan|thresholds|skills|report|release-notes|logged|clean-tree|decisions|ports|all> [options]');
       return 2;
   }
 }

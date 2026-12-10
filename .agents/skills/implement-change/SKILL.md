@@ -69,7 +69,14 @@ Before the pull request run `bun run check:all` (forbidden content in both scann
   It prints a short tail, the exit code and the path of the full log in `.pipeline-logs/` (gitignored).
 - A failing existing test is fixed at its cause. Never weaken, skip or delete it. A failure you cannot explain or fix is `blocked` in the report, not hidden.
 
-Before the pull request also run `bun run check:all` and record its exit code in the report (a subset of checks claimed green is not acceptance). Then run the coverage gate scoped to your change: `bun tools/pipeline-checks/bin/pipeline-checks.ts coverage --change <change-name>`; every acceptance id needs a test titled `[<change-name>/AC-n]` or a manual-only declaration in tasks.md.
+Before the pull request also run `bun run check:all` and record its exit code in the report (a subset of checks claimed green is not acceptance). When a test failure is claimed to be a pre-existing flake, reproduce it standalone on the tip AND on main with no other stands running before accepting or rejecting the claim.
+Mutation checks: mutate the source, RUN THE BUILD, run the test, restore, build again - a direct
+`bunx playwright test` serves the stale bundle and will hide the mutation. Run whole spec files
+for mutation/verification; `-g` can filter out intra-spec prerequisites and match other changes'
+AC ids. Before a full e2e run stop your own dev/teaching stands (their ports collide with e2e
+fixtures); never kill processes you did not start. Merge only the exact head whose gates you
+verified green, and record that head in the report.
+Then run the coverage gate scoped to your change: `bun tools/pipeline-checks/bin/pipeline-checks.ts coverage --change <change-name>`; every acceptance id needs a test titled `[<change-name>/AC-n]` or a manual-only declaration in tasks.md.
 
 ## 6. Thresholds
 
