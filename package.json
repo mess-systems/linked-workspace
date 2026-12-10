@@ -51,6 +51,7 @@
     "screenshots": "LW_TEST_HOOK=1 bun run build && bun scripts/capture-theme-screenshots.ts && bun run build",
     "release:notes": "bun scripts/release-notes.ts",
     "test:e2e": "LW_TEST_HOOK=1 bun run build && playwright test",
+    "test:policies": "docker run --rm -v \"$(pwd)/deploy/opa:/policy:ro\" openpolicyagent/opa:1.4.2 test /policy",
     "render:fixture:cloud": "bun packages/arch-cli/src/cli.ts render:fixture -- --input apps/workspace/templates/cloud-web-service/en.archjson --view default --out tools/out/render-fixture/cloud-web-service.png",
     "render:fixture:conformance": "bun packages/arch-cli/src/cli.ts render:fixture -- --input tools/fixtures/conformance/conformance.archjson --view default --out tools/out/render-fixture/conformance.png",
     "check:archive": "bun tools/pipeline-checks/bin/pipeline-checks.ts archive",

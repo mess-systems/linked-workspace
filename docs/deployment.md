@@ -42,7 +42,8 @@ the process before it accepts connections; the message names the variable, never
 | `AUTH_MODE` | `no-auth` | `no-auth` \| `proxy-headers` \| `oidc` |
 | `OIDC_ISSUER` / `OIDC_AUDIENCE` / `OIDC_JWKS_URL` | none | required when `AUTH_MODE=oidc` |
 | `POLICY_MODE` | `allow-all` | `allow-all` \| `opa` |
-| `OPA_ALLOW_URL` | none | required when `POLICY_MODE=opa` |
+| `OPA_ALLOW_URL` | none | required when `POLICY_MODE=opa`; boolean allow endpoint |
+| `OPA_DECIDE_URL` | none | optional rich-decision endpoint (`/v1/data/arch/graph/decision`); defaults to `OPA_ALLOW_URL` |
 | `OPA_TIMEOUT_MS` / `OPA_FAIL_OPEN` / `OPA_CACHE_TTL_MS` | `1000` / `0` / `1500` | OPA adapter tuning |
 | `AGENT_MODEL` / `AGENT_BASE_URL` / `AGENT_API_KEY` | none | agent enabled only when all three set |
 | `AGENT_USER_ID` | none | optional `x-user-id` for gateway attribution |
@@ -84,6 +85,14 @@ identity headers when configured.
 `PolicyEngine` guards REST model/page writes, session join/write, agent runs, snapshot and
 whoami. A network error or timeout **denies** unless `OPA_FAIL_OPEN=1` is set explicitly.
 Example policy: `deploy/opa/arch_diagram.rego` (+ `data.json`, tests).
+
+Graph and catalog rules live in `deploy/opa/graph.rego` and are evaluated with the model and
+catalog as data (lw-chg-022): rich decisions go to `OPA_DECIDE_URL`
+(`/v1/data/arch/graph/decision` in `deploy/compose.example.yml`) and every denial carries a
+stable reason code plus the deciding rule id, localized in the UI by reason code. The model
+revision is part of both the policy input and the adapter cache key, so a changed model is
+never answered from a stale cache entry. Policy tests run in the pinned OPA image with
+`bun run test:policies` (see [openpolicyagent.org](https://openpolicyagent.org/)).
 
 ## Public demo (Cloudflare)
 
