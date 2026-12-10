@@ -11,23 +11,41 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { listFiles } from './files.ts';
 
-const PORT_DEFAULT = /(?:\?\?|:)\s*['"](\d{4,5})['"]/g;
+const PORT_DEFAULT = /process\.env\.(\w+)\s*\?\?\s*['"](\d{4,5})['"]/g;
+const BARE_PORT = /(?:\?\?|:)\s*['"](\d{4,5})['"]/g;
 
+/**
+ * A port default belongs to its env var: the same var repeated across files (config + helper
+ * building a URL) is ONE declaration, not a collision. Only the same port under different env
+ * vars (or bare literals) collides.
+ */
 export function checkPorts(sources: Record<string, string>): string[] {
-  const seen = new Map<string, string[]>();
+  const seen = new Map<string, Map<string, string[]>>();
   for (const [file, text] of Object.entries(sources)) {
+    const named = new Set<string>();
     for (const m of text.matchAll(PORT_DEFAULT)) {
+      named.add(m[2]!);
+      const byEnv = seen.get(m[2]!) ?? new Map<string, string[]>();
+      const files = byEnv.get(m[1]!) ?? [];
+      files.push(file);
+      byEnv.set(m[1]!, files);
+      seen.set(m[2]!, byEnv);
+    }
+    for (const m of text.matchAll(BARE_PORT)) {
       const port = m[1]!;
-      const list = seen.get(port) ?? [];
-      list.push(file);
-      seen.set(port, list);
+      if (named.has(port)) continue;
+      const byEnv = seen.get(port) ?? new Map<string, string[]>();
+      const files = byEnv.get('(literal)') ?? [];
+      files.push(file);
+      byEnv.set('(literal)', files);
+      seen.set(port, byEnv);
     }
   }
   const problems: string[] = [];
-  for (const [port, files] of seen) {
-    const unique = [...new Set(files)];
-    if (unique.length > 1) {
-      problems.push(`port ${port} default declared in ${unique.join(', ')} - e2e fixtures and stands will collide`);
+  for (const [port, byEnv] of seen) {
+    const decls = [...byEnv.entries()].map(([env, files]) => `${env} in ${[...new Set(files)].join(', ')}`);
+    if (decls.length > 1) {
+      problems.push(`port ${port} default declared by ${decls.join(' AND ')} - e2e fixtures and stands will collide`);
     }
   }
   return problems;
