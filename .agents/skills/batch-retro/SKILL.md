@@ -39,7 +39,7 @@ A lesson without an action item is a draft. Each item has:
 ## 4. Decide where the fix belongs
 
 - Generic (any project of the factory would hit it): the fix is a pull request to the factory repository: a new or changed check in `tools/pipeline-checks` with a failing test first, or an edit to a skill or template, plus an entry in `LESSONS.md` of the factory. Projects receive it with `copier update`.
-- Specific to this project: the fix is a small pull request here (project check, `pipeline/forbidden.json` pattern, skill or `AGENTS.md` line). Do not copy it into the factory.
+- Specific to this project: the fix is a small pull request here (project check, `pipeline/forbidden.json` pattern, skill or `AGENTS.md` line) plus an entry in the project's `LESSONS.md`. Do not copy it into the factory.
 
 ## 5. Write the fix
 

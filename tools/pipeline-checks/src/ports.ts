@@ -1,5 +1,5 @@
 /**
- * Uniqueness check for end-to-end fixture port defaults (lesson L-017/L-022).
+ * Uniqueness check for end-to-end fixture port defaults (lesson L-017).
  *
  * Long-running dev or teaching stands collide with e2e fixture ports; the symptom looks like a
  * pre-existing flake ("server did not become ready") instead of a port conflict. This check
