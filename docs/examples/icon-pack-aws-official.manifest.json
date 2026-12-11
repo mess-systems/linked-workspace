@@ -1,7 +1,7 @@
 {
   "id": "aws-official",
   "name": "AWS Architecture Icons (official, locally installed by the user; NOT redistributed by this repo)",
-  "license": "AWS Architecture Icons - diagram use per https://aws.amazon.com/architecture/icons/ and AWS Site Terms; no redistribution grant",
+  "license": "AWS Architecture Icons: diagram use per aws.amazon.com/architecture/icons + AWS Site Terms; no redistribution.",
   "source": "https://aws.amazon.com/architecture/icons/",
   "entries": [
     {
