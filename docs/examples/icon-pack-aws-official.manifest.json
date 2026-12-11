@@ -1,0 +1,53 @@
+{
+  "id": "aws-official",
+  "name": "AWS Architecture Icons (official, locally installed by the user; NOT redistributed by this repo)",
+  "license": "AWS Architecture Icons - diagram use per https://aws.amazon.com/architecture/icons/ and AWS Site Terms; no redistribution grant",
+  "source": "https://aws.amazon.com/architecture/icons/",
+  "entries": [
+    {
+      "provider": "aws",
+      "kind": "vm",
+      "asset": "Arch_Amazon-EC2_48.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "lambda",
+      "asset": "Arch_AWS-Lambda_48.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "rds",
+      "asset": "Arch_Amazon-RDS_48.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "load-balancer",
+      "asset": "Arch_Elastic-Load-Balancing_48.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "internet-gateway",
+      "asset": "Res_Amazon-VPC_Internet-Gateway_48.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "region",
+      "asset": "Region_32.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "subnet",
+      "asset": "Public-subnet_32.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "network",
+      "asset": "Virtual-private-cloud-VPC_32.svg"
+    },
+    {
+      "provider": "aws",
+      "kind": "zone",
+      "asset": "Arch_AWS-Local-Zones_48.svg"
+    }
+  ]
+}
