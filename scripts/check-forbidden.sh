@@ -29,6 +29,7 @@ fi
 
 # Public hosts permitted in source. Subdomains of these are allowed too.
 allowed_domains=(
+  aws.amazon.com
   registry.npmjs.org
   github.com
   w3.org

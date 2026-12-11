@@ -174,7 +174,7 @@ const TEMPLATES_DIR = existsSync(path.join(appRoot, 'templates'))
   : path.join(workspace.repoRoot, 'apps', 'workspace', 'templates');
 // lw-chg-020: icon packs are data under public/icons/packs; loaded once at
 // startup, invalid manifests skipped with a logged warning (AC-1).
-const ICON_PACKS_DIR = path.join(PUBLIC_DIR, 'icons', 'packs');
+const ICON_PACKS_DIR = process.env.LW_ICON_PACKS_DIR ?? path.join(PUBLIC_DIR, 'icons', 'packs');
 const iconPacksLoaded = await loadIconPacks(ICON_PACKS_DIR);
 for (const w of iconPacksLoaded.warnings) console.warn(`[workspace] ${w}`);
 console.log(`[workspace] icon packs: ${iconPacksLoaded.packs.length} loaded (${iconPacksLoaded.packs.map((p) => p.manifest.id).join(', ') || 'none'})`);
