@@ -33,6 +33,9 @@ export const SHORTCUTS: ShortcutDef[] = [
   { keys: 'N', label: 'Add node menu', action: 'add-node', group: 'tools' },
   { keys: 'G', label: 'Toggle grid', action: 'toggle-grid', group: 'view' },
   { keys: 'M', label: 'Toggle minimap', action: 'toggle-minimap', group: 'view' },
+  { keys: 'P', label: 'Play / pause timeline', action: 'timeline-play', group: 'view' },
+  { keys: ',', label: 'Timeline step back', action: 'timeline-back', group: 'view' },
+  { keys: '.', label: 'Timeline step forward', action: 'timeline-forward', group: 'view' },
   { keys: 'F', label: 'Fit view', action: 'fit', group: 'view' },
   { keys: '+', label: 'Zoom in', action: 'zoom-in', group: 'view' },
   { keys: '-', label: 'Zoom out', action: 'zoom-out', group: 'view' },
@@ -87,6 +90,10 @@ export function matchShortcut(e: {
     if (code === 'KeyN') return 'add-node';
     if (code === 'KeyG') return 'toggle-grid';
     if (code === 'KeyM') return 'toggle-minimap';
+    // lw-chg-031: timeline playback (read actions, work in read-only sessions).
+    if (code === 'KeyP') return 'timeline-play';
+    if (code === 'Comma') return 'timeline-back';
+    if (code === 'Period') return 'timeline-forward';
     if (code === 'KeyF') return 'fit';
     if (code === 'KeyL') return 'library';
     if (code === 'KeyA') return 'agent';
