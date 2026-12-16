@@ -139,7 +139,9 @@ None. The experiment exercises accepted behaviour; it introduces no new system b
 
 ### Modified Capabilities
 
-None. No spec-level requirement changes. `.openspec.yaml` sets `skip_specs: true`.
+None. No spec-level requirement changes. After approval, `specs/blueprint-knowledge/spec.md`
+holds the acceptance scenarios of the experiment; `skip_specs` was removed from `.openspec.yaml`
+because it conflicts with spec files.
 
 ## Impact
 
@@ -154,7 +156,8 @@ None. No spec-level requirement changes. `.openspec.yaml` sets `skip_specs: true
 
 ## Traceability
 
-- Status: proposed
+- Status: approved
+- Approval: approved by the maintainer in chat on 2026-12-16 (he approves everything and asked to make the change approved and ready to implement).
 - Requirements: LW-FR-WIK-001, LW-FR-WIK-002, LW-FR-WIK-003, LW-FR-MDL-008, LW-FR-RND-004, LW-FR-RND-005, LW-FR-RND-007, LW-FR-REV-001, LW-FR-AGT-002, LW-FR-AGT-015, LW-FR-AGT-016, LW-FR-AGT-021, LW-FR-AUD-002, LW-FR-DAT-006, LW-FR-DAT-008
 - Design: none
 - Milestone: none
