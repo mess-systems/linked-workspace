@@ -523,10 +523,10 @@ items:
     node: "126:3262"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=126-3262
     requirements: [LW-FR-MDL-005, LW-FR-EDT-001, LW-FR-DAT-001, LW-FR-EDT-003, LW-FR-EDT-009]
-    status: in-review
+    status: ready-for-dev
     figma_dev_status: null
     figma_version: null
     change: lw-chg-031-timeline-playback
-    issues: [115]
+    issues: [115, 118]
     evidence: []
-    note: "Frame id, node and in-review status as stated in issue #115; Figma was not read in this run, the title is descriptive and is reconciled with the frame name at the maintainer's review. Added to the index on the maintainer's instruction of 2026-12-17. No requirement covers playback or a timeline yet; the requirements line mirrors the proposal's Traceability, and new requirement ids must come from the maintainer (proposal Open Question 1). The timeline bar sits at the bottom of the canvas directly above the tool island; playback is per-client local state and writes nothing, so it works in read-only sessions and the public demo."
+    note: "Frame id and node as stated in issue #115. The maintainer approved the change by merging PR #117 on 2026-12-17 and set LW-UI-035 to Ready for dev in Figma; the status mirrors that decision (issue #118). figma_dev_status is left untouched per issue #118. No requirement covers playback or a timeline yet; the requirements line mirrors the proposal's Traceability, and new requirement ids must come from the maintainer (proposal Open Question 1). The timeline bar sits at the bottom of the canvas directly above the tool island; playback is per-client local state and writes nothing, so it works in read-only sessions and the public demo. States: baseline with keyboard hint 126:3262, layer 3Q2026 126:3431, layer 2027 137:5008, read-only session 126:5938, model without time layers 126:3769, dark theme 126:6161, per-step change summary 138:5360, Badge Kind=Deprecated 135:5006."
