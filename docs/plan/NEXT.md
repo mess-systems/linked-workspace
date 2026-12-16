@@ -2,7 +2,7 @@
 
 # What is next
 
-Open milestones: v0.2.0.
+Open milestones: none, v0.2.0.
 
 Read this file first, then the change, then the requirements it links. See "Work intake" in [AGENTS.md](../../AGENTS.md).
 
@@ -18,7 +18,9 @@ None.
 
 ## Blocked
 
-None.
+| Change | Requirements | Milestone | Blockers |
+|---|---|---|---|
+| [lw-chg-028-blueprints-skills-memory](../../openspec/changes/lw-chg-028-blueprints-skills-memory/proposal.md) | LW-FR-WIK-001, LW-FR-WIK-002, LW-FR-WIK-003, LW-FR-MDL-008, LW-FR-RND-004, LW-FR-RND-005, LW-FR-RND-007, LW-FR-REV-001, LW-FR-AGT-002, LW-FR-AGT-015, LW-FR-AGT-016, LW-FR-AGT-021, LW-FR-AUD-002, LW-FR-DAT-006, LW-FR-DAT-008 | none | change not approved |
 
 ## Gates outside this file
 
