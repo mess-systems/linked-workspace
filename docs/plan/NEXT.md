@@ -19,7 +19,10 @@ None.
 
 ## Blocked
 
-None.
+| Change | Requirements | Milestone | Blockers |
+|---|---|---|---|
+| [lw-chg-029-mcp-app-demo](../../openspec/changes/lw-chg-029-mcp-app-demo/proposal.md) | LW-FR-AGT-002, LW-FR-AGT-005, LW-FR-AGT-010, LW-FR-AGT-011, LW-FR-AGT-012, LW-FR-AGT-013, LW-FR-REV-002, LW-FR-REV-005, LW-FR-REV-006, LW-FR-REV-007 | none | change not approved |
+| [lw-chg-030-agent-panel-mcp-demo](../../openspec/changes/lw-chg-030-agent-panel-mcp-demo/proposal.md) | LW-FR-AGT-002, LW-FR-AGT-005, LW-FR-AGT-010, LW-FR-AGT-011, LW-FR-AGT-012, LW-FR-AGT-013, LW-FR-REV-002, LW-FR-REV-005, LW-FR-REV-006, LW-FR-REV-007 | none | change not approved |
 
 ## Gates outside this file
 
