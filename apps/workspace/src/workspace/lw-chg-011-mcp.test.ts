@@ -310,7 +310,7 @@ describe(`${CHANGE} canvas_act`, () => {
     });
   });
 
-  it('auto_layout of the unchanged cloud template stays clean', async () => {
+  it(`[${CHANGE}/AC-6] auto_layout of the cloud template fixture view stays clean`, async () => {
     const raw = await readFile(join(REPO_ROOT, 'apps/workspace/templates/cloud-web-service/en.archjson'), 'utf8');
     await withModel(raw, async (client) => {
       const { out } = await act(client, [{ op: 'auto_layout' }]);
