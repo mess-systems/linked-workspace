@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { defineConfig } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
+import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // L-01: ports come from env so e2e never collides with a review server on 8095.
 const PORT = process.env.LW_E2E_PORT ?? '8196';
@@ -15,6 +16,15 @@ export const DEMO_SITEVERIFY_PORT = process.env.LW_E2E_DEMO_SITEVERIFY_PORT ?? '
 export const DEMO_BASE = `http://127.0.0.1:${DEMO_PORT}`;
 
 const dataDir = mkdtempSync(join(tmpdir(), 'lw-e2e-'));
+
+// lw-chg-020: the fixture-vendor pack lives in test fixtures, not in public/.
+// The server takes a single packs directory, so e2e combines the shipped packs
+// with the fixture pack in a temp dir and points LW_ICON_PACKS_DIR at it. The
+// demo Worker webServer below deliberately does not get this variable.
+const repoRoot = fileURLToPath(new URL('.', import.meta.url));
+const e2ePacksDir = join(mkdtempSync(join(tmpdir(), 'lw-e2e-packs-')), 'packs');
+cpSync(join(repoRoot, 'apps/workspace/public/icons/packs'), e2ePacksDir, { recursive: true });
+cpSync(join(repoRoot, 'tools/fixtures/icon-packs/fixture-vendor'), join(e2ePacksDir, 'fixture-vendor'), { recursive: true });
 
 export default defineConfig({
   testDir: 'apps/workspace/tests/e2e',
@@ -48,6 +58,7 @@ export default defineConfig({
         LD_LIBRARY_PATH: '/usr/lib:/lib',
         PORT,
         DATA_DIR: dataDir,
+        LW_ICON_PACKS_DIR: e2ePacksDir,
         AGENT_BASE_URL: `http://127.0.0.1:${LLM_PORT}/v1`,
         AGENT_API_KEY: 'test-key',
         AGENT_MODEL: 'mock-model',

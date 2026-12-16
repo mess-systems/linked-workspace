@@ -50,6 +50,13 @@ forEachViewport(`[${CHANGE}/AC-2] matching elements render the pack icon; AC-4 t
   const icons = (await page.locator('#canvas').getAttribute('data-pack-icons')) ?? '';
   expect(icons).toContain('db'); // provider+type match (SYSTEM_SOFTWARE)
   expect(icons).not.toContain('plain'); // no provider property -> fallback
+  // The fixture pack is not in public/: its SVGs must still reach the browser,
+  // served from the loaded packs (the e2e server runs with LW_ICON_PACKS_DIR).
+  const svg = await page.evaluate(async () => {
+    const r = await fetch('/icons/packs/fixture-vendor/compute.svg');
+    return r.ok ? await r.text() : '';
+  });
+  expect(svg).toContain('<svg');
 });
 
 forEachViewport(`[${CHANGE}/AC-3] without packs the fallback renders identically (no pack icons drawn)`, async ({ page }) => {
