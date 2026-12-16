@@ -281,6 +281,14 @@ code, pre, .mono {
   border-color: var(--brand-signal);
   background: var(--bg-accent-soft);
 }
+/* lw-chg-031: Badge Kind=Deprecated (Figma 135:5006), the same dashed border
+   and strike language the canvas uses for deprecated objects. */
+.badge.deprecated {
+  color: var(--text-secondary);
+  border-style: dashed;
+  border-color: var(--border-strong);
+  text-decoration: line-through;
+}
 
 .btn {
   background: var(--bg-subtle);
@@ -843,6 +851,35 @@ select:focus, input:focus, textarea:focus {
 #layer-menu { min-width: 220px; }
 #layer-menu #time-layer-buttons { flex-wrap: wrap; padding: var(--space-1); }
 #layer-menu #compare-mode-select { margin: var(--space-1) var(--space-2) var(--space-2); width: calc(100% - var(--space-4)); }
+
+/* lw-chg-031: timeline bar, directly above the tool island. The width cap
+   keeps it clear of the minimap (bottom-right 180px + 16px edge + 8px gap on
+   each side); the bar never overlaps the island below it. */
+#timeline-bar {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(16px + var(--island-h) + 8px);
+  z-index: 59;
+  display: flex; flex-direction: column; gap: var(--space-1);
+  width: max-content; max-width: min(var(--island-w), calc(100% - 408px));
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-md);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--bg-inverse) 12%, transparent);
+  font: var(--type-small); color: var(--text-primary);
+}
+#timeline-bar .timeline-controls { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+#timeline-bar .btn { min-width: 32px; min-height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+#timeline-bar .timeline-slider { flex: 1; min-width: 60px; accent-color: var(--brand-signal); cursor: pointer; }
+#timeline-bar .timeline-slider:disabled { cursor: default; opacity: 0.4; }
+#timeline-bar .timeline-step-label { font: var(--type-code); font-size: 12px; color: var(--text-primary); white-space: nowrap; }
+#timeline-bar .timeline-hint { font: var(--type-label); font-size: 10px; color: var(--text-secondary); white-space: nowrap; }
+#timeline-bar .timeline-summary { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font: var(--type-small); color: var(--text-secondary); }
+#timeline-bar .timeline-summary-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+#timeline-bar .timeline-summary-kind { font: var(--type-label); font-size: 10px; text-transform: uppercase; letter-spacing: var(--type-label-tracking); }
+#timeline-bar .timeline-summary-name { color: var(--text-primary); }
+#timeline-bar .badge.deprecated { font-size: 10px; padding: 1px var(--space-1); }
+@media (max-width: 1100px) {
+  #timeline-bar .timeline-hint { display: none; }
+}
 
 /* Segmented control (Curve/Elbow, All/Changes only) */
 .seg { display: inline-flex; border: 1px solid var(--border-default); border-radius: var(--radius-sm); overflow: hidden; height: 30px; }

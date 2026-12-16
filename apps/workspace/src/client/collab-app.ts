@@ -33,6 +33,7 @@ import { installAgent } from './agent.js';
 import { ARCHIMATE_NEW_TYPES, ASPECT_LABELS, ASPECT_ORDER } from './aspects.js';
 import { installLibrary } from './library.js';
 import { installViewbar } from './viewbar.js';
+import { installTimeline } from './timeline.js';
 import { exportArchjson, exportMarkdown, exportMermaid, exportPng, exportSvg } from './export.js';
 import { installHistory } from './history.js';
 import { installInspector, isPopupDirty, requestClosePopup } from './inspector.js';
@@ -452,6 +453,7 @@ export function mountCollabFromDocument(): void {
   installAgent(collab);
   installLibrary(collab);
   installViewbar(collab);
+  installTimeline(collab);
   installDock(collab);
   installInspectorPanel(collab);
   installSettings(collab);
@@ -2184,7 +2186,13 @@ export function mountCollabFromDocument(): void {
   applyWriteAccessUi();
   wireIdentity();
 
-  const unsubDiagram = subscribeDiagram(ydoc, ({ spec, ghostUnderlay, positionGhosts }) => {
+  const unsubDiagram = subscribeDiagram(ydoc, (payload) => {
+    // lw-chg-031: while the local timeline lens is active it wins over the
+    // shared payload; the shared active layer itself is never touched.
+    const override = collab.timeline.specOverride();
+    const spec = override ? override.spec : payload.spec;
+    const ghostUnderlay = override ? null : payload.ghostUnderlay;
+    const positionGhosts = override ? [] : payload.positionGhosts;
     ui.spec = {
       nodes: Array.isArray(spec.nodes) ? spec.nodes : [],
       edges: Array.isArray(spec.edges) ? spec.edges : [],
@@ -2226,6 +2234,11 @@ export function mountCollabFromDocument(): void {
     ui.activeTimeLayerId = state.activeTimeLayerId;
     ui.compareMode = state.compareMode;
     collab.renderTimeLayerBar();
+    // lw-chg-031: a writer selecting a layer in the Layer menu exits the local
+    // playback lens (the canvas follows the shared state); layer list and
+    // visibility changes reconcile the played steps.
+    if (changedLayer) collab.timeline.exit();
+    collab.timeline.refresh();
     // lw-chg-025 AC-2: the affordance is per target layer; refresh on switch.
     if (changedLayer) void refreshWhoAmI(getRoomName());
   });
@@ -2652,10 +2665,12 @@ export function mountCollabFromDocument(): void {
     }
     try {
       const payload = diagramRenderPayloadFromYDoc(ydoc, ui.activeViewId);
-      ui.spec = payload.spec;
+      // lw-chg-031: the local timeline lens follows the new active view.
+      const override = collab.timeline.specOverride();
+      ui.spec = override ? override.spec : payload.spec;
       ui.specRevision++;
-      ui.ghostUnderlay = payload.ghostUnderlay;
-      ui.positionGhosts = payload.positionGhosts;
+      ui.ghostUnderlay = override ? null : payload.ghostUnderlay;
+      ui.positionGhosts = override ? [] : payload.positionGhosts;
     } catch {
       /* transient invalid state — next doc update re-renders */
     }
@@ -3984,6 +3999,10 @@ export function mountCollabFromDocument(): void {
       case 'add-node': document.getElementById('btn-add-node')?.click(); return;
       case 'toggle-grid': document.getElementById('btn-grid')?.click(); return;
       case 'toggle-minimap': document.getElementById('btn-minimap')?.click(); return;
+      // lw-chg-031: playback is a read action; it works in read-only sessions.
+      case 'timeline-play': e.preventDefault(); collab.timeline.play(); return;
+      case 'timeline-back': e.preventDefault(); collab.timeline.back(); return;
+      case 'timeline-forward': e.preventDefault(); collab.timeline.forward(); return;
       case 'library': document.getElementById('btn-library')?.click(); return;
       case 'agent': document.getElementById('btn-agent')?.click(); return;
       case 'fit': fitView(); return;
@@ -3993,7 +4012,7 @@ export function mountCollabFromDocument(): void {
       case 'pan': e.preventDefault(); ui.spaceDown = true; canvas.style.cursor = 'grab'; return;
       case 'bypass-snap': return; // alt state is tracked on keydown/keyup below
       case 'help': e.preventDefault(); openShortcutsHelp(); return;
-      case 'escape': closeAllPopups(); ui.dirty = true; return;
+      case 'escape': closeAllPopups(); collab.timeline.exit(); ui.dirty = true; return;
     }
   });
 

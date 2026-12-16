@@ -267,4 +267,13 @@ describe('local purity', () => {
     expect(src).not.toContain('yjs');
     expect(src).not.toContain('.transact');
   });
+
+  it('[lw-chg-031-timeline-playback/AC-7] the bar wiring only reads the shared doc: no active-layer setter, no transaction', async () => {
+    const src = await readFile(join(here, 'timeline.ts'), 'utf8');
+    const marker = 'setActive' + 'TimeLayerId';
+    expect(src).not.toContain(marker);
+    expect(src).not.toContain('.transact');
+    expect(src).not.toContain('yWrite');
+    expect(src).not.toContain('setMeta');
+  });
 });

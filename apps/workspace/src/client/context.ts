@@ -18,6 +18,7 @@ import {
   type ViewNode,
 } from '@linked-workspace/arch-core';
 import type { ResizeCorner } from '@linked-workspace/arch-render';
+import type { TimelineApi } from './timeline.js';
 
 /** Diagram-agent panel state (formerly the inline `agent` closure object). */
 export function createAgentState() {
@@ -207,4 +208,6 @@ export interface CollabContext {
   updateRoutingButton: () => void;
   renderTimeLayerBar: () => void;
   renderCompareOutput: () => void;
+  /** lw-chg-031: local timeline playback (per-client; never writes the shared Y.Doc). */
+  timeline: TimelineApi;
 }
