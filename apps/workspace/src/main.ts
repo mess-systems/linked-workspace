@@ -878,8 +878,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
 
   // L-10: model templates.
   // lw-chg-020 AC-5: pack summaries (id, name, license, source, entries) for the
-  // Library panel and the client-side icon loading. SVG assets are static files
-  // under /icons/packs/<pack>/<asset>.
+  // Library panel and the client-side icon loading. SVG assets are served under
+  // /icons/packs/<pack>/<asset> from the loaded packs (see the request handler).
   if (url.pathname === '/api/icon-packs' && req.method === 'GET') {
     json(res, 200, { packs: packSummaries(iconPacksLoaded.packs) });
     return true;
@@ -1956,6 +1956,21 @@ const server = createServer((req, res) => {
       }
       json(res, 200, { status: 'ready', dataDir: workspace.archjsonDir });
       return;
+    }
+
+    // lw-chg-020: pack SVG assets are served from the loaded packs, so packs
+    // loaded from LW_ICON_PACKS_DIR (outside public/) reach the browser too.
+    // With the default packs dir these are the same files public/ serves
+    // statically, so default behaviour is unchanged.
+    const packAsset = /^\/icons\/packs\/([^/]+)\/([^/]+)$/.exec(url.pathname);
+    if (packAsset) {
+      const pack = iconPacksLoaded.packs.find((p) => p.manifest.id === decodeURIComponent(packAsset[1]!));
+      const asset = pack?.assets[decodeURIComponent(packAsset[2]!)];
+      if (pack && asset !== undefined) {
+        res.writeHead(200, { 'Content-Type': 'image/svg+xml', ...STATIC_CACHE_HEADERS });
+        res.end(asset);
+        return;
+      }
     }
 
     if (await serveStatic(url.pathname, res)) return;
