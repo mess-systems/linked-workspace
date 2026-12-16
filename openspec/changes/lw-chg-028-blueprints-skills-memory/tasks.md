@@ -7,7 +7,7 @@
 
 ## 2. Before the experiment (#108)
 
-- [ ] 2.1 The maintainer answers Open Question 1 of `design.md`: where the separate folder lives. No data file is created before that.
+- [x] 2.1 The maintainer answered Open Question 1 of `design.md` on 2026-12-16: the separate folder is `examples/blueprint-knowledge/` in this repository, and it does not ship with the product distribution. No data file is created before that.
 
 ## 3. Experiment (#108), data files only in the separate folder
 
