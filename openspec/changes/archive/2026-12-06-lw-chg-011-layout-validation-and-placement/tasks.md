@@ -11,7 +11,7 @@ Depends on: none. Start only when these are on `origin/main`.
 
 ## 2. Tests
 
-- [ ] 2.1 Every scenario AC-1 to AC-6 has a test whose title carries `[lw-chg-011-layout-validation-and-placement/AC-n]`; UI scenarios are Playwright e2e
+- [ ] 2.1 Every scenario AC-1 to AC-6 has a test whose title carries `[lw-chg-011-layout-validation-and-placement/AC-n]`; AC-1 is covered by unit tests of the shared renderer (`packages/arch-render/src/editor/lw-chg-011.test.ts`), AC-2 to AC-6 by `canvas_act` tests (`apps/workspace/src/workspace/lw-chg-011-mcp.test.ts`, `lw-chg-011-layout-validation-and-placement.test.ts`)
 
 ## 3. Close out
 
