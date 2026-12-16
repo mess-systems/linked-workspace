@@ -142,7 +142,7 @@ playback is not a write action.
 
 ## Traceability
 
-- Status: approved
+- Status: done
 - Approval: approved by the maintainer by merging PR #117 on 2026-12-17; LW-UI-035 set to Ready for dev in Figma by the maintainer (issue #118).
 - Requirements: LW-FR-MDL-005, LW-FR-EDT-001, LW-FR-DAT-001, LW-FR-EDT-003, LW-FR-EDT-009
 - Design: LW-UI-035 (Ready for dev in Figma, node 126-3262; indexed in docs/design/index.yaml)

@@ -523,10 +523,13 @@ items:
     node: "126:3262"
     url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=126-3262
     requirements: [LW-FR-MDL-005, LW-FR-EDT-001, LW-FR-DAT-001, LW-FR-EDT-003, LW-FR-EDT-009]
-    status: ready-for-dev
+    status: implemented
     figma_dev_status: null
     figma_version: null
     change: lw-chg-031-timeline-playback
     issues: [115, 118]
-    evidence: []
-    note: "Frame id and node as stated in issue #115. The maintainer approved the change by merging PR #117 on 2026-12-17 and set LW-UI-035 to Ready for dev in Figma; the status mirrors that decision (issue #118). figma_dev_status is left untouched per issue #118. No requirement covers playback or a timeline yet; the requirements line mirrors the proposal's Traceability, and new requirement ids must come from the maintainer (proposal Open Question 1). The timeline bar sits at the bottom of the canvas directly above the tool island; playback is per-client local state and writes nothing, so it works in read-only sessions and the public demo. States: baseline with keyboard hint 126:3262, layer 3Q2026 126:3431, layer 2027 137:5008, read-only session 126:5938, model without time layers 126:3769, dark theme 126:6161, per-step change summary 138:5360, Badge Kind=Deprecated 135:5006."
+    evidence:
+      - "apps/workspace/src/client/timeline-playback.ts + timeline-playback.test.ts (played steps, counter, local state, per-step summary; AC-1..AC-4, AC-6, AC-7, AC-9 unit)"
+      - "apps/workspace/src/client/timeline.ts (bar, controls, lens, summary with the Badge Deprecated variant)"
+      - "apps/workspace/tests/e2e/lw-chg-031-timeline.spec.ts (AC-1..AC-13; placement through forEachViewport; screenshots per viewport, theme and language in the gitignored artifacts/)"
+    note: "Frame id and node as stated in issue #115. The maintainer approved the change by merging PR #117 on 2026-12-17 and set LW-UI-035 to Ready for dev in Figma; the status mirrors that decision (issue #118). figma_dev_status is left untouched per issue #118. No requirement covers playback or a timeline yet; the requirements line mirrors the proposal's Traceability, and new requirement ids must come from the maintainer (proposal Open Question 1). The timeline bar sits at the bottom of the canvas directly above the tool island; playback is per-client local state and writes nothing, so it works in read-only sessions and the public demo. States: baseline with keyboard hint 126:3262, layer 3Q2026 126:3431, layer 2027 137:5008, read-only session 126:5938, model without time layers 126:3769, dark theme 126:6161, per-step change summary 138:5360, Badge Kind=Deprecated 135:5006. Implemented in lw-chg-031 (issue #118): every state in the table is covered by e2e. Figma was not readable in the implementer session; the layout follows the maintainer decisions in issue #118, and the frame-by-frame comparison against PNG exports of the nodes is pending the maintainer's export (see the pull request frame table)."
