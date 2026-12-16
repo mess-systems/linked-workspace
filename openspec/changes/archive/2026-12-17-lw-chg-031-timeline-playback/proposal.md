@@ -110,11 +110,11 @@ This change adds only this proposal. If approved, it implements the timeline and
 
 ### New Capabilities
 
-None at this proposal-only stage. Planned after approval: `time-layer-timeline` (playback
-over the ArchJSON time layers: the played step sequence, the timeline controls, the per-step
-change summary, and the local no-write behaviour in every session mode). Delta specs are
-written after the maintainer approves; `.openspec.yaml` sets `skip_specs: true` because this
-draft carries no specs.
+`time-layer-timeline` (playback over the ArchJSON time layers: the played step sequence, the
+timeline controls, the per-step change summary, and the local no-write behaviour in every
+session mode). After the maintainer approved the change by merging PR #117 on 2026-12-17,
+`specs/time-layer-timeline/spec.md` holds the acceptance scenarios and `skip_specs` was
+removed from `.openspec.yaml` because it conflicts with spec files.
 
 ### Modified Capabilities
 
@@ -142,11 +142,12 @@ playback is not a write action.
 
 ## Traceability
 
-- Status: proposed
+- Status: done
+- Approval: approved by the maintainer by merging PR #117 on 2026-12-17; LW-UI-035 set to Ready for dev in Figma by the maintainer (issue #118).
 - Requirements: LW-FR-MDL-005, LW-FR-EDT-001, LW-FR-DAT-001, LW-FR-EDT-003, LW-FR-EDT-009
-- Design: LW-UI-035 (in-review in Figma, node 126-3262; indexed in docs/design/index.yaml by this change)
+- Design: LW-UI-035 (Ready for dev in Figma, node 126-3262; indexed in docs/design/index.yaml)
 - Milestone: none
-- Issues: #115
+- Issues: #115, #118
 
 ## Open Questions
 

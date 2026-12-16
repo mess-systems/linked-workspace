@@ -110,3 +110,50 @@ describe('L-04 layout independence and new keys', () => {
     }
   });
 });
+
+describe('lw-chg-031 timeline playback shortcuts (EDT-003)', () => {
+  const ev = (o: Partial<Parameters<typeof matchShortcut>[0]> & { key: string; code?: string }) =>
+    matchShortcut({ ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...o });
+
+  it('[lw-chg-031-timeline-playback/AC-11] P, comma and period are registered in the view group and map to the playback actions', () => {
+    const rows = SHORTCUTS.filter((s) => s.action.startsWith('timeline-'));
+    expect(rows.map((s) => [s.keys, s.action, s.group])).toEqual([
+      ['P', 'timeline-play', 'view'],
+      [',', 'timeline-back', 'view'],
+      ['.', 'timeline-forward', 'view'],
+      ['←', 'timeline-back', 'view'],
+      ['→', 'timeline-forward', 'view'],
+    ]);
+    expect(ev({ key: 'p', code: 'KeyP' })).toBe('timeline-play');
+    expect(ev({ key: ',', code: 'Comma' })).toBe('timeline-back');
+    expect(ev({ key: '.', code: 'Period' })).toBe('timeline-forward');
+    // LW-UI-035: arrows step through the played steps from the canvas.
+    expect(ev({ key: 'ArrowLeft', code: 'ArrowLeft' })).toBe('timeline-back');
+    expect(ev({ key: 'ArrowRight', code: 'ArrowRight' })).toBe('timeline-forward');
+    // Layout independence (L-04): the physical code decides, also on RU/zh layouts.
+    expect(ev({ key: 'з', code: 'KeyP' })).toBe('timeline-play');
+    expect(ev({ key: 'б', code: 'Comma' })).toBe('timeline-back');
+    expect(ev({ key: 'ю', code: 'Period' })).toBe('timeline-forward');
+  });
+
+  it('[lw-chg-031-timeline-playback/AC-11] the playback keys collide with no existing binding', () => {
+    for (const code of ['KeyP', 'Comma', 'Period', 'ArrowLeft', 'ArrowRight']) {
+      const plain = matchShortcut({ key: '', code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false });
+      expect(plain).toMatch(/^timeline-/);
+      // With the primary modifier or Alt the playback keys stay unbound.
+      expect(matchShortcut({ key: '', code, ctrlKey: true, metaKey: false, shiftKey: false, altKey: false })).toBeNull();
+      expect(matchShortcut({ key: '', code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: true })).toBeNull();
+    }
+    // Every key combo in the registry stays unique.
+    const combos = SHORTCUTS.map((s) => s.keys);
+    expect(new Set(combos).size).toBe(combos.length);
+  });
+
+  it('[lw-chg-031-timeline-playback/AC-11] the help modal lists the playback rows', () => {
+    const html = shortcutHelpHtml(false);
+    for (const s of SHORTCUTS.filter((x) => x.action.startsWith('timeline-'))) {
+      expect(html).toContain(`<kbd>${s.keys}</kbd>`);
+      expect(html).toContain(s.label);
+    }
+  });
+});

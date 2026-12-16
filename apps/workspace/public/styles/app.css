@@ -281,6 +281,16 @@ code, pre, .mono {
   border-color: var(--brand-signal);
   background: var(--bg-accent-soft);
 }
+/* lw-chg-031: Badge kind variants (Figma 135:5006 Kind=Deprecated and the
+   per-step change chips): solid kind-coloured border for added/changed,
+   dashed for removed/deprecated; tokens only, light and dark. */
+.badge.added { color: var(--ms-green-600); border-color: var(--ms-green-600); }
+.badge.changed { color: var(--ms-amber-700); border-color: var(--ms-amber-700); }
+.badge.removed { color: var(--ms-ink-600); border-color: var(--ms-ink-600); border-style: dashed; }
+.badge.deprecated { color: var(--text-accent); border-color: var(--text-accent); border-style: dashed; }
+[data-theme='dark'] .badge.added { color: var(--ms-green-300); border-color: var(--ms-green-300); }
+[data-theme='dark'] .badge.changed { color: var(--ms-amber-300); border-color: var(--ms-amber-300); }
+[data-theme='dark'] .badge.removed { color: var(--ms-ink-400); border-color: var(--ms-ink-400); }
 
 .btn {
   background: var(--bg-subtle);
@@ -826,6 +836,9 @@ select:focus, input:focus, textarea:focus {
 
 /* Minimap: bottom-right 180x120; dock open -> top-right under the draft banner */
 #minimap { right: 16px; bottom: 16px; width: 180px; height: 120px; }
+/* lw-chg-031: while the timeline strip is visible the minimap sits above it
+   (frame 126:3262); --timeline-h is the measured strip height. */
+#canvas-container.timeline-visible #minimap { bottom: calc(16px + var(--island-h) + 8px + var(--timeline-h, 88px) + 8px); }
 #diagram-pane.dock-open #minimap { bottom: auto; top: 62px; right: 16px; }
 
 /* Tool island: floating, bottom-center, 723x49 */
@@ -843,6 +856,88 @@ select:focus, input:focus, textarea:focus {
 #layer-menu { min-width: 220px; }
 #layer-menu #time-layer-buttons { flex-wrap: wrap; padding: var(--space-1); }
 #layer-menu #compare-mode-select { margin: var(--space-1) var(--space-2) var(--space-2); width: calc(100% - var(--space-4)); }
+
+/* lw-chg-031: timeline strip at the bottom of the canvas, directly above the
+   tool island (LW-UI-035): full canvas width with a 16px left inset, flat
+   surface with a top border. The minimap lifts above the strip while it is
+   visible (--timeline-h is measured from the bar). */
+#timeline-bar {
+  position: absolute; left: 16px; right: 0;
+  bottom: calc(16px + var(--island-h) + 8px);
+  z-index: 59;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 9px 17px 12px;
+  background: var(--bg-surface); border-top: 1px solid var(--border-default);
+  font: var(--type-small); color: var(--text-primary);
+  --tl-fill: var(--ms-ink-500);
+}
+[data-theme='dark'] #timeline-bar { --tl-fill: var(--ms-ink-600); }
+#timeline-bar .timeline-controls { display: flex; align-items: center; gap: 12px; min-width: 0; height: 44px; }
+#timeline-bar .timeline-playback { display: flex; gap: 4px; }
+#timeline-bar .btn { min-width: 32px; min-height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+#timeline-bar .timeline-slider-wrap { position: relative; flex: 1; min-width: 120px; height: 44px; }
+#timeline-bar .timeline-slider {
+  position: absolute; inset: 0; width: 100%; height: 44px; margin: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer;
+}
+#timeline-bar .timeline-slider:disabled { cursor: default; opacity: 0.4; }
+#timeline-bar .timeline-slider::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--tl-fill) var(--tl-pos, 8px), var(--border-default) var(--tl-pos, 8px));
+}
+#timeline-bar .timeline-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px;
+  border-radius: 50%; background: var(--brand-signal); border: none;
+}
+#timeline-bar .timeline-slider::-moz-range-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--tl-fill) var(--tl-pos, 8px), var(--border-default) var(--tl-pos, 8px));
+}
+#timeline-bar .timeline-slider::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%; background: var(--brand-signal); border: none;
+}
+#timeline-bar .timeline-stops { position: absolute; inset: 0; pointer-events: none; }
+#timeline-bar .timeline-stop-dot {
+  position: absolute; top: 9px; width: 10px; height: 10px; transform: translateX(-50%);
+  border-radius: 50%; border: 2px solid var(--ms-ink-400); background: var(--bg-surface); box-sizing: border-box;
+}
+#timeline-bar .timeline-stop-dot.current {
+  top: 6px; width: 16px; height: 16px; border: none; background: var(--brand-signal);
+}
+#timeline-bar .timeline-stop-label {
+  position: absolute; top: 26px; transform: translateX(-50%);
+  font: var(--type-code); font-size: 11px; color: var(--text-secondary); white-space: nowrap;
+}
+#timeline-bar .timeline-stop-label.current { color: var(--text-primary); font-weight: 600; }
+#timeline-bar .timeline-current { margin-left: auto; text-align: right; min-width: 150px; }
+#timeline-bar .timeline-step-title { font: 600 16px/20px var(--font-sans); color: var(--text-primary); white-space: nowrap; }
+#timeline-bar .timeline-step-counter { font: var(--type-code); font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+#timeline-bar .timeline-summary-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 19px; }
+#timeline-bar .timeline-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font: var(--type-small); color: var(--text-secondary); min-width: 0; }
+#timeline-bar .timeline-changes-label { white-space: nowrap; }
+#timeline-bar .timeline-summary-group { display: inline-flex; align-items: center; gap: 6px; }
+#timeline-bar .timeline-summary-name { color: var(--text-primary); }
+#timeline-bar .timeline-legend { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font: var(--type-code); font-size: 11px; color: var(--text-secondary); }
+#timeline-bar .timeline-legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#timeline-bar .timeline-legend-swatch { width: 12px; height: 12px; border: 1px solid var(--ms-ink-400); border-radius: 2px; box-sizing: border-box; }
+#timeline-bar .timeline-legend-swatch.added { border-color: var(--ms-green-600); }
+#timeline-bar .timeline-legend-swatch.changed { border-color: var(--ms-amber-700); }
+#timeline-bar .timeline-legend-swatch.removed { border-color: var(--ms-ink-600); border-style: dashed; }
+#timeline-bar .timeline-legend-swatch.deprecated { border-color: var(--text-accent); border-style: dashed; }
+[data-theme='dark'] #timeline-bar .timeline-legend-swatch.added { border-color: var(--ms-green-300); }
+[data-theme='dark'] #timeline-bar .timeline-legend-swatch.changed { border-color: var(--ms-amber-300); }
+[data-theme='dark'] #timeline-bar .timeline-legend-swatch.removed { border-color: var(--ms-ink-400); }
+#timeline-bar .timeline-readonly-note { font: var(--type-small); color: var(--text-secondary); }
+#timeline-bar .badge { font-size: 10px; padding: 2px var(--space-1); background: var(--bg-surface); }
+/* Keyboard hint: dark tooltip above the strip, left (frame 126:3262). */
+#timeline-hint {
+  position: absolute; left: 8px; bottom: calc(100% + 6px); z-index: 61;
+  padding: 4px 8px; background: var(--bg-inverse); color: var(--text-inverse);
+  border-radius: 4px; font: var(--type-code); font-size: 11px; white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  #timeline-hint { display: none; }
+}
 
 /* Segmented control (Curve/Elbow, All/Changes only) */
 .seg { display: inline-flex; border: 1px solid var(--border-default); border-radius: var(--radius-sm); overflow: hidden; height: 30px; }
