@@ -90,6 +90,11 @@ async function openTimelineRoom(page: Page, room = ROOM): Promise<void> {
   await expect(page.locator('#timeline-bar')).toBeVisible();
 }
 
+async function expectStep(page: Page, title: string, counter: string): Promise<void> {
+  await expect(page.locator('#timeline-step-title')).toHaveText(title);
+  await expect(page.locator('#timeline-step-counter')).toHaveText(counter);
+}
+
 /** Drop focus from any control so the canvas keydown handler receives the keys. */
 async function blurActive(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -119,7 +124,7 @@ test.beforeAll(async () => {
 test(`[${CHANGE}/AC-1] steps are Base, 3Q2026, 2027 and the counter shows three`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openTimelineRoom(page);
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 1 of 3: Base');
+  await expectStep(page, 'Baseline layer', 'step 1 of 3');
   await expect(page.locator('#timeline-slider')).toHaveAttribute('max', '2');
   const steps = await page.evaluate(() => {
     const w = window as unknown as { __lw: { collab: { timeline: { steps: { layerId: string; label: string }[] } } } };
@@ -127,15 +132,15 @@ test(`[${CHANGE}/AC-1] steps are Base, 3Q2026, 2027 and the counter shows three`
   });
   expect(steps).toEqual([['base', 'Base'], ['2026-q3', '3Q2026'], ['2027', '2027']]);
   await page.locator('#timeline-forward').click();
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 2 of 3: 3Q2026');
+  await expectStep(page, 'Layer 3Q2026', 'step 2 of 3');
   await page.locator('#timeline-forward').click();
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 3 of 3: 2027');
+  await expectStep(page, 'Layer 2027', 'step 3 of 3');
 });
 
 test(`[${CHANGE}/AC-2] a hidden layer is not played: two steps, play never lands on it`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openTimelineRoom(page, ROOM_HIDDEN);
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 1 of 2: Base');
+  await expectStep(page, 'Baseline layer', 'step 1 of 2');
   await expect(page.locator('#timeline-slider')).toHaveAttribute('max', '1');
   await page.locator('#timeline-play').click();
   await page.waitForFunction(
@@ -146,7 +151,7 @@ test(`[${CHANGE}/AC-2] a hidden layer is not played: two steps, play never lands
     undefined,
     { timeout: 6_000 },
   );
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 2 of 2: 3Q2026');
+  await expectStep(page, 'Layer 3Q2026', 'step 2 of 2');
   const steps = await page.evaluate(() => {
     const w = window as unknown as { __lw: { collab: { timeline: { steps: { layerId: string }[] } } } };
     return w.__lw.collab.timeline.steps.map((s) => s.layerId);
@@ -183,7 +188,7 @@ test(`[${CHANGE}/AC-3] play advances one step per second, pause keeps the step, 
   const end = await timelineState(page);
   expect(end.stepIndex).toBe(2);
   expect(end.playing).toBe(false);
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 3 of 3: 2027');
+  await expectStep(page, 'Layer 2027', 'step 3 of 3');
 });
 
 test(`[${CHANGE}/AC-4] step back, step forward and the slider move through the played steps and clamp`, async ({ page }) => {
@@ -191,17 +196,17 @@ test(`[${CHANGE}/AC-4] step back, step forward and the slider move through the p
   await openTimelineRoom(page);
   // Before the first interaction the ends do not clamp the activation.
   await page.locator('#timeline-back').click();
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 1 of 3: Base');
+  await expectStep(page, 'Baseline layer', 'step 1 of 3');
   await expect(page.locator('#timeline-back')).toBeDisabled();
   await page.locator('#timeline-forward').click();
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 2 of 3: 3Q2026');
+  await expectStep(page, 'Layer 3Q2026', 'step 2 of 3');
   await setSlider(page, 2);
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 3 of 3: 2027');
+  await expectStep(page, 'Layer 2027', 'step 3 of 3');
   await expect(page.locator('#timeline-forward')).toBeDisabled();
   await page.locator('#timeline-back').click();
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 2 of 3: 3Q2026');
+  await expectStep(page, 'Layer 3Q2026', 'step 2 of 3');
   await setSlider(page, 0);
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 1 of 3: Base');
+  await expectStep(page, 'Baseline layer', 'step 1 of 3');
 });
 
 test(`[${CHANGE}/AC-5] every step shows the whole composed diagram with the cumulative emphasis`, async ({ page }) => {
@@ -236,21 +241,27 @@ test(`[${CHANGE}/AC-6] the per-step summary lists the layer deltas; deprecated u
   await page.setViewportSize({ width: 1280, height: 720 });
   await openTimelineRoom(page);
   const summary = page.locator('#timeline-summary');
-  await expect(summary).toHaveText('Press play to walk through the evolution');
+  await expect(summary).toHaveText('Baseline state, no changes in this step');
   await page.locator('#timeline-back').click(); // activates the lens at Base
-  await expect(summary).toHaveText('Baseline: no changes');
+  await expect(summary).toHaveText('Baseline state, no changes in this step');
   await setSlider(page, 1);
-  await expect(summary).toContainText('Changed:');
+  await expect(summary).toContainText('In this step:');
   await expect(summary).toContainText('Service A');
   await expect(summary).toContainText('SQL');
   await expect(summary).toContainText('DB B');
+  await expect(summary.locator('.badge.changed')).toHaveCount(3);
+  // The legend explains the kinds on the right (write session).
+  await expect(page.locator('#timeline-legend')).toContainText('inherited, muted');
   await setSlider(page, 2);
-  await expect(summary).toContainText('Deprecated:');
   const badge = page.locator('[data-testid="timeline-deprecated-badge"]');
   await expect(badge).toHaveCount(1);
-  await expect(badge).toHaveText('DB B');
+  await expect(badge).toHaveText('Deprecated');
   await expect(badge).toHaveClass(/badge/);
   await expect(badge).toHaveClass(/deprecated/);
+  // Signal-red dashed variant (frame 135:5006), from the semantic accent token.
+  await expect(badge).toHaveCSS('color', 'rgb(181, 52, 26)');
+  await expect(badge).toHaveCSS('border-top-style', 'dashed');
+  await expect(badge.locator('xpath=following-sibling::span')).toHaveText('DB B');
 });
 
 test(`[${CHANGE}/AC-7] an editor session plays without writing: shared layer, Y.Doc and model file unchanged`, async ({ page }) => {
@@ -343,8 +354,10 @@ test(`[${CHANGE}/AC-8] a read-only session plays the timeline locally`, async ({
     undefined,
     { timeout: 8_000 },
   );
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 3 of 3: 2027');
+  await expectStep(page, 'Layer 2027', 'step 3 of 3');
   expect(await docSnapshot(page)).toBe(before);
+  // The read-only note replaces the legend (frame 126:5938).
+  await expect(page.locator('[data-testid="timeline-readonly-note"]')).toContainText('Read-only: playback is local to you');
   // Write actions stay disabled with the reason.
   await expect(page.locator('#btn-add-node')).toBeDisabled();
   await expect(page.locator('#btn-time-layer-new')).toBeDisabled();
@@ -402,15 +415,20 @@ test(`[${CHANGE}/AC-11] keyboard: registry shortcuts, focused slider arrows, foc
   await page.keyboard.press('p');
   expect((await timelineState(page)).playing).toBe(false);
   await page.keyboard.press('.');
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 2 of 3: 3Q2026');
+  await expectStep(page, 'Layer 3Q2026', 'step 2 of 3');
   await page.keyboard.press(',');
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 1 of 3: Base');
+  await expectStep(page, 'Baseline layer', 'step 1 of 3');
+  // LW-UI-035: arrows step from the canvas too.
+  await page.keyboard.press('ArrowRight');
+  await expectStep(page, 'Layer 3Q2026', 'step 2 of 3');
+  await page.keyboard.press('ArrowLeft');
+  await expectStep(page, 'Baseline layer', 'step 1 of 3');
   // The focused slider moves with the arrow keys.
   await page.locator('#timeline-slider').focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 2 of 3: 3Q2026');
+  await expectStep(page, 'Layer 3Q2026', 'step 2 of 3');
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('#timeline-step-label')).toHaveText('Step 1 of 3: Base');
+  await expectStep(page, 'Baseline layer', 'step 1 of 3');
   // Escape leaves the lens; the help modal lists the playback rows.
   await blurActive(page);
   await page.keyboard.press('Escape');
@@ -426,14 +444,17 @@ test(`[${CHANGE}/AC-12] light and dark themes use the brand tokens, the slider a
   await openTimelineRoom(page);
   await setSlider(page, 1);
   const barBg = () => page.locator('#timeline-bar').evaluate((el) => getComputedStyle(el).backgroundColor);
-  const accent = () => page.locator('#timeline-slider').evaluate((el) => getComputedStyle(el).accentColor);
+  const accent = () => page.locator('#timeline-bar .timeline-stop-dot.current').evaluate((el) => getComputedStyle(el).backgroundColor);
+  const hintColor = () => page.locator('#timeline-hint').evaluate((el) => getComputedStyle(el).color);
   await setTheme(page, 'light');
   expect(await barBg()).toBe('rgb(255, 255, 255)'); // --bg-surface light
   expect(await accent()).toBe('rgb(229, 72, 45)'); // --brand-signal light
+  expect(await hintColor()).toBe('rgb(250, 249, 246)'); // --text-inverse light: readable on the dark tooltip
   await page.screenshot({ path: join(ARTIFACTS, 'LW-UI-035-1280x720-light.png') });
   await setTheme(page, 'dark');
   expect(await barBg()).toBe('rgb(26, 30, 36)'); // --bg-surface dark
   expect(await accent()).toBe('rgb(255, 122, 92)'); // --brand-signal dark
+  expect(await hintColor()).toBe('rgb(17, 20, 24)'); // --text-inverse dark: readable on the inverted tooltip
   await page.screenshot({ path: join(ARTIFACTS, 'LW-UI-035-1280x720-dark.png') });
 });
 
@@ -446,14 +467,13 @@ test(`[${CHANGE}/AC-13] every timeline string is localized in en, ru and zh-CN w
   const i18nDir = join(fileURLToPath(new URL('.', import.meta.url)), '../../public/i18n');
   for (const lang of ['en', 'ru', 'zh-CN'] as const) {
     const catalog = JSON.parse(readFileSync(join(i18nDir, lang, 'strings.json'), 'utf8')) as Record<string, string>;
-    const step = catalog['timeline.step']!
-      .replace('{index}', '3')
-      .replace('{count}', '3')
-      .replace('{label}', '2027');
+    const title = catalog['timeline.titleLayer']!.replace('{label}', '2027');
+    const counter = catalog['timeline.step']!.replace('{index}', '3').replace('{count}', '3');
     await page.selectOption('select[data-lang-choice]', lang);
     await expect(page.locator('#timeline-play')).toHaveAttribute('aria-label', catalog['timeline.play']!);
-    await expect(page.locator('#timeline-step-label')).toHaveText(step);
-    await expect(page.locator('#timeline-summary')).toContainText(`${catalog['timeline.kind.deprecated']!}:`);
+    await expect(page.locator('#timeline-step-title')).toHaveText(title);
+    await expect(page.locator('#timeline-step-counter')).toHaveText(counter);
+    await expect(page.locator('#timeline-summary')).toContainText(catalog['timeline.kind.deprecated']!);
     await expect(page.locator('#timeline-hint')).toBeVisible();
     await expect(page.locator('#timeline-hint')).toHaveText(catalog['timeline.hint']!);
     const overflow = await page.locator('#timeline-bar').evaluate((el) => el.scrollWidth <= el.clientWidth);

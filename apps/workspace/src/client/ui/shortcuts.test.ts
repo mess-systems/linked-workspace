@@ -121,10 +121,15 @@ describe('lw-chg-031 timeline playback shortcuts (EDT-003)', () => {
       ['P', 'timeline-play', 'view'],
       [',', 'timeline-back', 'view'],
       ['.', 'timeline-forward', 'view'],
+      ['←', 'timeline-back', 'view'],
+      ['→', 'timeline-forward', 'view'],
     ]);
     expect(ev({ key: 'p', code: 'KeyP' })).toBe('timeline-play');
     expect(ev({ key: ',', code: 'Comma' })).toBe('timeline-back');
     expect(ev({ key: '.', code: 'Period' })).toBe('timeline-forward');
+    // LW-UI-035: arrows step through the played steps from the canvas.
+    expect(ev({ key: 'ArrowLeft', code: 'ArrowLeft' })).toBe('timeline-back');
+    expect(ev({ key: 'ArrowRight', code: 'ArrowRight' })).toBe('timeline-forward');
     // Layout independence (L-04): the physical code decides, also on RU/zh layouts.
     expect(ev({ key: 'з', code: 'KeyP' })).toBe('timeline-play');
     expect(ev({ key: 'б', code: 'Comma' })).toBe('timeline-back');
@@ -132,7 +137,7 @@ describe('lw-chg-031 timeline playback shortcuts (EDT-003)', () => {
   });
 
   it('[lw-chg-031-timeline-playback/AC-11] the playback keys collide with no existing binding', () => {
-    for (const code of ['KeyP', 'Comma', 'Period']) {
+    for (const code of ['KeyP', 'Comma', 'Period', 'ArrowLeft', 'ArrowRight']) {
       const plain = matchShortcut({ key: '', code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false });
       expect(plain).toMatch(/^timeline-/);
       // With the primary modifier or Alt the playback keys stay unbound.

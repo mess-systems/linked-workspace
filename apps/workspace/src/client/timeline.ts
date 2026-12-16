@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * lw-chg-031: the timeline bar above the tool island. Playback is per-client
- * local state (like the active view): the lens composes each step with the
- * existing composer and resolver and never writes the shared Y.Doc. The bar
- * is visible whenever the model has time layers; a model without time layers
- * shows no bar. Controls: play/pause, step back, step forward, a time slider
- * and the current step label, plus the per-step change summary.
+ * lw-chg-031: the timeline bar above the tool island, aligned with LW-UI-035
+ * (frames exported for issue #118): a full-width strip at the bottom of the
+ * canvas, playback controls, a time slider with a labelled stop per played
+ * step, the current step title and counter on the right, and a summary row
+ * (per-step change chips plus the legend, or the read-only note). The
+ * keyboard hint is a dark tooltip above the bar. Playback is per-client local
+ * state (like the active view): the lens composes each step with the existing
+ * composer and resolver and never writes the shared Y.Doc. A model without
+ * time layers shows no bar (issue #118 decision).
  */
 import { archProjectFromYDoc, diagramRenderPayloadFromYDoc } from '@linked-workspace/arch-collab';
 import { resolveRenderModelWithTimeLayers } from '@linked-workspace/arch-render';
@@ -68,11 +71,20 @@ export function installTimeline(collab: CollabContext): void {
   let timer: ReturnType<typeof setInterval> | null = null;
 
   const bar = document.getElementById('timeline-bar');
+  const canvasCont = document.getElementById('canvas-container');
 
   /* ---- DOM (built once; strings re-localized on render) ---- */
 
+  const hint = document.createElement('div');
+  hint.id = 'timeline-hint';
+  hint.className = 'timeline-hint';
+  hint.setAttribute('data-testid', 'timeline-hint');
+
   const controls = document.createElement('div');
   controls.className = 'timeline-controls';
+
+  const playback = document.createElement('div');
+  playback.className = 'timeline-playback';
 
   function mkButton(id: string, iconName: 'play' | 'pause' | 'skip-back' | 'skip-forward'): HTMLButtonElement {
     const b = document.createElement('button');
@@ -81,14 +93,17 @@ export function installTimeline(collab: CollabContext): void {
     b.className = 'btn btn-icon';
     b.setAttribute('data-testid', id);
     setIcon(b, iconName, 16);
-    controls.appendChild(b);
+    playback.appendChild(b);
     return b;
   }
 
   const backBtn = mkButton('timeline-back', 'skip-back');
   const playBtn = mkButton('timeline-play', 'play');
   const forwardBtn = mkButton('timeline-forward', 'skip-forward');
+  controls.appendChild(playback);
 
+  const sliderWrap = document.createElement('div');
+  sliderWrap.className = 'timeline-slider-wrap';
   const slider = document.createElement('input');
   slider.type = 'range';
   slider.id = 'timeline-slider';
@@ -98,29 +113,44 @@ export function installTimeline(collab: CollabContext): void {
   slider.value = '0';
   slider.className = 'timeline-slider';
   slider.setAttribute('data-testid', 'timeline-slider');
-  controls.appendChild(slider);
+  sliderWrap.appendChild(slider);
+  const stopsEl = document.createElement('div');
+  stopsEl.className = 'timeline-stops';
+  sliderWrap.appendChild(stopsEl);
+  controls.appendChild(sliderWrap);
 
-  const stepLabel = document.createElement('span');
-  stepLabel.id = 'timeline-step-label';
-  stepLabel.className = 'timeline-step-label';
-  stepLabel.setAttribute('data-testid', 'timeline-step-label');
-  controls.appendChild(stepLabel);
+  const current = document.createElement('div');
+  current.className = 'timeline-current';
+  const titleEl = document.createElement('div');
+  titleEl.id = 'timeline-step-title';
+  titleEl.className = 'timeline-step-title';
+  titleEl.setAttribute('data-testid', 'timeline-step-title');
+  const counterEl = document.createElement('div');
+  counterEl.id = 'timeline-step-counter';
+  counterEl.className = 'timeline-step-counter';
+  counterEl.setAttribute('data-testid', 'timeline-step-counter');
+  current.appendChild(titleEl);
+  current.appendChild(counterEl);
+  controls.appendChild(current);
 
-  const hint = document.createElement('span');
-  hint.id = 'timeline-hint';
-  hint.className = 'timeline-hint';
-  hint.setAttribute('data-testid', 'timeline-hint');
-  controls.appendChild(hint);
-
+  const summaryRow = document.createElement('div');
+  summaryRow.className = 'timeline-summary-row';
   const summary = document.createElement('div');
   summary.id = 'timeline-summary';
   summary.className = 'timeline-summary';
   summary.setAttribute('data-testid', 'timeline-summary');
   summary.setAttribute('aria-live', 'polite');
+  const legendEl = document.createElement('div');
+  legendEl.id = 'timeline-legend';
+  legendEl.className = 'timeline-legend';
+  legendEl.setAttribute('data-testid', 'timeline-legend');
+  summaryRow.appendChild(summary);
+  summaryRow.appendChild(legendEl);
 
   if (bar) {
+    bar.appendChild(hint);
     bar.appendChild(controls);
-    bar.appendChild(summary);
+    bar.appendChild(summaryRow);
   }
 
   /* ---- helpers ---- */
@@ -145,6 +175,36 @@ export function installTimeline(collab: CollabContext): void {
   function stepLabelText(step: PlayedStep | null): string {
     if (!step) return '';
     return step.layerId === 'base' ? tr('layer.base') : step.label;
+  }
+
+  function stopFraction(index: number): number {
+    return steps.length > 1 ? index / (steps.length - 1) : 0;
+  }
+
+  function stopLeft(index: number): string {
+    return `calc(8px + (100% - 16px) * ${stopFraction(index)})`;
+  }
+
+  let stopRefs: { dot: HTMLElement; label: HTMLElement }[] = [];
+
+  function rebuildStops(): void {
+    stopsEl.textContent = '';
+    stopRefs = steps.map((step, i) => {
+      const dot = document.createElement('span');
+      dot.className = 'timeline-stop-dot';
+      dot.style.left = stopLeft(i);
+      const label = document.createElement('span');
+      label.className = 'timeline-stop-label';
+      label.style.left = stopLeft(i);
+      label.textContent = stepLabelText(step);
+      stopsEl.appendChild(dot);
+      stopsEl.appendChild(label);
+      return { dot, label };
+    });
+  }
+
+  function syncBarHeight(): void {
+    if (bar && canvasCont) canvasCont.style.setProperty('--timeline-h', `${bar.offsetHeight}px`);
   }
 
   function stopTimer(): void {
@@ -199,10 +259,6 @@ export function installTimeline(collab: CollabContext): void {
     summary.textContent = '';
     const step = currentStep(steps, state);
     if (!step) return;
-    if (!state.active) {
-      summary.textContent = tr('timeline.summaryInactive');
-      return;
-    }
     if (step.layerId === 'base') {
       summary.textContent = tr('timeline.summaryBase');
       return;
@@ -213,31 +269,49 @@ export function installTimeline(collab: CollabContext): void {
       summary.textContent = tr('timeline.summaryEmpty');
       return;
     }
+    const label = document.createElement('span');
+    label.className = 'timeline-changes-label';
+    label.textContent = tr('timeline.changesLabel');
+    summary.appendChild(label);
     for (const kind of KIND_ORDER) {
-      const group = changes.filter((c) => c.kind === kind);
-      if (group.length === 0) continue;
-      const row = document.createElement('span');
-      row.className = 'timeline-summary-group';
-      const kindLabel = document.createElement('span');
-      kindLabel.className = 'timeline-summary-kind';
-      kindLabel.textContent = `${tr(`timeline.kind.${kind}`)}:`;
-      row.appendChild(kindLabel);
-      for (const c of group) {
-        if (kind === 'deprecated') {
-          // The existing Badge component in its Deprecated variant (Figma 135:5006).
-          const badge = document.createElement('span');
-          badge.className = 'badge deprecated';
-          badge.setAttribute('data-testid', 'timeline-deprecated-badge');
-          badge.textContent = c.name;
-          row.appendChild(badge);
-        } else {
-          const name = document.createElement('span');
-          name.className = 'timeline-summary-name';
-          name.textContent = c.name;
-          row.appendChild(name);
-        }
+      for (const c of changes.filter((x) => x.kind === kind)) {
+        const group = document.createElement('span');
+        group.className = 'timeline-summary-group';
+        // The existing Badge component in its kind variant (Figma 135:5006).
+        const badge = document.createElement('span');
+        badge.className = `badge ${kind}`;
+        if (kind === 'deprecated') badge.setAttribute('data-testid', 'timeline-deprecated-badge');
+        badge.textContent = tr(`timeline.kind.${kind}`);
+        const name = document.createElement('span');
+        name.className = 'timeline-summary-name';
+        name.textContent = c.name;
+        group.appendChild(badge);
+        group.appendChild(name);
+        summary.appendChild(group);
       }
-      summary.appendChild(row);
+    }
+  }
+
+  function renderLegend(): void {
+    legendEl.textContent = '';
+    if (!ui.canWrite) {
+      const note = document.createElement('span');
+      note.className = 'timeline-readonly-note';
+      note.setAttribute('data-testid', 'timeline-readonly-note');
+      note.textContent = tr('timeline.readonlyNote');
+      legendEl.appendChild(note);
+      return;
+    }
+    for (const kind of [...KIND_ORDER, 'inherited'] as const) {
+      const item = document.createElement('span');
+      item.className = 'timeline-legend-item';
+      const swatch = document.createElement('span');
+      swatch.className = `timeline-legend-swatch ${kind}`;
+      const text = document.createElement('span');
+      text.textContent = kind === 'inherited' ? tr('timeline.legendInherited') : tr(`timeline.kind.${kind}`);
+      item.appendChild(swatch);
+      item.appendChild(text);
+      legendEl.appendChild(item);
     }
   }
 
@@ -251,6 +325,12 @@ export function installTimeline(collab: CollabContext): void {
     slider.setAttribute('aria-label', tr('timeline.sliderAria'));
     slider.title = tr('timeline.sliderAria');
     slider.setAttribute('aria-valuetext', stepLabelText(step));
+    slider.style.setProperty('--tl-pos', stopLeft(state.stepIndex));
+    stopRefs.forEach((ref, i) => {
+      ref.dot.classList.toggle('current', i === state.stepIndex);
+      ref.label.classList.toggle('current', i === state.stepIndex);
+      ref.label.textContent = stepLabelText(steps[i] ?? null);
+    });
     backBtn.disabled = count < 2 || (state.active && state.stepIndex === 0);
     forwardBtn.disabled = count < 2 || (state.active && state.stepIndex === count - 1);
     playBtn.disabled = count < 2;
@@ -264,13 +344,12 @@ export function installTimeline(collab: CollabContext): void {
     const forwardLabel = tr('timeline.forward');
     forwardBtn.setAttribute('aria-label', forwardLabel);
     forwardBtn.title = forwardLabel;
-    stepLabel.textContent = tr('timeline.step', {
-      index: state.stepIndex + 1,
-      count,
-      label: stepLabelText(step),
-    });
+    titleEl.textContent = step?.layerId === 'base' ? tr('timeline.titleBase') : tr('timeline.titleLayer', { label: step?.label ?? '' });
+    counterEl.textContent = tr('timeline.step', { index: state.stepIndex + 1, count });
     hint.textContent = tr('timeline.hint');
     renderSummary();
+    renderLegend();
+    syncBarHeight();
   }
 
   /* ---- navigation ---- */
@@ -343,15 +422,25 @@ export function installTimeline(collab: CollabContext): void {
     if (!hasLayers) {
       if (state.active) exit();
       if (bar) bar.hidden = true;
+      canvasCont?.classList.remove('timeline-visible');
       return;
     }
     if (bar) bar.hidden = false;
+    canvasCont?.classList.add('timeline-visible');
+    rebuildStops();
     if (state.active) applyLens();
     render();
   }
 
+  let resizeObserver: ResizeObserver | null = null;
+  if (bar && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => syncBarHeight());
+    resizeObserver.observe(bar);
+  }
+
   function destroy(): void {
     stopTimer();
+    resizeObserver?.disconnect();
     document.removeEventListener('linked-workspace:lang-changed', onLangChanged);
   }
 

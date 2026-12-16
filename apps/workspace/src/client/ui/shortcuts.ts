@@ -36,6 +36,10 @@ export const SHORTCUTS: ShortcutDef[] = [
   { keys: 'P', label: 'Play / pause timeline', action: 'timeline-play', group: 'view' },
   { keys: ',', label: 'Timeline step back', action: 'timeline-back', group: 'view' },
   { keys: '.', label: 'Timeline step forward', action: 'timeline-forward', group: 'view' },
+  // LW-UI-035 hint: arrows step through the played steps (free keys; Space
+  // stays the pan hold, so play/pause keeps P to avoid a collision).
+  { keys: '←', label: 'Timeline step back', action: 'timeline-back', group: 'view' },
+  { keys: '→', label: 'Timeline step forward', action: 'timeline-forward', group: 'view' },
   { keys: 'F', label: 'Fit view', action: 'fit', group: 'view' },
   { keys: '+', label: 'Zoom in', action: 'zoom-in', group: 'view' },
   { keys: '-', label: 'Zoom out', action: 'zoom-out', group: 'view' },
@@ -92,8 +96,8 @@ export function matchShortcut(e: {
     if (code === 'KeyM') return 'toggle-minimap';
     // lw-chg-031: timeline playback (read actions, work in read-only sessions).
     if (code === 'KeyP') return 'timeline-play';
-    if (code === 'Comma') return 'timeline-back';
-    if (code === 'Period') return 'timeline-forward';
+    if (code === 'Comma' || code === 'ArrowLeft') return 'timeline-back';
+    if (code === 'Period' || code === 'ArrowRight') return 'timeline-forward';
     if (code === 'KeyF') return 'fit';
     if (code === 'KeyL') return 'library';
     if (code === 'KeyA') return 'agent';
