@@ -7,6 +7,9 @@
  * - every scenario has at least one WHEN bullet and one THEN bullet;
  * - a change has at least one scenario.
  */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseProposal } from './plan-next-lib.js';
 
 export interface Scenario {
   heading: string;
@@ -73,4 +76,50 @@ export function isProposalOnlyExempt(
   hasTasks: boolean,
 ): boolean {
   return status === 'proposed' && !hasSpecDeltas && !hasTasks;
+}
+
+export interface CollectResult {
+  problems: string[];
+  /** Names of proposal-only changes the walk skipped. */
+  skipped: string[];
+}
+
+/**
+ * The repository walk behind `bun run check:acceptance`: every directory under
+ * openspec/changes (except archive/) is checked, proposal-only drafts are
+ * skipped. check-acceptance.ts and its tests both call this, so the walk and
+ * the skip are covered by tests instead of being duplicated.
+ */
+export function collectChangeProblems(changesDir: string): CollectResult {
+  const problems: string[] = [];
+  const skipped: string[] = [];
+  for (const entry of readdirSync(changesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === 'archive') continue;
+    const changeDir = join(changesDir, entry.name);
+    const specsDir = join(changeDir, 'specs');
+    const specs: Record<string, string> = {};
+    if (existsSync(specsDir)) {
+      for (const cap of readdirSync(specsDir, { withFileTypes: true })) {
+        const file = join(specsDir, cap.name, 'spec.md');
+        if (cap.isDirectory() && existsSync(file)) specs[`${cap.name}/spec.md`] = readFileSync(file, 'utf8');
+      }
+    }
+    const proposalPath = join(changeDir, 'proposal.md');
+    let status: string | null = null;
+    if (existsSync(proposalPath)) {
+      try {
+        status = parseProposal(entry.name, readFileSync(proposalPath, 'utf8')).status;
+      } catch {
+        status = null;
+      }
+    }
+    const hasSpecDeltas = Object.keys(specs).length > 0;
+    const hasTasks = existsSync(join(changeDir, 'tasks.md'));
+    if (isProposalOnlyExempt(status, hasSpecDeltas, hasTasks)) {
+      skipped.push(entry.name);
+      continue;
+    }
+    problems.push(...checkChange(entry.name, specs));
+  }
+  return { problems, skipped };
 }

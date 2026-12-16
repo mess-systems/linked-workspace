@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkChange, isProposalOnlyExempt, parseScenarios } from './check-acceptance-lib.js';
-import { parseProposal } from './plan-next-lib.js';
+import { checkChange, collectChangeProblems, isProposalOnlyExempt, parseScenarios } from './check-acceptance-lib.js';
 
 const good = `# Spec
 
@@ -74,33 +74,57 @@ describe('check-acceptance', () => {
 
   it('passes for every change in the repository', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-    const changes = join(root, 'openspec', 'changes');
-    const problems: string[] = [];
-    for (const e of readdirSync(changes, { withFileTypes: true })) {
-      if (!e.isDirectory() || e.name === 'archive') continue;
-      const changeDir = join(changes, e.name);
-      const specs: Record<string, string> = {};
-      const dir = join(changeDir, 'specs');
-      if (existsSync(dir)) {
-        for (const cap of readdirSync(dir, { withFileTypes: true })) {
-          const f = join(dir, cap.name, 'spec.md');
-          if (cap.isDirectory() && existsSync(f)) specs[`${cap.name}/spec.md`] = readFileSync(f, 'utf8');
-        }
-      }
-      const proposalPath = join(changeDir, 'proposal.md');
-      let status: string | null = null;
-      if (existsSync(proposalPath)) {
-        try {
-          status = parseProposal(e.name, readFileSync(proposalPath, 'utf8')).status;
-        } catch {
-          status = null;
-        }
-      }
-      const hasSpecDeltas = Object.keys(specs).length > 0;
-      const hasTasks = existsSync(join(changeDir, 'tasks.md'));
-      if (isProposalOnlyExempt(status, hasSpecDeltas, hasTasks)) continue;
-      problems.push(...checkChange(e.name, specs));
-    }
+    const { problems } = collectChangeProblems(join(root, 'openspec', 'changes'));
     expect(problems).toEqual([]);
+  });
+});
+
+describe('collectChangeProblems repository walk', () => {
+  const proposalOnly = [
+    '# Proposal',
+    '',
+    '## Why',
+    '',
+    'Fixture change.',
+    '',
+    '## Traceability',
+    '',
+    '- Status: proposed',
+    '- Requirements: none',
+    '- Design: none',
+    '- Milestone: none',
+    '- Issues: none',
+    '',
+  ].join('\n');
+
+  function makeChangesDir(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'lw-check-acceptance-'));
+    mkdirSync(join(dir, 'lw-chg-900-proposal-only'), { recursive: true });
+    writeFileSync(join(dir, 'lw-chg-900-proposal-only', 'proposal.md'), proposalOnly);
+    mkdirSync(join(dir, 'lw-chg-901-broken', 'specs', 'a'), { recursive: true });
+    writeFileSync(join(dir, 'lw-chg-901-broken', 'proposal.md'), proposalOnly.replace('proposed', 'approved'));
+    writeFileSync(
+      join(dir, 'lw-chg-901-broken', 'specs', 'a', 'spec.md'),
+      '#### Scenario: no id\n\n- **WHEN** x\n- **THEN** y\n',
+    );
+    mkdirSync(join(dir, 'archive', '2026-01-01-lw-chg-902-old'), { recursive: true });
+    writeFileSync(join(dir, 'archive', '2026-01-01-lw-chg-902-old', 'proposal.md'), proposalOnly);
+    return dir;
+  }
+
+  it('skips proposal-only changes and archive/, reports real problems', () => {
+    // This is the test the skip must fail when it is removed from
+    // collectChangeProblems: the proposal-only fixture would then be reported
+    // with "no scenarios" and the assertions below would not hold.
+    const dir = makeChangesDir();
+    try {
+      const { problems, skipped } = collectChangeProblems(dir);
+      expect(skipped).toEqual(['lw-chg-900-proposal-only']);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain('lw-chg-901-broken');
+      expect(problems[0]).toContain('AC-<n>');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
