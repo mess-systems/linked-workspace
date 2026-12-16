@@ -25,7 +25,9 @@ Playback is per-client local state, like the active view (`local-view.ts`). It n
   without time layers shows no bar and works as today.
 - The playback lens (the local composed view of a step) activates on the first control
   interaction: play, step back, step forward, slider input or a playback shortcut.
-  The start step is always Base (step 1), the simplest behaviour that never writes.
+  The playback cursor starts at Base (step 1): play and step back activate the lens at
+  Base, step forward from the ready state advances to the second step, and the slider
+  goes to the chosen step. This is the simplest behaviour that never writes.
 - Escape exits the playback lens: the canvas returns to the shared active layer state
   (which was never changed) and the bar resets to step 1. This is the "closing the
   timeline" behaviour; the bar itself stays visible while the model has time layers.

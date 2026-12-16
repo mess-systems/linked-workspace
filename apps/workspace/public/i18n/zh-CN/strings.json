@@ -435,7 +435,7 @@
   "timeline.forward": "前进一步",
   "timeline.sliderAria": "时间滑块",
   "timeline.step": "第 {index} 步，共 {count} 步：{label}",
-  "timeline.hint": "P 播放/暂停 · , 后退 · . 前进 · 方向键移动滑块",
+  "timeline.hint": "P 播放/暂停 · , 后退 · . 前进",
   "timeline.summaryInactive": "点击播放，浏览演变过程",
   "timeline.summaryBase": "基线：无变更",
   "timeline.summaryEmpty": "此步骤无变更",

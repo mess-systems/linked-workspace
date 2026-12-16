@@ -55,13 +55,15 @@ function activateAtBase(state: TimelinePlaybackState): void {
 }
 
 /**
- * Step forward. The first interaction activates the lens at Base; afterwards
- * it advances one played step and clamps at the last step (returns false when
- * nothing changed).
+ * Step forward. The cursor starts at Base, so the first forward from the
+ * ready state activates the lens on the second step; afterwards it advances
+ * one played step and clamps at the last step (returns false when nothing
+ * changed).
  */
 export function stepForward(state: TimelinePlaybackState, stepCount: number): boolean {
   if (!state.active) {
-    activateAtBase(state);
+    state.active = true;
+    state.stepIndex = Math.min(1, Math.max(0, stepCount - 1));
     return true;
   }
   if (state.stepIndex >= stepCount - 1) return false;

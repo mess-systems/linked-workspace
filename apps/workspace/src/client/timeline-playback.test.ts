@@ -77,11 +77,9 @@ describe('navigation', () => {
   it('[lw-chg-031-timeline-playback/AC-4] step forward and back move one played step and clamp at the ends', () => {
     const state = createTimelinePlaybackState();
     expect(state.active).toBe(false);
-    // First interaction activates the lens at Base.
+    // The cursor starts at Base: the first forward activates the lens on step 2.
     expect(stepForward(state, 3)).toBe(true);
     expect(state.active).toBe(true);
-    expect(state.stepIndex).toBe(0);
-    expect(stepForward(state, 3)).toBe(true);
     expect(state.stepIndex).toBe(1);
     expect(stepForward(state, 3)).toBe(true);
     expect(state.stepIndex).toBe(2);
@@ -90,8 +88,14 @@ describe('navigation', () => {
     expect(stepBack(state, 3)).toBe(true);
     expect(state.stepIndex).toBe(1);
     expect(stepBack(state, 3)).toBe(true);
+    expect(state.stepIndex).toBe(0);
     expect(stepBack(state, 3)).toBe(false);
     expect(state.stepIndex).toBe(0);
+    // Step back from the ready state activates the lens at Base.
+    const fresh = createTimelinePlaybackState();
+    expect(stepBack(fresh, 3)).toBe(true);
+    expect(fresh.active).toBe(true);
+    expect(fresh.stepIndex).toBe(0);
   });
 
   it('[lw-chg-031-timeline-playback/AC-4] the slider goes to the chosen step, clamped to the played range', () => {

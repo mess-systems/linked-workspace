@@ -4878,7 +4878,13 @@ export function mountCollabFromDocument(): void {
   // Minimal hook for e2e tests (step 3): read-only access to live state.
   // Compiled out of production bundles (see scripts/bundle-collab.mjs define).
   if (__LW_TEST_HOOK__) {
-    (window as unknown as { __lw?: unknown }).__lw = { collab, ydoc, ui };
+    (window as unknown as { __lw?: unknown }).__lw = {
+      collab,
+      ydoc,
+      ui,
+      // lw-chg-031 AC-7: whole-doc snapshot so e2e can prove playback writes nothing.
+      encodeState: () => Y.encodeStateAsUpdate(ydoc),
+    };
   }
 
   // pagehide replaces the deprecated beforeunload/unload: drop our awareness

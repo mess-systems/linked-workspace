@@ -435,7 +435,7 @@
   "timeline.forward": "Step forward",
   "timeline.sliderAria": "Time slider",
   "timeline.step": "Step {index} of {count}: {label}",
-  "timeline.hint": "P play/pause · , back · . forward · arrows move the slider",
+  "timeline.hint": "P play/pause · , back · . forward",
   "timeline.summaryInactive": "Press play to walk through the evolution",
   "timeline.summaryBase": "Baseline: no changes",
   "timeline.summaryEmpty": "No changes in this step",

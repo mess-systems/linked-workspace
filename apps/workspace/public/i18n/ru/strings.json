@@ -470,7 +470,7 @@
   "timeline.forward": "Шаг вперёд",
   "timeline.sliderAria": "Ползунок времени",
   "timeline.step": "Шаг {index} из {count}: {label}",
-  "timeline.hint": "P воспроизведение/пауза · , назад · . вперёд · стрелки двигают ползунок",
+  "timeline.hint": "P воспроизведение/пауза · , назад · . вперёд",
   "timeline.summaryInactive": "Нажмите воспроизведение, чтобы пройти по эволюции",
   "timeline.summaryBase": "Базовый срез: изменений нет",
   "timeline.summaryEmpty": "В этом шаге изменений нет",

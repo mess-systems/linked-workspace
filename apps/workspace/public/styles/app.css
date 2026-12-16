@@ -866,7 +866,7 @@ select:focus, input:focus, textarea:focus {
   box-shadow: 0 4px 16px color-mix(in srgb, var(--bg-inverse) 12%, transparent);
   font: var(--type-small); color: var(--text-primary);
 }
-#timeline-bar .timeline-controls { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+#timeline-bar .timeline-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 #timeline-bar .btn { min-width: 32px; min-height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 #timeline-bar .timeline-slider { flex: 1; min-width: 60px; accent-color: var(--brand-signal); cursor: pointer; }
 #timeline-bar .timeline-slider:disabled { cursor: default; opacity: 0.4; }
