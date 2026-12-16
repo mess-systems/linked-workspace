@@ -33,7 +33,9 @@ Taken from the approved proposal:
 
 - **Separate folder.** A dedicated workspace data directory with the standard layout
   `archjson/`, `pages/`, `views/`, opened with `DATA_DIR`. Not
-  `tools/fixtures/workspace/` and not the shipped demo target. Its location is Open Question 1.
+  `tools/fixtures/workspace/` and not the shipped demo target. Its location was Open Question 1.
+  Decided by the maintainer on 2026-12-16: the folder is `examples/blueprint-knowledge/` in this
+  repository, and it does not ship with the product distribution.
 - **Existing write paths only.** A new model arrives as an import proposal that a human accepts;
   pages are written in the wiki panel; comments go through the comment path.
 - **Step 1 source.** `mess-systems/blueprints@bb63639`, `adlc-app-pipeline/README.md`: elements
@@ -66,11 +68,15 @@ LW-FR-AGT-016, LW-FR-AGT-021, LW-FR-AUD-002, LW-FR-DAT-006, LW-FR-DAT-008.
 
 ## Open Questions
 
-Carried over unchanged from `proposal.md`. None is decided by this design.
+Carried over from `proposal.md`. None is decided by this design. Open Question 1 records the
+maintainer's decision of 2026-12-16.
 
 1. Where the separate folder lives: `examples/blueprint-knowledge/` in this repository, a new
    target under `targets/`, or a data directory outside the repository; and whether it ships
    with the distribution.
+   Decided by the maintainer on 2026-12-16: the separate folder is `examples/blueprint-knowledge/`
+   in this repository, and it does not ship with the product distribution. It is not a new target
+   under `targets/`, and not a data directory outside the repository.
 2. How a skill version is pinned: signed tag name or immutable commit; who updates the link when
    a new version ships (a manual proposal, no auto-sync).
 3. How a link to a requirement follows a new requirement version: IDs are stable; when is a

@@ -29,7 +29,8 @@ comments) in a separate folder and changes no product code, schemas, fixtures or
 **Separate folder.** A dedicated workspace data directory with the standard layout `archjson/`,
 `pages/`, `views/`, opened with `DATA_DIR` (see `apps/workspace/src/workspace/config.ts`). It is
 not `tools/fixtures/workspace/` and not the shipped demo target. Candidate location:
-`examples/blueprint-knowledge/` in this repository (open question 1). Every write uses the
+`examples/blueprint-knowledge/` in this repository (open question 1,
+  decided by the maintainer on 2026-12-16; see Open Questions). Every write uses the
 existing paths: a new model arrives as an import proposal that a human accepts
 (LW-FR-AGT-015, LW-FR-AGT-021), pages are written in the wiki panel, comments through the comment
 path. Git and pull requests remain the source of truth; the workspace is a navigable view and
@@ -168,6 +169,9 @@ because it conflicts with spec files.
 1. Where the separate folder lives: `examples/blueprint-knowledge/` in this repository, a new
    target under `targets/`, or a data directory outside the repository; and whether it ships
    with the distribution.
+   Decided by the maintainer on 2026-12-16: the separate folder is `examples/blueprint-knowledge/`
+   in this repository, and it does not ship with the product distribution. It is not a new target
+   under `targets/`, and not a data directory outside the repository.
 2. How a skill version is pinned: signed tag name or immutable commit; who updates the link when
    a new version ships (a manual proposal, no auto-sync).
 3. How a link to a requirement follows a new requirement version: IDs are stable; when is a
