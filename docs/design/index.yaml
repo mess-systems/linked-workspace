@@ -518,3 +518,15 @@ items:
     approved_at: 2026-12-06
     approved_via: chat
     note: "Frame on the page Public demo 2026-12-06 (98:92) of the same Figma file, built from the local components demo/PageTopBar, demo/FooterStrip, demo/TurnstileBox and demo/StatusCard and from the existing Button, Badge and token variables. English text, example addresses only. Approved for implementation by the maintainer in chat on 2026-12-06. The maintainer set the Figma Dev Mode status to Ready for dev by hand on 2026-12-06; a read-only Plugin API check the same day confirmed devStatus READY_FOR_DEV. figma_version is unset because the Plugin API does not expose the current file version id. No requirement covers a hosted demo yet (design.md of the change, Open Question 1). Same as LW-UI-033 with the panel 102:930 open: MCP address with a copy button, an example client configuration, and a note that the built-in agent is off. The canvas shows the demo sample model, an AWS serverless web app (Web user, Amazon CloudFront, Amazon API Gateway, AWS Lambda, Amazon S3, Amazon DynamoDB, orders-api.zip), the project name is Serverless web app; see design.md of the change."
+  - id: LW-UI-035
+    title: "Interactive timeline over time layers"
+    node: "126:3262"
+    url: https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=126-3262
+    requirements: [LW-FR-MDL-005, LW-FR-EDT-001, LW-FR-DAT-001, LW-FR-EDT-003, LW-FR-EDT-009]
+    status: in-review
+    figma_dev_status: null
+    figma_version: null
+    change: lw-chg-031-timeline-playback
+    issues: [115]
+    evidence: []
+    note: "Frame id, node and in-review status as stated in issue #115; Figma was not read in this run, the title is descriptive and is reconciled with the frame name at the maintainer's review. Added to the index on the maintainer's instruction of 2026-12-17. No requirement covers playback or a timeline yet; the requirements line mirrors the proposal's Traceability, and new requirement ids must come from the maintainer (proposal Open Question 1). The timeline bar sits at the bottom of the canvas directly above the tool island; playback is per-client local state and writes nothing, so it works in read-only sessions and the public demo."
