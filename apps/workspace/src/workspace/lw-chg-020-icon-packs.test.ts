@@ -112,4 +112,16 @@ describe(`${CHANGE} pack loader`, () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it(`[${CHANGE}/AC-4] the fixture pack stays out of the shipped public packs dir`, async () => {
+    const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
+    const packsDir = join(repoRoot, 'apps/workspace/public/icons/packs');
+    for (const e of await readdir(packsDir, { withFileTypes: true })) {
+      expect(e.name).not.toBe('fixture-vendor');
+      if (e.isDirectory()) {
+        const manifest = JSON.parse(await readFile(join(packsDir, e.name, 'manifest.json'), 'utf8')) as { id?: string };
+        expect(manifest.id).not.toBe('fixture-vendor');
+      }
+    }
+  });
 });

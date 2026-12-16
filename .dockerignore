@@ -9,3 +9,5 @@ dist
 .DS_Store
 coverage
 .vitest
+# test-only icon-pack fixture: never ship it in the image or the demo Worker
+tools/fixtures/icon-packs

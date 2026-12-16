@@ -2,9 +2,9 @@
 /**
  * lw-chg-020-canvas-type-icons, headless export: an element whose properties
  * match a pack entry renders the pack SVG in the PNG (AC-2); without a match
- * the render is byte-identical to no packs (AC-3). The fixture pack is data
- * under apps/workspace/public/icons/packs (AC-4). Tests carry
- * [lw-chg-020-canvas-type-icons/AC-n].
+ * the render is byte-identical to no packs (AC-3). The fixture pack is test
+ * data under tools/fixtures/icon-packs (AC-4), never shipped in public/.
+ * Tests carry [lw-chg-020-canvas-type-icons/AC-n].
  */
 import { describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ import { iconPackManifestSchema, type LoadedIconPack } from '@linked-workspace/a
 import { renderArchJsonToPngBuffer } from './render.js';
 
 const CHANGE = 'lw-chg-020-canvas-type-icons';
-const PACK_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '../../../../apps/workspace/public/icons/packs/fixture-vendor');
+const PACK_DIR = join(fileURLToPath(new URL('.', import.meta.url)), '../../../../tools/fixtures/icon-packs/fixture-vendor');
 const REPO_FONTS = join(fileURLToPath(new URL('.', import.meta.url)), '../../../../apps/workspace/public/fonts');
 
 async function fixturePack(): Promise<LoadedIconPack> {
