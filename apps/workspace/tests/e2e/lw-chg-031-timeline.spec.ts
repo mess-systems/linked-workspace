@@ -441,19 +441,23 @@ test(`[${CHANGE}/AC-13] every timeline string is localized in en, ru and zh-CN w
   await page.setViewportSize({ width: 1280, height: 720 });
   await openTimelineRoom(page);
   await setSlider(page, 2);
-  const expected = [
-    { lang: 'en', play: 'Play', step: 'Step 3 of 3: 2027', deprecated: 'Deprecated:' },
-    { lang: 'ru', play: 'Воспроизвести', step: 'Шаг 3 из 3: 2027', deprecated: 'Устарело:' },
-    { lang: 'zh-CN', play: '播放', step: '第 3 步，共 3 步：2027', deprecated: '已弃用:' },
-  ] as const;
-  for (const c of expected) {
-    await page.selectOption('select[data-lang-choice]', c.lang);
-    await expect(page.locator('#timeline-play')).toHaveAttribute('aria-label', c.play);
-    await expect(page.locator('#timeline-step-label')).toHaveText(c.step);
-    await expect(page.locator('#timeline-summary')).toContainText(c.deprecated);
+  // Expected strings come from the catalogs (the single source of truth), so
+  // this spec file stays English like the rest of the repository.
+  const i18nDir = join(fileURLToPath(new URL('.', import.meta.url)), '../../public/i18n');
+  for (const lang of ['en', 'ru', 'zh-CN'] as const) {
+    const catalog = JSON.parse(readFileSync(join(i18nDir, lang, 'strings.json'), 'utf8')) as Record<string, string>;
+    const step = catalog['timeline.step']!
+      .replace('{index}', '3')
+      .replace('{count}', '3')
+      .replace('{label}', '2027');
+    await page.selectOption('select[data-lang-choice]', lang);
+    await expect(page.locator('#timeline-play')).toHaveAttribute('aria-label', catalog['timeline.play']!);
+    await expect(page.locator('#timeline-step-label')).toHaveText(step);
+    await expect(page.locator('#timeline-summary')).toContainText(`${catalog['timeline.kind.deprecated']!}:`);
     await expect(page.locator('#timeline-hint')).toBeVisible();
+    await expect(page.locator('#timeline-hint')).toHaveText(catalog['timeline.hint']!);
     const overflow = await page.locator('#timeline-bar').evaluate((el) => el.scrollWidth <= el.clientWidth);
-    expect(overflow, `bar overflow in ${c.lang}`).toBe(true);
-    await page.screenshot({ path: join(ARTIFACTS, `LW-UI-035-1280x720-light-${c.lang}.png`) });
+    expect(overflow, `bar overflow in ${lang}`).toBe(true);
+    await page.screenshot({ path: join(ARTIFACTS, `LW-UI-035-1280x720-light-${lang}.png`) });
   }
 });
