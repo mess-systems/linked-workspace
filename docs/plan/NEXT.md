@@ -23,6 +23,7 @@ None.
 |---|---|---|---|
 | [lw-chg-029-mcp-app-demo](../../openspec/changes/lw-chg-029-mcp-app-demo/proposal.md) | LW-FR-AGT-002, LW-FR-AGT-005, LW-FR-AGT-010, LW-FR-AGT-011, LW-FR-AGT-012, LW-FR-AGT-013, LW-FR-REV-002, LW-FR-REV-005, LW-FR-REV-006, LW-FR-REV-007 | none | change not approved |
 | [lw-chg-030-agent-panel-mcp-demo](../../openspec/changes/lw-chg-030-agent-panel-mcp-demo/proposal.md) | LW-FR-AGT-002, LW-FR-AGT-005, LW-FR-AGT-010, LW-FR-AGT-011, LW-FR-AGT-012, LW-FR-AGT-013, LW-FR-REV-002, LW-FR-REV-005, LW-FR-REV-006, LW-FR-REV-007 | none | change not approved |
+| [lw-chg-032-canvas-edges-palette-presentation](../../openspec/changes/lw-chg-032-canvas-edges-palette-presentation/proposal.md) | LW-FR-MDL-001, LW-FR-MDL-002, LW-FR-MDL-006, LW-FR-MDL-009, LW-FR-RND-001, LW-FR-RND-009, LW-FR-RND-010, LW-FR-RND-011, LW-FR-EDT-002, LW-FR-EDT-003, LW-FR-EDT-004, LW-FR-EDT-005, LW-FR-EDT-006, LW-FR-EDT-007 | none | change not approved |
 
 ## Gates outside this file
 
