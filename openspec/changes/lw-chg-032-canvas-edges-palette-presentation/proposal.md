@@ -45,12 +45,12 @@ Depends on (must be on `main` before this change starts): none.
 
 ### New Capabilities
 
-- `edge-styling`: see `specs/edge-styling/spec.md` — Elbow and Straight edge styles, Curve removal, schema validation.
-- `edge-routing`: see `specs/edge-routing/spec.md` — obstacle-avoiding router, port spreading, label placement, reset of manual bends.
-- `connect-tool`: see `specs/connect-tool/spec.md` — Connect (C) gesture fixes and immediate relation creation.
-- `edge-label-editing`: see `specs/edge-label-editing/spec.md` — inline edge label editor.
-- `command-palette`: see `specs/command-palette/spec.md` — palette grouping, keycap preservation, templates in palette.
-- `presentation-profile`: see `specs/presentation-profile/spec.md` — presentation layer separation, profile schema, resolver, built-in profiles.
+- `edge-styling`: see `specs/edge-styling/spec.md`: Elbow and Straight edge styles, Curve removal, schema validation.
+- `edge-routing`: see `specs/edge-routing/spec.md`: obstacle-avoiding router, port spreading, label placement, reset of manual bends.
+- `connect-tool`: see `specs/connect-tool/spec.md`: Connect (C) gesture fixes and immediate relation creation.
+- `edge-label-editing`: see `specs/edge-label-editing/spec.md`: inline edge label editor.
+- `command-palette`: see `specs/command-palette/spec.md`: palette grouping, keycap preservation, templates in palette.
+- `presentation-profile`: see `specs/presentation-profile/spec.md`: presentation layer separation, profile schema, resolver, built-in profiles.
 
 ### Modified Capabilities
 
@@ -61,19 +61,19 @@ Depends on (must be on `main` before this change starts): none.
 
 See `design.md` and `tasks.md`. Key affected areas:
 
-- `packages/arch-core/src/schema/arch-types.ts` — remove `EDGE_ROUTINGS` curved value, move presentation vocabulary out
-- `packages/arch-core/src/schema/arch-project.ts` — viewEdge/viewNode schema changes
-- `packages/arch-render/src/editor/` — edge geometry, routing, label rect, renderer inputs
-- `packages/arch-collab/src/y-arch-sync.ts` — remove curved branches, routing whitelist
-- `apps/workspace/src/client/collab-app.ts` — Connect fixes, toolbar changes, state split (P9)
-- `apps/workspace/src/client/ui/command-palette.ts` — grouping fix
-- `apps/workspace/src/client/ui/commands.ts` — command ordering
-- `apps/workspace/src/client/i18n.ts` — keycap preservation
-- `apps/workspace/src/client/shell.ts` — remove templates menu
-- `apps/workspace/public/index.html` — remove three-dot menu, fix footer keycaps
-- `schemas/archjson/1.json` — tighten edgeRouting enum in place
-- `docs/adr/ADR-022-presentation-layer-separation.md` — new ADR
-- `scripts/check-boundaries.ts` — new boundary enforcement script
+- `packages/arch-core/src/schema/arch-types.ts`: remove `EDGE_ROUTINGS` curved value, move presentation vocabulary out
+- `packages/arch-core/src/schema/arch-project.ts`: viewEdge/viewNode schema changes
+- `packages/arch-render/src/editor/`: edge geometry, routing, label rect, renderer inputs
+- `packages/arch-collab/src/y-arch-sync.ts`: remove curved branches, routing whitelist
+- `apps/workspace/src/client/collab-app.ts`: Connect fixes, toolbar changes, state split (P9)
+- `apps/workspace/src/client/ui/command-palette.ts`: grouping fix
+- `apps/workspace/src/client/ui/commands.ts`: command ordering
+- `apps/workspace/src/client/i18n.ts`: keycap preservation
+- `apps/workspace/src/client/shell.ts`: remove templates menu
+- `apps/workspace/public/index.html`: remove three-dot menu, fix footer keycaps
+- `schemas/archjson/1.json`: tighten edgeRouting enum in place
+- `docs/adr/ADR-022-presentation-layer-separation.md`: new ADR
+- `scripts/check-boundaries.ts`: new boundary enforcement script
 
 ## Traceability
 

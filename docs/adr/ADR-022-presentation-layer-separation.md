@@ -42,7 +42,7 @@ Chosen option: "Layered architecture with a named presentation profile", because
 
 1. **Profile location:** inside `.archjson`. Views reference a profile id; profiles are defined at project level under a `presentationProfiles` key. A separate sidecar file is rejected: it would create a second source of truth and complicate Yjs sync, import and export (ADR-006: one format).
 
-2. **Existing overrides:** `presentationDefaults`, `aspectPresentation` and per-viewNode overrides are kept as per-view overrides on top of the profile. The resolution cascade becomes: per-viewNode override → view `presentationDefaults` → profile rule (type → aspect → default) → built-in fallback. ADR-006 "no legacy" applies to format versions and deprecated aliases, not to a legitimate override mechanism.
+2. **Existing overrides:** `presentationDefaults`, `aspectPresentation` and per-viewNode overrides are kept as per-view overrides on top of the profile. The resolution cascade becomes: per-viewNode override -> view `presentationDefaults` -> profile rule (type -> aspect -> default) -> built-in fallback. ADR-006 "no legacy" applies to format versions and deprecated aliases, not to a legitimate override mechanism.
 
 3. **`flow` is semantic:** `flow` (read, write, control, data, async, feedback) is a semantic property of a relation type and stays in `ARCH_RELATION_TYPES`. The arrowhead style that renders a flow value moves to the presentation profile as an `EdgeStyle` property keyed by flow value.
 

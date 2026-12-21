@@ -88,7 +88,7 @@ Analysed at `main` commit `1f09d1e` (merge of PR #119). File and line references
 6. Keyboard: Enter on a selected edge starts the same editor.
 7. The same editor is opened programmatically after Connect (section C), even when the label would otherwise be hidden by level of detail.
 
-**Design question — add a label by double click on a label-less edge line?** No. Double click on the line opens the dialog (existing behaviour). The inline editor opens only on an existing label rectangle or programmatically after Connect. Rationale: keeps the gesture unambiguous.
+**Design question: add a label by double click on a label-less edge line?** No. Double click on the line opens the dialog (existing behaviour). The inline editor opens only on an existing label rectangle or programmatically after Connect. Rationale: keeps the gesture unambiguous.
 
 **Node titles:** out of scope. The editor component is built to be reusable.
 
@@ -117,7 +117,7 @@ Analysed at `main` commit `1f09d1e` (merge of PR #119). File and line references
 4. After creating from a template, open the new model (existing behaviour) and confirm with the existing toast.
 5. Strings in en, ru, zh-CN; `data-testid` on steps and rows; e2e through `forEachViewport`.
 
-**Design question — keep a one-click sidebar entry?** No. The palette is the single entry point for template creation. A plus button next to Refresh would duplicate the affordance. Alternative considered: show templates as the first rows of an empty workspace; rejected as out of scope for this change.
+**Design question: keep a one-click sidebar entry?** No. The palette is the single entry point for template creation. A plus button next to Refresh would duplicate the affordance. Alternative considered: show templates as the first rows of an empty workspace; rejected as out of scope for this change.
 
 ### F. Obstacle-avoiding routing, port spreading, collision-free labels (P8)
 
@@ -142,7 +142,7 @@ Alternatives considered:
 - Canvas drawing, hit testing, and PNG/SVG export (LW-FR-RND-001) all call it.
 - Sits behind the `EdgeRouter` strategy interface defined by ADR-022.
 
-**Port spreading:** edges that share a node side are ordered by the position of their other end and spread along the side with a minimum gap. Starting numbers from archify: `READABLE_PORT_GAP = 22`, `AUTOMATIC_PORT_CORNER_GUTTER = 16`, `BYPASS_CLEARANCE = 16`; tune on fixtures. Reciprocal edges A→B and B→A get separate lanes.
+**Port spreading:** edges that share a node side are ordered by the position of their other end and spread along the side with a minimum gap. Starting numbers from archify: `READABLE_PORT_GAP = 22`, `AUTOMATIC_PORT_CORNER_GUTTER = 16`, `BYPASS_CLEARANCE = 16`; tune on fixtures. Reciprocal edges A->B and B->A get separate lanes.
 
 **Routing:** orthogonal grid search with obstacle clearance, an endpoint stub, a bend penalty, and separation from already routed segments. Straight style bypasses the router. Manual routes (waypoints) are never rerouted.
 
@@ -168,7 +168,7 @@ See `docs/adr/ADR-022-presentation-layer-separation.md` for the full decision re
 
 **Decision: inside `.archjson`.** Views reference a profile id; profiles are defined at project level under a `presentationProfiles` key. The file is the single model format (ADR-006); a separate sidecar file would create a second source of truth and complicate collaboration (Yjs sync, import/export).
 
-**Existing `presentationDefaults`, `aspectPresentation`, per-viewNode overrides:** kept as per-view overrides on top of the profile. They are not removed (ADR-006 "no legacy" applies to format versions and deprecated aliases, not to a legitimate override mechanism). The resolution cascade becomes: per-viewNode override → view `presentationDefaults` → profile rule (type → aspect → default) → built-in fallback. The current four-level cascade is reinterpreted as the built-in default profile plus overrides.
+**Existing `presentationDefaults`, `aspectPresentation`, per-viewNode overrides:** kept as per-view overrides on top of the profile. They are not removed (ADR-006 "no legacy" applies to format versions and deprecated aliases, not to a legitimate override mechanism). The resolution cascade becomes: per-viewNode override -> view `presentationDefaults` -> profile rule (type -> aspect -> default) -> built-in fallback. The current four-level cascade is reinterpreted as the built-in default profile plus overrides.
 
 #### G.2 Is `flow` semantic or style?
 
@@ -206,7 +206,7 @@ See `docs/adr/ADR-022-presentation-layer-separation.md` for the full decision re
 | P3 and P5 interdependence (label editor) | Build P5 before P3; P3 wires the focus on completion. Every phase stays green. |
 | Golden images change when the default edge style changes from Curve to Elbow | Refresh goldens only through the explicit golden script; review the diff; report which images changed. |
 | Router performance on large fixtures | Cache by model revision; recompute only edges touching moved nodes; unit test asserts a time budget. |
-| archify licence compatibility | Reimplement ideas, do not copy files. Record attribution in `NOTICE` if any code is ported. linked-workspace is AGPL-3.0-only; archify is Apache-2.0/MIT dual — compatible for reimplementation. |
+| archify licence compatibility | Reimplement ideas, do not copy files. Record attribution in `NOTICE` if any code is ported. linked-workspace is AGPL-3.0-only; archify is Apache-2.0/MIT dual: compatible for reimplementation. |
 | `collab-app.ts` is 4900 lines and touches everything | P9 splits it last, after all behaviour changes are in. The split is mechanical: move presentation controls to their own module, split state into {model, layout, style}. |
 
 ## Open Questions
