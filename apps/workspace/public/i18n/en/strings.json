@@ -334,6 +334,7 @@
   "tool.selectAria": "Select",
   "tool.connectTitle": "Connect (C)",
   "tool.connectAria": "Connect",
+  "connect.noValidType": "No relation type is valid for this element pair, so no connection was created.",
   "island.node": "Node",
   "tool.addNodeTitle": "Add node (N)",
   "tool.undoTitle": "Undo (Ctrl+Z)",

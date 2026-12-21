@@ -59,6 +59,7 @@ import {
   ARCH_ASPECTS,
   ARCH_ELEMENT_SEMANTICS,
   ARCH_RELATION_TYPES,
+  CATALOG_TYPES,
   DEFAULT_ASPECT_PRESENTATION,
   NODE_KINDS,
   type ArchAspect,
@@ -116,6 +117,7 @@ import {
   hitTestEdgeLabelAtWorld,
   hitTestNodeAtWorld,
 } from '@linked-workspace/arch-render';
+import { connectPreviewEndpoints } from '@linked-workspace/arch-render';
 import {
   hitTestQuickAddAtWorld,
   hitTestResizeCornerAtWorld,
@@ -202,6 +204,20 @@ import {
 import { parseAgentSseLine } from '@linked-workspace/arch-agent';
 import { toastApi } from './ui/toast.js';
 import { confirmDialog, humanizeError } from './ui/dialogs.js';
+
+/**
+ * lw-chg-032 P3 (design C.2): the last relation type used for a connection in
+ * this page session. The next Connect completion reuses it; the first
+ * connection of a session falls back to the first type valid for the pair.
+ */
+let lastConnectRelationType: ArchRelationType | null = null;
+
+/**
+ * lw-chg-032 P3 (design C.3): the DOM event that opened a popup. The
+ * document-level click-outside listener skips that event so a popup opened by
+ * a canvas handler is not closed by the same gesture.
+ */
+let popupOpeningEvent: Event | null = null;
 
 /** Bbox for a new frame group from the **current** rendered spec (time-slice positions), not Base viewNodes. */
 function frameRectForGroupFromRenderView(
@@ -1096,6 +1112,137 @@ export function mountCollabFromDocument(): void {
     } catch (err) {
       console.error('[collab] patch edge route', err);
     }
+  }
+
+  /** lw-chg-032 P3: clear every pending connect field (cancel and Escape). */
+  function clearConnectState(): void {
+    ui.connectSource = null;
+    ui.connectSourceHandle = null;
+    ui.connectPreview = null;
+    ui.pendingConnectSrc = null;
+    ui.pendingConnectTgt = null;
+    ui.pendingConnectSrcHandle = null;
+    ui.pendingConnectTgtHandle = null;
+  }
+
+  /**
+   * lw-chg-032 P3 (design C.2): is `type` valid for the element pair per the
+   * catalog type rules? Types without a catalog entry carry no rules.
+   */
+  function relationTypeAllowedForPair(
+    type: ArchRelationType,
+    srcType: string,
+    tgtType: string,
+  ): boolean {
+    const srcMeta = CATALOG_TYPES[srcType];
+    const tgtMeta = CATALOG_TYPES[tgtType];
+    const srcOk =
+      !srcMeta ||
+      srcMeta.allowedRelations.some((r) => r.type === type && r.direction !== 'in');
+    const tgtOk =
+      !tgtMeta ||
+      tgtMeta.allowedRelations.some((r) => r.type === type && r.direction !== 'out');
+    return srcOk && tgtOk;
+  }
+
+  /** First relation type in ARCH_RELATION_TYPES valid for the pair, else null. */
+  function defaultRelationTypeForPair(srcType: string, tgtType: string): ArchRelationType | null {
+    for (const type of Object.keys(ARCH_RELATION_TYPES) as ArchRelationType[]) {
+      if (relationTypeAllowedForPair(type, srcType, tgtType)) return type;
+    }
+    return null;
+  }
+
+  /**
+   * lw-chg-032 P3 (design C.2): complete a connection immediately — create the
+   * relation with the last used relation type of the session (default: the
+   * first type valid for the pair), then focus the inline label editor on the
+   * new edge. One undo step. No four-field dialog.
+   */
+  function completeConnection(
+    srcId: string,
+    tgtId: string,
+    srcHandle: string | null,
+    tgtHandle: string | null,
+  ): void {
+    const srcNode = ui.spec.nodes.find((n) => n.id === srcId);
+    const tgtNode = ui.spec.nodes.find((n) => n.id === tgtId);
+    if (!srcNode || !tgtNode) {
+      clearConnectState();
+      return;
+    }
+    let relationType = lastConnectRelationType;
+    if (!relationType) {
+      relationType = defaultRelationTypeForPair(srcNode.type, tgtNode.type);
+      if (!relationType) {
+        toastApi.info(tr('connect.noValidType'));
+        clearConnectState();
+        ui.dirty = true;
+        return;
+      }
+    }
+    const activeTl = getActiveTimeLayerId(ydoc);
+    let newEdgeId: string;
+    try {
+      if (activeTl === 'base') {
+        const next = revalidateSpec(
+          addEdge(ui.spec, srcId, tgtId, '', undefined, {
+            sourceHandle: srcHandle ?? undefined,
+            targetHandle: tgtHandle ?? undefined,
+          }),
+        );
+        const fresh = next.edges[next.edges.length - 1]!;
+        const edge: RenderEdge = {
+          id: fresh.id,
+          source: fresh.source,
+          target: fresh.target,
+          label: '',
+          relationType,
+        };
+        if (srcHandle) edge.sourceHandle = srcHandle;
+        if (tgtHandle) edge.targetHandle = tgtHandle;
+        yWriteEdge(ydoc, edge, ui.activeViewId);
+        newEdgeId = fresh.id;
+      } else {
+        const relId = `rel_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        const relation: ArchRelation = {
+          id: relId,
+          type: relationType,
+          source: srcNode.archElementId ?? srcNode.id,
+          target: tgtNode.archElementId ?? tgtNode.id,
+        };
+        // One outer transaction: relation add + route patch = one undo step.
+        ydoc.transact(() => {
+          appendRelationAddInTimeLayer(ydoc, activeTl, relation);
+          const routePatch: { sourceHandle?: string | null; targetHandle?: string | null } = {};
+          if (srcHandle) routePatch.sourceHandle = srcHandle;
+          if (tgtHandle) routePatch.targetHandle = tgtHandle;
+          if (Object.keys(routePatch).length > 0) {
+            yPatchViewEdgeRoute(ydoc, relId, routePatch, ui.activeViewId);
+          }
+        });
+        newEdgeId = relId;
+      }
+      lastConnectRelationType = relationType;
+    } catch (err) {
+      toastApi.error(humanizeError(err));
+      clearConnectState();
+      ui.dirty = true;
+      return;
+    }
+    clearConnectState();
+    // The ydoc update observer has already refreshed ui.spec synchronously.
+    const newEdge = ui.spec.edges.find(
+      (e) => e.id === newEdgeId || e.archRelationId === newEdgeId,
+    );
+    if (newEdge) {
+      ui.selected.clear();
+      ui.selected.add(newEdge.id);
+      // AC-19: the inline label editor gets focus at once (design D.7: even
+      // when the label would otherwise be hidden by level of detail).
+      collab.openEdgeLabelEditor(newEdge);
+    }
+    ui.dirty = true;
   }
 
   function enterRouteEdit(edge: RenderEdge): void {
@@ -2309,13 +2456,27 @@ export function mountCollabFromDocument(): void {
     const src = ui.spec.nodes.find((n) => n.id === ui.connectPreview!.startNodeId);
     if (!src) return;
     const vp = viewport();
-    const source = worldToScreen(vp, getNodeCenter(src).x, getNodeCenter(src).y);
+    // lw-chg-032 P3 (design C.4): the preview starts at the used port, or at
+    // the nearest side point of the source otherwise, and the end snaps to the
+    // target port while hovering a target element.
+    const endWorld = screenToWorld(vp, ui.connectPreview.endX, ui.connectPreview.endY);
+    const hover = hitTestNodeAtWorld(ui.spec, endWorld.x, endWorld.y);
+    const hoverTarget = hover && isSemanticElementNode(hover) ? hover : null;
+    const { start, end } = connectPreviewEndpoints(
+      src,
+      endWorld,
+      ui.connectSourceHandle,
+      hoverTarget,
+      vp.scale,
+    );
+    const s = worldToScreen(vp, start.x, start.y);
+    const t = worldToScreen(vp, end.x, end.y);
     c.strokeStyle = getCanvasTheme().selection;
     c.lineWidth = 2 * vp.scale;
     c.setLineDash([6 * vp.scale, 4 * vp.scale]);
     c.beginPath();
-    c.moveTo(source.x, source.y);
-    c.lineTo(ui.connectPreview.endX, ui.connectPreview.endY);
+    c.moveTo(s.x, s.y);
+    c.lineTo(t.x, t.y);
     c.stroke();
     c.setLineDash([]);
   }
@@ -2953,23 +3114,19 @@ export function mountCollabFromDocument(): void {
       if (hitNode && isSemanticElementNode(hitNode)) {
         const hid = hitTestHandleAtWorld(hitNode, w.x, w.y, scale);
         if (!ui.connectSource) {
+          // lw-chg-032 P3 (design C.1): mousedown starts the connection; the
+          // mouse up over another element completes it (drag and click-click).
           ui.connectSource = hitNode.id;
           ui.connectSourceHandle = hid;
-        } else if (hitNode.id !== ui.connectSource) {
-          const srcN = ui.spec.nodes.find((n) => n.id === ui.connectSource);
-          const facing = srcN ? facingHandleIds(srcN, hitNode) : { sourceHandle: 'e', targetHandle: 'w' };
-          ui.pendingConnectSrc = ui.connectSource;
-          ui.pendingConnectTgt = hitNode.id;
-          ui.pendingConnectSrcHandle = ui.connectSourceHandle ?? facing.sourceHandle;
-          ui.pendingConnectTgtHandle = hid ?? facing.targetHandle;
-          collab.openConnectPopup(e.clientX, e.clientY);
+          ui.connectPreview = { startNodeId: hitNode.id, endX: sx, endY: sy };
         }
+        // Mousedown on another element while a source is pending: completion
+        // happens on the mouse up over that element, not here.
       } else {
-        ui.connectSource = null;
-        ui.connectSourceHandle = null;
-        ui.connectPreview = null;
-        ui.dirty = true;
+        // Mousedown on empty canvas cancels a pending connection.
+        clearConnectState();
       }
+      ui.dirty = true;
       return;
     }
 
@@ -3462,6 +3619,7 @@ export function mountCollabFromDocument(): void {
         ui.pendingConnectTgt = hit.id;
         ui.pendingConnectSrcHandle = ui.connectSourceHandle ?? ui.portDragHandle ?? facing.sourceHandle;
         ui.pendingConnectTgtHandle = hid ?? facing.targetHandle;
+        popupOpeningEvent = e;
         collab.openConnectPopup(e.clientX, e.clientY);
       } else if (!moved && ui.connectSource) {
         if (!e.shiftKey) ui.selected.clear();
@@ -3478,6 +3636,31 @@ export function mountCollabFromDocument(): void {
       ui.marqueeWorld = null;
       ui.emptyPointerDown = null;
       ui.guides = null;
+      ui.dirty = true;
+      return;
+    }
+    // lw-chg-032 P3 (design C.1/C.3): in Connect mode the mouse up completes
+    // the connection — over another element it creates the relation at once,
+    // over empty canvas it cancels, over the source itself it stays pending
+    // (click-click). Handling completion here also avoids the click-outside
+    // race: the popup/editor opens after the document mousedown listener ran.
+    if (ui.mode === 'connect' && ui.connectSource && !ui.portDrag) {
+      const hit = hitTestNodeAtWorld(ui.spec, wpt.x, wpt.y);
+      if (hit && hit.id !== ui.connectSource && isSemanticElementNode(hit) && canEditCanvas()) {
+        const srcN = ui.spec.nodes.find((n) => n.id === ui.connectSource);
+        const facing = srcN ? facingHandleIds(srcN, hit) : { sourceHandle: 'e', targetHandle: 'w' };
+        const hid = hitTestHandleAtWorld(hit, wpt.x, wpt.y, viewport().scale);
+        completeConnection(
+          ui.connectSource,
+          hit.id,
+          ui.connectSourceHandle ?? facing.sourceHandle,
+          hid ?? facing.targetHandle,
+        );
+      } else if (!hit) {
+        // Released over empty canvas: cancel (AC-21).
+        clearConnectState();
+      }
+      // Released over the source itself: keep the pending source (click-click).
       ui.dirty = true;
       return;
     }
@@ -3799,6 +3982,9 @@ export function mountCollabFromDocument(): void {
   );
 
   canvas.addEventListener('dblclick', (e) => {
+    // lw-chg-032 P3 (design C.3): popups opened by this gesture are attributed
+    // to this event so the click-outside listener cannot close them.
+    popupOpeningEvent = e;
     const { sx, sy } = canvasPointerFromEvent(e);
     const w = screenToWorld(viewport(), sx, sy);
     if (ui.canWrite) {
@@ -3826,9 +4012,9 @@ export function mountCollabFromDocument(): void {
   /** Close edit/connect/edge popups and any transient UI (A5). */
   function closeAllPopups(): void {
     ui.selected.clear();
-    ui.connectSource = null;
-    ui.connectSourceHandle = null;
-    ui.connectPreview = null;
+    // lw-chg-032 P3: Escape cancels a pending connection in all cases and
+    // clears connectSource, connectPreview and the pending fields.
+    clearConnectState();
     ui.marqueeWorld = null;
     ui.emptyPointerDown = null;
     ui.edgeBendPending = null;
@@ -3850,6 +4036,9 @@ export function mountCollabFromDocument(): void {
     // While a confirm dialog is open its buttons are outside the popup;
     // don't let that re-trigger the dirty-close dialog.
     if (document.getElementById('confirm-modal')?.classList.contains('open')) return;
+    // lw-chg-032 P3 (design C.3): ignore the event that opened a popup, so a
+    // popup opened by a canvas handler is not closed by the same gesture.
+    if (e === popupOpeningEvent) return;
     for (const id of ['edit-popup', 'connect-popup', 'edge-popup'] as const) {
       const el = document.getElementById(id);
       if (el && getComputedStyle(el).display !== 'none' && !el.contains(e.target as Node)) {
@@ -4116,8 +4305,7 @@ export function mountCollabFromDocument(): void {
     ui.mode = 'select';
     document.getElementById('btn-select')?.classList.add('active');
     document.getElementById('btn-connect')?.classList.remove('active');
-    ui.connectSource = null;
-    ui.connectPreview = null;
+    clearConnectState();
     ui.dirty = true;
   });
 
@@ -4672,6 +4860,9 @@ export function mountCollabFromDocument(): void {
       toastApi.error(humanizeError(err));
       return;
     }
+    // lw-chg-032 P3 (design C.2 / AC-23): a type chosen here is the last used
+    // relation type of the session; the next Connect completion reuses it.
+    lastConnectRelationType = relationType;
     collab.closeEdgePopup();
     ui.dirty = true;
   });

@@ -334,6 +334,7 @@
   "tool.selectAria": "选择",
   "tool.connectTitle": "连线 (C)",
   "tool.connectAria": "连线",
+  "connect.noValidType": "此元素对没有有效的关系类型，因此未创建连线。",
   "island.node": "节点",
   "tool.addNodeTitle": "添加节点 (N)",
   "tool.undoTitle": "撤销 (Ctrl+Z)",

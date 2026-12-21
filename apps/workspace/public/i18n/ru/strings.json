@@ -334,6 +334,7 @@
   "tool.selectAria": "Выбор",
   "tool.connectTitle": "Связь (C)",
   "tool.connectAria": "Связь",
+  "connect.noValidType": "Для этой пары элементов нет допустимого типа связи, поэтому соединение не создано.",
   "island.node": "Узел",
   "tool.addNodeTitle": "Добавить узел (N)",
   "tool.undoTitle": "Отменить (Ctrl+Z)",

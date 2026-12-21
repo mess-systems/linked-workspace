@@ -55,6 +55,7 @@ export {
 } from './hit-test.js';
 export { edgeLabelRect, edgeLabelsVisibleAt } from './edge-label.js';
 export type { EdgeLabelMeasure, EdgeLabelRect } from './edge-label.js';
+export { connectPreviewEndpoints, nearestSidePoint } from './connect-preview.js';
 export {
   hitTestConnectPortAtWorld,
   hitTestQuickAddAtWorld,
