@@ -259,9 +259,9 @@
         <div class="menu-wrap">
           <button class="btn btn-icon" id="btn-display-menu" data-i18n-title="island.displayTitle" data-i18n-aria-label="island.displayAria" type="button" aria-haspopup="true" aria-expanded="false" title="Display: grid, snap, map, legend" aria-label="Display" data-icon="eye"></button>
           <div class="dropdown menu" id="display-menu" role="menu" hidden>
-            <button class="dropdown-item" id="btn-grid" data-i18n="display.grid" type="button" role="menuitem">Grid <kbd>G</kbd></button>
-            <button class="dropdown-item" id="btn-snap" data-i18n="display.snap" type="button" role="menuitem">Snap <kbd>Alt</kbd></button>
-            <button class="dropdown-item" id="btn-minimap" data-i18n="display.map" type="button" role="menuitem">Map <kbd>M</kbd></button>
+            <button class="dropdown-item" id="btn-grid" type="button" role="menuitem"><span data-i18n="display.grid">Grid</span> <kbd>G</kbd></button>
+            <button class="dropdown-item" id="btn-snap" type="button" role="menuitem"><span data-i18n="display.snap">Snap</span> <kbd>Alt</kbd></button>
+            <button class="dropdown-item" id="btn-minimap" type="button" role="menuitem"><span data-i18n="display.map">Map</span> <kbd>M</kbd></button>
             <button class="dropdown-item" id="btn-legend" data-i18n="display.legend" type="button" role="menuitem">Legend</button>
           </div>
         </div>
@@ -448,9 +448,9 @@
       </div>
       <div id="palette-list" role="listbox"></div>
       <div id="palette-footer">
-        <span data-i18n="palette.toMove"><kbd>↑↓</kbd> to move</span>
-        <span data-i18n="palette.toRun"><kbd>Enter</kbd> to run</span>
-        <span data-i18n="palette.toClose"><kbd>Esc</kbd> to close</span>
+        <span><kbd>↑↓</kbd> <span data-i18n="palette.toMove">to move</span></span>
+        <span><kbd>Enter</kbd> <span data-i18n="palette.toRun">to run</span></span>
+        <span><kbd>Esc</kbd> <span data-i18n="palette.toClose">to close</span></span>
         <span class="statusbar-spacer"></span>
         <kbd>Ctrl+K</kbd>
       </div>

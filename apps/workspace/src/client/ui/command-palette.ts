@@ -33,10 +33,18 @@ export function installCommandPalette(): {
   function flatten(query: string): CommandDef[] {
     const q = query.trim().toLowerCase();
     const all = getCommands();
-    if (!q) return all;
-    return all.filter(
-      (c) => c.label.toLowerCase().includes(q) || c.id.includes(q) || (c.keys ?? '').toLowerCase().includes(q),
-    );
+    const filtered = !q
+      ? all
+      : all.filter(
+          (c) => c.label.toLowerCase().includes(q) || c.id.includes(q) || (c.keys ?? '').toLowerCase().includes(q),
+        );
+    // lw-chg-032 P1.1: group by GROUP_ORDER (stable inside a group) so each
+    // group title appears exactly once. Supports AC-35, AC-36, AC-37.
+    return [...filtered].sort((a, b) => {
+      const ga = GROUP_ORDER.indexOf(a.group);
+      const gb = GROUP_ORDER.indexOf(b.group);
+      return ga - gb;
+    });
   }
 
   function render(): void {
