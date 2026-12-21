@@ -31,12 +31,12 @@ export const EDGE_FLOWS = ['read', 'write', 'control', 'data', 'async', 'feedbac
 export type EdgeFlow = (typeof EDGE_FLOWS)[number];
 export const edgeFlowSchema = z.enum(EDGE_FLOWS);
 
-/** Edge path style: `curved` = quadratic bezier (default), `orthogonal` = Manhattan elbows. */
-export const EDGE_ROUTINGS = ['curved', 'orthogonal'] as const;
+/** Edge path style: `orthogonal` = Manhattan elbows (default), `straight` = one segment between the ports. */
+export const EDGE_ROUTINGS = ['orthogonal', 'straight'] as const;
 export type EdgeRouting = (typeof EDGE_ROUTINGS)[number];
 export const edgeRoutingSchema = z.enum(EDGE_ROUTINGS);
 
-/** Auto = computed bezier/orthogonal path; manual = stored interior waypoints. */
+/** Auto = computed elbow/straight path; manual = stored interior waypoints. */
 export const EDGE_ROUTING_MODES = ['auto', 'manual'] as const;
 export type EdgeRoutingMode = (typeof EDGE_ROUTING_MODES)[number];
 export const edgeRoutingModeSchema = z.enum(EDGE_ROUTING_MODES);

@@ -160,7 +160,7 @@ export const archViewSchema = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
   style: z.number().int().min(1).max(7).optional(),
-  /** Path style for all edges in this view (`curved` default, `orthogonal` = elbows). */
+  /** Path style for all edges in this view (`orthogonal` elbows by default, `straight` = one segment). */
   edgeRouting: edgeRoutingSchema.optional(),
   containers: z.array(containerSchema).optional(),
   /** Fallback presentation for this view when a viewNode omits fields. */

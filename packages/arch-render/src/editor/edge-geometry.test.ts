@@ -10,9 +10,9 @@ function node(id: string, x: number, y: number): RenderNode {
 }
 
 describe('computeEdgePath', () => {
-  it('defaults to a quadratic bezier', () => {
+  it('defaults to an orthogonal polyline (Elbow) when no routing is set', () => {
     const path = computeEdgePath({}, node('a', 0, 0), node('b', 400, 0), vp);
-    expect(path?.kind).toBe('quadratic');
+    expect(path?.kind).toBe('polyline');
   });
 
   it('routes orthogonally with a Z through the mid X for horizontal layouts', () => {
@@ -65,19 +65,19 @@ describe('computeEdgePath', () => {
 });
 
 describe('named handles and duplicate offset', () => {
-  it('attaches a curved edge to explicit handle points', () => {
+  it('attaches a straight edge to explicit handle points', () => {
     const path = computeEdgePath(
-      { sourceHandle: 'e', targetHandle: 'w' },
+      { routing: 'straight', sourceHandle: 'e', targetHandle: 'w' },
       node('a', 0, 0),
       node('b', 400, 0),
       vp,
     );
-    expect(path?.kind).toBe('quadratic');
-    if (path?.kind !== 'quadratic') return;
-    expect(path.sx).toBe(180);
-    expect(path.sy).toBe(40);
-    expect(path.tx).toBe(400);
-    expect(path.ty).toBe(40);
+    expect(path?.kind).toBe('polyline');
+    if (path?.kind !== 'polyline') return;
+    expect(path.points).toEqual([
+      { x: 180, y: 40 },
+      { x: 400, y: 40 },
+    ]);
   });
 
   it('fans duplicate auto edges with alternating perpendicular offsets', () => {

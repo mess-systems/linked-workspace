@@ -4,6 +4,7 @@ import { MIN_LABEL_PX } from './constants.js';
 import { FONT_MONO } from './fonts.js';
 import { cssCanvasSize, devicePixelRatioOf, deviceBorderWidth, alignToDevicePx } from './device-pixel.js';
 import { computeEdgePath, edgePathEnd, edgePathEndAngle } from './edge-geometry.js';
+import { edgeLabelRect } from './edge-label.js';
 import { isRouteStale } from './edge-route.js';
 import { FLOW_ARROW_STYLES, resolveFlow } from './flow.js';
 import { isOffscreen, type DrawLod } from './lod.js';
@@ -89,14 +90,9 @@ export function drawEdge(
   ctx.strokeStyle = lineColor;
   ctx.lineWidth = style.width * viewport.scale;
   ctx.beginPath();
-  if (path.kind === 'quadratic') {
-    ctx.moveTo(path.sx, path.sy);
-    ctx.quadraticCurveTo(path.cx, path.cy, path.tx, path.ty);
-  } else {
-    const [first, ...rest] = path.points;
-    ctx.moveTo(first!.x, first!.y);
-    for (const p of rest) ctx.lineTo(p.x, p.y);
-  }
+  const [first, ...rest] = path.points;
+  ctx.moveTo(first!.x, first!.y);
+  for (const p of rest) ctx.lineTo(p.x, p.y);
   ctx.stroke();
   if (typeof ctx.setLineDash === 'function') {
     ctx.setLineDash(previousDash ?? []);
@@ -111,14 +107,9 @@ export function drawEdge(
     ctx.lineWidth = 1.25 * viewport.scale;
     ctx.globalAlpha = 0.85;
     ctx.beginPath();
-    if (path.kind === 'quadratic') {
-      ctx.moveTo(path.sx, path.sy);
-      ctx.quadraticCurveTo(path.cx, path.cy, path.tx, path.ty);
-    } else {
-      const [first, ...rest] = path.points;
-      ctx.moveTo(first!.x, first!.y);
-      for (const p of rest) ctx.lineTo(p.x, p.y);
-    }
+    const [first2, ...rest2] = path.points;
+    ctx.moveTo(first2!.x, first2!.y);
+    for (const p of rest2) ctx.lineTo(p.x, p.y);
     ctx.stroke();
     ctx.setLineDash(previousDash ?? []);
     ctx.globalAlpha = layerVis === 'ghost' ? 0.22 : layerVis === 'muted' ? 0.42 : 1;
@@ -147,47 +138,31 @@ export function drawEdge(
   ctx.fill();
 
   if (lod === 'full' && layerVis !== 'ghost' && edge.label) {
-    const midX = path.labelX;
-    let midY = path.labelY;
     const labelPx = 10 * viewport.scale;
     if (labelPx < MIN_LABEL_PX) return;
     ctx.font = `${labelPx}px ${FONT_MONO}`;
+    // lw-chg-032 P5 (design D.1): one shared label rectangle for drawing and
+    // hit testing; the nudge off node boxes lives inside edgeLabelRect.
+    const rect = edgeLabelRect(
+      edge,
+      path,
+      viewport,
+      (text, s) => measureLabel(ctx, text, s).width,
+      nodeById.values(),
+    );
     const metrics = measureLabel(ctx, edge.label, viewport.scale);
-    const labelW = metrics.width + 8 * viewport.scale;
-    const labelH = 16 * viewport.scale;
-
-    // Nudge the label off node boxes so it does not cover node titles/descriptions.
-    // Nodes are drawn after edges; still keep labels out of text regions in gaps.
-    const pad = 4 * viewport.scale;
-    for (const n of nodeById.values()) {
-      const nx = n.x * viewport.scale + viewport.offsetX;
-      const ny = n.y * viewport.scale + viewport.offsetY;
-      const nw = (n.width ?? 180) * viewport.scale;
-      // lw-chg-021 AC-4 (F6): a GROUPING frame only owns its title band; pushing
-      // labels off the whole frame piled them at its borders or outside the canvas.
-      const nh = (n.type === 'GROUPING' ? Math.min(n.height ?? 80, 24) : (n.height ?? 80)) * viewport.scale;
-      const lx = midX - labelW / 2;
-      const ly = midY - labelH / 2;
-      const overlaps =
-        lx < nx + nw + pad &&
-        lx + labelW > nx - pad &&
-        ly < ny + nh + pad &&
-        ly + labelH > ny - pad;
-      if (!overlaps) continue;
-      const nodeCy = ny + nh / 2;
-      midY = midY <= nodeCy ? ny - labelH / 2 - 6 * viewport.scale : ny + nh + labelH / 2 + 6 * viewport.scale;
-    }
-
-    const labelX = midX - labelW / 2;
-    const labelY = midY - labelH / 2;
 
     ctx.fillStyle = theme.bgSurface;
     ctx.beginPath();
-    pathRoundRect(ctx, labelX, labelY, labelW, labelH, 4 * viewport.scale);
+    pathRoundRect(ctx, rect.x, rect.y, rect.w, rect.h, 4 * viewport.scale);
     ctx.fill();
 
     ctx.fillStyle = labelColor;
-    ctx.fillText(edge.label, midX - metrics.width / 2, midY + 4 * viewport.scale);
+    ctx.fillText(
+      edge.label,
+      rect.x + rect.w / 2 - metrics.width / 2,
+      rect.y + rect.h / 2 + 4 * viewport.scale,
+    );
   }
 
   ctx.restore();

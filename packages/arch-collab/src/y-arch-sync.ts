@@ -440,7 +440,7 @@ function readViewEdgeFromY(inner: YMap<unknown>): ViewEdge {
   const th = inner.get('targetHandle');
   if (typeof th === 'string' && th.length > 0) ve.targetHandle = th;
   const routing = inner.get('routing');
-  if (routing === 'curved' || routing === 'orthogonal') ve.routing = routing;
+  if (routing === 'orthogonal' || routing === 'straight') ve.routing = routing;
   const mode = inner.get('routingMode');
   if (mode === 'auto' || mode === 'manual') ve.routingMode = mode;
   const wpRaw = inner.get('waypointsJson');
@@ -571,7 +571,7 @@ export function archProjectFromYDoc(ydoc: YDoc): ArchProject {
     };
     if (compositeSymbols.length > 0) view.compositeSymbols = compositeSymbols;
     const routing = vm.get(VIEW_KEY_EDGE_ROUTING);
-    if (routing === 'curved' || routing === 'orthogonal') view.edgeRouting = routing;
+    if (routing === 'orthogonal' || routing === 'straight') view.edgeRouting = routing;
     views.push(view);
   }
 
@@ -1007,7 +1007,15 @@ function writeEdgeV2(ydoc: YDoc, edge: RenderEdge, viewId?: string): void {
   else veInner.delete('sourceHandle');
   if (edge.targetHandle !== undefined) veInner.set('targetHandle', edge.targetHandle);
   else veInner.delete('targetHandle');
-  if (edge.routing !== undefined) veInner.set('routing', edge.routing);
+  if (edge.routing !== undefined) {
+    // lw-chg-032 design A: a per-edge override equal to the view default is
+    // dropped on write; only a differing override is stored.
+    if (edge.routing === getViewEdgeRouting(ydoc, viewId ?? activeViewId(ydoc))) {
+      veInner.delete('routing');
+    } else {
+      veInner.set('routing', edge.routing);
+    }
+  }
   if (edge.routingMode !== undefined) veInner.set('routingMode', edge.routingMode);
   else veInner.delete('routingMode');
   if (edge.waypoints && edge.waypoints.length > 0) {
@@ -1218,7 +1226,11 @@ export function yPatchViewEdgeRoute(
     if (patch.targetHandle === null) inner.delete('targetHandle');
     else if (patch.targetHandle !== undefined) inner.set('targetHandle', patch.targetHandle);
     if (patch.routing === null) inner.delete('routing');
-    else if (patch.routing !== undefined) inner.set('routing', patch.routing);
+    else if (patch.routing !== undefined) {
+      // lw-chg-032 design A: drop an override that equals the view default.
+      if (patch.routing === getViewEdgeRouting(ydoc, targetView)) inner.delete('routing');
+      else inner.set('routing', patch.routing);
+    }
     if (patch.routingMode === null) inner.delete('routingMode');
     else if (patch.routingMode !== undefined) inner.set('routingMode', patch.routingMode);
     if (patch.waypoints === null || (patch.waypoints && patch.waypoints.length === 0)) {
@@ -1923,25 +1935,25 @@ export function createView(ydoc: YDoc, name: string): string {
   return id;
 }
 
-/** Edge path style for one view (presentation; not time-layered). */
-export function getViewEdgeRouting(ydoc: YDoc, viewId: string): 'curved' | 'orthogonal' {
+/** Edge path style for one view (presentation; not time-layered). Default `orthogonal`. */
+export function getViewEdgeRouting(ydoc: YDoc, viewId: string): 'orthogonal' | 'straight' {
   const vm = viewMapFor(ydoc, viewId);
-  if (!vm.has(VIEW_KEY_NAME)) return 'curved';
+  if (!vm.has(VIEW_KEY_NAME)) return 'orthogonal';
   const v = vm.get(VIEW_KEY_EDGE_ROUTING);
-  return v === 'orthogonal' ? 'orthogonal' : 'curved';
+  return v === 'straight' ? 'straight' : 'orthogonal';
 }
 
-/** Set (or reset to default `curved`) the edge path style for one view. */
+/** Set (or reset to default `orthogonal`) the edge path style for one view. */
 export function setViewEdgeRouting(
   ydoc: YDoc,
   viewId: string,
-  routing: 'curved' | 'orthogonal',
+  routing: 'orthogonal' | 'straight',
 ): void {
   ensureDefaultViewSkeleton(ydoc);
   if (!hasView(ydoc, viewId)) throw new Error(`View not found: ${viewId}`);
   const vm = viewMapFor(ydoc, viewId);
   ydoc.transact(() => {
-    if (routing === 'curved') vm.delete(VIEW_KEY_EDGE_ROUTING);
+    if (routing === 'orthogonal') vm.delete(VIEW_KEY_EDGE_ROUTING);
     else vm.set(VIEW_KEY_EDGE_ROUTING, routing);
   });
 }

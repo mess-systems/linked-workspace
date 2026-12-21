@@ -367,6 +367,14 @@ select:focus, input:focus, textarea:focus {
   overflow: hidden;
 }
 #canvas { display: block; width: 100%; height: 100%; cursor: default; }
+/* lw-chg-032 P5: inline edge label editor over the canvas (geometry set inline). */
+#edge-label-editor {
+  position: absolute; z-index: 70; box-sizing: border-box;
+  background: var(--bg-surface); color: var(--text-primary);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  font-family: "lw-plex-mono", ui-monospace, monospace;
+  padding: 0 var(--space-1, 4px); outline: none;
+}
 #minimap.hidden { display: none; }
 #minimap {
   position: absolute; right: var(--space-4); bottom: var(--space-4);
@@ -387,6 +395,8 @@ select:focus, input:focus, textarea:focus {
 }
 #selection-toolbar select:hover { background: var(--bg-subtle); }
 #selection-toolbar button.active { background: var(--bg-subtle); color: var(--text-link); }
+/* lw-chg-032 P6: a stale manual route is emphasized on the reset button. */
+#selection-toolbar button[data-stale] { color: var(--status-assess); border-color: var(--status-assess); }
 .sel-swatch {
   display: inline-block; width: var(--swatch-size); height: var(--swatch-size);
   border: 1px solid var(--border-strong); border-radius: 2px;
@@ -939,7 +949,7 @@ select:focus, input:focus, textarea:focus {
   #timeline-hint { display: none; }
 }
 
-/* Segmented control (Curve/Elbow, All/Changes only) */
+/* Segmented control (Elbow/Straight, All/Changes only) */
 .seg { display: inline-flex; border: 1px solid var(--border-default); border-radius: var(--radius-sm); overflow: hidden; height: 30px; }
 .seg-btn {
   border: none; background: transparent; color: var(--text-secondary); cursor: pointer;

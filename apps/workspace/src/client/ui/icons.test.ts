@@ -83,9 +83,9 @@ describe('C-03 icons helper', () => {
     }
     expect(count).toBeGreaterThanOrEqual(27);
     const known = new Set<IconName>([
-      'arrow-right', 'circle-help', 'combine', 'copy', 'ellipsis', 'eye', 'group',
-      'layout-dashboard', 'library', 'maximize-2', 'minus', 'mouse-pointer-2',
-      'panel-left-close', 'pencil', 'plus', 'redo-2', 'refresh-cw', 'settings',
+      'arrow-right', 'circle-help', 'combine', 'copy', 'corner-down-right', 'ellipsis', 'eye',
+      'group', 'layout-dashboard', 'library', 'maximize-2', 'minus', 'mouse-pointer-2',
+      'panel-left-close', 'pencil', 'plus', 'redo-2', 'refresh-cw', 'route', 'settings',
       'undo-2', 'x',
     ]);
     for (const n of names) expect(known.has(n as IconName)).toBe(true);

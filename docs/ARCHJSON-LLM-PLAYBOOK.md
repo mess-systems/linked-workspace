@@ -67,6 +67,7 @@ Rules:
 - No duplicate ids within elements, relations, or views.
 - Every relation source/target must reference an element id that exists for the composed state (base plus layers up to the active slice).
 - Every viewNode.elementId and viewEdge.relationId must reference existing elements/relations for that composed state.
+- Edge style: `edgeRouting` (view) and `routing` (viewEdge) accept only `orthogonal` (elbows, the default) and `straight` (one segment). `curved` is not valid and fails validation.
 - Output JSON only. No markdown fences, no commentary outside the JSON.
 ```
 

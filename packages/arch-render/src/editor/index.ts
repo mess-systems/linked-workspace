@@ -49,9 +49,13 @@ export { alignToDevicePx, cssCanvasSize, deviceBorderWidth, devicePixelRatioOf, 
 export { MIN_LABEL_PX } from './constants.js';
 export {
   hitTestEdgeAtWorld,
+  hitTestEdgeLabelAtWorld,
   hitTestNodeAtWorld,
   hitTestResizeHandleAtWorld,
 } from './hit-test.js';
+export { edgeLabelRect, edgeLabelsVisibleAt } from './edge-label.js';
+export type { EdgeLabelMeasure, EdgeLabelRect } from './edge-label.js';
+export { connectPreviewEndpoints, nearestSidePoint } from './connect-preview.js';
 export {
   hitTestConnectPortAtWorld,
   hitTestQuickAddAtWorld,
