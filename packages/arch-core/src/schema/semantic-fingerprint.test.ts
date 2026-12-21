@@ -65,7 +65,7 @@ describe(`${CHANGE} P0.1 semantic fingerprint`, () => {
 
       // Change view-level presentation and layout
       for (const view of mutated.views) {
-        view.edgeRouting = view.edgeRouting === 'orthogonal' ? 'curved' : 'orthogonal';
+        view.edgeRouting = view.edgeRouting === 'orthogonal' ? 'straight' : 'orthogonal';
         view.presentationDefaults = { fill: '#123456' };
         for (const vn of view.viewNodes) {
           vn.x = (vn.x ?? 0) + 100;
@@ -77,7 +77,7 @@ describe(`${CHANGE} P0.1 semantic fingerprint`, () => {
         for (const ve of view.viewEdges) {
           ve.flow = 'async';
           ve.dashed = true;
-          ve.routing = 'curved';
+          ve.routing = 'straight';
         }
       }
 

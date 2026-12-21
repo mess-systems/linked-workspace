@@ -939,7 +939,7 @@ select:focus, input:focus, textarea:focus {
   #timeline-hint { display: none; }
 }
 
-/* Segmented control (Curve/Elbow, All/Changes only) */
+/* Segmented control (Elbow/Straight, All/Changes only) */
 .seg { display: inline-flex; border: 1px solid var(--border-default); border-radius: var(--radius-sm); overflow: hidden; height: 30px; }
 .seg-btn {
   border: none; background: transparent; color: var(--text-secondary); cursor: pointer;

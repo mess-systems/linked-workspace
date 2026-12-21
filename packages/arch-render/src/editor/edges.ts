@@ -89,14 +89,9 @@ export function drawEdge(
   ctx.strokeStyle = lineColor;
   ctx.lineWidth = style.width * viewport.scale;
   ctx.beginPath();
-  if (path.kind === 'quadratic') {
-    ctx.moveTo(path.sx, path.sy);
-    ctx.quadraticCurveTo(path.cx, path.cy, path.tx, path.ty);
-  } else {
-    const [first, ...rest] = path.points;
-    ctx.moveTo(first!.x, first!.y);
-    for (const p of rest) ctx.lineTo(p.x, p.y);
-  }
+  const [first, ...rest] = path.points;
+  ctx.moveTo(first!.x, first!.y);
+  for (const p of rest) ctx.lineTo(p.x, p.y);
   ctx.stroke();
   if (typeof ctx.setLineDash === 'function') {
     ctx.setLineDash(previousDash ?? []);
@@ -111,14 +106,9 @@ export function drawEdge(
     ctx.lineWidth = 1.25 * viewport.scale;
     ctx.globalAlpha = 0.85;
     ctx.beginPath();
-    if (path.kind === 'quadratic') {
-      ctx.moveTo(path.sx, path.sy);
-      ctx.quadraticCurveTo(path.cx, path.cy, path.tx, path.ty);
-    } else {
-      const [first, ...rest] = path.points;
-      ctx.moveTo(first!.x, first!.y);
-      for (const p of rest) ctx.lineTo(p.x, p.y);
-    }
+    const [first2, ...rest2] = path.points;
+    ctx.moveTo(first2!.x, first2!.y);
+    for (const p of rest2) ctx.lineTo(p.x, p.y);
     ctx.stroke();
     ctx.setLineDash(previousDash ?? []);
     ctx.globalAlpha = layerVis === 'ghost' ? 0.22 : layerVis === 'muted' ? 0.42 : 1;

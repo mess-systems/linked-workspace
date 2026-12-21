@@ -796,19 +796,19 @@ describe('y-arch-sync', () => {
     });
     replaceProjectInYDoc(ydoc, project);
 
-    expect(getViewEdgeRouting(ydoc, 'default')).toBe('curved');
+    expect(getViewEdgeRouting(ydoc, 'default')).toBe('orthogonal');
     expect(renderViewFromYDoc(ydoc).edges[0]?.routing).toBeUndefined();
 
-    setViewEdgeRouting(ydoc, 'default', 'orthogonal');
-    expect(getViewEdgeRouting(ydoc, 'default')).toBe('orthogonal');
-    expect(archProjectFromYDoc(ydoc).views[0]?.edgeRouting).toBe('orthogonal');
-    expect(renderViewFromYDoc(ydoc).edges[0]?.routing).toBe('orthogonal');
+    setViewEdgeRouting(ydoc, 'default', 'straight');
+    expect(getViewEdgeRouting(ydoc, 'default')).toBe('straight');
+    expect(archProjectFromYDoc(ydoc).views[0]?.edgeRouting).toBe('straight');
+    expect(renderViewFromYDoc(ydoc).edges[0]?.routing).toBe('straight');
 
     // Full project round-trip keeps the setting.
     replaceProjectInYDoc(ydoc, archProjectFromYDoc(ydoc));
-    expect(getViewEdgeRouting(ydoc, 'default')).toBe('orthogonal');
+    expect(getViewEdgeRouting(ydoc, 'default')).toBe('straight');
 
-    setViewEdgeRouting(ydoc, 'default', 'curved');
+    setViewEdgeRouting(ydoc, 'default', 'orthogonal');
     expect(archProjectFromYDoc(ydoc).views[0]?.edgeRouting).toBeUndefined();
   });
 

@@ -48,52 +48,15 @@ async function selectNode(page: Page, nodeId: string): Promise<void> {
 }
 
 async function selectEdge(page: Page, edgeId: string): Promise<void> {
+  // lw-chg-032 P4: ask the app where the edge is drawn (test hook) instead of
+  // hardcoding path geometry; the default edge style changed from curved to elbow.
   const pt = await page.evaluate((id) => {
     const w = (window as unknown as {
-      __lw: {
-        collab: {
-          ui: {
-            spec: {
-              nodes: { id: string; x: number; y: number; width?: number; height?: number }[];
-              edges: { id: string; source: string; target: string }[];
-            };
-            scale: number;
-            offsetX: number;
-            offsetY: number;
-          };
-        };
-      };
+      __lw: { edgeScreenPoint: (edgeId: string) => { x: number; y: number } | null };
     }).__lw;
-    const canvas = document.getElementById('canvas') as HTMLCanvasElement;
-    const rect = canvas.getBoundingClientRect();
-    const edge = w.collab.ui.spec.edges.find((e) => e.id === id)!;
-    const src = w.collab.ui.spec.nodes.find((n) => n.id === edge.source)!;
-    const tgt = w.collab.ui.spec.nodes.find((n) => n.id === edge.target)!;
-    const { scale, offsetX, offsetY } = w.collab.ui;
-    const center = (n: { x: number; y: number; width?: number; height?: number }) => ({
-      x: offsetX + (n.x + (n.width ?? 180) / 2) * scale,
-      y: offsetY + (n.y + (n.height ?? 80) / 2) * scale,
-    });
-    const a = center(src);
-    const b = center(tgt);
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const dist = Math.hypot(dx, dy) || 1;
-    const nx = dx / dist;
-    const ny = dy / dist;
-    const sx = a.x + nx * (((src.width ?? 180) / 2) * scale);
-    const sy = a.y + ny * (((src.height ?? 80) / 2) * scale);
-    const tx = b.x - nx * (((tgt.width ?? 180) / 2) * scale);
-    const ty = b.y - ny * (((tgt.height ?? 80) / 2) * scale);
-    const midX = (sx + tx) / 2;
-    const midY = (sy + ty) / 2;
-    const bend = 40 * scale;
-    const cx = midX - ny * bend;
-    const cy = midY + nx * bend;
-    return {
-      x: rect.left + 0.25 * sx + 0.5 * cx + 0.25 * tx,
-      y: rect.top + 0.25 * sy + 0.5 * cy + 0.25 * ty,
-    };
+    const p = w.edgeScreenPoint(id);
+    if (!p) throw new Error(`no screen point for edge ${id}`);
+    return p;
   }, edgeId);
   await page.mouse.click(pt.x, pt.y);
   await page.waitForFunction(

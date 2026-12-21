@@ -77,7 +77,7 @@ export const edgeSchema = z.object({
   relationType: archRelationTypeSchema.optional(),
   /** Optional explicit arrow flow override; defaults from `relationType`. */
   flow: edgeFlowSchema.optional(),
-  /** Path style (from the view's `edgeRouting` or a per-edge override); default `curved`. */
+  /** Path style (from the view's `edgeRouting` or a per-edge override); default `orthogonal`. */
   routing: edgeRoutingSchema.optional(),
   /** Semantic relation id when resolved from `ArchProject`. */
   archRelationId: z.string().optional(),

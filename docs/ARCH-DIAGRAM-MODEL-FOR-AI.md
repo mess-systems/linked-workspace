@@ -86,7 +86,8 @@ not `25`. Non-string values fail validation.
 ## View
 
 `id`, `name`, `viewNodes[]`, `viewEdges[]`. Optional `description`, `style` (1-7),
-`edgeRouting` (`curved` default, `orthogonal`), `containers`, `presentationDefaults`,
+`edgeRouting` (`orthogonal` elbows by default, `straight` = one segment; the former
+`curved` value is no longer valid and fails validation), `containers`, `presentationDefaults`,
 `compositeSymbols`.
 
 - `viewNodes`: `{ elementId, x, y }` (top-left, world units; default box 180×80) plus
@@ -155,7 +156,9 @@ flowchart LR
 reference existing elements; viewNodes reference existing elements; viewEdges
 reference existing relations (including time-layer `add` relations); viewEdge
 anchors map to the relation's source/target elements; composite membership is
-exclusive and acyclic; properties are string maps. Agents should satisfy these
+exclusive and acyclic; properties are string maps. `edgeRouting` and per-edge
+`routing` accept only `orthogonal` and `straight`; `curved` is rejected with an
+error naming the allowed values. Agents should satisfy these
 before saving; parsers reject invalid projects.
 
 ## Ground truth reference

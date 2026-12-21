@@ -143,7 +143,6 @@ import {
   forkInheritedElementInTimeLayer,
   getActiveTimeLayerId,
   getProjectName,
-  getViewEdgeRouting,
   setViewEdgeRouting,
   isSliceOnlyRelation,
   listViews,
@@ -4060,25 +4059,13 @@ export function mountCollabFromDocument(): void {
     document.getElementById('btn-snap')?.classList.toggle('active', ui.snapEnabled);
   });
 
-  document.getElementById('btn-routing-curve')?.addEventListener('click', () => {
-    setViewEdgeRouting(ydoc, ui.activeViewId, 'curved');
-    collab.updateRoutingButton();
-  });
   document.getElementById('btn-routing-elbow')?.addEventListener('click', () => {
     setViewEdgeRouting(ydoc, ui.activeViewId, 'orthogonal');
     collab.updateRoutingButton();
   });
-  document.getElementById('btn-routing-legacy')?.addEventListener('click', () => {
-    if (!requireWriteAccess()) return;
-    const next = getViewEdgeRouting(ydoc, ui.activeViewId) === 'orthogonal' ? 'curved' : 'orthogonal';
-    try {
-      setViewEdgeRouting(ydoc, ui.activeViewId, next);
-    } catch (err) {
-      toastApi.error(humanizeError(err));
-      return;
-    }
+  document.getElementById('btn-routing-straight')?.addEventListener('click', () => {
+    setViewEdgeRouting(ydoc, ui.activeViewId, 'straight');
     collab.updateRoutingButton();
-    ui.dirty = true;
   });
 
   document.getElementById('btn-legend')?.addEventListener('click', () => {
@@ -4884,6 +4871,35 @@ export function mountCollabFromDocument(): void {
       ui,
       // lw-chg-031 AC-7: whole-doc snapshot so e2e can prove playback writes nothing.
       encodeState: () => Y.encodeStateAsUpdate(ydoc),
+      // lw-chg-032 P4: e2e asks the app where an edge is drawn instead of
+      // hardcoding path geometry (the default edge style changed). Returns
+      // client coordinates of the midpoint of the edge's longest segment.
+      edgeScreenPoint: (edgeId: string): { x: number; y: number } | null => {
+        const edge = ui.spec.edges.find((ed) => ed.id === edgeId);
+        const ends = edge ? edgeEndpoints(edge) : null;
+        if (!edge || !ends) return null;
+        const offsets = duplicateOffsetMap(ui.spec.edges);
+        const path = computeEdgePath(edge, ends.src, ends.tgt, viewport(), offsets.get(edge.id) ?? 0);
+        if (!path || path.points.length < 2) return null;
+        let bestA = path.points[0]!;
+        let bestB = path.points[1]!;
+        let bestLen = -1;
+        for (let i = 0; i < path.points.length - 1; i++) {
+          const a = path.points[i]!;
+          const b = path.points[i + 1]!;
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          if (len > bestLen) {
+            bestLen = len;
+            bestA = a;
+            bestB = b;
+          }
+        }
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: rect.left + (bestA.x + bestB.x) / 2,
+          y: rect.top + (bestA.y + bestB.y) / 2,
+        };
+      },
     };
   }
 

@@ -22,12 +22,12 @@ export function installViewbar(collab: CollabContext): void {
   const { ui, ydoc } = collab;
 
   function updateRoutingButton(): void {
-    const curve = document.getElementById('btn-routing-curve');
     const elbow = document.getElementById('btn-routing-elbow');
-    if (!curve || !elbow) return;
+    const straight = document.getElementById('btn-routing-straight');
+    if (!elbow || !straight) return;
     const routing = getViewEdgeRouting(ydoc, ui.activeViewId);
-    curve.classList.toggle('active', routing !== 'orthogonal');
     elbow.classList.toggle('active', routing === 'orthogonal');
+    straight.classList.toggle('active', routing === 'straight');
   }
 
   function renderCompareOutput(): void {
