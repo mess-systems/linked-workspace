@@ -90,7 +90,8 @@ export function buildCommands(): CommandDef[] {
       label: 'New from template…',
       group: 'file',
       i18nKey: 'cmd.newFromTemplate',
-      run: () => window.dispatchEvent(new Event('lw:new-from-template')),
+      // lw-chg-032 P2: palette handles template selection internally.
+      run: () => window.dispatchEvent(new Event('lw:palette-template-step')),
     },
     { id: 'export', label: 'Export…', keys: 'Ctrl+E', group: 'file', i18nKey: 'menu.export', run: click('btn-export-menu') },
     { id: 'toggle-grid', label: 'Toggle grid', keys: 'G', group: 'view', i18nKey: 'cmd.toggleGrid', run: click('btn-grid') },

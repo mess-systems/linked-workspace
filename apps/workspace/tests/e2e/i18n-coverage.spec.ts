@@ -90,7 +90,6 @@ function states(): State[] {
     { name: 'view-menu', open: async (p) => clickEl(p, '#btn-view-menu'), close: async (p) => { await p.evaluate(() => document.dispatchEvent(new MouseEvent('click', { bubbles: true }))); } },
     { name: 'export-menu', open: async (p) => clickEl(p, '#btn-export-menu'), close: async (p) => { await p.evaluate(() => document.dispatchEvent(new MouseEvent('click', { bubbles: true }))); } },
     { name: 'theme-menu', open: async (p) => clickEl(p, '#btn-theme-menu'), close: async (p) => { await p.evaluate(() => document.dispatchEvent(new MouseEvent('click', { bubbles: true }))); } },
-    { name: 'models-menu', open: async (p) => clickEl(p, '#btn-models-menu'), close: async (p) => { await p.evaluate(() => document.dispatchEvent(new MouseEvent('click', { bubbles: true }))); } },
     { name: 'node-type-dropdown', open: async (p) => clickEl(p, '#btn-add-node'), close: async (p) => { await p.evaluate(() => document.dispatchEvent(new MouseEvent('click', { bubbles: true }))); } },
     { name: 'layer-menu', open: async (p) => clickEl(p, '#btn-layer-menu'), close: async (p) => { await p.evaluate(() => document.dispatchEvent(new MouseEvent('click', { bubbles: true }))); } },
     { name: 'display-menu', open: async (p) => clickEl(p, '#btn-display-menu'), close: async (p) => { await p.evaluate(() => document.dispatchEvent(new MouseEvent('click', { bubbles: true }))); } },

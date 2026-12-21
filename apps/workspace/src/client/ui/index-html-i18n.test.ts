@@ -66,7 +66,7 @@ function parse(src: string): El[] {
 
 /** Subtrees rendered dynamically by JS — their content is localized in code. */
 const DYNAMIC_IDS = new Set([
-  'node-type-dropdown', 'models-menu', 'view-select', 'library-list', 'nav-models', 'nav-pages',
+  'node-type-dropdown', 'view-select', 'library-list', 'nav-models', 'nav-pages',
   'shortcuts-body', 'history-list', 'agent-log', 'agent-suggest', 'command-palette', 'toast-region',
   'layer-menu', 'display-menu', 'theme-menu', 'export-menu', 'view-menu', 'context-menu',
   'sel-color-palette', 'color-palette',
