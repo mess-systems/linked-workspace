@@ -474,6 +474,7 @@
   "inspector.originGrouping": "分组（视图复合）",
   "inspector.originLayer": "来源：层“{layer}” · {kind}",
   "edge.originReadonly": "只读会话：请以可写权限加入后再编辑。",
+  "edge.labelEditorAria": "连线标签",
   "edge.originBaseline": "基线关系：修改会改变当前架构。",
   "edge.originInherited": "继承的基线关系：类型、标签和属性为只读；方向和路径仍可修改。",
   "edge.originLayer": "关系创建于层“{layer}”。",

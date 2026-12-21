@@ -180,6 +180,11 @@ export interface CollabContext {
   applyEdgePopupReadonlyState: (opts: { baseReadonly: boolean; inheritedReadonly: boolean }) => void;
   openEdgePopup: (edge: RenderEdge, screenX: number, screenY: number) => void;
   closeEdgePopup: () => void;
+  /** lw-chg-032 P5: inline edge label editor over the canvas (design D). */
+  openEdgeLabelEditor: (edge: RenderEdge) => void;
+  closeEdgeLabelEditor: () => void;
+  /** lw-chg-032 P5 AC-31: editor when editable, read-only dialog with the reason otherwise. */
+  openEdgeLabelEditorOrDialog: (edge: RenderEdge, clientX?: number, clientY?: number) => void;
   deleteEdgeById: (edgeId: string) => void;
   fitView: () => void;
   /** Switch the active view locally (per-client; never writes shared Y.Doc meta). */

@@ -37,6 +37,7 @@ import { installTimeline } from './timeline.js';
 import { exportArchjson, exportMarkdown, exportMermaid, exportPng, exportSvg } from './export.js';
 import { installHistory } from './history.js';
 import { installInspector, isPopupDirty, requestClosePopup } from './inspector.js';
+import { edgeLabelMeasure, installEdgeLabelEditor } from './edge-label-editor.js';
 import { openConfirmModal, openTextModal } from './modals.js';
 import { syncCanvasThemeFromDocument } from '@linked-workspace/arch-render';
 import { getCanvasTheme } from '@linked-workspace/arch-render';
@@ -88,6 +89,7 @@ import {
   computeEdgePath,
   currentRouteAnchors,
   duplicateOffsetMap,
+  edgeLabelRect,
   facingHandleIds,
   fullRoutePoints,
   getNodeCenter,
@@ -111,6 +113,7 @@ import {
 } from '@linked-workspace/arch-render';
 import {
   hitTestEdgeAtWorld,
+  hitTestEdgeLabelAtWorld,
   hitTestNodeAtWorld,
 } from '@linked-workspace/arch-render';
 import {
@@ -449,6 +452,7 @@ export function mountCollabFromDocument(): void {
   } as CollabContext;
   installHistory(collab);
   installInspector(collab);
+  installEdgeLabelEditor(collab);
   installAgent(collab);
   installLibrary(collab);
   installViewbar(collab);
@@ -3795,15 +3799,26 @@ export function mountCollabFromDocument(): void {
   );
 
   canvas.addEventListener('dblclick', (e) => {
-    if (!ui.canWrite) return;
     const { sx, sy } = canvasPointerFromEvent(e);
     const w = screenToWorld(viewport(), sx, sy);
-    const hn = hitTestNodeAtWorld(ui.spec, w.x, w.y);
-    if (hn) {
-      ui.editingNodeId = hn.id;
-      collab.openEditPopup(hn, e.clientX, e.clientY);
+    if (ui.canWrite) {
+      const hn = hitTestNodeAtWorld(ui.spec, w.x, w.y);
+      if (hn) {
+        ui.editingNodeId = hn.id;
+        collab.openEditPopup(hn, e.clientX, e.clientY);
+        return;
+      }
+    }
+    // lw-chg-032 P5 (design D): a double click on a drawn label opens the inline
+    // editor; a read-only relation opens the read-only dialog with the reason
+    // (AC-31). A double click on the line away from the label still opens the
+    // modal edge popup (AC-33).
+    const labelEdge = hitTestEdgeLabelAtWorld(ui.spec, viewport(), w.x, w.y, edgeLabelMeasure());
+    if (labelEdge) {
+      collab.openEdgeLabelEditorOrDialog(labelEdge, e.clientX, e.clientY);
       return;
     }
+    if (!ui.canWrite) return;
     const he = hitTestEdgeAtWorld(ui.spec, viewport(), w.x, w.y);
     if (he) collab.openEdgePopup(he, e.clientX, e.clientY);
   });
@@ -3820,6 +3835,7 @@ export function mountCollabFromDocument(): void {
     exitRouteEdit();
     hideContextMenu();
     collab.closeEdgePopup();
+    collab.closeEdgeLabelEditor();
     document.getElementById('edit-popup')!.style.display = 'none';
     document.getElementById('connect-popup')!.style.display = 'none';
     ui.editingCompositeContext = null;
@@ -3894,6 +3910,16 @@ export function mountCollabFromDocument(): void {
       if (e.code === 'Enter' && custom) applySelectionColor(custom.value);
       else cancelSelectionColor();
       return;
+    }
+    // lw-chg-032 P5 (AC-34): Enter on a single selected edge opens the inline
+    // label editor (or the read-only dialog with the reason).
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const edge = singleSelectedEdge();
+      if (edge) {
+        e.preventDefault();
+        collab.openEdgeLabelEditorOrDialog(edge);
+        return;
+      }
     }
   /** Delete current selection (all node/edge cases) — Delete/Backspace action. */
   function deleteSelection(): void {
@@ -4898,6 +4924,28 @@ export function mountCollabFromDocument(): void {
         return {
           x: rect.left + (bestA.x + bestB.x) / 2,
           y: rect.top + (bestA.y + bestB.y) / 2,
+        };
+      },
+      // lw-chg-032 P5: world -> client coordinates with the live viewport.
+      worldToClient: (x: number, y: number): { x: number; y: number } => {
+        const rect = canvas.getBoundingClientRect();
+        const p = worldToScreen(viewport(), x, y);
+        return { x: rect.left + p.x, y: rect.top + p.y };
+      },
+      // lw-chg-032 P5: client coordinates of the drawn label rectangle center.
+      edgeLabelClientPoint: (edgeId: string): { x: number; y: number } | null => {
+        const edge = ui.spec.edges.find((ed) => ed.id === edgeId);
+        const ends = edge ? edgeEndpoints(edge) : null;
+        if (!edge || !ends) return null;
+        const vp = viewport();
+        const offsets = duplicateOffsetMap(ui.spec.edges);
+        const path = computeEdgePath(edge, ends.src, ends.tgt, vp, offsets.get(edge.id) ?? 0);
+        if (!path) return null;
+        const rect = edgeLabelRect(edge, path, vp, edgeLabelMeasure(), ui.spec.nodes);
+        const canvasRect = canvas.getBoundingClientRect();
+        return {
+          x: canvasRect.left + rect.x + rect.w / 2,
+          y: canvasRect.top + rect.y + rect.h / 2,
         };
       },
     };

@@ -474,6 +474,7 @@
   "inspector.originGrouping": "Grouping (view composite)",
   "inspector.originLayer": "Origin: layer \"{layer}\" · {kind}",
   "edge.originReadonly": "Read-only session: join with write access to edit.",
+  "edge.labelEditorAria": "Edge label",
   "edge.originBaseline": "Baseline relation: edits change the current architecture.",
   "edge.originInherited": "Inherited baseline relation: type, label and properties are read-only; flow and path can still change.",
   "edge.originLayer": "Relation created in layer \"{layer}\".",
