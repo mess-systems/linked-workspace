@@ -29,3 +29,4 @@ New ADRs use the [MADR 4.0](https://github.com/adr/madr) template: copy [`templa
 | [ADR-019](ADR-019-mcp-canvas-server-and-mcp-app.md) | MCP canvas server and MCP App | Accepted | |
 | [ADR-020](ADR-020-public-demo-on-cloudflare.md) | Public demo on Cloudflare Containers at demo.mess.systems | Proposed | |
 | [ADR-021](ADR-021-adopt-app-factory-template.md) | Adopt the app-factory template and keep the project-specific parts | Proposed | |
+| [ADR-022](ADR-022-presentation-layer-separation.md) | Presentation layer separation | Proposed | |
