@@ -378,37 +378,8 @@ export function mountWorkspaceShell(): void {
 
   $('btn-refresh-nav')?.addEventListener('click', () => void refreshNav());
 
-  /* L-10: "Models" menu lists server templates; clicking instantiates one. */
-  async function refreshTemplatesMenu(): Promise<void> {
-    const menu = $('models-menu');
-    if (!menu) return;
-    menu.innerHTML = '';
-    let templates: { id: string; name: string }[] = [];
-    try {
-      const lang = currentLang();
-      const data = await fetchJson<{ templates: { id: string; name: string }[] }>(
-        `/api/templates?lang=${encodeURIComponent(lang)}`,
-      );
-      templates = data.templates;
-    } catch {
-      const empty = document.createElement('div');
-      empty.className = 'dropdown-item';
-      empty.textContent = tr('menu.templatesUnavailable');
-      menu.appendChild(empty);
-      return;
-    }
-    for (const t of templates) {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'dropdown-item';
-      item.setAttribute('data-template-id', t.id);
-      item.setAttribute('data-testid', `tpl-item-${t.id}`);
-      item.textContent = `${tr('menu.newFromTemplate')}: ${t.name}`;
-      item.addEventListener('click', () => void createFromTemplate(t.id));
-      menu.appendChild(item);
-    }
-  }
-
+  // lw-chg-032 P2: template creation moved to the command palette.
+  // createFromTemplate is exposed via the lw:create-from-template event.
   async function createFromTemplate(templateId: string): Promise<void> {
     try {
       const res = await fetchJson<{ ok: boolean; id: string }>(
@@ -427,30 +398,33 @@ export function mountWorkspaceShell(): void {
     }
   }
 
-  // L-10: palette command "New from template" opens the first template.
-  window.addEventListener('lw:new-from-template', () => {
+  // lw-chg-032 P2: palette dispatches this event with the chosen template id.
+  window.addEventListener('lw:create-from-template', (e) => {
+    const id = (e as CustomEvent<string>).detail;
+    if (id) void createFromTemplate(id);
+  });
+
+  // lw-chg-032 P2: expose template list fetch for the command palette.
+  window.addEventListener('lw:fetch-templates', () => {
     void (async () => {
       try {
         const lang = currentLang();
-        const data = await fetchJson<{ templates: { id: string; name: string }[] }>(
+        const data = await fetchJson<{ templates: { id: string; name: string; description?: string }[] }>(
           `/api/templates?lang=${encodeURIComponent(lang)}`,
         );
-        if (data.templates.length === 0) {
-          toastApi.error(tr('menu.templatesUnavailable'));
-          return;
-        }
-        await createFromTemplate(data.templates[0]!.id);
-      } catch (e) {
-        toastApi.error(humanizeError(e));
+        window.dispatchEvent(
+          new CustomEvent('lw:templates-loaded', { detail: data.templates }),
+        );
+      } catch {
+        window.dispatchEvent(new CustomEvent('lw:templates-error'));
       }
     })();
   });
+
   document.addEventListener('linked-workspace:lang-changed', () => {
     const nav = $('workspace-nav');
     if (nav) applyNavCollapsed(nav.classList.contains('collapsed'));
-    void refreshTemplatesMenu();
   });
-  void refreshTemplatesMenu();
   $('btn-page-delete')?.addEventListener('click', () => {
     const title = $('page-title')?.textContent ?? currentPageSlug;
     deleteWikiPage(currentPageSlug, title);

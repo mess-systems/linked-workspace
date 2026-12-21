@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// L-10 e2e: create a model from the cloud template via the Models menu (RU
-// locale -> Russian names), verify element/frame counts via the API, and
+// L-10 e2e: create a model from the cloud template via the command palette
+// (RU locale -> Russian names), verify element/frame counts via the API, and
 // check that Fit places the whole view inside a 1280x720 window.
+// lw-chg-032 P2: templates are browsed through the palette's second step.
 import { expect, request, test } from '@playwright/test';
 import { BASE, openRoom, seedModel, lw } from './helpers.js';
 
@@ -17,11 +18,16 @@ test('L-10 create from template on RU: counts, zone frames, Russian names, Fit f
 
   // Switch UI language to Russian (no reload — avoids WS reconnect races).
   await page.selectOption('select[data-lang-choice]', 'ru');
-  await expect(page.locator('#btn-models-menu')).toBeVisible();
 
-  await page.click('#btn-models-menu');
+  // lw-chg-032 P2: open palette, select "New from template", pick from list.
+  await page.keyboard.press('Control+k');
+  await expect(page.locator('#palette-overlay')).toBeVisible();
+  await page.fill('#palette-search', 'template');
+  await page.keyboard.press('Enter');
+
+  // Template step: wait for templates to load, then select the cloud template.
   const item = page.locator('[data-testid="tpl-item-cloud-web-service"]');
-  await expect(item).toBeVisible();
+  await expect(item).toBeVisible({ timeout: 10_000 });
   await expect(item).toContainText('Облачный веб-сервис');
   await item.click();
 
@@ -103,10 +109,16 @@ test('L-10 palette command "New from template" (EN) creates a model with English
   await page.setViewportSize({ width: 1280, height: 720 });
   await openRoom(page, ROOM);
 
+  // lw-chg-032 P2: two-step flow — select command, then pick template.
   await page.keyboard.press('Control+k');
   await expect(page.locator('#palette-overlay')).toBeVisible();
   await page.fill('#palette-search', 'template');
   await page.keyboard.press('Enter');
+
+  // Template step: select the first template.
+  const item = page.locator('[data-testid^="tpl-item-"]').first();
+  await expect(item).toBeVisible({ timeout: 10_000 });
+  await item.click();
 
   await page.waitForFunction(() => location.hash.startsWith('#model/cloud-web-service-'), { timeout: 15_000 });
   const modelId = await page.evaluate(() => location.hash.slice('#model/'.length).split('/')[0]);

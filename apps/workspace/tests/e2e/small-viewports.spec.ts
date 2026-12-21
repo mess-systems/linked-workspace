@@ -99,7 +99,6 @@ forEachViewport('L-11 view ⋯ menu, export menu, theme menu, models menu inside
     ['#btn-view-menu', '#view-menu'],
     ['#btn-export-menu', '#export-menu'],
     ['#btn-theme-menu', '#theme-menu'],
-    ['#btn-models-menu', '#models-menu'],
   ] as const) {
     await clickEl(page, btn);
     await assertInside(page, menu, viewport);

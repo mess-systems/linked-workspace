@@ -101,6 +101,8 @@ export {
 
 export { loadArchProject, loadArchProjectValue } from './load.js';
 
+export { semanticFingerprint } from './semantic-fingerprint.js';
+
 export {
   iconPackEntrySchema,
   iconPackManifestSchema,
