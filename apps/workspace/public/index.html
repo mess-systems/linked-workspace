@@ -193,8 +193,9 @@
           <option value="async">async</option>
           <option value="feedback">feedback</option>
         </select>
-        <button type="button" id="sel-route-auto" data-i18n="route.auto" data-i18n-title="route.autoTitle" title="Auto-route this connector" hidden>Auto</button>
-        <button type="button" id="sel-route-manual" data-i18n="route.manual" data-i18n-title="route.manualTitle" title="Edit path (drag waypoints)" hidden>Edit path</button>
+        <button type="button" class="btn btn-icon" id="sel-route-straighten" data-i18n-title="route.straightenTitle" data-i18n-aria-label="route.straighten" title="Straighten this connector" aria-label="Straighten" data-icon="minus" hidden></button>
+        <button type="button" class="btn btn-icon" id="sel-route-elbow" data-i18n-title="route.elbowResetTitle" data-i18n-aria-label="route.elbowReset" title="Route this connector with elbows" aria-label="Elbow" data-icon="corner-down-right" hidden></button>
+        <button type="button" class="btn btn-icon" id="sel-route-manual" data-i18n-title="route.manualTitle" data-i18n-aria-label="route.manual" title="Edit path (drag waypoints)" aria-label="Edit path" data-icon="route" hidden></button>
         <span class="toolbar-sep"></span>
         <button type="button" class="btn btn-icon" id="btn-sel-group" data-i18n-title="sel.groupTitle" data-i18n-aria-label="sel.groupAria" title="Group (Ctrl+G)" aria-label="Group" data-icon="group"></button>
         <button type="button" class="btn btn-icon" id="btn-sel-promote" data-i18n-title="sel.promoteTitle" data-i18n-aria-label="sel.promoteAria" title="Promote" aria-label="Promote" disabled data-icon="combine"></button>
@@ -269,6 +270,9 @@
 
     <div id="context-menu" hidden role="menu" data-i18n-aria-label="ctx.aria" aria-label="Diagram context">
       <button type="button" data-action="edit" data-i18n="ctx.edit">Edit…</button>
+      <button type="button" data-action="straighten" data-i18n="ctx.straighten" hidden>Straighten</button>
+      <button type="button" data-action="elbow" data-i18n="ctx.elbow" hidden>Elbow</button>
+      <button type="button" data-action="edit-path" data-i18n="ctx.editPath" hidden>Edit path</button>
       <button type="button" data-action="duplicate" data-i18n="ctx.duplicate">Duplicate (Ctrl+D)</button>
       <button type="button" data-action="fit-frame" data-i18n="ctx.fitFrame">Fit frame to members</button>
       <button type="button" data-action="remove-group" data-i18n="ctx.removeGroup">Remove from group</button>

@@ -395,6 +395,8 @@ select:focus, input:focus, textarea:focus {
 }
 #selection-toolbar select:hover { background: var(--bg-subtle); }
 #selection-toolbar button.active { background: var(--bg-subtle); color: var(--text-link); }
+/* lw-chg-032 P6: a stale manual route is emphasized on the reset button. */
+#selection-toolbar button[data-stale] { color: var(--status-assess); border-color: var(--status-assess); }
 .sel-swatch {
   display: inline-block; width: var(--swatch-size); height: var(--swatch-size);
   border: 1px solid var(--border-strong); border-radius: 2px;

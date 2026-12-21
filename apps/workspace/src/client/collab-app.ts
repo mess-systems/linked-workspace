@@ -101,6 +101,7 @@ import {
   hitTestWaypointIndex,
   insertWaypointAtSegment,
   insertWaypointOnRoute,
+  isRouteStale,
   removeWaypoint,
   replaceWaypoint,
   screenToWorld,
@@ -1098,6 +1099,7 @@ export function mountCollabFromDocument(): void {
   function persistEdgeRoute(
     edge: RenderEdge,
     patch: {
+      routing?: RenderEdge['routing'] | null;
       routingMode?: RenderEdge['routingMode'] | null;
       waypoints?: RenderEdge['waypoints'] | null;
       routeAnchors?: RenderEdge['routeAnchors'] | null;
@@ -1277,16 +1279,49 @@ export function mountCollabFromDocument(): void {
     }
   }
 
+  /**
+   * lw-chg-032 P6 (design B): one-click reset of a manually bent edge.
+   * Straighten clears waypoints and anchors, sets the per-edge style override
+   * to `straight` and resets both handles to the facing sides; Elbow clears
+   * and sets `orthogonal` (dropped on write when it equals the view default).
+   * One Yjs transaction, so one undo step.
+   */
+  function resetEdgeRoute(edge: RenderEdge, routing: 'straight' | 'orthogonal'): void {
+    if (!canEditCanvas()) return;
+    const ends = edgeEndpoints(edge);
+    if (!ends) return;
+    const patch: {
+      routing: RenderEdge['routing'];
+      routingMode: null;
+      waypoints: null;
+      routeAnchors: null;
+      sourceHandle?: string | null;
+      targetHandle?: string | null;
+    } = { routing, routingMode: null, waypoints: null, routeAnchors: null };
+    if (routing === 'straight') {
+      const facing = facingHandleIds(ends.src, ends.tgt);
+      patch.sourceHandle = facing.sourceHandle;
+      patch.targetHandle = facing.targetHandle;
+    }
+    persistEdgeRoute(edge, patch);
+    exitRouteEdit();
+  }
+
   function drawRouteEditChrome(
     ctx: CanvasRenderingContext2D,
     vp: ReturnType<typeof viewport>,
   ): void {
-    if (!ui.routeEdit) return;
-    const edge = ui.spec.edges.find((e) => e.id === ui.routeEdit!.edgeId);
-    if (!edge) return;
+    // lw-chg-032 P6 (design B): waypoint handles appear only for the selected
+    // edge; the midpoint plus-circles only while Edit path mode is active.
+    const chromeEdge = ui.routeEdit
+      ? ui.spec.edges.find((e) => e.id === ui.routeEdit!.edgeId)
+      : singleSelectedEdge();
+    if (!chromeEdge) return;
+    const edge = chromeEdge;
     const ends = edgeEndpoints(edge);
     if (!ends) return;
-    const wps = edge.waypoints ?? [];
+    const wps = edge.routingMode === 'manual' ? (edge.waypoints ?? []) : [];
+    if (wps.length === 0 && ui.routeEdit?.edgeId !== edge.id) return;
     const pts = fullRoutePoints(ends.src, ends.tgt, wps, edge.sourceHandle, edge.targetHandle);
     const mids = segmentMidpoints(pts);
     const wr = Math.max(5, 5 * vp.scale);
@@ -1301,6 +1336,10 @@ export function mountCollabFromDocument(): void {
       ctx.fillRect(s.x - wr, s.y - wr, wr * 2, wr * 2);
       ctx.strokeStyle = theme.bgSurface;
       ctx.strokeRect(s.x - wr, s.y - wr, wr * 2, wr * 2);
+    }
+    if (ui.routeEdit?.edgeId !== edge.id) {
+      ctx.restore();
+      return;
     }
     for (const m of mids) {
       const s = worldToScreen(vp, m.x, m.y);
@@ -2127,7 +2166,12 @@ export function mountCollabFromDocument(): void {
       const el = document.getElementById(id);
       if (el) el.style.display = on ? '' : 'none';
     }
-    for (const id of ['sel-flow', 'sel-route-auto', 'sel-route-manual']) {
+    for (const id of [
+      'sel-flow',
+      'sel-route-straighten',
+      'sel-route-elbow',
+      'sel-route-manual',
+    ]) {
       const el = document.getElementById(id);
       if (el) el.hidden = on;
     }
@@ -2137,8 +2181,11 @@ export function mountCollabFromDocument(): void {
     const bw = bar.offsetWidth || 280;
     const bh = bar.offsetHeight || 36;
     const maxL = Math.max(8, canvas.offsetWidth - bw - 8);
+    // lw-chg-032 P6 (AC-11): clamp all four sides so the toolbar stays fully
+    // visible when the label point is outside the canvas.
+    const maxT = Math.max(8, canvas.offsetHeight - bh - 8);
     bar.style.left = `${Math.min(maxL, Math.max(8, left - bw / 2))}px`;
-    bar.style.top = `${Math.max(8, top - bh - 12)}px`;
+    bar.style.top = `${Math.min(maxT, Math.max(8, top - bh - 12))}px`;
   }
 
   function updateSelectionToolbar(vp: ReturnType<typeof viewport>): void {
@@ -2159,12 +2206,28 @@ export function mountCollabFromDocument(): void {
       setToolbarNodeMode(false);
       positionToolbar(bar, lx, ly);
       const flowSel = document.getElementById('sel-flow') as HTMLSelectElement | null;
-      const autoBtn = document.getElementById('sel-route-auto');
+      const straightenBtn = document.getElementById('sel-route-straighten');
+      const elbowBtn = document.getElementById('sel-route-elbow');
       const manBtn = document.getElementById('sel-route-manual');
       const manual = edge.routingMode === 'manual';
-      autoBtn?.classList.toggle('active', !manual);
+      // lw-chg-032 P6: active state follows the effective routing; a stale
+      // manual route is emphasized on the Straighten button (design B).
+      straightenBtn?.classList.toggle('active', !manual && edge.routing === 'straight');
+      elbowBtn?.classList.toggle('active', !manual && edge.routing !== 'straight');
       manBtn?.classList.toggle('active', manual);
-      const key = `edge:${edge.id}:${edge.flow ?? ''}:${edge.routingMode ?? 'auto'}`;
+      let stale = false;
+      if (manual && ends) {
+        stale = isRouteStale(
+          edge.routeAnchors,
+          ends.src,
+          ends.tgt,
+          edge.sourceHandle,
+          edge.targetHandle,
+        );
+      }
+      if (stale) straightenBtn?.setAttribute('data-stale', '');
+      else straightenBtn?.removeAttribute('data-stale');
+      const key = `edge:${edge.id}:${edge.flow ?? ''}:${edge.routingMode ?? 'auto'}:${edge.routing ?? ''}:${stale}`;
       if (key === toolbarSyncKey) return;
       toolbarSyncKey = key;
       if (flowSel) flowSel.value = edge.flow ?? '';
@@ -2283,11 +2346,15 @@ export function mountCollabFromDocument(): void {
       const v = (ev.target as HTMLSelectElement).value as EdgeFlow | '';
       persistEdgeRoute(edge, { flow: v === '' ? null : v });
     });
-    document.getElementById('sel-route-auto')?.addEventListener('click', () => {
+    document.getElementById('sel-route-straighten')?.addEventListener('click', () => {
       const edge = singleSelectedEdge();
-      if (!edge || !canEditCanvas()) return;
-      persistEdgeRoute(edge, { routingMode: null, waypoints: null, routeAnchors: null });
-      exitRouteEdit();
+      if (!edge) return;
+      resetEdgeRoute(edge, 'straight');
+    });
+    document.getElementById('sel-route-elbow')?.addEventListener('click', () => {
+      const edge = singleSelectedEdge();
+      if (!edge) return;
+      resetEdgeRoute(edge, 'orthogonal');
     });
     document.getElementById('sel-route-manual')?.addEventListener('click', () => {
       const edge = singleSelectedEdge();
@@ -3039,47 +3106,66 @@ export function mountCollabFromDocument(): void {
       return;
     }
 
-    if (ui.routeEdit && canEditCanvas()) {
-      const re = ui.spec.edges.find((ed) => ed.id === ui.routeEdit!.edgeId);
-      const ends = re ? edgeEndpoints(re) : null;
+    // lw-chg-032 P6 (design B): waypoint handles are drawn for the selected
+    // edge, so dragging one bends the route explicitly; the midpoint
+    // plus-circles insert a waypoint only in Edit path mode.
+    const routeChromeEdge = ui.routeEdit
+      ? ui.spec.edges.find((ed) => ed.id === ui.routeEdit!.edgeId)
+      : singleSelectedEdge();
+    if (routeChromeEdge && canEditCanvas() && routeChromeEdge.routingMode === 'manual') {
+      const re = routeChromeEdge;
+      const ends = edgeEndpoints(re);
       if (re && ends) {
         const wpHit = hitTestWaypointIndex(re.waypoints ?? [], w.x, w.y, scale);
         if (wpHit !== null) {
           ui.emptyPointerDown = null;
           ui.marqueeWorld = null;
+          if (!ui.routeEdit || ui.routeEdit.edgeId !== re.id) {
+            ui.routeEdit = { edgeId: re.id, dragWaypoint: null };
+          }
+          ui.routeEdit.dragStartWaypoints = (re.waypoints ?? []).map((p) => ({
+            x: p.x,
+            y: p.y,
+          }));
           ui.routeEdit.dragWaypoint = wpHit;
           ui.dirty = true;
           return;
         }
-        const pts = fullRoutePoints(
-          ends.src,
-          ends.tgt,
-          re.waypoints ?? [],
-          re.sourceHandle,
-          re.targetHandle,
-        );
-        const midHit = hitTestSegmentMidIndex(pts, w.x, w.y, scale);
-        if (midHit !== null) {
-          const mids = segmentMidpoints(pts);
-          const inserted = insertWaypointAtSegment(re.waypoints ?? [], midHit, mids[midHit]!);
-          persistEdgeRoute(re, {
-            routingMode: 'manual',
-            waypoints: inserted.waypoints,
-            routeAnchors: currentRouteAnchors(ends.src, ends.tgt, re.sourceHandle, re.targetHandle),
-          });
-          ui.routeEdit.dragWaypoint = inserted.index;
-          ui.emptyPointerDown = null;
-          ui.marqueeWorld = null;
-          ui.dirty = true;
-          return;
+        if (ui.routeEdit?.edgeId === re.id) {
+          const pts = fullRoutePoints(
+            ends.src,
+            ends.tgt,
+            re.waypoints ?? [],
+            re.sourceHandle,
+            re.targetHandle,
+          );
+          const midHit = hitTestSegmentMidIndex(pts, w.x, w.y, scale);
+          if (midHit !== null) {
+            const mids = segmentMidpoints(pts);
+            const inserted = insertWaypointAtSegment(re.waypoints ?? [], midHit, mids[midHit]!);
+            persistEdgeRoute(re, {
+              routingMode: 'manual',
+              waypoints: inserted.waypoints,
+              routeAnchors: currentRouteAnchors(ends.src, ends.tgt, re.sourceHandle, re.targetHandle),
+            });
+            ui.routeEdit.dragStartWaypoints = inserted.waypoints.map((p) => ({ x: p.x, y: p.y }));
+            ui.routeEdit.dragWaypoint = inserted.index;
+            ui.emptyPointerDown = null;
+            ui.marqueeWorld = null;
+            ui.dirty = true;
+            return;
+          }
         }
       }
-      const hitSameEdge =
-        re &&
-        !hitNode &&
-        hitTestEdgeAtWorld(ui.spec, viewport(), w.x, w.y)?.id === re.id;
-      if (!hitSameEdge) exitRouteEdit();
+      if (ui.routeEdit) {
+        const hitSameEdge =
+          re &&
+          !hitNode &&
+          hitTestEdgeAtWorld(ui.spec, viewport(), w.x, w.y)?.id === re.id;
+        if (!hitSameEdge) exitRouteEdit();
+      }
     }
+    if (ui.routeEdit && !routeChromeEdge) exitRouteEdit();
 
     const handleNode =
       (chromeNode && isSemanticElementNode(chromeNode) ? chromeNode : null) ||
@@ -3155,7 +3241,11 @@ export function mountCollabFromDocument(): void {
         });
         ui.selected.clear();
         ui.selected.add(hitEdgeEarly.id);
-        ui.routeEdit = { edgeId: hitEdgeEarly.id, dragWaypoint: inserted.index };
+        ui.routeEdit = {
+          edgeId: hitEdgeEarly.id,
+          dragWaypoint: inserted.index,
+          dragStartWaypoints: inserted.waypoints.map((p) => ({ x: p.x, y: p.y })),
+        };
         ui.emptyPointerDown = null;
         ui.marqueeWorld = null;
         ui.dirty = true;
@@ -3193,7 +3283,6 @@ export function mountCollabFromDocument(): void {
     if (hitNode) {
       ui.emptyPointerDown = null;
       ui.marqueeWorld = null;
-      ui.edgeBendPending = null;
       if (!ui.selected.has(hitNode.id)) {
         if (!e.shiftKey) ui.selected.clear();
         ui.selected.add(hitNode.id);
@@ -3218,18 +3307,8 @@ export function mountCollabFromDocument(): void {
         ui.marqueeWorld = null;
         if (!e.shiftKey) ui.selected.clear();
         ui.selected.add(hitEdge.id);
-        if (canEditCanvas() && !e.altKey) {
-          if (hitEdge.routingMode === 'manual') {
-            ui.routeEdit = { edgeId: hitEdge.id, dragWaypoint: null };
-          }
-          ui.edgeBendPending = {
-            edgeId: hitEdge.id,
-            sx,
-            sy,
-            wx: w.x,
-            wy: w.y,
-          };
-        }
+        // lw-chg-032 P6 (AC-7): a drag on an edge only selects it; bending is
+        // explicit through the waypoint handles of the selected edge.
       } else {
         ui.emptyPointerDown = { sx, sy, wx: w.x, wy: w.y, shift: e.shiftKey };
       }
@@ -3465,45 +3544,6 @@ export function mountCollabFromDocument(): void {
       }
     }
 
-    if (ui.edgeBendPending && canEditCanvas()) {
-      const pend = ui.edgeBendPending;
-      if (Math.hypot(sx - pend.sx, sy - pend.sy) > 6) {
-        const edge = ui.spec.edges.find((ed) => ed.id === pend.edgeId);
-        const ends = edge ? edgeEndpoints(edge) : null;
-        if (edge && ends) {
-          const existing =
-            edge.routingMode === 'manual' && (edge.waypoints?.length ?? 0) > 0
-              ? edge.waypoints!
-              : [];
-          const inserted = insertWaypointOnRoute(
-            ends.src,
-            ends.tgt,
-            existing,
-            w.x,
-            w.y,
-            edge.sourceHandle,
-            edge.targetHandle,
-          );
-          persistEdgeRoute(edge, {
-            routingMode: 'manual',
-            waypoints: inserted.waypoints,
-            routeAnchors: currentRouteAnchors(
-              ends.src,
-              ends.tgt,
-              edge.sourceHandle,
-              edge.targetHandle,
-            ),
-          });
-          ui.routeEdit = { edgeId: edge.id, dragWaypoint: inserted.index };
-          ui.edgeBendPending = null;
-          canvas.style.cursor = 'grabbing';
-          ui.dirty = true;
-          return;
-        }
-        ui.edgeBendPending = null;
-      }
-    }
-
     if ((ui.mode === 'connect' || ui.portDrag) && ui.connectSource) {
       ui.connectPreview = { startNodeId: ui.connectSource, endX: sx, endY: sy };
       ui.dirty = true;
@@ -3664,8 +3704,10 @@ export function mountCollabFromDocument(): void {
       ui.dirty = true;
       return;
     }
-    if (ui.routeEdit) ui.routeEdit.dragWaypoint = null;
-    ui.edgeBendPending = null;
+    if (ui.routeEdit) {
+      ui.routeEdit.dragWaypoint = null;
+      ui.routeEdit.dragStartWaypoints = undefined;
+    }
     if (ui.marqueeWorld) {
       const { x0, x1, y0, y1 } = ui.marqueeWorld;
       const ids = collectNodesInMarquee(ui.spec, x0, y0, x1, y1);
@@ -3763,6 +3805,15 @@ export function mountCollabFromDocument(): void {
     ui.contextMenu = { screenX, screenY, kind, id };
     const edBtn = menu.querySelector('[data-action="edit"]') as HTMLButtonElement | null;
     if (edBtn) edBtn.hidden = false;
+    // lw-chg-032 P6 (design B): the same reset actions as the edge toolbar,
+    // in the edge context menu.
+    for (const action of ['straighten', 'elbow', 'edit-path']) {
+      const btn = menu.querySelector(`[data-action="${action}"]`) as HTMLButtonElement | null;
+      if (btn) {
+        btn.hidden = kind !== 'edge';
+        btn.disabled = !canEditCanvas();
+      }
+    }
     const ctxNode = kind === 'node' ? ui.spec.nodes.find((x) => x.id === id) : undefined;
     const ctxSyn = ctxNode ? parseSyntheticCompositeDiagramId(ctxNode.id) : null;
     const dupBtn = menu.querySelector('[data-action="duplicate"]') as HTMLButtonElement | null;
@@ -3817,22 +3868,25 @@ export function mountCollabFromDocument(): void {
     hideContextMenu();
     const { sx, sy } = canvasPointerFromEvent(e);
     const w = screenToWorld(viewport(), sx, sy);
-    if (ui.routeEdit && canEditCanvas()) {
-      const re = ui.spec.edges.find((ed) => ed.id === ui.routeEdit!.edgeId);
-      if (re) {
-        const wpHit = hitTestWaypointIndex(re.waypoints ?? [], w.x, w.y, viewport().scale);
-        if (wpHit !== null) {
-          const ends = edgeEndpoints(re);
-          persistEdgeRoute(re, {
-            routingMode: 'manual',
-            waypoints: removeWaypoint(re.waypoints ?? [], wpHit),
-            routeAnchors: ends
-              ? currentRouteAnchors(ends.src, ends.tgt, re.sourceHandle, re.targetHandle)
-              : undefined,
-          });
-          ui.dirty = true;
-          return;
-        }
+    // lw-chg-032 P6: waypoint handles belong to the selected edge, so the
+    // right-click removal works on it too, not only in Edit path mode.
+    const ctxChromeEdge = ui.routeEdit
+      ? ui.spec.edges.find((ed) => ed.id === ui.routeEdit!.edgeId)
+      : singleSelectedEdge();
+    if (ctxChromeEdge && ctxChromeEdge.routingMode === 'manual' && canEditCanvas()) {
+      const re = ctxChromeEdge;
+      const wpHit = hitTestWaypointIndex(re.waypoints ?? [], w.x, w.y, viewport().scale);
+      if (wpHit !== null) {
+        const ends = edgeEndpoints(re);
+        persistEdgeRoute(re, {
+          routingMode: 'manual',
+          waypoints: removeWaypoint(re.waypoints ?? [], wpHit),
+          routeAnchors: ends
+            ? currentRouteAnchors(ends.src, ends.tgt, re.sourceHandle, re.targetHandle)
+            : undefined,
+        });
+        ui.dirty = true;
+        return;
       }
     }
     const hitNode = hitTestNodeAtWorld(ui.spec, w.x, w.y);
@@ -3955,6 +4009,19 @@ export function mountCollabFromDocument(): void {
     }
     if (action === 'delete' && kind === 'edge') {
       collab.deleteEdgeById(id);
+      return;
+    }
+    // lw-chg-032 P6 (design B): edge context menu reset actions.
+    if (kind === 'edge' && (action === 'straighten' || action === 'elbow' || action === 'edit-path')) {
+      const ed = ui.spec.edges.find((x) => x.id === id);
+      if (!ed || !canEditCanvas()) return;
+      ui.selected.clear();
+      ui.selected.add(ed.id);
+      if (action === 'straighten') resetEdgeRoute(ed, 'straight');
+      else if (action === 'elbow') resetEdgeRoute(ed, 'orthogonal');
+      else enterRouteEdit(ed);
+      ui.dirty = true;
+      return;
     }
   });
 
@@ -3987,6 +4054,38 @@ export function mountCollabFromDocument(): void {
     popupOpeningEvent = e;
     const { sx, sy } = canvasPointerFromEvent(e);
     const w = screenToWorld(viewport(), sx, sy);
+    // lw-chg-032 P6 (AC-9): a double click on a waypoint of the selected edge
+    // removes it, in one undo step.
+    if (canEditCanvas()) {
+      const chromeEdge = ui.routeEdit
+        ? ui.spec.edges.find((ed) => ed.id === ui.routeEdit!.edgeId)
+        : singleSelectedEdge();
+      if (chromeEdge && chromeEdge.routingMode === 'manual') {
+        const wpHit = hitTestWaypointIndex(
+          chromeEdge.waypoints ?? [],
+          w.x,
+          w.y,
+          viewport().scale,
+        );
+        if (wpHit !== null) {
+          const ends = edgeEndpoints(chromeEdge);
+          persistEdgeRoute(chromeEdge, {
+            routingMode: 'manual',
+            waypoints: removeWaypoint(chromeEdge.waypoints ?? [], wpHit),
+            routeAnchors: ends
+              ? currentRouteAnchors(
+                  ends.src,
+                  ends.tgt,
+                  chromeEdge.sourceHandle,
+                  chromeEdge.targetHandle,
+                )
+              : undefined,
+          });
+          ui.dirty = true;
+          return;
+        }
+      }
+    }
     if (ui.canWrite) {
       const hn = hitTestNodeAtWorld(ui.spec, w.x, w.y);
       if (hn) {
@@ -4017,7 +4116,6 @@ export function mountCollabFromDocument(): void {
     clearConnectState();
     ui.marqueeWorld = null;
     ui.emptyPointerDown = null;
-    ui.edgeBendPending = null;
     exitRouteEdit();
     hideContextMenu();
     collab.closeEdgePopup();
@@ -4090,6 +4188,32 @@ export function mountCollabFromDocument(): void {
       if (!inField) return; // block canvas keys while a popup is open
     }
     if (inField) return;
+    // Keyboard access (ui-checklist, lw-chg-032 AC-10): a focused button keeps
+    // its native Enter/Space activation instead of the global canvas shortcuts.
+    const onButton = !!(e.target as HTMLElement | null)?.closest?.('button');
+    // lw-chg-032 P6 (AC-8): Escape during a waypoint drag returns the
+    // waypoint to where the drag started.
+    if (e.code === 'Escape' && ui.routeEdit?.dragWaypoint != null) {
+      const re = ui.spec.edges.find((ed) => ed.id === ui.routeEdit!.edgeId);
+      const start = ui.routeEdit.dragStartWaypoints;
+      if (re && start) {
+        e.preventDefault();
+        e.stopPropagation();
+        const ends = edgeEndpoints(re);
+        persistEdgeRoute(re, {
+          routingMode: 'manual',
+          waypoints: start.map((p) => ({ x: p.x, y: p.y })),
+          routeAnchors: ends
+            ? currentRouteAnchors(ends.src, ends.tgt, re.sourceHandle, re.targetHandle)
+            : undefined,
+        });
+        ui.routeEdit.dragWaypoint = null;
+        ui.routeEdit.dragStartWaypoints = undefined;
+        ui.guides = null;
+        ui.dirty = true;
+        return;
+      }
+    }
     // A8: Escape cancels / Enter applies an open color palette even when focus
     // is not inside the custom color input.
     const colorPal = document.getElementById('sel-color-palette');
@@ -4101,8 +4225,9 @@ export function mountCollabFromDocument(): void {
       return;
     }
     // lw-chg-032 P5 (AC-34): Enter on a single selected edge opens the inline
-    // label editor (or the read-only dialog with the reason).
-    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    // label editor (or the read-only dialog with the reason). A focused button
+    // keeps its native Enter activation (AC-10).
+    if (!onButton && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const edge = singleSelectedEdge();
       if (edge) {
         e.preventDefault();
@@ -4185,6 +4310,8 @@ export function mountCollabFromDocument(): void {
   }
 
     // L-04: single source of truth — matchShortcut decides, we dispatch by action id.
+    // A focused button keeps its native Enter/Space activation (AC-10).
+    if (onButton && (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter')) return;
     const action = matchShortcut(e);
     if (!action) return;
     // lw-chg-002: keyboard write actions are unavailable in read-only mode and say why.

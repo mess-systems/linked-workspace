@@ -45,6 +45,40 @@ export function buildCommands(): CommandDef[] {
     { id: 'tool-connect', label: 'Connect', keys: 'C', group: 'tools', i18nKey: 'cmd.connect', run: click('btn-connect') },
     { id: 'add-node', label: 'New node', keys: 'N', group: 'tools', i18nKey: 'cmd.newNode', run: click('btn-add-node') },
     { id: 'auto-layout', label: 'Auto layout', group: 'tools', i18nKey: 'cmd.autoLayout', run: click('btn-auto-layout') },
+    // lw-chg-032 P6 (design B): the edge reset actions, same as the toolbar.
+    {
+      id: 'edge-straighten',
+      label: 'Straighten edge',
+      group: 'tools',
+      i18nKey: 'cmd.edgeStraighten',
+      run: click('sel-route-straighten'),
+      isDisabled: () =>
+        typeof document === 'undefined'
+          ? false
+          : (document.getElementById('sel-route-straighten') as HTMLButtonElement | null)?.hidden ?? true,
+    },
+    {
+      id: 'edge-elbow',
+      label: 'Elbow edge',
+      group: 'tools',
+      i18nKey: 'cmd.edgeElbow',
+      run: click('sel-route-elbow'),
+      isDisabled: () =>
+        typeof document === 'undefined'
+          ? false
+          : (document.getElementById('sel-route-elbow') as HTMLButtonElement | null)?.hidden ?? true,
+    },
+    {
+      id: 'edge-edit-path',
+      label: 'Edit edge path',
+      group: 'tools',
+      i18nKey: 'cmd.edgeEditPath',
+      run: click('sel-route-manual'),
+      isDisabled: () =>
+        typeof document === 'undefined'
+          ? false
+          : (document.getElementById('sel-route-manual') as HTMLButtonElement | null)?.hidden ?? true,
+    },
     { id: 'group', label: 'Group selection', keys: 'Ctrl+G', group: 'tools', i18nKey: 'cmd.group', run: click('btn-create-group') },
     {
       id: 'settings',

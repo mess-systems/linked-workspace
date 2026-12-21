@@ -112,14 +112,11 @@ export function createUiState() {
     portDrag: false,
     portDragHandle: null as string | null,
     portDragStart: null as { sx: number; sy: number } | null,
-    routeEdit: null as { edgeId: string; dragWaypoint: number | null } | null,
-    /** Pending drag-to-bend on an edge body (converts to manual after a small move). */
-    edgeBendPending: null as {
+    routeEdit: null as {
       edgeId: string;
-      sx: number;
-      sy: number;
-      wx: number;
-      wy: number;
+      dragWaypoint: number | null;
+      /** Waypoints captured when a waypoint drag starts; restored on Escape. */
+      dragStartWaypoints?: { x: number; y: number }[];
     } | null,
     editingEdgeId: null as string | null,
     quickAddArmed: false,
