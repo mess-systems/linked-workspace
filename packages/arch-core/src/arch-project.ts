@@ -13,6 +13,7 @@ import {
   edgeRoutingSchema,
   edgeWaypointSchema,
   nodeKindSchema,
+  presentationProfileSchema,
 } from './presentation/index.js';
 
 export const DEFAULT_VIEW_ID = 'default';
@@ -162,6 +163,8 @@ export const archViewSchema = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
   style: z.number().int().min(1).max(7).optional(),
+  /** Presentation profile reference (ADR-022 L2); resolved against project `presentationProfiles` and the built-in profiles. */
+  profileId: z.string().min(1).optional(),
   /** Path style for all edges in this view (`orthogonal` elbows by default, `straight` = one segment). */
   edgeRouting: edgeRoutingSchema.optional(),
   containers: z.array(containerSchema).optional(),
@@ -245,6 +248,8 @@ const baseProjectSchema = z.object({
   presentationDefaults: presentationLayerSchema.optional(),
   /** Per-aspect defaults (diagramming BC); merges under view defaults. */
   aspectPresentation: aspectPresentationSchema,
+  /** Named presentation profiles (ADR-022 L2); views reference one with `profileId`. */
+  presentationProfiles: z.array(presentationProfileSchema).optional(),
   elements: z.array(archElementSchema),
   relations: z.array(archRelationSchema),
   views: z.array(archViewSchema).min(1, 'project must have at least one view'),

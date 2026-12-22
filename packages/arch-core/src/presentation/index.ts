@@ -8,3 +8,4 @@
  * here (enforced by scripts/check-boundaries.ts, AC-51).
  */
 export * from './vocabulary.js';
+export * from './profiles.js';

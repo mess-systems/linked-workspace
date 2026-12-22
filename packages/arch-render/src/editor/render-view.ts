@@ -7,9 +7,8 @@ import type {
   ViewEdge,
   ViewNode,
 } from '@linked-workspace/arch-core';
-import { findView } from '@linked-workspace/arch-core';
+import { findView, resolveNodeStyle, resolveProfile } from '@linked-workspace/arch-core';
 import {
-  DEFAULT_ASPECT_PRESENTATION,
   type ArchAspect,
   type ArchIcon,
   type ArchRelationType,
@@ -27,54 +26,31 @@ import {
 export { compositeDiagramId, containerFrameDiagramId, groupFrameDiagramId, parseSyntheticCompositeDiagramId };
 
 /**
- * Merge aspect defaults, project/view presentation layers, and viewNode overrides.
- * Presentation is fully view-driven; {@link DEFAULT_ASPECT_PRESENTATION} is only
- * a last resort when optional fields are omitted everywhere.
+ * Merge aspect defaults, project/view presentation layers, the view's
+ * presentation profile (ADR-022 L2, lw-chg-032 P7.2) and viewNode overrides.
+ * Cascade per field: viewNode -> view presentationDefaults -> project
+ * presentationDefaults -> project aspectPresentation -> profile rule
+ * (type -> aspect -> default) -> built-in fallback. Presentation is fully
+ * view-driven; {@link DEFAULT_ASPECT_PRESENTATION} is only a last resort
+ * when optional fields are omitted everywhere.
  */
 export function mergedNodePresentation(
   aspect: ArchAspect,
   project: ArchProject,
   view: ArchView,
-  vn: Pick<ViewNode, 'kind' | 'fill' | 'stroke' | 'icon'>,
-): { kind: NodeKind; stroke: string; fill: string; icon: ArchIcon | null } {
-  const base = DEFAULT_ASPECT_PRESENTATION[aspect];
-  const layerAsp = project.aspectPresentation?.[aspect];
-
-  const kind =
-    vn.kind ??
-    view.presentationDefaults?.kind ??
-    project.presentationDefaults?.kind ??
-    layerAsp?.kind ??
-    base.kind;
-
-  const stroke =
-    vn.stroke ??
-    view.presentationDefaults?.stroke ??
-    project.presentationDefaults?.stroke ??
-    layerAsp?.stroke ??
-    base.stroke;
-
-  const fill =
-    vn.fill ??
-    view.presentationDefaults?.fill ??
-    project.presentationDefaults?.fill ??
-    layerAsp?.fill ??
-    base.fill;
-
-  let icon: ArchIcon | null;
-  if (vn.icon !== undefined) {
-    icon = vn.icon;
-  } else if (view.presentationDefaults?.icon !== undefined) {
-    icon = view.presentationDefaults.icon;
-  } else if (project.presentationDefaults?.icon !== undefined) {
-    icon = project.presentationDefaults.icon;
-  } else if (layerAsp?.icon !== undefined) {
-    icon = layerAsp.icon;
-  } else {
-    icon = base.icon;
-  }
-
-  return { kind, stroke, fill, icon };
+  vn: Pick<ViewNode, 'kind' | 'fill' | 'stroke' | 'icon' | 'fontSize'>,
+  elementType: string,
+): { kind: NodeKind; stroke: string; fill: string; icon: ArchIcon | null; fontSize?: number } {
+  const profile = resolveProfile(project.presentationProfiles, view.profileId);
+  return resolveNodeStyle({
+    elementType,
+    aspect,
+    profile,
+    viewNode: vn,
+    viewDefaults: view.presentationDefaults,
+    projectDefaults: project.presentationDefaults,
+    aspectDefaults: project.aspectPresentation?.[aspect],
+  });
 }
 
 function mergedCompositePresentation(
@@ -82,14 +58,15 @@ function mergedCompositePresentation(
   project: ArchProject,
   view: ArchView,
   cs: ViewCompositeSymbol,
-): { kind: NodeKind; stroke: string; fill: string; icon: ArchIcon | null } {
+  elementType: string,
+): { kind: NodeKind; stroke: string; fill: string; icon: ArchIcon | null; fontSize?: number } {
   const vnLike = {
     kind: cs.kind,
     fill: cs.fill,
     stroke: cs.stroke,
     icon: cs.icon,
   };
-  return mergedNodePresentation(aspect, project, view, vnLike);
+  return mergedNodePresentation(aspect, project, view, vnLike, elementType);
 }
 
 /**
@@ -233,7 +210,7 @@ export function resolveRenderModelForView(
   for (const cs of visibleFrames) {
     const syntheticId = groupFrameDiagramId(view.id, cs.id);
     const aspect: ArchAspect = 'application';
-    const pres = mergedCompositePresentation(aspect, project, view, cs);
+    const pres = mergedCompositePresentation(aspect, project, view, cs, 'GROUPING');
     const node: RenderNode = {
       id: syntheticId,
       type: 'GROUPING',
@@ -258,7 +235,7 @@ export function resolveRenderModelForView(
   // lw-chg-021 AC-3 (friction F5): view.containers are frames as well; draw them
   // through the same GROUPING path, under the member nodes.
   for (const c of view.containers ?? []) {
-    const pres = mergedNodePresentation('application', project, view, {});
+    const pres = mergedNodePresentation('application', project, view, {}, 'GROUPING');
     nodes.push({
       id: containerFrameDiagramId(view.id, c.id),
       type: 'GROUPING',
@@ -287,11 +264,12 @@ export function resolveRenderModelForView(
       project,
       view,
       vn,
+      element.type,
     );
     const node = buildDiagramNodeFromElement(element, vn, localId, pres);
     if (vn.width !== undefined) node.width = vn.width;
     if (vn.height !== undefined) node.height = vn.height;
-    if (vn.fontSize !== undefined) node.fontSize = vn.fontSize;
+    if (pres.fontSize !== undefined) node.fontSize = pres.fontSize;
 
     nodes.push(node);
     viewNodeIdToLocalId.set(localId, localId);
@@ -302,7 +280,7 @@ export function resolveRenderModelForView(
   for (const cs of bundleComposites) {
     const syntheticId = compositeDiagramId(view.id, cs.id);
     const aspect: ArchAspect = 'application';
-    const pres = mergedCompositePresentation(aspect, project, view, cs);
+    const pres = mergedCompositePresentation(aspect, project, view, cs, 'DOMAIN_AGGREGATE');
     const node: RenderNode = {
       id: syntheticId,
       type: 'DOMAIN_AGGREGATE',
