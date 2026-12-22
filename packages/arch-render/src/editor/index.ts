@@ -80,6 +80,40 @@ export {
   orthogonalWorldPoints,
 } from './edge-geometry.js';
 export type { EdgePath } from './edge-geometry.js';
+// lw-chg-032 P8 (ADR-022 step 5): the EdgeRouter strategy interface, the
+// section-F grid router, the router registry and the resolver-level wiring
+// that attaches routed geometry to render-model edges (tasks 8.1 + 8.6).
+export {
+  AUTOMATIC_PORT_CORNER_GUTTER,
+  BYPASS_CLEARANCE,
+  GRID_ROUTER_ID,
+  READABLE_PORT_GAP,
+  ROUNDED_CORNER_RADIUS,
+  createEdgeRouter,
+  routeEdges,
+  roundedCornerPath,
+} from './edge-router.js';
+export type {
+  EdgeRouter,
+  RoutedEdge,
+  RouterEdge,
+  RouterEdgeStyle,
+  RouterInput,
+  RouterNode,
+  RouterOptions,
+  RouterPoint,
+  RouterRect,
+  RoundedCornerCommand,
+} from './edge-router.js';
+export {
+  DEFAULT_EDGE_ROUTER_ID,
+  attachRoutedEdges,
+  listEdgeRouterIds,
+  registerEdgeRouter,
+  resolveEdgeRouter,
+  routeSpecEdges,
+  unregisterEdgeRouter,
+} from './edge-routing.js';
 export {
   currentRouteAnchors,
   fullRoutePoints,

@@ -231,3 +231,26 @@ describe('presentation profile (lw-chg-032 P7.2)', () => {
     expect(resolveCanvasTheme(resolveProfile(undefined, 'brand'))).toEqual(LIGHT_CANVAS_THEME);
   });
 });
+
+describe('presentation profile edge router selector (lw-chg-032 P8.6)', () => {
+  it(`[${CHANGE}/AC-52] the profile schema carries the edge router selector through the file round-trip`, () => {
+    const project = parseArchProjectValue({
+      ...fixtureProject(),
+      presentationProfiles: [
+        { id: 'routed', name: 'Routed', edges: { router: 'grid' } },
+        { id: 'custom-router', name: 'Custom', edges: { router: 'my-router' } },
+      ],
+      views: fixtureProject().views.map((v) => ({ ...v, profileId: 'custom-router' })),
+    });
+    // The selector resolves through the profile reference.
+    expect(resolveProfile(project.presentationProfiles, 'custom-router').edges?.router).toBe('my-router');
+    expect(resolveProfile(project.presentationProfiles, 'routed').edges?.router).toBe('grid');
+    // Profiles without the selector keep it absent (the renderer default applies).
+    expect(resolveProfile(project.presentationProfiles, 'brand').edges?.router).toBeUndefined();
+    // The selector survives the .archjson round-trip (it is presentation, L2).
+    const reparsed = parseArchProjectValue(JSON.parse(stringifyArchProject(project)));
+    expect(reparsed.presentationProfiles?.[1]?.edges?.router).toBe('my-router');
+    // And it never touches the semantic fingerprint.
+    expect(semanticFingerprint(reparsed)).toBe(semanticFingerprint(fixtureProject()));
+  });
+});

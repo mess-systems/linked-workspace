@@ -348,6 +348,14 @@ export const presentationProfileSchema = z.object({
       /** Rules keyed by flow value (arrowhead style per flow, ADR-022 decision 3). */
       flows: z.record(z.string(), edgeStyleRuleSchema).optional(),
       default: edgeStyleRuleSchema.optional(),
+      /**
+       * EdgeRouter selector (lw-chg-032 P8.6, AC-52 / PRF-6, ADR-022 step 5):
+       * the id of the router implementation the renderer registry maps this
+       * profile to. Canvas drawing, hit testing and PNG/SVG export all resolve
+       * the router through this field. Optional; when absent the renderer
+       * default router (`grid`, the section-F orthogonal grid router) applies.
+       */
+      router: z.string().min(1).optional(),
     })
     .optional(),
 });

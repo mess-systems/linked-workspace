@@ -1029,10 +1029,13 @@ export function routeEdges(input: RouterInput, options: RouterOptions = {}): Rou
   return routed;
 }
 
+/** Registry id of the section-F grid router (the renderer default, AC-52). */
+export const GRID_ROUTER_ID = 'grid';
+
 /** Creates the section F grid router as an {@link EdgeRouter} strategy. */
 export function createEdgeRouter(options: RouterOptions = {}): EdgeRouter {
   return {
-    id: 'lw-chg-032-grid-orthogonal',
+    id: GRID_ROUTER_ID,
     route: (input: RouterInput) => routeEdges(input, options),
   };
 }

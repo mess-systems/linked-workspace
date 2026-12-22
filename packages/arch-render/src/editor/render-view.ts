@@ -23,6 +23,7 @@ import {
   groupFrameDiagramId,
   parseSyntheticCompositeDiagramId,
 } from '../composite-ids.js';
+import { attachRoutedEdges } from './edge-routing.js';
 export { compositeDiagramId, containerFrameDiagramId, groupFrameDiagramId, parseSyntheticCompositeDiagramId };
 
 /**
@@ -354,7 +355,15 @@ export function resolveRenderModelForView(
     edges.push(edge);
   }
 
-  return { nodes, edges };
+  const spec: RenderView = { nodes, edges };
+  // lw-chg-032 P8.6 (ADR-022 step 5, design section F): wire the
+  // profile-selected EdgeRouter into the render model. The routes are computed
+  // once here (with the P8.1 per-edge signature memo) and attached to each
+  // edge as the in-memory `routed` field, so canvas drawing, hit testing and
+  // PNG/SVG export all read the same polylines. Never persisted: the write
+  // paths pick their fields explicitly.
+  attachRoutedEdges(spec, resolveProfile(project.presentationProfiles, view.profileId));
+  return spec;
 }
 
 function buildDiagramNodeFromElement(
