@@ -6,8 +6,8 @@ export {
   nodeSchema,
   nodeTypeSchema,
   validateRenderView,
-} from './render-model.js';
-export type { RenderEdge, RenderNode, RenderView } from './render-model.js';
+} from '../render-model.js';
+export type { RenderEdge, RenderNode, RenderView } from '../render-model.js';
 
 export {
   CATALOG_PROPERTIES,
@@ -21,33 +21,18 @@ export {
   ARCH_ASPECTS,
   ARCH_ELEMENT_SEMANTICS,
   ARCH_RELATION_TYPES,
-  DEFAULT_ASPECT_PRESENTATION,
   EDGE_FLOWS,
-  EDGE_ROUTING_MODES,
-  EDGE_ROUTINGS,
-  NODE_KINDS,
   archElementTypeSchema,
   archRelationTypeSchema,
   aspectForElementType,
   edgeFlowSchema,
-  edgeRouteAnchorsSchema,
-  edgeRoutingModeSchema,
-  edgeRoutingSchema,
-  edgeWaypointSchema,
-  nodeKindSchema,
   resolveFlowFromRelationType,
 } from './arch-types.js';
 export type {
   ArchAspect,
   ArchElementType,
-  ArchIcon,
   ArchRelationType,
   EdgeFlow,
-  EdgeRouteAnchors,
-  EdgeRouting,
-  EdgeRoutingMode,
-  EdgeWaypoint,
-  NodeKind,
 } from './arch-types.js';
 
 export {
@@ -73,7 +58,7 @@ export {
   viewIds,
   viewLayerPatchSchema,
   viewNodeSchema,
-} from './arch-project.js';
+} from '../arch-project.js';
 export type {
   ArchElement,
   ArchProject,
@@ -89,7 +74,7 @@ export type {
   ViewEdge,
   ViewLayerPatch,
   ViewNode,
-} from './arch-project.js';
+} from '../arch-project.js';
 
 export {
   composeTimeLayeredProject,

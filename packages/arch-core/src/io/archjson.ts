@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { readFile, writeFile } from 'node:fs/promises';
 import { loadArchProject } from '../schema/load.js';
-import { stringifyArchProject, type ArchProject } from '../schema/arch-project.js';
+import { stringifyArchProject, type ArchProject } from '../arch-project.js';
 
 /** Loads canonical `.archjson` as `ArchProject`. */
 export async function readArchProjectFile(path: string): Promise<ArchProject> {

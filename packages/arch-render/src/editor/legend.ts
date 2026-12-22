@@ -3,8 +3,8 @@ import type { ArchAspect, ArchElementType, EdgeFlow } from '@linked-workspace/ar
 import { ARCH_ELEMENT_SEMANTICS } from '@linked-workspace/arch-core';
 import type { RenderView } from '@linked-workspace/arch-core';
 import { FONT_SANS } from './fonts.js';
-import { FLOW_ARROW_STYLES, resolveFlow } from './flow.js';
-import { getCanvasTheme } from './theme.js';
+import { resolveFlow, resolveFlowArrowStyle } from './flow.js';
+import type { ResolvedPresentation } from './theme.js';
 
 export type LegendTypeEntry = { label: string; color: string };
 export type LegendFlowEntry = { flow: EdgeFlow; color: string; dash: number[] };
@@ -14,22 +14,22 @@ export type LegendModel = {
   flows: LegendFlowEntry[];
 };
 
-function aspectStroke(aspect: ArchAspect): string {
-  return getCanvasTheme().layer[aspect].stroke;
-}
-
 /**
  * Derive the legend from what the diagram actually uses: one swatch per
  * element type present (GROUPING frames are structural, not legend-worthy)
- * and one line sample per edge flow class present.
+ * and one line sample per edge flow class present. Colours resolve from the
+ * resolved presentation passed by argument (lw-chg-032 P7.4/P7.5).
  */
-export function computeLegendModel(spec: RenderView): LegendModel {
+export function computeLegendModel(spec: RenderView, pres: ResolvedPresentation): LegendModel {
+  const theme = pres.theme;
+  const aspectStroke = (aspect: ArchAspect): string => theme.layer[aspect].stroke;
+
   const typeColors = new Map<string, string>();
   for (const node of spec.nodes ?? []) {
     if (node.type === 'GROUPING') continue;
     if (typeColors.has(node.type)) continue;
     const def = ARCH_ELEMENT_SEMANTICS[node.type as ArchElementType];
-    const fallback = def ? aspectStroke(def.aspect) : getCanvasTheme().borderStrong;
+    const fallback = def ? aspectStroke(def.aspect) : theme.borderStrong;
     typeColors.set(node.type, node.strokeColor ?? fallback);
   }
   const types: LegendTypeEntry[] = [...typeColors.entries()]
@@ -45,11 +45,10 @@ export function computeLegendModel(spec: RenderView): LegendModel {
   }
   const flows: LegendFlowEntry[] = [...flowsSeen]
     .sort((a, b) => a.localeCompare(b))
-    .map((flow) => ({
-      flow,
-      color: FLOW_ARROW_STYLES[flow].color,
-      dash: FLOW_ARROW_STYLES[flow].dash,
-    }));
+    .map((flow) => {
+      const style = resolveFlowArrowStyle(pres, undefined, flow);
+      return { flow, color: style.color, dash: style.dash };
+    });
 
   return { types, flows };
 }
@@ -69,9 +68,10 @@ export function drawLegend(
   canvasWidth: number,
   canvasHeight: number,
   spec: RenderView,
+  pres: ResolvedPresentation,
 ): void {
-  const theme = getCanvasTheme();
-  const model = computeLegendModel(spec);
+  const theme = pres.theme;
+  const model = computeLegendModel(spec, pres);
   const rows = model.types.length + model.flows.length;
   if (rows === 0) return;
 

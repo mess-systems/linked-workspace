@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 export { renderDiagram, renderProjectView } from './canvas.js';
+export type { RenderPresentationOptions } from './canvas.js';
 export {
-  FLOW_ARROW_STYLES,
   resolveFlow,
   resolveFlowFromRelationType,
+  resolveFlowArrowStyle,
 } from './flow.js';
 export type { FlowArrowStyle } from './flow.js';
 export {
@@ -17,18 +18,18 @@ export type { Shape, ShapeDecorateFn, ShapePathFn } from './shapes/index.js';
 export { renderDiagramExport, computeDiagramExportLayout } from './export.js';
 export type { ExportResult, DiagramExportLayout } from './export.js';
 export {
-  getCanvasTheme,
-  setCanvasTheme,
   syncCanvasThemeFromDocument,
-  useLightCanvasTheme,
-  useDarkCanvasTheme,
   resolveCanvasThemeFromCss,
+  resolveLiveCanvasTheme,
+  resolvePresentation,
   contrastRatio,
   relativeLuminance,
   LIGHT_CANVAS_THEME,
   DARK_CANVAS_THEME,
+  resolveCanvasTheme,
+  cloneCanvasTheme,
 } from './theme.js';
-export type { CanvasTheme } from './theme.js';
+export type { CanvasTheme, ResolvedPresentation } from './theme.js';
 export { drawEdge } from './edges.js';
 export { drawNode } from './nodes.js';
 export { layoutWrappedText } from './text-layout.js';
@@ -79,6 +80,40 @@ export {
   orthogonalWorldPoints,
 } from './edge-geometry.js';
 export type { EdgePath } from './edge-geometry.js';
+// lw-chg-032 P8 (ADR-022 step 5): the EdgeRouter strategy interface, the
+// section-F grid router, the router registry and the resolver-level wiring
+// that attaches routed geometry to render-model edges (tasks 8.1 + 8.6).
+export {
+  AUTOMATIC_PORT_CORNER_GUTTER,
+  BYPASS_CLEARANCE,
+  GRID_ROUTER_ID,
+  READABLE_PORT_GAP,
+  ROUNDED_CORNER_RADIUS,
+  createEdgeRouter,
+  routeEdges,
+  roundedCornerPath,
+} from './edge-router.js';
+export type {
+  EdgeRouter,
+  RoutedEdge,
+  RouterEdge,
+  RouterEdgeStyle,
+  RouterInput,
+  RouterNode,
+  RouterOptions,
+  RouterPoint,
+  RouterRect,
+  RoundedCornerCommand,
+} from './edge-router.js';
+export {
+  DEFAULT_EDGE_ROUTER_ID,
+  attachRoutedEdges,
+  listEdgeRouterIds,
+  registerEdgeRouter,
+  resolveEdgeRouter,
+  routeSpecEdges,
+  unregisterEdgeRouter,
+} from './edge-routing.js';
 export {
   currentRouteAnchors,
   fullRoutePoints,

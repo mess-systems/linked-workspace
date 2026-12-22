@@ -14,6 +14,7 @@ import { archProjectFromYDoc, diagramRenderPayloadFromYDoc } from '@linked-works
 import { resolveRenderModelWithTimeLayers } from '@linked-workspace/arch-render';
 import type { ArchProject, RenderNode, RenderView } from '@linked-workspace/arch-core';
 import type { CollabContext } from './context.js';
+import { applyRenderView } from './editor-state.js';
 import { tr } from './i18n.js';
 import { setIcon } from './ui/icons.js';
 import {
@@ -218,11 +219,11 @@ export function installTimeline(collab: CollabContext): void {
   function applyLens(): void {
     const payload = specOverride();
     if (!payload) return;
-    ui.spec = {
+    // lw-chg-032 P9: split states + derived ui.spec via the render boundary.
+    applyRenderView(ui, {
       nodes: Array.isArray(payload.spec.nodes) ? payload.spec.nodes : [],
       edges: Array.isArray(payload.spec.edges) ? payload.spec.edges : [],
-    };
-    ui.specRevision += 1;
+    });
     ui.ghostUnderlay = null;
     ui.positionGhosts = [];
     ui.selected.clear();
@@ -401,8 +402,8 @@ export function installTimeline(collab: CollabContext): void {
     stopTimer();
     try {
       const payload = diagramRenderPayloadFromYDoc(ydoc, ui.activeViewId);
-      ui.spec = payload.spec;
-      ui.specRevision += 1;
+      // lw-chg-032 P9: split states + derived ui.spec via the render boundary.
+      applyRenderView(ui, payload.spec);
       ui.ghostUnderlay = payload.ghostUnderlay;
       ui.positionGhosts = payload.positionGhosts;
     } catch {

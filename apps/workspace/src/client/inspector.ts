@@ -17,11 +17,13 @@ import {
   type RenderNode,
 } from '@linked-workspace/arch-core';
 import {
-  FLOW_ARROW_STYLES,
-  getCanvasTheme,
   lineageMapsForActiveLayer,
   parseSyntheticCompositeDiagramId,
   resolveFlow,
+  resolveFlowArrowStyle,
+  resolveLiveCanvasTheme,
+  resolvePresentation,
+  type ResolvedPresentation,
 } from '@linked-workspace/arch-render';
 import type { CollabContext } from './context.js';
 import { toastApi } from './ui/toast.js';
@@ -180,7 +182,7 @@ export function openEditPopup(collab: CollabContext, node: RenderNode, screenX: 
     (document.getElementById('edit-stroke') as HTMLInputElement).value = cs?.stroke ?? '';
     (document.getElementById('edit-properties') as HTMLTextAreaElement).value = JSON.stringify(
       {
-        stroke: cs?.stroke ?? getCanvasTheme().borderStrong,
+        stroke: cs?.stroke ?? resolveLiveCanvasTheme().borderStrong,
         fill: cs?.fill ?? 'rgba(30,41,59,0.45)',
       },
       null,
@@ -244,6 +246,16 @@ export function openEditPopup(collab: CollabContext, node: RenderNode, screenX: 
   applyEditPopupReadonlyState(collab);
 }
 
+/**
+ * lw-chg-032 P7.4/P7.5: presentation for the connect/edge popup flow previews.
+ * The popups carry no view context, so the preview resolves against the
+ * built-in default profile plus the live document theme; the canvas itself
+ * resolves through the active view's profile.
+ */
+function previewPresentation(): ResolvedPresentation {
+  return resolvePresentation({ theme: resolveLiveCanvasTheme() });
+}
+
 export function updateConnectFlowPreview(): void {
   const relSel = document.getElementById('connect-relation-type') as HTMLSelectElement | null;
   const flowSel = document.getElementById('connect-flow') as HTMLSelectElement | null;
@@ -257,7 +269,7 @@ export function updateConnectFlowPreview(): void {
     flow: explicit === '' ? undefined : (explicit as EdgeFlow),
     relationType: rt,
   });
-  const style = FLOW_ARROW_STYLES[flow];
+  const style = resolveFlowArrowStyle(previewPresentation(), rt, flow);
   line.setAttribute('stroke', style.color);
   line.setAttribute('stroke-width', String(style.width * 1.5));
   line.setAttribute('stroke-dasharray', style.dash.length ? style.dash.join(',') : '');
@@ -298,7 +310,7 @@ export function updateEdgeFlowPreview(): void {
     flow: explicit === '' ? undefined : (explicit as EdgeFlow),
     relationType: rt,
   });
-  const style = FLOW_ARROW_STYLES[flow];
+  const style = resolveFlowArrowStyle(previewPresentation(), rt, flow);
   line.setAttribute('stroke', style.color);
   line.setAttribute('stroke-width', String(style.width * 1.5));
   line.setAttribute('stroke-dasharray', style.dash.length ? style.dash.join(',') : '');

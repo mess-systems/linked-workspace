@@ -3,6 +3,7 @@ import type { RenderEdge, RenderNode } from '@linked-workspace/arch-core';
 import { MIN_LABEL_PX } from './constants.js';
 import type { EdgePath } from './edge-geometry.js';
 import type { Viewport } from './viewport.js';
+import { worldToScreen } from './viewport.js';
 
 /** Text measurement callback: label width in screen px at the given viewport scale. */
 export type EdgeLabelMeasure = (text: string, viewportScale: number) => number;
@@ -19,9 +20,15 @@ const EMPTY_LABEL_WIDTH_PX = 80;
  * path anchor so the inline editor can open on a new edge. When `nodes` is
  * given, the rectangle is nudged off node boxes (a GROUPING frame only owns
  * its title band, lw-chg-021 AC-4/F6).
+ *
+ * lw-chg-032 P8.6 (design F): when the edge carries router-attached geometry
+ * with a label rectangle, the router's collision-free placement replaces only
+ * the POSITION of the rectangle (world -> screen); the size stays measured so
+ * the text always fits its pill. Manual edges carry no router label rectangle
+ * and keep the legacy placement.
  */
 export function edgeLabelRect(
-  edge: Pick<RenderEdge, 'label'>,
+  edge: Pick<RenderEdge, 'label' | 'routed'>,
   path: EdgePath,
   viewport: Viewport,
   measure: EdgeLabelMeasure,
@@ -31,6 +38,15 @@ export function edgeLabelRect(
   const labelH = 16 * scale;
   const text = edge.label ?? '';
   const labelW = text.length > 0 ? measure(text, scale) + 8 * scale : EMPTY_LABEL_WIDTH_PX * scale;
+  const routed = edge.routed;
+  if (routed?.labelRect && text.length > 0) {
+    const center = worldToScreen(
+      viewport,
+      routed.labelRect.x + routed.labelRect.w / 2,
+      routed.labelRect.y + routed.labelRect.h / 2,
+    );
+    return { x: center.x - labelW / 2, y: center.y - labelH / 2, w: labelW, h: labelH };
+  }
   let midX = path.labelX;
   let midY = path.labelY;
   if (text.length > 0 && nodes) {

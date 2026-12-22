@@ -19,7 +19,7 @@ export type EdgePath = {
 
 export type EdgePathInput = Pick<
   RenderEdge,
-  'routing' | 'sourceHandle' | 'targetHandle' | 'routingMode' | 'waypoints'
+  'routing' | 'sourceHandle' | 'targetHandle' | 'routingMode' | 'waypoints' | 'routed'
 >;
 
 const DUPLICATE_STEP_PX = 8;
@@ -67,6 +67,12 @@ export function duplicateOffsetMap(
  * Screen-space path for an edge — the single source of truth shared by
  * {@link import('./edges.js').drawEdge} and edge hit-testing so edges stay
  * clickable exactly where they are drawn. Hit testing uses polylines only.
+ *
+ * lw-chg-032 P8.6: when the edge carries in-memory routed geometry from the
+ * profile-selected EdgeRouter (attached by the view resolver), that world
+ * polyline is transformed to screen and returned; `offsetPx` is ignored
+ * because the router already spread the ports. Edges without routed geometry
+ * (hand-built specs, self-loops, dangling ends) keep the legacy computation.
  */
 export function computeEdgePath(
   edge: EdgePathInput,
@@ -75,6 +81,10 @@ export function computeEdgePath(
   viewport: Viewport,
   offsetPx = 0,
 ): EdgePath | null {
+  const routed = edge.routed;
+  if (routed && routed.points.length >= 2) {
+    return routedScreenPath(routed.points, viewport);
+  }
   if (edge.routingMode === 'manual' && edge.waypoints && edge.waypoints.length > 0) {
     return computeWaypointPath(edge, sourceNode, targetNode, viewport);
   }
@@ -84,7 +94,45 @@ export function computeEdgePath(
   return computeOrthogonalPath(edge, sourceNode, targetNode, viewport, offsetPx);
 }
 
-function attachWorld(
+/** Screen polyline for router-attached world points; label anchor at the longest segment midpoint. */
+function routedScreenPath(
+  worldPoints: readonly { x: number; y: number }[],
+  viewport: Viewport,
+): EdgePath | null {
+  const points = worldPoints.map((p) => worldToScreen(viewport, p.x, p.y));
+  const first = points[0]!;
+  // Degenerate polyline (every point coincides): nothing drawable, like the legacy null paths.
+  if (points.every((p) => Math.abs(p.x - first.x) < 1e-6 && Math.abs(p.y - first.y) < 1e-6)) {
+    return null;
+  }
+  let bestA = points[0]!;
+  let bestB = points[1]!;
+  let bestLen = -1;
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len > bestLen) {
+      bestLen = len;
+      bestA = a;
+      bestB = b;
+    }
+  }
+  return {
+    kind: 'polyline',
+    points,
+    labelX: (bestA.x + bestB.x) / 2,
+    labelY: (bestA.y + bestB.y) / 2,
+  };
+}
+
+/**
+ * World attach point of one edge end: the explicit handle when it names a
+ * known handle of the node, else the fallback (facing) side centre. Exported
+ * for the router wiring (edge-routing.ts), which must resolve sides and
+ * manual attach points exactly like the legacy path computation.
+ */
+export function attachWorld(
   node: RenderNode,
   handleId: string | undefined,
   fallback: HandleSide,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ArchRelationType, EdgeFlow } from '@linked-workspace/arch-core';
-import { resolveFlowFromRelationType as resolveFlowFromRelationTypeImpl } from '@linked-workspace/arch-core';
-import { getCanvasTheme, type CanvasTheme } from './theme.js';
+import { profileEdgeRule, resolveFlowFromRelationType as resolveFlowFromRelationTypeImpl } from '@linked-workspace/arch-core';
+import type { ResolvedPresentation } from './theme.js';
 
 /** Visual flow style for an edge: line color, dash pattern, and stroke width multiplier. */
 export type FlowArrowStyle = {
@@ -14,44 +14,27 @@ export type FlowArrowStyle = {
 
 export const DEFAULT_FLOW: EdgeFlow = 'read';
 
-function stylesFromTheme(theme: CanvasTheme): Record<EdgeFlow, FlowArrowStyle> {
+/**
+ * Flow arrow style for an edge (lw-chg-032 P7.5, ADR-022 decision 3): the
+ * arrowhead/line style rendered per flow value resolves from the profile
+ * EdgeStyle keyed by flow (`profileEdgeRule`: relation type first, flow
+ * second, profile default last), per field. Fields the profile does not set
+ * fall back to the effective theme's flow tokens, so the built-in default
+ * output is unchanged.
+ */
+export function resolveFlowArrowStyle(
+  pres: ResolvedPresentation,
+  relationType: string | undefined,
+  flow: EdgeFlow,
+): FlowArrowStyle {
+  const rule = profileEdgeRule(pres.profile, relationType, flow);
+  const fallback = pres.theme.flow[flow];
   return {
-    read: theme.flow.read,
-    write: theme.flow.write,
-    control: theme.flow.control,
-    data: theme.flow.data,
-    async: theme.flow.async,
-    feedback: theme.flow.feedback,
+    color: rule.color ?? fallback.color,
+    dash: rule.dash ?? fallback.dash,
+    width: rule.width ?? fallback.width,
   };
 }
-
-/** Flow styles from the active canvas theme (CSS tokens in the UI; light brand fallback headless). */
-export function getFlowArrowStyles(): Record<EdgeFlow, FlowArrowStyle> {
-  return stylesFromTheme(getCanvasTheme());
-}
-
-/**
- * Live view of flow styles. Prefer {@link getFlowArrowStyles} in new code.
- * Kept for call sites that index `FLOW_ARROW_STYLES[flow]`.
- */
-export const FLOW_ARROW_STYLES: Record<EdgeFlow, FlowArrowStyle> = new Proxy(
-  {} as Record<EdgeFlow, FlowArrowStyle>,
-  {
-    get(_target, prop: string | symbol) {
-      if (typeof prop !== 'string') return undefined;
-      return getFlowArrowStyles()[prop as EdgeFlow];
-    },
-    ownKeys() {
-      return Object.keys(getFlowArrowStyles());
-    },
-    getOwnPropertyDescriptor(_target, prop) {
-      if (typeof prop !== 'string') return undefined;
-      const value = getFlowArrowStyles()[prop as EdgeFlow];
-      if (!value) return undefined;
-      return { configurable: true, enumerable: true, value };
-    },
-  },
-);
 
 /** Re-export the schema-side resolver so editor consumers don't import schema/. */
 export const resolveFlowFromRelationType = resolveFlowFromRelationTypeImpl;

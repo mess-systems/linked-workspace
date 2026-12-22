@@ -16,6 +16,7 @@ import {
 } from './display-name.js';
 import { shortcutHelpHtml } from './ui/shortcuts.js';
 import { createAgentState, createUiState, type CollabContext, type WriteAffordance } from './context.js';
+import { applyRenderView } from './editor-state.js';
 import { reconcileLocalView, selectViewLocal } from './local-view.js';
 import { countProposalChanges, filterProposalToChanges, formatDraftBanner } from './draft-banner.js';
 import { tr, trPlural } from './i18n.js';
@@ -38,9 +39,9 @@ import { exportArchjson, exportMarkdown, exportMermaid, exportPng, exportSvg } f
 import { installHistory } from './history.js';
 import { installInspector, isPopupDirty, requestClosePopup } from './inspector.js';
 import { edgeLabelMeasure, installEdgeLabelEditor } from './edge-label-editor.js';
+import { installPresentationControls, type PresentationControls } from './toolbar-controls.js';
 import { openConfirmModal, openTextModal } from './modals.js';
-import { syncCanvasThemeFromDocument } from '@linked-workspace/arch-render';
-import { getCanvasTheme } from '@linked-workspace/arch-render';
+import { resolveLiveCanvasTheme } from '@linked-workspace/arch-render';
 
 import type {
   ArchElement,
@@ -61,7 +62,6 @@ import {
   ARCH_RELATION_TYPES,
   CATALOG_TYPES,
   DEFAULT_ASPECT_PRESENTATION,
-  NODE_KINDS,
   type ArchAspect,
   type ArchElementType,
   type ArchRelationType,
@@ -84,7 +84,7 @@ import {
   computeDiagramExportLayout,
   renderDiagramExport,
 } from '@linked-workspace/arch-render';
-import { FLOW_ARROW_STYLES, resolveFlow } from '@linked-workspace/arch-render';
+import { resolveProfile, type PresentationProfile } from '@linked-workspace/arch-core';
 import {
   addEdge,
   computeEdgePath,
@@ -101,7 +101,6 @@ import {
   hitTestWaypointIndex,
   insertWaypointAtSegment,
   insertWaypointOnRoute,
-  isRouteStale,
   removeWaypoint,
   replaceWaypoint,
   screenToWorld,
@@ -149,7 +148,6 @@ import {
   forkInheritedElementInTimeLayer,
   getActiveTimeLayerId,
   getProjectName,
-  setViewEdgeRouting,
   isSliceOnlyRelation,
   listViews,
   META_ORIGIN,
@@ -330,7 +328,9 @@ type WhoAmIResponse = {
 };
 
 // A8: preset swatches come from theme tokens (fall back to the raw hex if a
-// token is missing or not a plain hex).
+// token is missing or not a plain hex). Kept in this file: the UI colour
+// policy allowlists hex primitives to specific files, and toolbar-controls.ts
+// receives the list through its deps (lw-chg-032 P9 task 9.2).
 function styleSwatches(): string[] {
   const cs = getComputedStyle(document.documentElement);
   const tok = (name: string, fallback: string): string => {
@@ -354,8 +354,8 @@ function drawHandleDots(
   viewport: { offsetX: number; offsetY: number; scale: number },
 ): void {
   const ps = 4 * viewport.scale;
-  c2.fillStyle = getCanvasTheme().handle;
-  c2.strokeStyle = getCanvasTheme().bgSurface;
+  c2.fillStyle = resolveLiveCanvasTheme().handle;
+  c2.strokeStyle = resolveLiveCanvasTheme().bgSurface;
   c2.lineWidth = Math.max(1, 1 * viewport.scale);
   for (const def of handlesForNode(node)) {
     const p = handleWorldPoint(node, def.id);
@@ -455,7 +455,6 @@ export function mountCollabFromDocument(): void {
     applySelectionTypeForSelection,
     applySelectionElementPatch,
     applySelectionRelationPatch,
-    openColorPalette,
     viewport,
     requireWriteAccess,
     canEditCanvas,
@@ -506,6 +505,23 @@ export function mountCollabFromDocument(): void {
   // adding a pack needs a restart, AC-4).
   let packIconContext: PackIconContext | null = null;
 
+  // lw-chg-032 P9 (task 9.2): presentation controls live in their own module.
+  // Installed here (not with the other installs) so canvasCssSize can read the
+  // canvas CSS size lets above without a use-before-define; the deps are
+  // hoisted function declarations and the size getter runs only from the loop.
+  const presentationControls: PresentationControls = installPresentationControls(collab, {
+    singleSelectedEdge,
+    selectionChromeNode,
+    isSemanticElementNode,
+    edgeEndpoints,
+    applySelectionType,
+    persistEdgeRoute,
+    resetEdgeRoute,
+    enterRouteEdit,
+    canvasCssSize: () => ({ width: canvasCssW, height: canvasCssH }),
+    styleSwatches,
+  });
+
   function resizeCanvas(contentBox?: { width: number; height: number }): void {
     const size = sizeCanvasForDisplay(canvas, c, contentBox);
     canvasCssW = size.cssWidth;
@@ -537,7 +553,8 @@ export function mountCollabFromDocument(): void {
   }
 
   document.addEventListener('linked-workspace:theme-changed', () => {
-    syncCanvasThemeFromDocument();
+    // lw-chg-032 P7.4: no theme singleton to sync anymore — the render loop
+    // resolves the theme from the document CSS tokens on every pass.
     ui.dirty = true;
   });
   // LW-FR-WIK-002: wiki `[[el:id]]` deep-link selects the element on the canvas.
@@ -665,7 +682,7 @@ export function mountCollabFromDocument(): void {
     buildEditTypeSelect();
     buildConnectRelationSelect();
     buildEdgeRelationSelect();
-    buildSelTypeSelect();
+    presentationControls.rebuildTypeSelect();
   });
 
   function updateSaveUi(): void {
@@ -1325,7 +1342,7 @@ export function mountCollabFromDocument(): void {
     const pts = fullRoutePoints(ends.src, ends.tgt, wps, edge.sourceHandle, edge.targetHandle);
     const mids = segmentMidpoints(pts);
     const wr = Math.max(5, 5 * vp.scale);
-    const theme = getCanvasTheme();
+    const theme = resolveLiveCanvasTheme();
     ctx.save();
     ctx.strokeStyle = theme.handle;
     ctx.fillStyle = theme.bgSurface;
@@ -1879,7 +1896,6 @@ export function mountCollabFromDocument(): void {
   buildEditTypeSelect();
   buildConnectRelationSelect();
   buildEdgeRelationSelect();
-  bindSelectionToolbar();
 
   function prepareEditTypeSelectForCurrent(currentType: ArchElementType): void {
     const sel = document.getElementById('edit-type') as HTMLSelectElement | null;
@@ -1974,48 +1990,9 @@ export function mountCollabFromDocument(): void {
   }
 
   /* ------------------------------------------------------------------ */
-  /* Floating selection toolbar                                         */
+  /* Selection write actions (the presentation controls that call them   */
+  /* live in toolbar-controls.ts, lw-chg-032 P9 task 9.2)                */
   /* ------------------------------------------------------------------ */
-
-  let colorPaletteTarget: 'fill' | 'stroke' | null = null;
-  /** Value before the palette opened; null = "auto" (no explicit color). */
-  let colorPaletteOriginal: string | null | undefined;
-  let toolbarSyncKey = '';
-
-  function hideColorPalette(): void {
-    colorPaletteTarget = null;
-    colorPaletteOriginal = undefined;
-    const pal = document.getElementById('sel-color-palette');
-    if (pal) {
-      pal.classList.remove('visible');
-      pal.hidden = true;
-    }
-  }
-
-  /** A8: live preview — paint the color onto the local spec only (no Yjs write). */
-  function previewSelectionColor(v: string): void {
-    const n = selectionChromeNode();
-    if (!n || !colorPaletteTarget) return;
-    if (colorPaletteTarget === 'fill') n.bodyFill = v;
-    else n.strokeColor = v;
-  }
-
-  /** A8: apply the picked color in one Yjs transaction (one undo step) and close. */
-  function applySelectionColor(v: string): void {
-    if (colorPaletteTarget === 'fill') applySelectionPatch({ fill: v });
-    else if (colorPaletteTarget === 'stroke') applySelectionPatch({ stroke: v });
-    hideColorPalette();
-  }
-
-  /** A8: Escape cancels an unfinished pick — restore the pre-palette color locally. */
-  function cancelSelectionColor(): void {
-    const n = selectionChromeNode();
-    if (n && colorPaletteTarget && colorPaletteOriginal !== undefined) {
-      if (colorPaletteTarget === 'fill') n.bodyFill = colorPaletteOriginal ?? undefined;
-      else n.strokeColor = colorPaletteOriginal ?? undefined;
-    }
-    hideColorPalette();
-  }
 
   /**
    * L-06: one shared patch entry point for the selection toolbar AND the
@@ -2142,260 +2119,6 @@ export function mountCollabFromDocument(): void {
     });
   }
 
-  function buildSelTypeSelect(): void {
-    const sel = document.getElementById('sel-type') as HTMLSelectElement | null;
-    if (!sel) return;
-    sel.innerHTML = '';
-    for (const aspect of ASPECT_ORDER) {
-      const types = ARCHIMATE_NEW_TYPES.filter((t) => ARCH_ELEMENT_SEMANTICS[t].aspect === aspect);
-      if (types.length === 0) continue;
-      const grp = document.createElement('optgroup');
-      grp.label = aspectLabel(aspect);
-      for (const t of types) {
-        const opt = document.createElement('option');
-        opt.value = t;
-        opt.textContent = typeLabel(t);
-        grp.appendChild(opt);
-      }
-      sel.appendChild(grp);
-    }
-  }
-
-  function setToolbarNodeMode(on: boolean): void {
-    for (const id of ['sel-type', 'sel-kind', 'sel-font', 'sel-fill', 'sel-stroke']) {
-      const el = document.getElementById(id);
-      if (el) el.style.display = on ? '' : 'none';
-    }
-    for (const id of [
-      'sel-flow',
-      'sel-route-straighten',
-      'sel-route-elbow',
-      'sel-route-manual',
-    ]) {
-      const el = document.getElementById(id);
-      if (el) el.hidden = on;
-    }
-  }
-
-  function positionToolbar(bar: HTMLElement, left: number, top: number): void {
-    const bw = bar.offsetWidth || 280;
-    const bh = bar.offsetHeight || 36;
-    const maxL = Math.max(8, canvas.offsetWidth - bw - 8);
-    // lw-chg-032 P6 (AC-11): clamp all four sides so the toolbar stays fully
-    // visible when the label point is outside the canvas.
-    const maxT = Math.max(8, canvas.offsetHeight - bh - 8);
-    bar.style.left = `${Math.min(maxL, Math.max(8, left - bw / 2))}px`;
-    bar.style.top = `${Math.min(maxT, Math.max(8, top - bh - 12))}px`;
-  }
-
-  function updateSelectionToolbar(vp: ReturnType<typeof viewport>): void {
-    const bar = document.getElementById('selection-toolbar');
-    if (!bar) return;
-    const ratioX = 1;
-    const ratioY = 1;
-    const edge = singleSelectedEdge();
-    if (edge && canEditCanvas()) {
-      const ends = edgeEndpoints(edge);
-      const offsets = duplicateOffsetMap(ui.spec.edges);
-      const path =
-        ends &&
-        computeEdgePath(edge, ends.src, ends.tgt, vp, offsets.get(edge.id) ?? 0);
-      const lx = path ? path.labelX * ratioX : canvasCssW / 2;
-      const ly = path ? path.labelY * ratioY : 40;
-      bar.classList.add('visible');
-      setToolbarNodeMode(false);
-      positionToolbar(bar, lx, ly);
-      const flowSel = document.getElementById('sel-flow') as HTMLSelectElement | null;
-      const straightenBtn = document.getElementById('sel-route-straighten');
-      const elbowBtn = document.getElementById('sel-route-elbow');
-      const manBtn = document.getElementById('sel-route-manual');
-      const manual = edge.routingMode === 'manual';
-      // lw-chg-032 P6: active state follows the effective routing; a stale
-      // manual route is emphasized on the Straighten button (design B).
-      straightenBtn?.classList.toggle('active', !manual && edge.routing === 'straight');
-      elbowBtn?.classList.toggle('active', !manual && edge.routing !== 'straight');
-      manBtn?.classList.toggle('active', manual);
-      let stale = false;
-      if (manual && ends) {
-        stale = isRouteStale(
-          edge.routeAnchors,
-          ends.src,
-          ends.tgt,
-          edge.sourceHandle,
-          edge.targetHandle,
-        );
-      }
-      if (stale) straightenBtn?.setAttribute('data-stale', '');
-      else straightenBtn?.removeAttribute('data-stale');
-      const key = `edge:${edge.id}:${edge.flow ?? ''}:${edge.routingMode ?? 'auto'}:${edge.routing ?? ''}:${stale}`;
-      if (key === toolbarSyncKey) return;
-      toolbarSyncKey = key;
-      if (flowSel) flowSel.value = edge.flow ?? '';
-      return;
-    }
-    const n = selectionChromeNode();
-    if (!n) {
-      bar.classList.remove('visible');
-      hideColorPalette();
-      toolbarSyncKey = '';
-      return;
-    }
-    setToolbarNodeMode(true);
-    const origin = worldToScreen(vp, n.x, n.y);
-    const nw = (n.width ?? NODE_WIDTH) * vp.scale * ratioX;
-    const left = origin.x * ratioX + nw / 2;
-    const top = origin.y * ratioY;
-    bar.classList.add('visible');
-    positionToolbar(bar, left, top);
-
-    const typeSel = document.getElementById('sel-type') as HTMLSelectElement | null;
-    const kindSel = document.getElementById('sel-kind') as HTMLSelectElement | null;
-    const fontSel = document.getElementById('sel-font') as HTMLSelectElement | null;
-    const semantic = isSemanticElementNode(n);
-    const editable = semantic ? canEditCanvas() : ui.canWrite;
-    if (typeSel) {
-      typeSel.disabled = !semantic || !canEditCanvas();
-      typeSel.style.display = semantic ? '' : 'none';
-    }
-    if (kindSel) kindSel.disabled = !editable;
-    if (fontSel) {
-      fontSel.disabled = !semantic || !canEditCanvas();
-      fontSel.style.display = semantic ? '' : 'none';
-    }
-    const fillBtn = document.getElementById('sel-fill') as HTMLButtonElement | null;
-    const strokeBtn = document.getElementById('sel-stroke') as HTMLButtonElement | null;
-    if (fillBtn) fillBtn.disabled = !editable;
-    if (strokeBtn) strokeBtn.disabled = !editable;
-
-    const key = `${n.id}:${n.type}:${n.kind ?? ''}:${n.bodyFill ?? ''}:${n.strokeColor ?? ''}:${n.fontSize ?? ''}:${editable}`;
-    if (key === toolbarSyncKey) return;
-    toolbarSyncKey = key;
-    if (typeSel && semantic) typeSel.value = n.type;
-    if (kindSel) kindSel.value = n.kind && (NODE_KINDS as readonly string[]).includes(n.kind) ? n.kind : '';
-    if (fontSel) fontSel.value = n.fontSize ? String(n.fontSize) : '';
-  }
-
-  function openColorPalette(target: 'fill' | 'stroke', anchor: HTMLElement): void {
-    const pal = document.getElementById('sel-color-palette');
-    if (!pal) return;
-    colorPaletteTarget = target;
-    const curNode = selectionChromeNode();
-    colorPaletteOriginal = curNode
-      ? (target === 'fill' ? curNode.bodyFill : curNode.strokeColor) ?? null
-      : undefined;
-    pal.hidden = false;
-    pal.classList.add('visible');
-    const host = document.getElementById('canvas-container');
-    const hr = host?.getBoundingClientRect();
-    const ar = anchor.getBoundingClientRect();
-    if (hr) {
-      pal.style.left = `${ar.left - hr.left}px`;
-      pal.style.top = `${ar.bottom - hr.top + 6}px`;
-    }
-    const custom = document.getElementById('sel-color-custom') as HTMLInputElement | null;
-    const n = selectionChromeNode();
-    if (custom && n) {
-      const cur = target === 'fill' ? n.bodyFill : n.strokeColor;
-      if (cur && /^#[0-9a-fA-F]{6}$/.test(cur)) custom.value = cur;
-    }
-  }
-
-  function bindSelectionToolbar(): void {
-    buildSelTypeSelect();
-    const swatches = document.getElementById('sel-color-swatches');
-    if (swatches && swatches.childElementCount === 0) {
-      for (const color of styleSwatches()) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'swatch-btn';
-        b.style.background = color;
-        b.title = color;
-        b.addEventListener('click', () => {
-          applySelectionColor(color); // one Yjs transaction, then close (A8)
-        });
-        swatches.appendChild(b);
-      }
-    }
-    document.getElementById('sel-type')?.addEventListener('change', (ev) => {
-      const v = (ev.target as HTMLSelectElement).value as ArchElementType;
-      if (v) applySelectionType(v);
-    });
-    document.getElementById('sel-kind')?.addEventListener('change', (ev) => {
-      const v = (ev.target as HTMLSelectElement).value;
-      if (v === '') return;
-      if ((NODE_KINDS as readonly string[]).includes(v)) {
-        applySelectionPatch({ kind: v as NodeKind });
-      }
-    });
-    document.getElementById('sel-font')?.addEventListener('change', (ev) => {
-      const raw = (ev.target as HTMLSelectElement).value;
-      const fontSize = raw === '' ? 13 : Number(raw);
-      if (Number.isFinite(fontSize) && fontSize > 0) applySelectionPatch({ fontSize });
-    });
-    document.getElementById('sel-fill')?.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      openColorPalette('fill', ev.currentTarget as HTMLElement);
-    });
-    document.getElementById('sel-stroke')?.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      openColorPalette('stroke', ev.currentTarget as HTMLElement);
-    });
-    document.getElementById('sel-flow')?.addEventListener('change', (ev) => {
-      const edge = singleSelectedEdge();
-      if (!edge || !canEditCanvas()) return;
-      const v = (ev.target as HTMLSelectElement).value as EdgeFlow | '';
-      persistEdgeRoute(edge, { flow: v === '' ? null : v });
-    });
-    document.getElementById('sel-route-straighten')?.addEventListener('click', () => {
-      const edge = singleSelectedEdge();
-      if (!edge) return;
-      resetEdgeRoute(edge, 'straight');
-    });
-    document.getElementById('sel-route-elbow')?.addEventListener('click', () => {
-      const edge = singleSelectedEdge();
-      if (!edge) return;
-      resetEdgeRoute(edge, 'orthogonal');
-    });
-    document.getElementById('sel-route-manual')?.addEventListener('click', () => {
-      const edge = singleSelectedEdge();
-      if (!edge) return;
-      enterRouteEdit(edge);
-    });
-    const customColor = document.getElementById('sel-color-custom') as HTMLInputElement | null;
-    // A8: slider/input = live preview on the canvas (local only, no Yjs write);
-    // change/Enter = apply as a single Yjs transaction (one undo step) + close;
-    // Escape = cancel the unfinished pick and close.
-    customColor?.addEventListener('input', () => {
-      previewSelectionColor(customColor.value);
-    });
-    customColor?.addEventListener('change', () => {
-      applySelectionColor(customColor.value);
-    });
-    customColor?.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        ev.stopPropagation();
-        applySelectionColor(customColor.value);
-      } else if (ev.key === 'Escape') {
-        ev.preventDefault();
-        ev.stopPropagation();
-        cancelSelectionColor();
-      }
-    });
-    document.addEventListener(
-      'pointerdown',
-      (ev) => {
-        const pal = document.getElementById('sel-color-palette');
-        const t = ev.target as Node | null;
-        if (!pal || pal.hidden) return;
-        if (pal.contains(t) || (t instanceof Node && document.getElementById('sel-fill')?.contains(t))) return;
-        if (t instanceof Node && document.getElementById('sel-stroke')?.contains(t)) return;
-        hideColorPalette();
-      },
-      true,
-    );
-  }
-
   /* ------------------------------------------------------------------ */
   /* Subscriptions                                                      */
   /* ------------------------------------------------------------------ */
@@ -2410,11 +2133,12 @@ export function mountCollabFromDocument(): void {
     const spec = override ? override.spec : payload.spec;
     const ghostUnderlay = override ? null : payload.ghostUnderlay;
     const positionGhosts = override ? [] : payload.positionGhosts;
-    ui.spec = {
+    // lw-chg-032 P9: the payload is stored as the three split states
+    // (model/layout/style); ui.spec is their derived composition.
+    applyRenderView(ui, {
       nodes: Array.isArray(spec.nodes) ? spec.nodes : [],
       edges: Array.isArray(spec.edges) ? spec.edges : [],
-    };
-    ui.specRevision++;
+    });
     ui.ghostUnderlay =
       ghostUnderlay &&
       (Array.isArray(ghostUnderlay.nodes) || Array.isArray(ghostUnderlay.edges))
@@ -2508,12 +2232,12 @@ export function mountCollabFromDocument(): void {
       if (clientId === ydoc.clientID) return;
       if (!aState.cursor || !aState.user) return;
       const sc = worldToScreen(vp, aState.cursor.x, aState.cursor.y);
-      c.fillStyle = aState.user.color ?? getCanvasTheme().textPrimary;
+      c.fillStyle = aState.user.color ?? resolveLiveCanvasTheme().textPrimary;
       c.beginPath();
       c.arc(sc.x, sc.y, 5, 0, Math.PI * 2);
       c.fill();
       c.font = `bold ${11 * vp.scale}px "IBM Plex Mono", monospace`;
-      c.fillStyle = aState.user.color ?? getCanvasTheme().textPrimary;
+      c.fillStyle = aState.user.color ?? resolveLiveCanvasTheme().textPrimary;
       c.fillText(aState.user.name, sc.x + 10, sc.y - 6);
     });
   }
@@ -2538,7 +2262,7 @@ export function mountCollabFromDocument(): void {
     );
     const s = worldToScreen(vp, start.x, start.y);
     const t = worldToScreen(vp, end.x, end.y);
-    c.strokeStyle = getCanvasTheme().selection;
+    c.strokeStyle = resolveLiveCanvasTheme().selection;
     c.lineWidth = 2 * vp.scale;
     c.setLineDash([6 * vp.scale, 4 * vp.scale]);
     c.beginPath();
@@ -2551,7 +2275,7 @@ export function mountCollabFromDocument(): void {
   function drawAlignmentGuides(vp: ReturnType<typeof viewport>): void {
     if (!ui.guides) return;
     c.save();
-    c.strokeStyle = getCanvasTheme().brandSignal;
+    c.strokeStyle = resolveLiveCanvasTheme().brandSignal;
     c.lineWidth = 1;
     c.setLineDash([4, 4]);
     for (const gx of ui.guides.v) {
@@ -2585,6 +2309,25 @@ export function mountCollabFromDocument(): void {
    *  here because the first loop() frame runs synchronously and calls renderMinimap(). */
   let minimapRevision = -1;
 
+  // lw-chg-032 P7.4/P7.5: the active view's presentation profile, resolved
+  // from the project and memoized per spec revision (ui.specRevision bumps
+  // exactly when ui.spec is rebuilt), so the render loop never re-parses the
+  // project per frame. Passed to renderDiagram by argument.
+  let profileSpecRevision = -1;
+  let activeProfile: PresentationProfile = resolveProfile(undefined, undefined);
+  function activePresentationProfile(): PresentationProfile {
+    if (profileSpecRevision === ui.specRevision) return activeProfile;
+    profileSpecRevision = ui.specRevision;
+    try {
+      const project = archProjectFromYDoc(ydoc);
+      const view = project.views.find((v) => v.id === ui.activeViewId);
+      activeProfile = resolveProfile(project.presentationProfiles, view?.profileId);
+    } catch {
+      /* transient invalid state — keep the previous profile */
+    }
+    return activeProfile;
+  }
+
   function loop(): void {
     // lw-chg-003 / AC-3 fallback: some engines change devicePixelRatio without
     // firing the matchMedia change (e.g. CDP device metrics override).
@@ -2608,6 +2351,9 @@ export function mountCollabFromDocument(): void {
         packIcons: packIconContext ?? undefined,
         showGrid: ui.showGrid,
         showLegend: ui.showLegend,
+        // lw-chg-032 P7.4: resolved presentation by argument (no theme singleton).
+        theme: resolveLiveCanvasTheme(),
+        profile: activePresentationProfile(),
         ghostUnderlay:
           collab.agent.previewOn && collab.agent.proposalSpec
             ? ui.draftFilter === 'changes'
@@ -2627,7 +2373,7 @@ export function mountCollabFromDocument(): void {
         const a = worldToScreen(vp, mx0, my0);
         const b = worldToScreen(vp, mx1, my1);
         c.save();
-        c.strokeStyle = getCanvasTheme().selection;
+        c.strokeStyle = resolveLiveCanvasTheme().selection;
         c.setLineDash([4, 4]);
         c.lineWidth = 1;
         c.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
@@ -2637,7 +2383,7 @@ export function mountCollabFromDocument(): void {
       drawResizeHandles(c, vp);
       drawQuickAddGhost(c, vp);
       drawCidrHighlight(c, vp);
-      updateSelectionToolbar(vp);
+      presentationControls.updateSelectionToolbar(vp);
       drawConnectPreview();
       drawRouteEditChrome(c, vp);
       const hover =
@@ -2676,12 +2422,12 @@ export function mountCollabFromDocument(): void {
     const h = nh * vp.scale;
     const handle = Math.max(5, 5 * vp.scale);
     ctx.save();
-    ctx.strokeStyle = getCanvasTheme().handle;
+    ctx.strokeStyle = resolveLiveCanvasTheme().handle;
     ctx.lineWidth = Math.max(1.5, 1.5 * vp.scale);
     ctx.strokeRect(origin.x, origin.y, w, h);
 
-    ctx.fillStyle = getCanvasTheme().bgSurface;
-    ctx.strokeStyle = getCanvasTheme().handle;
+    ctx.fillStyle = resolveLiveCanvasTheme().bgSurface;
+    ctx.strokeStyle = resolveLiveCanvasTheme().handle;
     ctx.lineWidth = 1;
     for (const p of Object.values(resizeCornerCentersWorld(n))) {
       const s = worldToScreen(vp, p.x, p.y);
@@ -2698,9 +2444,9 @@ export function mountCollabFromDocument(): void {
       const r = Math.max(9, 11 * vp.scale);
       ctx.beginPath();
       ctx.arc(as.x, as.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = getCanvasTheme().handle;
+      ctx.fillStyle = resolveLiveCanvasTheme().handle;
       ctx.fill();
-      ctx.strokeStyle = getCanvasTheme().bgSurface;
+      ctx.strokeStyle = resolveLiveCanvasTheme().bgSurface;
       ctx.lineWidth = Math.max(1.5, 1.6 * vp.scale);
       ctx.beginPath();
       ctx.moveTo(as.x - r * 0.28, as.y - r * 0.22);
@@ -2722,8 +2468,8 @@ export function mountCollabFromDocument(): void {
     const b = worldToScreen(vp, origin.x, origin.y + nh / 2);
     const g = worldToScreen(vp, origin.x, origin.y);
     ctx.save();
-    ctx.strokeStyle = getCanvasTheme().handle;
-    ctx.fillStyle = getCanvasTheme().bgSubtle;
+    ctx.strokeStyle = resolveLiveCanvasTheme().handle;
+    ctx.fillStyle = resolveLiveCanvasTheme().bgSubtle;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
@@ -2758,7 +2504,7 @@ export function mountCollabFromDocument(): void {
       }
       return;
     }
-    const theme = getCanvasTheme();
+    const theme = resolveLiveCanvasTheme();
     canvas.dataset.cidrHighlight = highlight.targets.map((t) => t.elementId).join(' ');
     canvas.dataset.cidrOverlap = String(highlight.overlap);
     ctx.save();
@@ -2831,14 +2577,19 @@ export function mountCollabFromDocument(): void {
       offsetY: -(minY - pad) * scale + (H - ch * scale) / 2,
       scale,
     };
-    renderDiagram(mctx, W, H, ui.spec, minimapVp, new Set(), { showGrid: false, lod: 'simple' });
+    renderDiagram(mctx, W, H, ui.spec, minimapVp, new Set(), {
+      showGrid: false,
+      lod: 'simple',
+      theme: resolveLiveCanvasTheme(),
+      profile: activePresentationProfile(),
+    });
     // Viewport rectangle of the main canvas.
     const tl = screenToWorld(viewport(), 0, 0);
     const br = screenToWorld(viewport(), canvasCssW, canvasCssH);
     const a = worldToScreen(minimapVp, tl.x, tl.y);
     const b = worldToScreen(minimapVp, br.x, br.y);
     mctx.save();
-    mctx.strokeStyle = getCanvasTheme().selection;
+    mctx.strokeStyle = resolveLiveCanvasTheme().selection;
     mctx.lineWidth = 1.5;
     mctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     mctx.restore();
@@ -2898,8 +2649,8 @@ export function mountCollabFromDocument(): void {
       const payload = diagramRenderPayloadFromYDoc(ydoc, ui.activeViewId);
       // lw-chg-031: the local timeline lens follows the new active view.
       const override = collab.timeline.specOverride();
-      ui.spec = override ? override.spec : payload.spec;
-      ui.specRevision++;
+      // lw-chg-032 P9: split states + derived ui.spec via the render boundary.
+      applyRenderView(ui, override ? override.spec : payload.spec);
       ui.ghostUnderlay = override ? null : payload.ghostUnderlay;
       ui.positionGhosts = override ? [] : payload.positionGhosts;
     } catch {
@@ -4215,15 +3966,8 @@ export function mountCollabFromDocument(): void {
       }
     }
     // A8: Escape cancels / Enter applies an open color palette even when focus
-    // is not inside the custom color input.
-    const colorPal = document.getElementById('sel-color-palette');
-    if (colorPal && !colorPal.hidden && (e.code === 'Escape' || e.code === 'Enter')) {
-      e.preventDefault();
-      const custom = document.getElementById('sel-color-custom') as HTMLInputElement | null;
-      if (e.code === 'Enter' && custom) applySelectionColor(custom.value);
-      else cancelSelectionColor();
-      return;
-    }
+    // is not inside the custom color input (toolbar-controls.ts).
+    if (presentationControls.handleColorPaletteKey(e)) return;
     // lw-chg-032 P5 (AC-34): Enter on a single selected edge opens the inline
     // label editor (or the read-only dialog with the reason). A focused button
     // keeps its native Enter activation (AC-10).
@@ -4401,14 +4145,7 @@ export function mountCollabFromDocument(): void {
     document.getElementById('btn-snap')?.classList.toggle('active', ui.snapEnabled);
   });
 
-  document.getElementById('btn-routing-elbow')?.addEventListener('click', () => {
-    setViewEdgeRouting(ydoc, ui.activeViewId, 'orthogonal');
-    collab.updateRoutingButton();
-  });
-  document.getElementById('btn-routing-straight')?.addEventListener('click', () => {
-    setViewEdgeRouting(ydoc, ui.activeViewId, 'straight');
-    collab.updateRoutingButton();
-  });
+  // View-level edge routing (Elbow | Straight) is bound in toolbar-controls.ts.
 
   document.getElementById('btn-legend')?.addEventListener('click', () => {
     ui.showLegend = !ui.showLegend;

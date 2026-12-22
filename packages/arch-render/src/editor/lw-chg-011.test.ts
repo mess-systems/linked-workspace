@@ -7,11 +7,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RenderNode } from '@linked-workspace/arch-core';
 import { drawNode, nodeTextAreas } from './nodes.js';
+import { resolvePresentation } from './theme.js';
 import type { Viewport } from './viewport.js';
 
 const CHANGE = 'lw-chg-011-layout-validation-and-placement';
 
 const viewport = { scale: 1, offsetX: 0, offsetY: 0 } as unknown as Viewport;
+const pres = resolvePresentation();
 
 describe(`${CHANGE} AC-1 title-first`, () => {
   it(`[${CHANGE}/AC-1] props strip is dropped when the node is too short for title + props`, () => {
@@ -30,14 +32,14 @@ describe(`${CHANGE} AC-1 title-first`, () => {
 
   it(`[${CHANGE}/AC-1] props text is not drawn when the strip is dropped`, () => {
     const ctx = mockCtx();
-    drawNode(ctx, propsNode(40), viewport, false, 'full');
+    drawNode(ctx, propsNode(40), viewport, false, pres, 'full');
     const texts = fillTexts(ctx);
     expect(texts.some((t) => t.startsWith('props:'))).toBe(false);
   });
 
   it(`[${CHANGE}/AC-1] props text is drawn when the node is tall enough`, () => {
     const ctx = mockCtx();
-    drawNode(ctx, propsNode(120), viewport, false, 'full');
+    drawNode(ctx, propsNode(120), viewport, false, pres, 'full');
     const texts = fillTexts(ctx);
     expect(texts.some((t) => t.startsWith('props:'))).toBe(true);
   });

@@ -6,9 +6,9 @@ import { cssCanvasSize, devicePixelRatioOf, deviceBorderWidth, alignToDevicePx }
 import { computeEdgePath, edgePathEnd, edgePathEndAngle } from './edge-geometry.js';
 import { edgeLabelRect } from './edge-label.js';
 import { isRouteStale } from './edge-route.js';
-import { FLOW_ARROW_STYLES, resolveFlow } from './flow.js';
+import { resolveFlow, resolveFlowArrowStyle } from './flow.js';
 import { isOffscreen, type DrawLod } from './lod.js';
-import { getCanvasTheme } from './theme.js';
+import type { ResolvedPresentation } from './theme.js';
 import type { Viewport } from './viewport.js';
 import { pathRoundRect } from './round-rect.js';
 
@@ -31,6 +31,7 @@ export function drawEdge(
   nodeById: Map<string, RenderNode>,
   viewport: Viewport,
   isSelected: boolean,
+  pres: ResolvedPresentation,
   lod: DrawLod = 'full',
   offsetPx = 0,
 ): void {
@@ -70,9 +71,9 @@ export function drawEdge(
     ctx.globalAlpha = 0.68;
   }
 
-  const theme = getCanvasTheme();
+  const theme = pres.theme;
   const flow = resolveFlow({ flow: edge.flow, relationType: edge.relationType });
-  const style = FLOW_ARROW_STYLES[flow];
+  const style = resolveFlowArrowStyle(pres, edge.relationType, flow);
   const lineColor = isSelected ? theme.selection : style.color;
   const labelColor = isSelected ? theme.textPrimary : theme.labelMuted;
   const dash =

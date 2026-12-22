@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { syncCanvasThemeFromDocument } from '@linked-workspace/arch-render';
 
 export const THEME_STORAGE_KEY = 'linked-workspace.theme';
 export type ThemeChoice = 'system' | 'light' | 'dark';
@@ -31,7 +30,6 @@ export function applyThemeChoice(choice: ThemeChoice): void {
       /* ignore */
     }
   }
-  syncCanvasThemeFromDocument();
   document.dispatchEvent(new CustomEvent('linked-workspace:theme-changed', { detail: { choice } }));
 }
 
@@ -45,7 +43,6 @@ export function syncThemeSwitcherButtons(): void {
 
 /** Wire the header theme switcher and keep the canvas palette in sync. */
 export function initThemeControls(): void {
-  syncCanvasThemeFromDocument();
   syncThemeSwitcherButtons();
   document.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -57,7 +54,6 @@ export function initThemeControls(): void {
   const mq = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
   mq?.addEventListener?.('change', () => {
     if (readThemeChoice() === 'system') {
-      syncCanvasThemeFromDocument();
       document.dispatchEvent(
         new CustomEvent('linked-workspace:theme-changed', { detail: { choice: 'system' } }),
       );

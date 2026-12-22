@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RenderView } from '@linked-workspace/arch-core';
 import { computeLegendModel } from './legend.js';
+import { resolvePresentation } from './theme.js';
 
 describe('computeLegendModel', () => {
   it('lists used element types and edge flows, skipping GROUPING frames', () => {
@@ -16,7 +17,7 @@ describe('computeLegendModel', () => {
         { id: 'e2', source: 'b', target: 'a', label: '', flow: 'async' },
       ],
     };
-    const model = computeLegendModel(spec);
+    const model = computeLegendModel(spec, resolvePresentation());
     expect(model.types.map((t) => t.label)).not.toContain('Grouping');
     expect(model.types).toHaveLength(2);
     for (const t of model.types) expect(t.color).toMatch(/^#/);
@@ -38,7 +39,7 @@ describe('computeLegendModel', () => {
       ],
       edges: [],
     };
-    const model = computeLegendModel(spec);
+    const model = computeLegendModel(spec, resolvePresentation());
     expect(model.types[0]?.color).toBe('#123456');
   });
 });

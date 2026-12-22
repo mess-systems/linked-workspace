@@ -12,7 +12,6 @@ Read this file first, then the change, then the requirements it links. See "Work
 |---|---|---|---|
 | [lw-chg-019-public-demo-cloudflare](../../openspec/changes/lw-chg-019-public-demo-cloudflare/proposal.md) | LW-NFR-SEC-006, LW-NFR-SEC-007, LW-NFR-OPS-004, LW-NFR-OPS-005 | v0.2.0 | #44 |
 | [lw-chg-028-blueprints-skills-memory](../../openspec/changes/lw-chg-028-blueprints-skills-memory/proposal.md) | LW-FR-WIK-001, LW-FR-WIK-002, LW-FR-WIK-003, LW-FR-MDL-008, LW-FR-RND-004, LW-FR-RND-005, LW-FR-RND-007, LW-FR-REV-001, LW-FR-AGT-002, LW-FR-AGT-015, LW-FR-AGT-016, LW-FR-AGT-021, LW-FR-AUD-002, LW-FR-DAT-006, LW-FR-DAT-008 | none | #108 |
-| [lw-chg-032-canvas-edges-palette-presentation](../../openspec/changes/lw-chg-032-canvas-edges-palette-presentation/proposal.md) | LW-FR-MDL-001, LW-FR-MDL-002, LW-FR-MDL-006, LW-FR-MDL-009, LW-FR-RND-001, LW-FR-RND-009, LW-FR-RND-010, LW-FR-RND-011, LW-FR-EDT-002, LW-FR-EDT-003, LW-FR-EDT-004, LW-FR-EDT-005, LW-FR-EDT-006, LW-FR-EDT-007 | none | #120 |
 
 ## In progress
 

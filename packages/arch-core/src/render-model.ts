@@ -2,16 +2,18 @@
 import { z } from 'zod';
 import {
   archElementTypeSchema,
-  archIconSchema,
   archPropertiesSchema,
   archRelationTypeSchema,
   edgeFlowSchema,
+} from './schema/arch-types.js';
+import {
+  archIconSchema,
   edgeRouteAnchorsSchema,
   edgeRoutingModeSchema,
   edgeRoutingSchema,
   edgeWaypointSchema,
   nodeKindSchema,
-} from './arch-types.js';
+} from './presentation/index.js';
 
 /** Render-time node type (semantic element types plus view-only symbols). */
 export const nodeTypeSchema = archElementTypeSchema;
@@ -55,6 +57,30 @@ const edgeLayoutFields = {
   routeAnchors: edgeRouteAnchorsSchema.optional(),
 };
 
+/**
+ * In-memory routed edge geometry (lw-chg-032 P8.6, ADR-022 step 5).
+ *
+ * Attached to a `RenderEdge` by the arch-render router wiring
+ * (`attachRoutedEdges`) when the view resolver builds the render model.
+ * World coordinates. Derived data: never persisted to `.archjson`, never
+ * written to the Y.Doc (the write paths pick their fields explicitly), but
+ * preserved by in-memory revalidation so drawing, hit testing and export all
+ * read the same routed polyline.
+ */
+export const routedEdgeSchema = z.object({
+  /** World polyline; the first point is the source port, the last the target port. */
+  points: z.array(z.object({ x: z.number(), y: z.number() })),
+  sourcePort: z.object({ x: z.number(), y: z.number() }),
+  targetPort: z.object({ x: z.number(), y: z.number() }),
+  /** Router-placed label rectangle in world units, or null (legacy placement). */
+  labelRect: z
+    .object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })
+    .nullable(),
+  manual: z.boolean(),
+  style: z.enum(['orthogonal', 'straight']),
+});
+export type RenderEdgeRoute = z.infer<typeof routedEdgeSchema>;
+
 const edgeInputSchema = z.object({
   id: z.string().min(1).optional(),
   source: z.string().min(1),
@@ -65,6 +91,7 @@ const edgeInputSchema = z.object({
   flow: edgeFlowSchema.optional(),
   routing: edgeRoutingSchema.optional(),
   ...edgeLayoutFields,
+  routed: routedEdgeSchema.optional(),
 });
 
 export const edgeSchema = z.object({
@@ -83,6 +110,8 @@ export const edgeSchema = z.object({
   archRelationId: z.string().optional(),
   timeLayerVisual: timeLayerVisualSchema.optional(),
   ...edgeLayoutFields,
+  /** In-memory routed geometry from the edge-router wiring; never persisted. */
+  routed: routedEdgeSchema.optional(),
 });
 
 /**
@@ -138,6 +167,7 @@ export const renderViewSchema = z
       if (e.relationType !== undefined) base.relationType = e.relationType;
       if (e.flow !== undefined) base.flow = e.flow;
       if (e.routing !== undefined) base.routing = e.routing;
+      if (e.routed !== undefined) base.routed = e.routed;
       copyEdgeLayout(e, base);
       return base;
     });

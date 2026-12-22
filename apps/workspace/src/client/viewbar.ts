@@ -6,11 +6,14 @@ import {
   deleteTimeLayerFromYDoc,
   deleteView,
   getViewEdgeRouting,
+  getViewProfileId,
   renameView,
   setActiveTimeLayerId,
   setTimeLayerVisibleInYDoc,
+  setViewProfileId,
   summarizeTimeLayerCompare,
 } from '@linked-workspace/arch-collab';
+import { BUILT_IN_PROFILES, resolveProfile } from '@linked-workspace/arch-core';
 import type { CollabContext } from './context.js';
 import { openConfirmModal, openTextModal } from './modals.js';
 import { toastApi } from './ui/toast.js';
@@ -28,6 +31,39 @@ export function installViewbar(collab: CollabContext): void {
     const routing = getViewEdgeRouting(ydoc, ui.activeViewId);
     elbow.classList.toggle('active', routing === 'orthogonal');
     straight.classList.toggle('active', routing === 'straight');
+  }
+
+  /**
+   * Minimal presentation-profile switcher (lw-chg-032 P7.3, ADR-022 step 3):
+   * lists the built-in profiles plus any file profiles of the project and
+   * writes only the view's profile reference. Style changes never touch the
+   * semantic model (fingerprint test, AC-47).
+   */
+  function updateProfileSelect(): void {
+    const sel = document.getElementById('profile-select') as HTMLSelectElement | null;
+    if (!sel) return;
+    let project: ReturnType<typeof archProjectFromYDoc> | null = null;
+    try {
+      project = archProjectFromYDoc(ydoc);
+    } catch {
+      project = null;
+    }
+    const fileProfiles = (project?.presentationProfiles ?? []).map((p) => ({ id: p.id, name: p.name }));
+    const profiles = [...fileProfiles, ...BUILT_IN_PROFILES.map((p) => ({ id: p.id, name: p.name }))];
+    const current = resolveProfile(
+      project?.presentationProfiles,
+      getViewProfileId(ydoc, ui.activeViewId),
+    ).id;
+    sel.innerHTML = '';
+    for (const p of profiles) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      const key = `profile.name.${p.id}`;
+      const localized = tr(key);
+      opt.textContent = localized === key ? p.name : localized;
+      sel.appendChild(opt);
+    }
+    sel.value = current;
   }
 
   function renderCompareOutput(): void {
@@ -67,6 +103,7 @@ export function installViewbar(collab: CollabContext): void {
     const active = ui.viewList.find((v) => v.id === ui.activeViewId);
     sel.title = active ? `${active.name} (${active.id})` : '';
     updateRoutingButton();
+    updateProfileSelect();
     collab.applyWriteAccessUi();
   }
 
@@ -157,6 +194,22 @@ export function installViewbar(collab: CollabContext): void {
   document.getElementById('view-select')?.addEventListener('change', (e) => {
     const next = (e.target as HTMLSelectElement).value;
     if (next && next !== ui.activeViewId) collab.selectView(next);
+  });
+
+  // lw-chg-032 P7.3: the profile switcher writes only the view's profile
+  // reference (one undo step); the semantic model is never touched.
+  document.getElementById('profile-select')?.addEventListener('change', (e) => {
+    if (!collab.requireWriteAccess()) {
+      updateProfileSelect();
+      return;
+    }
+    const next = (e.target as HTMLSelectElement).value;
+    try {
+      setViewProfileId(ydoc, ui.activeViewId, next);
+    } catch (err) {
+      toastApi.error(humanizeError(err));
+    }
+    updateProfileSelect();
   });
 
   document.getElementById('btn-view-new')?.addEventListener('click', () => {

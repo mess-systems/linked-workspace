@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ArchProject } from './arch-project.js';
-import { parseArchProjectValue } from './arch-project.js';
+import type { ArchProject } from '../arch-project.js';
+import { parseArchProjectValue } from '../arch-project.js';
 
 /** Load an `.archjson` document (the single `ArchProject` format). */
 export function loadArchProject(raw: string, _projectName?: string): ArchProject {

@@ -9,8 +9,7 @@ import {
   DARK_CANVAS_THEME,
   LIGHT_CANVAS_THEME,
   contrastRatio,
-  useDarkCanvasTheme,
-  useLightCanvasTheme,
+  resolvePresentation,
 } from './theme.js';
 import type { RenderNode } from '@linked-workspace/arch-core';
 import type { Viewport } from './viewport.js';
@@ -50,7 +49,9 @@ describe('drawNode dark theme', () => {
     // Same path as the golden/headless renderer: private aliases from the
     // repository fonts, no dependence on system fallbacks (AC-14 / LW-NFR-TST-006).
     await registerRepositoryFonts(fontsDir);
-    useDarkCanvasTheme();
+    // lw-chg-032 P7.4: the theme arrives by argument (resolved presentation),
+    // no global singleton is set.
+    const pres = resolvePresentation({ theme: DARK_CANVAS_THEME });
     const canvas = createCanvas(240, 140);
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = DARK_CANVAS_THEME.bgCanvas;
@@ -71,7 +72,7 @@ describe('drawNode dark theme', () => {
       strokeColor: '#0B5CAD',
     };
     const viewport: Viewport = { scale: 1, offsetX: 0, offsetY: 0 };
-    drawNode(ctx, node, viewport, false, 'full');
+    drawNode(ctx, node, viewport, false, pres, 'full');
 
     // Sample near the top-left padding (away from glyphs) — expect dark surface
     const { data } = ctx.getImageData(28, 28, 1, 1);
@@ -90,7 +91,5 @@ describe('drawNode dark theme', () => {
       if (lum > maxLum) maxLum = lum;
     }
     expect(maxLum).toBeGreaterThan(140);
-
-    useLightCanvasTheme();
   });
 });

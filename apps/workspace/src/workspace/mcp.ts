@@ -11,8 +11,11 @@
  * Tools: `canvas_snapshot`, `canvas_act` (with optional dryRun), plus the
  * lw-chg-013 lifecycle tools `list_models`, `get_model`, `proposal_list`,
  * `proposal_get`, and `validate_operations`, plus the read-only
- * lw-chg-017 `render_png` (one view as a PNG image). canvas_act never changes
- * the model or the canvas unless a person accepts the proposal.
+ * lw-chg-017 `render_png` (one view as a PNG image), plus the lw-chg-032 P7.6
+ * `set_view_profile` (ADR-022 decision 5): the one direct agent write, which
+ * sets only a view's presentation profile reference and never touches L0 model
+ * data. canvas_act never changes the model or the canvas unless a person
+ * accepts the proposal.
  *
  * Provenance: the principal comes from the AuthProvider (an MCP session
  * without an authenticated principal is an `agent` principal whose id is the
@@ -24,10 +27,11 @@ import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprot
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
-import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
+import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, BUILT_IN_PROFILES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
 import { CATALOG_DOC } from './policy-resource.js';
 import { z } from 'zod/v4';
-import { listModels, readModel } from './models.js';
+import { listModels, readModel, writeModel } from './models.js';
+import { publish } from './events.js';
 import { modelNotFound, type WorkspaceError } from './errors.js';
 import { type AuditLog } from './audit.js';
 import {
@@ -327,6 +331,16 @@ const renderPngInputSchema = z.object({
   modelId: z.string().min(1),
   viewId: z.string().min(1).optional(),
 });
+/**
+ * lw-chg-032 P7.6 (ADR-022 decision 5): set_view_profile writes only the
+ * view's profile reference. modelId scopes the write like every other tool
+ * (views are per-model; an unscoped write would be ambiguous).
+ */
+const setViewProfileInputSchema = z.object({
+  modelId: z.string().min(1),
+  viewId: z.string().min(1),
+  profileId: z.string().min(1),
+});
 
 type ToolResult = {
   content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[];
@@ -528,7 +542,7 @@ async function proposalPublicView(archjsonDir: string, p: Proposal, currentRevis
 }
 
 /** Tool descriptors for tools/list (JSON Schema from the zod v4 schemas). */
-function toolDescriptors(canEdit: boolean) {
+function toolDescriptors(canEdit: boolean, canSetViewProfile: boolean) {
   const snapshot = {
     name: 'canvas_snapshot',
     title: 'Canvas snapshot',
@@ -604,8 +618,19 @@ function toolDescriptors(canEdit: boolean) {
       'Propose replacing a model with a whole .archjson document as ONE proposal against one baseRevision: {modelId, baseRevision, archjson, reason, source}. Not limited by the 200-operation cap; bounded by LW_IMPORT_MAX_BYTES (TOO_LARGE over the limit). Carries a diff summary and a rendered preview. A stale proposal cannot be accepted. A person accepts it in the review panel.',
     inputSchema: z.toJSONSchema(canvasImportInputSchema) as { type: 'object'; [k: string]: unknown },
   };
+  const setViewProfile = {
+    name: 'set_view_profile',
+    title: 'Set view presentation profile',
+    description:
+      'Set the presentation profile reference of one view: {modelId, viewId, profileId}. Writes ONLY the view\'s profileId in the .archjson file (ADR-022 decision 5); elements, relations and every other model byte stay untouched (the semantic fingerprint of the model is unchanged). A direct write, not a proposal. profileId must be a known id: a project presentationProfiles id or a built-in (brand, plain).',
+    inputSchema: z.toJSONSchema(setViewProfileInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
   const readTools = [snapshot, listModels, getModel, proposalList, proposalGet, describeTypeTool, renderPng];
-  return canEdit ? [...readTools, validateOps, act, modelCreate, canvasImport] : readTools;
+  const writeTools = canEdit ? [validateOps, act, modelCreate, canvasImport] : [];
+  // lw-chg-032 P7.6: set_view_profile is gated on its own policy decision, not
+  // on canvas_act edit access (ADR-022 decision 5: the OPA policy allows this
+  // write for the agent role even when proposal writes are denied).
+  return canSetViewProfile ? [...readTools, ...writeTools, setViewProfile] : [...readTools, ...writeTools];
 }
 
 type CallToolParams = { name: string; arguments?: Record<string, unknown> };
@@ -1171,6 +1196,116 @@ async function handleRenderPng(deps: CanvasMcpDeps, rawArgs: unknown): Promise<T
   };
 }
 
+/**
+ * Revision hash of a project, same formula as `revisionOfProject` in
+ * proposals.ts. Kept local on purpose: the set_view_profile code path must
+ * stay free of model-write modules (ADR-022 decision 5), and scripts/check-boundaries.ts
+ * fails the build when it is not.
+ */
+function revisionHashOf(project: ArchProject): string {
+  return `sha256:${createHash('sha256').update(stringifyArchProject(project), 'utf8').digest('hex')}`;
+}
+
+/**
+ * lw-chg-032 P7.6 (ADR-022 decision 5): set the presentation profile reference
+ * of one view. The ONLY field written is the view's `profileId`; elements,
+ * relations and all other model data stay untouched (the unit test proves the
+ * semantic fingerprint is unchanged and the saved file differs only in the
+ * profile reference). This is a direct file-level write through models.ts,
+ * deliberately NOT the proposal model and NOT the one write path (write-path.ts):
+ * those can carry arbitrary L0 changes, which this tool must never do.
+ *
+ * Unknown profileId is rejected on write. `resolveProfile` stays lenient on
+ * read (an unknown id in a hand-edited file falls back to the default
+ * built-in), but a write tool must not silently accept a typo that would
+ * resolve to `brand`; the error lists the known ids instead.
+ */
+async function handleSetViewProfile(
+  deps: CanvasMcpDeps,
+  session: Session,
+  rawArgs: unknown,
+  clientInfo: McpClientInfo | null,
+): Promise<ToolResult> {
+  const parsed = setViewProfileInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid set_view_profile arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+      hint: 'Pass {"modelId": "...", "viewId": "...", "profileId": "..."} and retry.',
+    });
+  }
+  const args = parsed.data;
+  const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
+  const project = await readModel(deps.archjsonDir, args.modelId);
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+  const view = project.views.find((v) => v.id === args.viewId);
+  if (!view) {
+    return toolErrorShape({
+      code: 'NOT_FOUND',
+      message: `View not found: ${args.viewId}`,
+      hint: `Known views: ${project.views.map((v) => v.id).join(', ')}.`,
+    });
+  }
+  // Policy decision before any write. The resource carries no model and no
+  // operations on purpose: the tool changes no L0 data, so the graph rules
+  // have nothing to evaluate and cannot deny on pre-existing model content.
+  const decision = await deps.policy.decide({
+    action: 'write',
+    principal,
+    resource: {
+      kind: 'mcp',
+      tool: 'set_view_profile',
+      modelId: args.modelId,
+      viewId: args.viewId,
+      profileId: args.profileId,
+    },
+    revision: revisionHashOf(project),
+  });
+  if (!decision.allowed) {
+    await deps.audit.deny(principal, 'mcp:set_view_profile', `model:${args.modelId}:view:${args.viewId}`, 'mcp', {
+      decisionId: decision.decisionId,
+      reasonCode: decision.reasonCode,
+      rule: decision.rule,
+    });
+    return toolErrorShape({
+      code: 'FORBIDDEN',
+      message: decision.reasonCode ? `Forbidden by policy (${decision.reasonCode})` : 'Forbidden by policy',
+      hint: 'Ask a principal with write access to call set_view_profile.',
+    });
+  }
+  // Known ids: project-level presentationProfiles plus the built-in profiles.
+  const knownProfileIds = [
+    ...(project.presentationProfiles ?? []).map((p) => p.id),
+    ...BUILT_IN_PROFILES.map((p) => p.id),
+  ];
+  if (!knownProfileIds.includes(args.profileId)) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Unknown profileId "${args.profileId}"`,
+      hint: `Known profile ids: ${knownProfileIds.join(', ')}.`,
+      details: { knownProfileIds },
+    });
+  }
+  // The one and only write: the view's profile reference. Nothing else changes.
+  const patched: ArchProject = {
+    ...project,
+    views: project.views.map((v) => (v.id === args.viewId ? { ...v, profileId: args.profileId } : v)),
+  };
+  await writeModel(deps.archjsonDir, args.modelId, patched, principal.id);
+  await deps.audit.allow(principal, 'mcp:set_view_profile', `model:${args.modelId}:view:${args.viewId}:profile:${args.profileId}`, 'mcp');
+  const revision = revisionHashOf(patched);
+  // lw-chg-016 AC-5 convention: every successful write announces the new revision.
+  publish('models.changed', { id: args.modelId, revision, source: 'mcp' });
+  const output = {
+    modelId: args.modelId,
+    viewId: args.viewId,
+    profileId: args.profileId,
+    previousProfileId: view.profileId ?? null,
+    revision,
+  };
+  return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+}
+
 /** Build initialize instructions: workspace name, model list, propose-then-review. */
 export async function buildMcpInstructions(deps: CanvasMcpDeps): Promise<string> {
   const models = await listModels(deps.archjsonDir);
@@ -1182,7 +1317,7 @@ export async function buildMcpInstructions(deps: CanvasMcpDeps): Promise<string>
     `You are connected to the ${MCP_SERVER_NAME} workspace MCP server.`,
     'Models in this workspace:',
     modelLines,
-    'Workflow: explore with list_models, get_model and canvas_snapshot; validate with validate_operations or canvas_act dryRun; propose changes with canvas_act, propose a whole-document replacement with canvas_import, or propose a new model with model_create; a human reviews and accepts or rejects the proposal. Do not expect canvas_act, canvas_import or model_create to change the live model by themselves.',
+    'Workflow: explore with list_models, get_model and canvas_snapshot; validate with validate_operations or canvas_act dryRun; propose changes with canvas_act, propose a whole-document replacement with canvas_import, or propose a new model with model_create; a human reviews and accepts or rejects the proposal. Do not expect canvas_act, canvas_import or model_create to change the live model by themselves. Change how a view looks with set_view_profile: it writes only the view\'s presentation profile reference and never changes model data.',
   ].join('\n');
 }
 
@@ -1204,9 +1339,16 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
     principal: session.principal,
     resource: { kind: 'mcp', tool: 'canvas_act' },
   });
+  // lw-chg-032 P7.6 (ADR-022 decision 5): set_view_profile is listed when the
+  // policy allows this specific write, independently of canvas_act access.
+  const canSetViewProfile = await deps.policy.allow({
+    action: 'write',
+    principal: session.principal,
+    resource: { kind: 'mcp', tool: 'set_view_profile' },
+  });
 
   server.setRequestHandler('tools/list', async () => ({
-    tools: canRead ? toolDescriptors(canEdit) : [],
+    tools: canRead ? toolDescriptors(canEdit, canSetViewProfile) : [],
   }));
 
   server.setRequestHandler('tools/call', async (request, ctx) => {
@@ -1253,6 +1395,9 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
     }
     if (params.name === 'canvas_import') {
       return handleCanvasImport(deps, session, params.arguments, clientInfo);
+    }
+    if (params.name === 'set_view_profile') {
+      return handleSetViewProfile(deps, session, params.arguments, clientInfo);
     }
     const err = new Error(`Unknown tool: ${params.name}`) as Error & { code?: number };
     err.code = -32601;
