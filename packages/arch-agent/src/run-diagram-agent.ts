@@ -120,7 +120,7 @@ export async function runDiagramAgent(options: RunDiagramAgentOptions): Promise<
   const initialProjectJson = options.currentRoomProject
     ? stringifyArchProject(options.currentRoomProject)
     : undefined;
-  const tools = createDiagramAgentTools(options.cwd, capture, initialProjectJson);
+  const tools = createDiagramAgentTools(options.cwd, capture, initialProjectJson, options.context?.activeViewId);
   const system = await loadSystemPrompt(options.systemPath);
   const provider = buildProvider(options);
   const maxSteps = options.maxSteps ?? 30;
@@ -207,7 +207,7 @@ export async function runDiagramAgentStream(
   const initialProjectJson = options.currentRoomProject
     ? stringifyArchProject(options.currentRoomProject)
     : undefined;
-  const tools = createDiagramAgentTools(options.cwd, capture, initialProjectJson);
+  const tools = createDiagramAgentTools(options.cwd, capture, initialProjectJson, options.context?.activeViewId);
   const system = await loadSystemPrompt(options.systemPath);
   const provider = buildProvider(options);
   const maxSteps = options.maxSteps ?? 30;

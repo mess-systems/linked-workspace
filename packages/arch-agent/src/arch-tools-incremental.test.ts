@@ -258,4 +258,110 @@ describe('fix/agent-incremental-operations', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  // -------------------------------------------------------------------------
+  // fix/agent-active-view: activeViewId targets place + viewEdge sync
+  // -------------------------------------------------------------------------
+
+  it('applyIncrementalOperations targets the active view for place and viewEdge sync', () => {
+    const project = parseArchProjectValue({
+      name: 'm',
+      elements: [{ id: 'el-a', type: 'APPLICATION_COMPONENT', name: 'A' }],
+      relations: [],
+      views: [
+        {
+          id: 'default',
+          name: 'Default',
+          viewNodes: [{ elementId: 'el-a', x: 0, y: 0 }],
+          viewEdges: [],
+        },
+        {
+          id: 'k8s',
+          name: 'Kubernetes',
+          viewNodes: [],
+          viewEdges: [],
+        },
+      ],
+    });
+
+    // Without activeViewId: places on the default view.
+    const updatedDefault = applyIncrementalOperations(project, [
+      { op: 'add_element', type: 'APPLICATION_COMPONENT', name: 'B', tempId: 'b' },
+      { op: 'place', ref: 'b', x: 200, y: 0 },
+    ]);
+    const defaultView = updatedDefault.views.find((v) => v.id === 'default')!;
+    const k8sViewUntouched = updatedDefault.views.find((v) => v.id === 'k8s')!;
+    expect(defaultView.viewNodes).toHaveLength(2);
+    expect(k8sViewUntouched.viewNodes).toHaveLength(0);
+
+    // With activeViewId='k8s': places on the k8s view, not default.
+    const updatedK8s = applyIncrementalOperations(
+      project,
+      [
+        { op: 'add_element', type: 'APPLICATION_COMPONENT', name: 'B', tempId: 'b' },
+        { op: 'add_element', type: 'APPLICATION_COMPONENT', name: 'C', tempId: 'c' },
+        { op: 'add_relation', type: 'SERVING', source: 'b', target: 'c' },
+        { op: 'place', ref: 'b', x: 200, y: 0 },
+        { op: 'place', ref: 'c', x: 400, y: 0 },
+      ],
+      'k8s',
+    );
+    const k8sView = updatedK8s.views.find((v) => v.id === 'k8s')!;
+    const defaultViewUntouched = updatedK8s.views.find((v) => v.id === 'default')!;
+    // Nodes placed on k8s, not default.
+    expect(k8sView.viewNodes).toHaveLength(2);
+    expect(defaultViewUntouched.viewNodes).toHaveLength(1); // only el-a from seed
+    // viewEdges synced on k8s.
+    expect(k8sView.viewEdges).toHaveLength(1);
+    expect(defaultViewUntouched.viewEdges).toHaveLength(0);
+  });
+
+  it('apply_operations tool passes activeViewId through to applyIncrementalOperations', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'lw-agent-'));
+    try {
+      const initialProject = parseArchProjectValue({
+        name: 'm',
+        elements: [{ id: 'el-a', type: 'APPLICATION_COMPONENT', name: 'A' }],
+        relations: [],
+        views: [
+          {
+            id: 'default',
+            name: 'Default',
+            viewNodes: [{ elementId: 'el-a', x: 0, y: 0 }],
+            viewEdges: [],
+          },
+          {
+            id: 'k8s',
+            name: 'Kubernetes',
+            viewNodes: [],
+            viewEdges: [],
+          },
+        ],
+      });
+      const capture: DiagramAgentCapture = {};
+      const tools = createDiagramAgentTools(dir, capture, stringifyArchProject(initialProject), 'k8s');
+
+      const result = await tools.apply_operations.execute({
+        operations: [
+          { op: 'add_element', type: 'APPLICATION_COMPONENT', name: 'Pod', tempId: 'pod' },
+          { op: 'place', ref: 'pod', x: 100, y: 100 },
+        ],
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.activeViewId).toBe('k8s');
+      }
+
+      // Verify the saved project has the node on the k8s view.
+      const saved = parseArchProjectValue(JSON.parse(capture.currentProjectJson!));
+      const k8sView = saved.views.find((v) => v.id === 'k8s')!;
+      const defaultView = saved.views.find((v) => v.id === 'default')!;
+      expect(k8sView.viewNodes).toHaveLength(1);
+      expect(k8sView.viewNodes[0]!.elementId).toBe('el-pod');
+      expect(defaultView.viewNodes).toHaveLength(1); // only el-a
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
