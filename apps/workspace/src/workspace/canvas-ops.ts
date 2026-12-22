@@ -435,6 +435,23 @@ async function arrangeView(view: ReturnType<typeof findView>, project: ArchProje
   await layoutGroup(null);
 }
 
+/**
+ * Ensure every relation whose both endpoints are placed on the view has a
+ * corresponding entry in `view.viewEdges` (idempotent: no duplicates).
+ * Without this, `add_relation` + `place` operations leave `viewEdges` empty
+ * and arrows never render in preview, render_png, or after accept.
+ */
+function syncViewEdges(project: ArchProject, view: ReturnType<typeof findView>): void {
+  const placedIds = new Set(view.viewNodes.map((vn) => vn.elementId));
+  const existingEdgeRelIds = new Set(view.viewEdges.map((ve) => ve.relationId));
+  for (const rel of project.relations) {
+    if (!placedIds.has(rel.source) || !placedIds.has(rel.target)) continue;
+    if (existingEdgeRelIds.has(rel.id)) continue;
+    view.viewEdges.push({ relationId: rel.id });
+    existingEdgeRelIds.add(rel.id);
+  }
+}
+
 /** Apply operations to a copy of the project (the preview). Returns the preview and one result per operation. */
 export async function applyOperations(
   project: ArchProject,
@@ -697,6 +714,8 @@ export async function applyOperations(
       }
     }
   }
+  // Ensure viewEdges exist for all relations whose endpoints are placed on the view.
+  syncViewEdges(next, view);
   // The preview must pass the archjson schema.
   const preview = parseArchProjectValue(next);
   // lw-chg-011: run validateLayout on the preview and attach warnings to the

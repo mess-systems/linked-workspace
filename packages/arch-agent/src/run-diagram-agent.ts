@@ -8,7 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateText, stepCountIs, streamText, type TextStreamPart, type ToolSet } from 'ai';
-import { loadArchProject } from '@linked-workspace/arch-core';
+import { loadArchProject, stringifyArchProject } from '@linked-workspace/arch-core';
 import type { ArchProject } from '@linked-workspace/arch-core';
 import { createDiagramAgentTools, type DiagramAgentCapture } from './arch-tools.js';
 
@@ -117,7 +117,10 @@ export type RunDiagramAgentResult = {
 
 export async function runDiagramAgent(options: RunDiagramAgentOptions): Promise<RunDiagramAgentResult> {
   const capture: DiagramAgentCapture = {};
-  const tools = createDiagramAgentTools(options.cwd, capture);
+  const initialProjectJson = options.currentRoomProject
+    ? stringifyArchProject(options.currentRoomProject)
+    : undefined;
+  const tools = createDiagramAgentTools(options.cwd, capture, initialProjectJson);
   const system = await loadSystemPrompt(options.systemPath);
   const provider = buildProvider(options);
   const maxSteps = options.maxSteps ?? 30;
@@ -201,7 +204,10 @@ export async function runDiagramAgentStream(
   onEvent: (event: DiagramAgentStreamEvent) => void,
 ): Promise<RunDiagramAgentResult> {
   const capture: DiagramAgentCapture = {};
-  const tools = createDiagramAgentTools(options.cwd, capture);
+  const initialProjectJson = options.currentRoomProject
+    ? stringifyArchProject(options.currentRoomProject)
+    : undefined;
+  const tools = createDiagramAgentTools(options.cwd, capture, initialProjectJson);
   const system = await loadSystemPrompt(options.systemPath);
   const provider = buildProvider(options);
   const maxSteps = options.maxSteps ?? 30;

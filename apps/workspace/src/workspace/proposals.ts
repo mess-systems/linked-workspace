@@ -87,6 +87,12 @@ export type Proposal = {
   operations: ProposalOperation[];
   /** Full .archjson document for `model_create` / `import` proposals. */
   document?: ArchProject;
+  /**
+   * Resolved preview project for `operations` proposals, stored at creation
+   * time so preview/render never re-applies operations (which would duplicate
+   * elements when the base model already contains them, e.g. after accept).
+   */
+  resolvedProject?: ArchProject;
   /** Counts of added/changed/removed elements, relations and views by id. */
   diffSummary?: DiffSummary;
   /** model_create: the requested model name. */
