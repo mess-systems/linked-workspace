@@ -261,24 +261,30 @@ const opBase = {
   evidence: z.array(evidenceSchema).max(50).optional(),
 };
 
+const TYPE_DESCRIPTION =
+  'UPPER_SNAKE_CASE catalog id (e.g. APPLICATION_COMPONENT, SERVING, FLOW). Use describe_type to inspect allowed values, or canvas_snapshot with include=["catalog"] to list all types.';
+
+const SET_DESCRIPTION =
+  'Fields to set on the element. Supported keys: name, description, documentation, tags, properties. Use { properties: { "key": "value" } } for custom properties (string values only).';
+
 const operationSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('add_element'),
-    type: z.string().min(1),
+    type: z.string().min(1).describe(TYPE_DESCRIPTION),
     name: z.string().min(1).max(200),
     description: z.string().max(4000).optional(),
-    set: z.record(z.string(), z.unknown()).optional(),
+    set: z.record(z.string(), z.unknown()).optional().describe(SET_DESCRIPTION),
     ...opBase,
   }),
   z.object({
     op: z.literal('update_element'),
     ref: z.string().min(1),
-    set: z.record(z.string(), z.unknown()),
+    set: z.record(z.string(), z.unknown()).describe(SET_DESCRIPTION),
     ...opBase,
   }),
   z.object({
     op: z.literal('add_relation'),
-    type: z.string().min(1),
+    type: z.string().min(1).describe(TYPE_DESCRIPTION),
     source: z.string().min(1),
     target: z.string().min(1),
     ...opBase,
@@ -896,6 +902,9 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
     modelId: args.modelId,
     baseRevision: args.baseRevision,
     operations: args.operations as ProposalOperation[],
+    // Store the resolved preview so resolveProposalProject never re-applies
+    // operations (which would duplicate elements after the base model changes).
+    resolvedProject: preview,
     ...(idemKey ? { idempotencyKey: idemKey, bodyHash: idemHash ?? undefined } : {}),
     provenance: {
       principal: { kind: principal.type, id: principal.id },
@@ -1387,9 +1396,19 @@ export async function resolveProposalProject(
     };
   }
 
-  // operations: apply on a copy of the base model.
+  // operations: prefer the stored resolved preview (applied exactly once at
+  // creation time). Fall back to re-applying only for legacy proposals that
+  // predate the resolvedProject field.
   const base = await readModel(deps.archjsonDir, modelId);
   if (!base) return null;
+  if (proposal.resolvedProject) {
+    return {
+      project: proposal.resolvedProject,
+      viewIds: proposal.resolvedProject.views.map((v) => v.id),
+      base,
+      diff: computeStructuredDiff(base, proposal.resolvedProject),
+    };
+  }
   const { preview } = await applyOperations(base, undefined, proposal.operations as ProposalOperation[]);
   return {
     project: preview,
