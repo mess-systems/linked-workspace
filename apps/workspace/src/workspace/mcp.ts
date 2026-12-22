@@ -392,6 +392,8 @@ const validateOperationsInputSchema = z.object({
 const renderPngInputSchema = z.object({
   modelId: z.string().min(1),
   viewId: z.string().min(1).optional(),
+  /** lw-chg-033 P1/B3: render a pending proposal instead of the live model. */
+  proposalId: z.string().min(1).optional(),
 });
 /**
  * lw-chg-032 P7.6 (ADR-022 decision 5): set_view_profile writes only the
@@ -1283,6 +1285,46 @@ async function handleValidateOperations(
   return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
 }
 
+/**
+ * lw-chg-033 P1/B2: resolve the proposed ArchProject for a proposal id.
+ * - model_create / import: the stored proposal document directly.
+ * - operations: apply operations on a copy of the base model.
+ * Returns null when the proposal or its base model cannot be resolved.
+ * Shared by the UI preview endpoint and the MCP render_png extension (B3),
+ * so both surfaces agree on what a proposal means.
+ */
+async function resolveProposalProject(
+  deps: CanvasMcpDeps,
+  modelId: string,
+  proposalId: string,
+): Promise<{ project: ArchProject; viewIds: string[] } | null> {
+  // Try the model's proposal directory first, then model_create proposals.
+  let proposal = await readProposal(deps.archjsonDir, modelId, proposalId);
+  if (!proposal) {
+    const creates = await listModelCreateProposals(deps.archjsonDir);
+    proposal = creates.find((p) => p.modelId === modelId && p.id === proposalId) ?? null;
+  }
+  if (!proposal) return null;
+
+  const kind = proposal.kind ?? 'operations';
+  if (kind === 'model_create' || kind === 'import') {
+    if (!proposal.document) return null;
+    return {
+      project: proposal.document,
+      viewIds: proposal.document.views.map((v) => v.id),
+    };
+  }
+
+  // operations: apply on a copy of the base model.
+  const base = await readModel(deps.archjsonDir, modelId);
+  if (!base) return null;
+  const { preview } = await applyOperations(base, undefined, proposal.operations as ProposalOperation[]);
+  return {
+    project: preview,
+    viewIds: preview.views.map((v) => v.id),
+  };
+}
+
 /** lw-chg-017 AC-4: render one view of a model to PNG image content. */
 async function handleRenderPng(deps: CanvasMcpDeps, rawArgs: unknown): Promise<ToolResult> {
   const parsed = renderPngInputSchema.safeParse(rawArgs);
@@ -1293,6 +1335,48 @@ async function handleRenderPng(deps: CanvasMcpDeps, rawArgs: unknown): Promise<T
       hint: 'Fix the arguments and retry.',
     });
   }
+
+  // lw-chg-033 P1/B3: when proposalId is given, render the pending proposal
+  // instead of the live model. Works for model_create (model does not exist
+  // yet), import, and operations proposals (applied on a copy).
+  if (parsed.data.proposalId) {
+    const resolved = await resolveProposalProject(deps, parsed.data.modelId, parsed.data.proposalId);
+    if (!resolved) {
+      return toolErrorShape({
+        code: 'NOT_FOUND',
+        message: `Proposal not found or cannot be resolved: ${parsed.data.proposalId}`,
+        hint: 'List proposals with proposal_list and retry with a known id.',
+      });
+    }
+    const viewId = parsed.data.viewId ?? resolved.viewIds[0];
+    if (parsed.data.viewId && !resolved.viewIds.includes(parsed.data.viewId)) {
+      return toolErrorShape({
+        code: 'NOT_FOUND',
+        message: `View not found: ${parsed.data.viewId}`,
+        hint: `Known views: ${resolved.viewIds.join(', ')}.`,
+      });
+    }
+    const png = await renderArchJsonToPngBuffer(stringifyArchProject(resolved.project), {
+      viewId: viewId ?? undefined,
+      fontsDir: deps.fontsDir,
+      iconPacks: deps.iconPacks,
+    });
+    const structured = {
+      modelId: parsed.data.modelId,
+      proposalId: parsed.data.proposalId,
+      viewId: viewId ?? null,
+      bytes: png.length,
+      sha256: `sha256:${createHash('sha256').update(png).digest('hex')}`,
+    };
+    return {
+      content: [
+        { type: 'image', data: png.toString('base64'), mimeType: 'image/png' },
+        { type: 'text', text: JSON.stringify(structured) },
+      ],
+      structuredContent: structured,
+    };
+  }
+
   const project = await readModel(deps.archjsonDir, parsed.data.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
   const viewId = parsed.data.viewId ?? project.views[0]?.id;
