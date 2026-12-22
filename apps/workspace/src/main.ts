@@ -1468,11 +1468,12 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
   }
 
   // LW-FR-REV-005/006/007: proposal review endpoints (list, accept all, partial accept, reject).
-  const proposalsMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/proposals(?:\/([^/]+)\/(accept|reject))?$/);
+  // lw-chg-033 P1/B2: preview endpoint resolves the proposed ArchProject for the UI.
+  const proposalsMatch = url.pathname.match(/^\/api\/models\/([^/]+)\/proposals(?:\/([^/]+)\/(accept|reject|preview))?$/);
   if (proposalsMatch) {
     const modelId = decodeURIComponent(proposalsMatch[1]!);
     const proposalId = proposalsMatch[2] ? decodeURIComponent(proposalsMatch[2]) : undefined;
-    const action = proposalsMatch[3] as 'accept' | 'reject' | undefined;
+    const action = proposalsMatch[3] as 'accept' | 'reject' | 'preview' | undefined;
     const { listProposals, listModelCreateProposals, readProposal, updateProposal, modelRevision, isProposalStale, isModelCreateProposalStale } = await import(
       './workspace/proposals.js'
     );
@@ -1494,7 +1495,28 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       json(res, 200, { proposals });
       return true;
     }
-    if (req.method === 'POST' && proposalId && action) {
+    // lw-chg-033 P1/B2: GET preview resolves the proposed ArchProject for the UI.
+    if (req.method === 'GET' && proposalId && action === 'preview') {
+      const principal = await authorizeRead(req, res, { kind: 'proposals', modelId });
+      if (!principal) return true;
+      const { resolveProposalProject } = await import('./workspace/mcp.js');
+      // Build minimal deps for resolveProposalProject.
+      const resolved = await resolveProposalProject(
+        { archjsonDir: workspace.archjsonDir } as Parameters<typeof resolveProposalProject>[0],
+        modelId,
+        proposalId,
+      );
+      if (!resolved) {
+        errJson(res, 404, 'NOT_FOUND', `Proposal not found or cannot be resolved: ${proposalId}`);
+        return true;
+      }
+      json(res, 200, {
+        project: resolved.project,
+        viewIds: resolved.viewIds,
+      });
+      return true;
+    }
+    if (req.method === 'POST' && proposalId && (action === 'accept' || action === 'reject')) {
       const principal = await authorizeWrite(req, res, { kind: 'proposal', modelId, proposalId, operation: action });
       if (!principal) return true;
       // lw-chg-009 (AC-1): accept may carry { operations: number[] } to apply

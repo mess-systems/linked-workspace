@@ -1293,7 +1293,7 @@ async function handleValidateOperations(
  * Shared by the UI preview endpoint and the MCP render_png extension (B3),
  * so both surfaces agree on what a proposal means.
  */
-async function resolveProposalProject(
+export async function resolveProposalProject(
   deps: CanvasMcpDeps,
   modelId: string,
   proposalId: string,
