@@ -16,6 +16,7 @@ import {
 } from './display-name.js';
 import { shortcutHelpHtml } from './ui/shortcuts.js';
 import { createAgentState, createUiState, type CollabContext, type WriteAffordance } from './context.js';
+import { applyRenderView } from './editor-state.js';
 import { reconcileLocalView, selectViewLocal } from './local-view.js';
 import { countProposalChanges, filterProposalToChanges, formatDraftBanner } from './draft-banner.js';
 import { tr, trPlural } from './i18n.js';
@@ -38,6 +39,7 @@ import { exportArchjson, exportMarkdown, exportMermaid, exportPng, exportSvg } f
 import { installHistory } from './history.js';
 import { installInspector, isPopupDirty, requestClosePopup } from './inspector.js';
 import { edgeLabelMeasure, installEdgeLabelEditor } from './edge-label-editor.js';
+import { installPresentationControls, type PresentationControls } from './toolbar-controls.js';
 import { openConfirmModal, openTextModal } from './modals.js';
 import { resolveLiveCanvasTheme } from '@linked-workspace/arch-render';
 
@@ -60,7 +62,6 @@ import {
   ARCH_RELATION_TYPES,
   CATALOG_TYPES,
   DEFAULT_ASPECT_PRESENTATION,
-  NODE_KINDS,
   type ArchAspect,
   type ArchElementType,
   type ArchRelationType,
@@ -100,7 +101,6 @@ import {
   hitTestWaypointIndex,
   insertWaypointAtSegment,
   insertWaypointOnRoute,
-  isRouteStale,
   removeWaypoint,
   replaceWaypoint,
   screenToWorld,
@@ -148,7 +148,6 @@ import {
   forkInheritedElementInTimeLayer,
   getActiveTimeLayerId,
   getProjectName,
-  setViewEdgeRouting,
   isSliceOnlyRelation,
   listViews,
   META_ORIGIN,
@@ -329,7 +328,9 @@ type WhoAmIResponse = {
 };
 
 // A8: preset swatches come from theme tokens (fall back to the raw hex if a
-// token is missing or not a plain hex).
+// token is missing or not a plain hex). Kept in this file: the UI colour
+// policy allowlists hex primitives to specific files, and toolbar-controls.ts
+// receives the list through its deps (lw-chg-032 P9 task 9.2).
 function styleSwatches(): string[] {
   const cs = getComputedStyle(document.documentElement);
   const tok = (name: string, fallback: string): string => {
@@ -454,7 +455,6 @@ export function mountCollabFromDocument(): void {
     applySelectionTypeForSelection,
     applySelectionElementPatch,
     applySelectionRelationPatch,
-    openColorPalette,
     viewport,
     requireWriteAccess,
     canEditCanvas,
@@ -504,6 +504,23 @@ export function mountCollabFromDocument(): void {
   // lw-chg-020: icon-pack context loaded once per page load (packs are data;
   // adding a pack needs a restart, AC-4).
   let packIconContext: PackIconContext | null = null;
+
+  // lw-chg-032 P9 (task 9.2): presentation controls live in their own module.
+  // Installed here (not with the other installs) so canvasCssSize can read the
+  // canvas CSS size lets above without a use-before-define; the deps are
+  // hoisted function declarations and the size getter runs only from the loop.
+  const presentationControls: PresentationControls = installPresentationControls(collab, {
+    singleSelectedEdge,
+    selectionChromeNode,
+    isSemanticElementNode,
+    edgeEndpoints,
+    applySelectionType,
+    persistEdgeRoute,
+    resetEdgeRoute,
+    enterRouteEdit,
+    canvasCssSize: () => ({ width: canvasCssW, height: canvasCssH }),
+    styleSwatches,
+  });
 
   function resizeCanvas(contentBox?: { width: number; height: number }): void {
     const size = sizeCanvasForDisplay(canvas, c, contentBox);
@@ -665,7 +682,7 @@ export function mountCollabFromDocument(): void {
     buildEditTypeSelect();
     buildConnectRelationSelect();
     buildEdgeRelationSelect();
-    buildSelTypeSelect();
+    presentationControls.rebuildTypeSelect();
   });
 
   function updateSaveUi(): void {
@@ -1879,7 +1896,6 @@ export function mountCollabFromDocument(): void {
   buildEditTypeSelect();
   buildConnectRelationSelect();
   buildEdgeRelationSelect();
-  bindSelectionToolbar();
 
   function prepareEditTypeSelectForCurrent(currentType: ArchElementType): void {
     const sel = document.getElementById('edit-type') as HTMLSelectElement | null;
@@ -1974,48 +1990,9 @@ export function mountCollabFromDocument(): void {
   }
 
   /* ------------------------------------------------------------------ */
-  /* Floating selection toolbar                                         */
+  /* Selection write actions (the presentation controls that call them   */
+  /* live in toolbar-controls.ts, lw-chg-032 P9 task 9.2)                */
   /* ------------------------------------------------------------------ */
-
-  let colorPaletteTarget: 'fill' | 'stroke' | null = null;
-  /** Value before the palette opened; null = "auto" (no explicit color). */
-  let colorPaletteOriginal: string | null | undefined;
-  let toolbarSyncKey = '';
-
-  function hideColorPalette(): void {
-    colorPaletteTarget = null;
-    colorPaletteOriginal = undefined;
-    const pal = document.getElementById('sel-color-palette');
-    if (pal) {
-      pal.classList.remove('visible');
-      pal.hidden = true;
-    }
-  }
-
-  /** A8: live preview — paint the color onto the local spec only (no Yjs write). */
-  function previewSelectionColor(v: string): void {
-    const n = selectionChromeNode();
-    if (!n || !colorPaletteTarget) return;
-    if (colorPaletteTarget === 'fill') n.bodyFill = v;
-    else n.strokeColor = v;
-  }
-
-  /** A8: apply the picked color in one Yjs transaction (one undo step) and close. */
-  function applySelectionColor(v: string): void {
-    if (colorPaletteTarget === 'fill') applySelectionPatch({ fill: v });
-    else if (colorPaletteTarget === 'stroke') applySelectionPatch({ stroke: v });
-    hideColorPalette();
-  }
-
-  /** A8: Escape cancels an unfinished pick — restore the pre-palette color locally. */
-  function cancelSelectionColor(): void {
-    const n = selectionChromeNode();
-    if (n && colorPaletteTarget && colorPaletteOriginal !== undefined) {
-      if (colorPaletteTarget === 'fill') n.bodyFill = colorPaletteOriginal ?? undefined;
-      else n.strokeColor = colorPaletteOriginal ?? undefined;
-    }
-    hideColorPalette();
-  }
 
   /**
    * L-06: one shared patch entry point for the selection toolbar AND the
@@ -2142,260 +2119,6 @@ export function mountCollabFromDocument(): void {
     });
   }
 
-  function buildSelTypeSelect(): void {
-    const sel = document.getElementById('sel-type') as HTMLSelectElement | null;
-    if (!sel) return;
-    sel.innerHTML = '';
-    for (const aspect of ASPECT_ORDER) {
-      const types = ARCHIMATE_NEW_TYPES.filter((t) => ARCH_ELEMENT_SEMANTICS[t].aspect === aspect);
-      if (types.length === 0) continue;
-      const grp = document.createElement('optgroup');
-      grp.label = aspectLabel(aspect);
-      for (const t of types) {
-        const opt = document.createElement('option');
-        opt.value = t;
-        opt.textContent = typeLabel(t);
-        grp.appendChild(opt);
-      }
-      sel.appendChild(grp);
-    }
-  }
-
-  function setToolbarNodeMode(on: boolean): void {
-    for (const id of ['sel-type', 'sel-kind', 'sel-font', 'sel-fill', 'sel-stroke']) {
-      const el = document.getElementById(id);
-      if (el) el.style.display = on ? '' : 'none';
-    }
-    for (const id of [
-      'sel-flow',
-      'sel-route-straighten',
-      'sel-route-elbow',
-      'sel-route-manual',
-    ]) {
-      const el = document.getElementById(id);
-      if (el) el.hidden = on;
-    }
-  }
-
-  function positionToolbar(bar: HTMLElement, left: number, top: number): void {
-    const bw = bar.offsetWidth || 280;
-    const bh = bar.offsetHeight || 36;
-    const maxL = Math.max(8, canvas.offsetWidth - bw - 8);
-    // lw-chg-032 P6 (AC-11): clamp all four sides so the toolbar stays fully
-    // visible when the label point is outside the canvas.
-    const maxT = Math.max(8, canvas.offsetHeight - bh - 8);
-    bar.style.left = `${Math.min(maxL, Math.max(8, left - bw / 2))}px`;
-    bar.style.top = `${Math.min(maxT, Math.max(8, top - bh - 12))}px`;
-  }
-
-  function updateSelectionToolbar(vp: ReturnType<typeof viewport>): void {
-    const bar = document.getElementById('selection-toolbar');
-    if (!bar) return;
-    const ratioX = 1;
-    const ratioY = 1;
-    const edge = singleSelectedEdge();
-    if (edge && canEditCanvas()) {
-      const ends = edgeEndpoints(edge);
-      const offsets = duplicateOffsetMap(ui.spec.edges);
-      const path =
-        ends &&
-        computeEdgePath(edge, ends.src, ends.tgt, vp, offsets.get(edge.id) ?? 0);
-      const lx = path ? path.labelX * ratioX : canvasCssW / 2;
-      const ly = path ? path.labelY * ratioY : 40;
-      bar.classList.add('visible');
-      setToolbarNodeMode(false);
-      positionToolbar(bar, lx, ly);
-      const flowSel = document.getElementById('sel-flow') as HTMLSelectElement | null;
-      const straightenBtn = document.getElementById('sel-route-straighten');
-      const elbowBtn = document.getElementById('sel-route-elbow');
-      const manBtn = document.getElementById('sel-route-manual');
-      const manual = edge.routingMode === 'manual';
-      // lw-chg-032 P6: active state follows the effective routing; a stale
-      // manual route is emphasized on the Straighten button (design B).
-      straightenBtn?.classList.toggle('active', !manual && edge.routing === 'straight');
-      elbowBtn?.classList.toggle('active', !manual && edge.routing !== 'straight');
-      manBtn?.classList.toggle('active', manual);
-      let stale = false;
-      if (manual && ends) {
-        stale = isRouteStale(
-          edge.routeAnchors,
-          ends.src,
-          ends.tgt,
-          edge.sourceHandle,
-          edge.targetHandle,
-        );
-      }
-      if (stale) straightenBtn?.setAttribute('data-stale', '');
-      else straightenBtn?.removeAttribute('data-stale');
-      const key = `edge:${edge.id}:${edge.flow ?? ''}:${edge.routingMode ?? 'auto'}:${edge.routing ?? ''}:${stale}`;
-      if (key === toolbarSyncKey) return;
-      toolbarSyncKey = key;
-      if (flowSel) flowSel.value = edge.flow ?? '';
-      return;
-    }
-    const n = selectionChromeNode();
-    if (!n) {
-      bar.classList.remove('visible');
-      hideColorPalette();
-      toolbarSyncKey = '';
-      return;
-    }
-    setToolbarNodeMode(true);
-    const origin = worldToScreen(vp, n.x, n.y);
-    const nw = (n.width ?? NODE_WIDTH) * vp.scale * ratioX;
-    const left = origin.x * ratioX + nw / 2;
-    const top = origin.y * ratioY;
-    bar.classList.add('visible');
-    positionToolbar(bar, left, top);
-
-    const typeSel = document.getElementById('sel-type') as HTMLSelectElement | null;
-    const kindSel = document.getElementById('sel-kind') as HTMLSelectElement | null;
-    const fontSel = document.getElementById('sel-font') as HTMLSelectElement | null;
-    const semantic = isSemanticElementNode(n);
-    const editable = semantic ? canEditCanvas() : ui.canWrite;
-    if (typeSel) {
-      typeSel.disabled = !semantic || !canEditCanvas();
-      typeSel.style.display = semantic ? '' : 'none';
-    }
-    if (kindSel) kindSel.disabled = !editable;
-    if (fontSel) {
-      fontSel.disabled = !semantic || !canEditCanvas();
-      fontSel.style.display = semantic ? '' : 'none';
-    }
-    const fillBtn = document.getElementById('sel-fill') as HTMLButtonElement | null;
-    const strokeBtn = document.getElementById('sel-stroke') as HTMLButtonElement | null;
-    if (fillBtn) fillBtn.disabled = !editable;
-    if (strokeBtn) strokeBtn.disabled = !editable;
-
-    const key = `${n.id}:${n.type}:${n.kind ?? ''}:${n.bodyFill ?? ''}:${n.strokeColor ?? ''}:${n.fontSize ?? ''}:${editable}`;
-    if (key === toolbarSyncKey) return;
-    toolbarSyncKey = key;
-    if (typeSel && semantic) typeSel.value = n.type;
-    if (kindSel) kindSel.value = n.kind && (NODE_KINDS as readonly string[]).includes(n.kind) ? n.kind : '';
-    if (fontSel) fontSel.value = n.fontSize ? String(n.fontSize) : '';
-  }
-
-  function openColorPalette(target: 'fill' | 'stroke', anchor: HTMLElement): void {
-    const pal = document.getElementById('sel-color-palette');
-    if (!pal) return;
-    colorPaletteTarget = target;
-    const curNode = selectionChromeNode();
-    colorPaletteOriginal = curNode
-      ? (target === 'fill' ? curNode.bodyFill : curNode.strokeColor) ?? null
-      : undefined;
-    pal.hidden = false;
-    pal.classList.add('visible');
-    const host = document.getElementById('canvas-container');
-    const hr = host?.getBoundingClientRect();
-    const ar = anchor.getBoundingClientRect();
-    if (hr) {
-      pal.style.left = `${ar.left - hr.left}px`;
-      pal.style.top = `${ar.bottom - hr.top + 6}px`;
-    }
-    const custom = document.getElementById('sel-color-custom') as HTMLInputElement | null;
-    const n = selectionChromeNode();
-    if (custom && n) {
-      const cur = target === 'fill' ? n.bodyFill : n.strokeColor;
-      if (cur && /^#[0-9a-fA-F]{6}$/.test(cur)) custom.value = cur;
-    }
-  }
-
-  function bindSelectionToolbar(): void {
-    buildSelTypeSelect();
-    const swatches = document.getElementById('sel-color-swatches');
-    if (swatches && swatches.childElementCount === 0) {
-      for (const color of styleSwatches()) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'swatch-btn';
-        b.style.background = color;
-        b.title = color;
-        b.addEventListener('click', () => {
-          applySelectionColor(color); // one Yjs transaction, then close (A8)
-        });
-        swatches.appendChild(b);
-      }
-    }
-    document.getElementById('sel-type')?.addEventListener('change', (ev) => {
-      const v = (ev.target as HTMLSelectElement).value as ArchElementType;
-      if (v) applySelectionType(v);
-    });
-    document.getElementById('sel-kind')?.addEventListener('change', (ev) => {
-      const v = (ev.target as HTMLSelectElement).value;
-      if (v === '') return;
-      if ((NODE_KINDS as readonly string[]).includes(v)) {
-        applySelectionPatch({ kind: v as NodeKind });
-      }
-    });
-    document.getElementById('sel-font')?.addEventListener('change', (ev) => {
-      const raw = (ev.target as HTMLSelectElement).value;
-      const fontSize = raw === '' ? 13 : Number(raw);
-      if (Number.isFinite(fontSize) && fontSize > 0) applySelectionPatch({ fontSize });
-    });
-    document.getElementById('sel-fill')?.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      openColorPalette('fill', ev.currentTarget as HTMLElement);
-    });
-    document.getElementById('sel-stroke')?.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      openColorPalette('stroke', ev.currentTarget as HTMLElement);
-    });
-    document.getElementById('sel-flow')?.addEventListener('change', (ev) => {
-      const edge = singleSelectedEdge();
-      if (!edge || !canEditCanvas()) return;
-      const v = (ev.target as HTMLSelectElement).value as EdgeFlow | '';
-      persistEdgeRoute(edge, { flow: v === '' ? null : v });
-    });
-    document.getElementById('sel-route-straighten')?.addEventListener('click', () => {
-      const edge = singleSelectedEdge();
-      if (!edge) return;
-      resetEdgeRoute(edge, 'straight');
-    });
-    document.getElementById('sel-route-elbow')?.addEventListener('click', () => {
-      const edge = singleSelectedEdge();
-      if (!edge) return;
-      resetEdgeRoute(edge, 'orthogonal');
-    });
-    document.getElementById('sel-route-manual')?.addEventListener('click', () => {
-      const edge = singleSelectedEdge();
-      if (!edge) return;
-      enterRouteEdit(edge);
-    });
-    const customColor = document.getElementById('sel-color-custom') as HTMLInputElement | null;
-    // A8: slider/input = live preview on the canvas (local only, no Yjs write);
-    // change/Enter = apply as a single Yjs transaction (one undo step) + close;
-    // Escape = cancel the unfinished pick and close.
-    customColor?.addEventListener('input', () => {
-      previewSelectionColor(customColor.value);
-    });
-    customColor?.addEventListener('change', () => {
-      applySelectionColor(customColor.value);
-    });
-    customColor?.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        ev.stopPropagation();
-        applySelectionColor(customColor.value);
-      } else if (ev.key === 'Escape') {
-        ev.preventDefault();
-        ev.stopPropagation();
-        cancelSelectionColor();
-      }
-    });
-    document.addEventListener(
-      'pointerdown',
-      (ev) => {
-        const pal = document.getElementById('sel-color-palette');
-        const t = ev.target as Node | null;
-        if (!pal || pal.hidden) return;
-        if (pal.contains(t) || (t instanceof Node && document.getElementById('sel-fill')?.contains(t))) return;
-        if (t instanceof Node && document.getElementById('sel-stroke')?.contains(t)) return;
-        hideColorPalette();
-      },
-      true,
-    );
-  }
-
   /* ------------------------------------------------------------------ */
   /* Subscriptions                                                      */
   /* ------------------------------------------------------------------ */
@@ -2410,11 +2133,12 @@ export function mountCollabFromDocument(): void {
     const spec = override ? override.spec : payload.spec;
     const ghostUnderlay = override ? null : payload.ghostUnderlay;
     const positionGhosts = override ? [] : payload.positionGhosts;
-    ui.spec = {
+    // lw-chg-032 P9: the payload is stored as the three split states
+    // (model/layout/style); ui.spec is their derived composition.
+    applyRenderView(ui, {
       nodes: Array.isArray(spec.nodes) ? spec.nodes : [],
       edges: Array.isArray(spec.edges) ? spec.edges : [],
-    };
-    ui.specRevision++;
+    });
     ui.ghostUnderlay =
       ghostUnderlay &&
       (Array.isArray(ghostUnderlay.nodes) || Array.isArray(ghostUnderlay.edges))
@@ -2659,7 +2383,7 @@ export function mountCollabFromDocument(): void {
       drawResizeHandles(c, vp);
       drawQuickAddGhost(c, vp);
       drawCidrHighlight(c, vp);
-      updateSelectionToolbar(vp);
+      presentationControls.updateSelectionToolbar(vp);
       drawConnectPreview();
       drawRouteEditChrome(c, vp);
       const hover =
@@ -2925,8 +2649,8 @@ export function mountCollabFromDocument(): void {
       const payload = diagramRenderPayloadFromYDoc(ydoc, ui.activeViewId);
       // lw-chg-031: the local timeline lens follows the new active view.
       const override = collab.timeline.specOverride();
-      ui.spec = override ? override.spec : payload.spec;
-      ui.specRevision++;
+      // lw-chg-032 P9: split states + derived ui.spec via the render boundary.
+      applyRenderView(ui, override ? override.spec : payload.spec);
       ui.ghostUnderlay = override ? null : payload.ghostUnderlay;
       ui.positionGhosts = override ? [] : payload.positionGhosts;
     } catch {
@@ -4242,15 +3966,8 @@ export function mountCollabFromDocument(): void {
       }
     }
     // A8: Escape cancels / Enter applies an open color palette even when focus
-    // is not inside the custom color input.
-    const colorPal = document.getElementById('sel-color-palette');
-    if (colorPal && !colorPal.hidden && (e.code === 'Escape' || e.code === 'Enter')) {
-      e.preventDefault();
-      const custom = document.getElementById('sel-color-custom') as HTMLInputElement | null;
-      if (e.code === 'Enter' && custom) applySelectionColor(custom.value);
-      else cancelSelectionColor();
-      return;
-    }
+    // is not inside the custom color input (toolbar-controls.ts).
+    if (presentationControls.handleColorPaletteKey(e)) return;
     // lw-chg-032 P5 (AC-34): Enter on a single selected edge opens the inline
     // label editor (or the read-only dialog with the reason). A focused button
     // keeps its native Enter activation (AC-10).
@@ -4428,14 +4145,7 @@ export function mountCollabFromDocument(): void {
     document.getElementById('btn-snap')?.classList.toggle('active', ui.snapEnabled);
   });
 
-  document.getElementById('btn-routing-elbow')?.addEventListener('click', () => {
-    setViewEdgeRouting(ydoc, ui.activeViewId, 'orthogonal');
-    collab.updateRoutingButton();
-  });
-  document.getElementById('btn-routing-straight')?.addEventListener('click', () => {
-    setViewEdgeRouting(ydoc, ui.activeViewId, 'straight');
-    collab.updateRoutingButton();
-  });
+  // View-level edge routing (Elbow | Straight) is bound in toolbar-controls.ts.
 
   document.getElementById('btn-legend')?.addEventListener('click', () => {
     ui.showLegend = !ui.showLegend;

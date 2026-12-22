@@ -106,11 +106,11 @@ Needs: P4, P5, P6, P7.
 
 Needs: P7, P8.
 
-- [ ] 9.1 (Step 6) Split the hybrid editor state (`RenderNode`/`RenderEdge` as canvas state `ui.spec` in `collab-app.ts`) into three separate states: {model, layout, style}. The write path (`writeNodeV2`, `writeEdgeV2` in `y-arch-sync.ts:955-1020`) composes them back into element + viewNode on save.
-- [ ] 9.2 Move presentation controls (toolbar for kind, fill, stroke, flow, routing) out of `apps/workspace/src/client/collab-app.ts` into their own module (e.g. `apps/workspace/src/client/presentation-controls.ts`).
-- [ ] 9.3 Fingerprint test (P0) proves the split is a pure refactoring: byte-equal model output before and after.
-- [ ] 9.4 Golden render parity: PNG output unchanged.
-- [ ] 9.5 `bun run verify`, `bun run test:e2e` pass.
+- [x] 9.1 (Step 6) Split the hybrid editor state (`RenderNode`/`RenderEdge` as canvas state `ui.spec` in `collab-app.ts`) into three separate states: {model, layout, style}. The write path (`writeNodeV2`, `writeEdgeV2` in `y-arch-sync.ts:955-1020`) composes them back into element + viewNode on save.
+- [x] 9.2 Move presentation controls (toolbar for kind, fill, stroke, flow, routing) out of `apps/workspace/src/client/collab-app.ts` into their own module (e.g. `apps/workspace/src/client/presentation-controls.ts`).
+- [x] 9.3 Fingerprint test (P0) proves the split is a pure refactoring: byte-equal model output before and after.
+- [x] 9.4 Golden render parity: PNG output unchanged.
+- [x] 9.5 `bun run verify`, `bun run test:e2e` pass.
 
 ## Close-out
 

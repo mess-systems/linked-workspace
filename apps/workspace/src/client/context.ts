@@ -19,6 +19,11 @@ import {
 } from '@linked-workspace/arch-core';
 import type { ResizeCorner } from '@linked-workspace/arch-render';
 import type { TimelineApi } from './timeline.js';
+import {
+  emptyEditorLayoutState,
+  emptyEditorModelState,
+  emptyEditorStyleState,
+} from './editor-state.js';
 
 /** Diagram-agent panel state (formerly the inline `agent` closure object). */
 export function createAgentState() {
@@ -83,6 +88,16 @@ export function createUiState() {
     canWrite: false,
     /** lw-chg-025: write affordance for the current target layer (from /whoami?layer=). */
     writeAffordance: null as WriteAffordance | null,
+    /**
+     * lw-chg-032 P9 (ADR-022 step 6): the authoritative editor state, split
+     * into three separate states - model (L0 semantic), layout (L1 geometry),
+     * style (L2 presentation). `spec` below is the DERIVED composition of
+     * these three, refreshed only at the render boundary via applyRenderView
+     * (editor-state.ts); see that module for the field classification.
+     */
+    model: emptyEditorModelState(),
+    layout: emptyEditorLayoutState(),
+    style: emptyEditorStyleState(),
     spec: emptyRenderView(),
     /** lw-chg-026: bumped on every ui.spec replacement; the minimap records the revision it painted. */
     specRevision: 0,
