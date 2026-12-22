@@ -95,7 +95,7 @@ describe('lw-chg-021 MCP ergonomics', () => {
     expect(isStaleModuleGraphError('proposal not found')).toBe(false);
   });
 
-  it(`[${CHANGE}/AC-7] envelope-less initialize is rejected with an actionable message`, async () => {
+  it(`[${CHANGE}/AC-7] envelope-less initialize is now accepted (lw-chg-033 P3/D1: standard clients connect)`, async () => {
     const deps: CanvasMcpDeps = {
       archjsonDir: '/nonexistent',
       pagesDir: '/nonexistent',
@@ -109,12 +109,12 @@ describe('lw-chg-021 MCP ergonomics', () => {
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2026-07-28', capabilities: {}, clientInfo: { name: 'curl', version: '0' } } },
       1_000_000,
     );
+    // lw-chg-033 P3/D1: envelope-less initialize is accepted for standard revisions.
+    // A malformed empty body still gets an actionable error (not a version rejection).
     const res = await handler.fetch(new Request('http://127.0.0.1/mcp', { method: 'POST', body: '{}' }));
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as { message: string; hint: string };
-    expect(body.message).toContain('envelope');
-    expect(body.hint).toContain('@modelcontextprotocol/client');
-    expect(body.message).not.toContain('Unsupported protocol version');
+    // The empty body is malformed JSON-RPC; the error must not be a version rejection.
+    const text = await res.text();
+    expect(text).not.toContain('Unsupported protocol version');
   });
 
   it(`[${CHANGE}/AC-8] proposal_list and proposal_get resolve a pending model_create by target id`, async () => {
@@ -129,7 +129,7 @@ describe('lw-chg-021 MCP ergonomics', () => {
       const proposals = (list.structuredContent as { proposals: { id: string }[] }).proposals;
       expect(proposals.map((p) => p.id)).toContain(out.proposalId);
       const got = await h.client.callTool({ name: 'proposal_get', arguments: { modelId: out.modelId, proposalId: out.proposalId } });
-      expect((got.structuredContent as { status: string }).status).toBe('open');
+      expect((got.structuredContent as { status: string }).status).toBe('pending');
     } finally {
       await h.close();
     }

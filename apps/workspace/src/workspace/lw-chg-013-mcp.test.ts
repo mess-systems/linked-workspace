@@ -284,7 +284,8 @@ describe('lw-chg-013-mcp-lifecycle-and-full-snapshot', () => {
       arguments: { modelId: 'fixture', proposalId },
     });
     expect(gotProp.isError).toBeFalsy();
-    expect((gotProp.structuredContent as { status: string }).status).toBe('open');
+    // lw-chg-033 P3/D4: status vocabulary unified on 'pending' (was 'open').
+    expect((gotProp.structuredContent as { status: string }).status).toBe('pending');
   }
 
   it(`[${CHANGE}/AC-3] lifecycle tools succeed over HTTP and stdio; validate_operations creates no proposal`, async () => {
@@ -375,6 +376,7 @@ describe('lw-chg-013-mcp-lifecycle-and-full-snapshot', () => {
           reason: 'dry',
           source: { kind: 'agent' },
           dryRun: true,
+          includePreview: true,
           operations: [{ op: 'add_element', tempId: 't1', type: 'APPLICATION_COMPONENT', name: 'Dry' }],
         },
       });

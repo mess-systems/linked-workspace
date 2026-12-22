@@ -212,8 +212,9 @@ describe(`${CHANGE} acceptance scenarios`, () => {
     const res = await handler.fetch(req);
     const body = (await res.json()) as { hint?: string };
     expect(res.status).toBe(400);
+    // lw-chg-033 P3/D1: hint now lists all accepted revisions.
     expect(body.hint).toContain('2026-07-28');
-    expect(body.hint).toContain('TypeScript SDK');
+    expect(body.hint).toContain('2025-03-26');
     expect(validatesAgainstErrorSchema(body)).toBe(true);
   });
 });

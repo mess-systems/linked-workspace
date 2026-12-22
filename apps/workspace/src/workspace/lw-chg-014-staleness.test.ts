@@ -71,7 +71,7 @@ describe(`${CHANGE} review follow-ups`, () => {
     }
   });
 
-  it(`[${CHANGE}/Q-05] after a model_create proposal is accepted, REST list and MCP proposal_get both report stale=true`, async () => {
+  it(`[${CHANGE}/Q-05] after a model_create proposal is accepted, REST list and MCP proposal_get both report stale=false (decided proposals are never stale, lw-chg-033 P3/D5)`, async () => {
     const dir = await mkdtemp(join(tmpdir(), 'lw-014-q05-'));
     const archjsonDir = join(dir, 'archjson');
     await mkdir(archjsonDir, { recursive: true });
@@ -110,19 +110,19 @@ describe(`${CHANGE} review follow-ups`, () => {
           const acc = await fetch(`${base}/api/models/${modelId}/proposals/${proposalId}/accept`, { method: 'POST', headers: { cookie } });
           expect(acc.ok, `accept failed: ${acc.status} ${await acc.text()}`).toBe(true);
 
-          // REST list on another model reports stale=true.
+          // REST list on another model: decided proposals are never stale (D5).
           const listRes = await fetch(`${base}/api/models/m/proposals`, { headers: { cookie } });
           expect(listRes.ok).toBe(true);
           const listBody = (await listRes.json()) as { proposals: { id: string; stale: boolean }[] };
-          expect(listBody.proposals.find((p) => p.id === proposalId)?.stale).toBe(true);
+          expect(listBody.proposals.find((p) => p.id === proposalId)?.stale).toBe(false);
 
-          // MCP proposal_get on the now-existing target reports stale=true too.
+          // MCP proposal_get on the now-existing target: decided, never stale (D5).
           const after = await client.callTool({ name: 'proposal_get', arguments: { modelId, proposalId } });
-          expect((after.structuredContent as { stale: boolean }).stale).toBe(true);
+          expect((after.structuredContent as { stale: boolean }).stale).toBe(false);
 
-          // And the shared helper agrees with both surfaces.
+          // And the shared helper agrees with both surfaces (D5 short-circuit).
           const stored = (await readProposal(archjsonDir, modelId, proposalId))!;
-          expect(await isModelCreateProposalStale(archjsonDir, stored)).toBe(true);
+          expect(await isModelCreateProposalStale(archjsonDir, stored)).toBe(false);
         } finally {
           await client.close();
         }

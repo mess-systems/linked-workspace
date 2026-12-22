@@ -282,7 +282,10 @@
           "add_relation",
           "remove",
           "place",
-          "auto_layout"
+          "auto_layout",
+          "update_view",
+          "upsert_composite",
+          "remove_composite"
         ]
       },
       "description": "Operations the caller may use; empty for read-only principals."
