@@ -316,7 +316,8 @@ const getModelInputSchema = z.object({
   viewId: z.string().min(1).optional(),
 });
 const proposalListInputSchema = z.object({
-  modelId: z.string().min(1),
+  modelId: z.string().min(1).optional(),
+  status: z.enum(['pending', 'all']).optional(),
 });
 const proposalGetInputSchema = z.object({
   modelId: z.string().min(1),
@@ -1056,6 +1057,34 @@ async function handleProposalList(deps: CanvasMcpDeps, rawArgs: unknown): Promis
       hint: 'Fix the arguments and retry.',
     });
   }
+
+  // lw-chg-033 P4/E1: modelId is optional. When omitted, list proposals across
+  // all models plus pending model_create proposals.
+  if (!parsed.data.modelId) {
+    const allProposals: { p: Proposal; current: string | null }[] = [];
+    const models = await listModels(deps.archjsonDir);
+    for (const m of models) {
+      const project = await readModel(deps.archjsonDir, m.id);
+      const current = project ? revisionOfProject(project) : null;
+      const props = await listProposals(deps.archjsonDir, m.id);
+      allProposals.push(...props.map((p) => ({ p, current })));
+    }
+    const creates = await listModelCreateProposals(deps.archjsonDir);
+    allProposals.push(...creates.map((p) => ({ p, current: null })));
+
+    let filtered = allProposals;
+    if (parsed.data.status === 'pending') {
+      filtered = allProposals.filter(({ p }) => p.status === 'pending' || p.status === 'stale');
+    }
+    const proposals = await Promise.all(
+      filtered.map(({ p, current }) => proposalPublicView(deps.archjsonDir, p, current)),
+    );
+    return {
+      content: [{ type: 'text', text: JSON.stringify({ proposals }) }],
+      structuredContent: { proposals },
+    };
+  }
+
   const project = await readModel(deps.archjsonDir, parsed.data.modelId);
   if (!project) {
     // lw-chg-021 AC-8 (F8): a model_create proposal's target id may not exist yet;
@@ -1069,8 +1098,12 @@ async function handleProposalList(deps: CanvasMcpDeps, rawArgs: unknown): Promis
     };
   }
   const current = revisionOfProject(project);
+  let proposalList = await listProposals(deps.archjsonDir, parsed.data.modelId);
+  if (parsed.data.status === 'pending') {
+    proposalList = proposalList.filter((p) => p.status === 'pending' || p.status === 'stale');
+  }
   const proposals = await Promise.all(
-    (await listProposals(deps.archjsonDir, parsed.data.modelId)).map((p) => proposalPublicView(deps.archjsonDir, p, current)),
+    proposalList.map((p) => proposalPublicView(deps.archjsonDir, p, current)),
   );
   return {
     content: [{ type: 'text', text: JSON.stringify({ proposals }) }],
