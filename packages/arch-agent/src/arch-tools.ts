@@ -116,10 +116,16 @@ export type IncrementalOperation = z.infer<typeof incrementalOperationSchema>;
  * Apply incremental operations to a project (mutates a copy). Returns the
  * updated project. tempId aliases are resolved within the same call.
  * Also syncs viewEdges for relations whose endpoints are both placed.
+ * `activeViewId` selects the target view for `place` and viewEdge sync;
+ * when omitted, the default/first view is used.
  */
-export function applyIncrementalOperations(project: ArchProject, operations: IncrementalOperation[]): ArchProject {
+export function applyIncrementalOperations(
+  project: ArchProject,
+  operations: IncrementalOperation[],
+  activeViewId?: string,
+): ArchProject {
   const next = structuredClone(project);
-  const view = findView(next, undefined);
+  const view = findView(next, activeViewId);
   const tempIds = new Map<string, string>();
   const takenElements = new Set(next.elements.map((e) => e.id));
   const takenRelations = new Set(next.relations.map((r) => r.id));
@@ -212,8 +218,15 @@ export function applyIncrementalOperations(project: ArchProject, operations: Inc
 
 /**
  * Tools for the diagram agent: validate `.archjson`, write files under {@link cwd}, render PNG via headless canvas.
+ * `activeViewId` is the user's currently active view; it is the default target
+ * for `place` operations, viewEdge sync, and `render_diagram_png`.
  */
-export function createDiagramAgentTools(cwd: string, capture?: DiagramAgentCapture, initialProjectJson?: string) {
+export function createDiagramAgentTools(
+  cwd: string,
+  capture?: DiagramAgentCapture,
+  initialProjectJson?: string,
+  activeViewId?: string,
+) {
   const root = resolve(cwd);
   if (capture && initialProjectJson && !capture.currentProjectJson) {
     capture.currentProjectJson = initialProjectJson;
@@ -358,7 +371,7 @@ export function createDiagramAgentTools(cwd: string, capture?: DiagramAgentCaptu
         'Use this for editing an existing diagram: send only the changes, not the whole document. ' +
         'The current project starts from the room diagram (when provided) or the last validated/written project. ' +
         'Use tempId to alias newly created elements within the same call. ' +
-        'viewEdges are synced automatically for relations whose endpoints are placed.',
+        'place operations target the user\'s active view; viewEdges are synced automatically on that view for relations whose endpoints are placed.',
       inputSchema: z.object({
         operations: z.array(incrementalOperationSchema).min(1).max(200)
           .describe('Incremental operations to apply. Use tempId to reference new elements within the same call.'),
@@ -369,7 +382,7 @@ export function createDiagramAgentTools(cwd: string, capture?: DiagramAgentCaptu
           return { ok: false as const, error: 'No current project. Validate or write a project first, or provide a room diagram.' };
         }
         try {
-          const updated = applyIncrementalOperations(current, operations);
+          const updated = applyIncrementalOperations(current, operations, activeViewId);
           setCurrentProject(updated);
           return {
             ok: true as const,
@@ -378,6 +391,7 @@ export function createDiagramAgentTools(cwd: string, capture?: DiagramAgentCaptu
             relationCount: updated.relations.length,
             viewIds: updated.views.map((v) => v.id),
             appliedCount: operations.length,
+            activeViewId: activeViewId ?? null,
           };
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
@@ -452,11 +466,12 @@ export function createDiagramAgentTools(cwd: string, capture?: DiagramAgentCaptu
 
     render_diagram_png: tool({
       description:
-        'Render an existing .archjson file (relative path) to PNG using @napi-rs/canvas and the shared diagram draw pipeline.',
+        'Render an existing .archjson file (relative path) to PNG using @napi-rs/canvas and the shared diagram draw pipeline. ' +
+        'When viewId is omitted, the user\'s active view is used.',
       inputSchema: z.object({
         inputRelativePath: z.string().describe('Relative path to a validated .archjson file.'),
         outputRelativePath: z.string().describe('Relative path for the output .png file.'),
-        viewId: z.string().optional().describe('View id; defaults to default or first view.'),
+        viewId: z.string().optional().describe('View id; defaults to the user\'s active view, then default or first view.'),
         timeLayerId: z
           .string()
           .optional()
@@ -481,7 +496,7 @@ export function createDiagramAgentTools(cwd: string, capture?: DiagramAgentCaptu
           const timeLayerOpt =
             tlRaw === undefined || tlRaw === '' || tlRaw === 'base' ? undefined : tlRaw;
           const buf = await renderArchJsonToPngBuffer(raw, {
-            viewId,
+            viewId: viewId ?? activeViewId,
             timeLayerId: timeLayerOpt,
           });
           await mkdir(dirname(outPath), { recursive: true });
