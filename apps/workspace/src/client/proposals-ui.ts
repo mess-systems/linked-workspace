@@ -266,9 +266,77 @@ export function installProposalsPanel(getModelId: () => string): void {
           detail: { proposalId: p.id, project: data.project, viewIds: data.viewIds },
         }),
       );
-      renderDetail();
+      // lw-chg-033 P1/B1: update the preview UI in place instead of calling
+      // renderDetail() — a full re-render replaces DOM elements mid-interaction
+      // (e2e tests hold element references across the async fetch).
+      updatePreviewUI();
     } catch {
       toastApi.error(tr('proposals.previewError'));
+    }
+  }
+
+  /** lw-chg-033 P1/B1: insert or update the preview bar + diff section without a full re-render. */
+  function updatePreviewUI(): void {
+    const detailEl = $('proposal-detail');
+    if (!detailEl) return;
+    // Remove any existing preview UI.
+    detailEl.querySelector('.proposal-preview-bar')?.remove();
+    detailEl.querySelector('.proposal-diff-section')?.remove();
+    if (!previewProject || previewViewIds.length === 0) return;
+
+    const banner = detailEl.querySelector('.proposal-banner');
+    const prov = detailEl.querySelector('.proposal-provenance');
+    const anchor = prov ?? banner;
+    if (!anchor) return;
+
+    // Preview bar.
+    const previewBar = el('div', 'proposal-preview-bar', 'proposal-preview-bar');
+    const badge = el('span', 'proposal-preview-badge', 'proposal-preview-badge');
+    badge.textContent = tr('proposals.previewBadge');
+    previewBar.appendChild(badge);
+    if (previewViewIds.length > 1) {
+      const switcher = el('select', 'proposal-preview-view-switcher', 'proposal-preview-view-switcher') as HTMLSelectElement;
+      switcher.setAttribute('aria-label', tr('proposals.previewViewSwitcher'));
+      for (const vid of previewViewIds) {
+        const opt = document.createElement('option');
+        opt.value = vid;
+        opt.textContent = vid;
+        if (vid === previewActiveViewId) opt.selected = true;
+        switcher.appendChild(opt);
+      }
+      switcher.addEventListener('change', () => {
+        previewActiveViewId = switcher.value;
+        window.dispatchEvent(new CustomEvent('lw:proposal-preview-set-view', { detail: { viewId: switcher.value } }));
+      });
+      previewBar.appendChild(switcher);
+    }
+    anchor.before(previewBar);
+
+    // Structured diff section.
+    if (previewDiff) {
+      const diffSection = el('div', 'proposal-diff-section', 'proposal-diff-section');
+      const diffLabel = el('p', 'proposal-ops-label');
+      diffLabel.textContent = tr('proposals.diffTitle');
+      diffSection.appendChild(diffLabel);
+      const buckets: [string, string, StructuredDiff[keyof StructuredDiff]][] = [
+        ['added', 'proposals.diff.added', previewDiff.added],
+        ['changed', 'proposals.diff.changed', previewDiff.changed],
+        ['removed', 'proposals.diff.removed', previewDiff.removed],
+      ];
+      for (const [bucket, labelKey, items] of buckets) {
+        const allItems = [...items.elements, ...items.relations, ...items.views];
+        if (allItems.length === 0) continue;
+        for (const item of allItems) {
+          const row = el('div', 'proposal-op-row', `proposal-diff-${bucket}-${item.id}`);
+          const badgeEl = el('span', `proposal-op-badge proposal-op-${bucket === 'added' ? 'add_element' : bucket === 'changed' ? 'update_element' : 'remove'}`);
+          badgeEl.textContent = tr(labelKey);
+          const text = el('p', 'proposal-op-text');
+          text.textContent = `${item.name} (${item.type})`;
+          row.append(badgeEl, text);
+          diffSection.appendChild(row);
+        }
+      }
+      previewBar.after(diffSection);
     }
   }
 
@@ -279,6 +347,10 @@ export function installProposalsPanel(getModelId: () => string): void {
     previewActiveViewId = null;
     previewDiff = null;
     window.dispatchEvent(new CustomEvent('lw:proposal-preview-exit'));
+    // Remove the preview UI in place (no full re-render).
+    const detailEl = $('proposal-detail');
+    detailEl?.querySelector('.proposal-preview-bar')?.remove();
+    detailEl?.querySelector('.proposal-diff-section')?.remove();
   }
 
   /** Top-bar icon: count of open proposals in the badge, aria-label and tooltip. */
@@ -373,57 +445,9 @@ export function installProposalsPanel(getModelId: () => string): void {
     banner.hidden = !p.stale && canEdit;
     detail.appendChild(banner);
 
-    // lw-chg-033 P1/B1: preview badge + view switcher when the preview is active.
-    if (previewProject && previewViewIds.length > 0) {
-      const previewBar = el('div', 'proposal-preview-bar', 'proposal-preview-bar');
-      const badge = el('span', 'proposal-preview-badge', 'proposal-preview-badge');
-      badge.textContent = tr('proposals.previewBadge');
-      previewBar.appendChild(badge);
-      if (previewViewIds.length > 1) {
-        const switcher = el('select', 'proposal-preview-view-switcher', 'proposal-preview-view-switcher') as HTMLSelectElement;
-        switcher.setAttribute('aria-label', tr('proposals.previewViewSwitcher'));
-        for (const vid of previewViewIds) {
-          const opt = document.createElement('option');
-          opt.value = vid;
-          opt.textContent = vid;
-          if (vid === previewActiveViewId) opt.selected = true;
-          switcher.appendChild(opt);
-        }
-        switcher.addEventListener('change', () => {
-          previewActiveViewId = switcher.value;
-          window.dispatchEvent(new CustomEvent('lw:proposal-preview-set-view', { detail: { viewId: switcher.value } }));
-        });
-        previewBar.appendChild(switcher);
-      }
-      detail.appendChild(previewBar);
-    }
-
-    // lw-chg-033 P1/B4: structured change list with names and types.
-    if (previewDiff) {
-      const diffSection = el('div', 'proposal-diff-section', 'proposal-diff-section');
-      const diffLabel = el('p', 'proposal-ops-label');
-      diffLabel.textContent = tr('proposals.diffTitle');
-      diffSection.appendChild(diffLabel);
-      const buckets: [string, string, StructuredDiff[keyof StructuredDiff]][] = [
-        ['added', 'proposals.diff.added', previewDiff.added],
-        ['changed', 'proposals.diff.changed', previewDiff.changed],
-        ['removed', 'proposals.diff.removed', previewDiff.removed],
-      ];
-      for (const [bucket, labelKey, items] of buckets) {
-        const allItems = [...items.elements, ...items.relations, ...items.views];
-        if (allItems.length === 0) continue;
-        for (const item of allItems) {
-          const row = el('div', 'proposal-op-row', `proposal-diff-${bucket}-${item.id}`);
-          const badge = el('span', `proposal-op-badge proposal-op-${bucket === 'added' ? 'add_element' : bucket === 'changed' ? 'update_element' : 'remove'}`);
-          badge.textContent = tr(labelKey);
-          const text = el('p', 'proposal-op-text');
-          text.textContent = `${item.name} (${item.type})`;
-          row.append(badge, text);
-          diffSection.appendChild(row);
-        }
-      }
-      detail.appendChild(diffSection);
-    }
+    // lw-chg-033 P1/B1: preview bar + structured diff are managed in place by
+    // updatePreviewUI() (called from activatePreview/deactivatePreview), not
+    // here — a full re-render would replace DOM elements mid-interaction.
 
     const prov = el('div', 'proposal-provenance');
     prov.append(
