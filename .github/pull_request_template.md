@@ -53,6 +53,16 @@ Tick only commands you ran and that were green. Record the exit code of `check:a
 - [ ] `bun run check:all` exit 0 (forbidden, lockfile, acceptance, archive, plan, skills, decisions, thresholds)
 - [ ] end-to-end tests, when the project has them
 
+### Live smoke (UI, MCP or agent changes)
+
+- [ ] Open a model with two or more views in the browser and switch to a non-default view.
+- [ ] Make an unsaved edit, then call MCP `get_model` / `canvas_act`: no false `stale`, no false `REMOVED`.
+- [ ] Ask the built-in agent to add elements and relations: they appear on the active view with arrows.
+- [ ] Select a pending proposal: the canvas switches to the preview and fits; deselect restores the live canvas.
+- [ ] The proposal operations list shows localized labels (no raw keys) in `en`, `ru` and `zh-CN`.
+- [ ] `render_png` of a view with a container renders edges inside the container visibly.
+- [ ] If the PR touches client UI, run e2e tests even when the PR text says "no UI changes".
+
 ## Deviations from the spec
 
 <!-- What differs from the OpenSpec change, the requirement or the Figma frame, and why. "None" if nothing. -->
