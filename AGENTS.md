@@ -52,6 +52,17 @@ Workspace data: `DATA_DIR=...` or `bun run start -- --target demo`. Demo data: [
 - User-visible UI follows the checklist in `.agents/skills/implement-change/references/ui-checklist.md`: plain-language text, strings in all three locales through the i18n catalogs, colours from tokens, no native `alert`/`confirm`/`prompt`, keyboard access, `data-testid`, e2e through `forEachViewport`.
 - A test run does not change tracked files. Tests write to an ignored folder; stored files (screenshots in `docs/`, golden images) change only through an explicit script. `bun run check:clean-tree` after the tests fails when a run left a change.
 
+### Runtime, canvas and agent guardrails
+
+- Read the model room-first: any MCP, REST or proposal code that reads a model uses `readCurrentModel`, preferring the live Yjs room over the file on disk so diffs and previews never compare against a stale disk copy.
+- Propagate the active `viewId` across incremental agent tools (`apply_operations`, `syncViewEdges`, `render_diagram_png`) from the editor context; fall back to the default view only when no view is active, and cover models with at least two views in tests.
+- Automatically sync `viewEdges` on a view whenever both endpoints of a relation are placed on it; tests assert what is drawn on the view, not only what is in the model.
+- UI state transitions that change what the canvas shows (proposal preview enter/exit, view switch, lens) must update the render spec, trigger a canvas re-render, and call `fitView` (setting a dirty flag alone is not enough).
+- Canvas z-order invariant: paint `GROUPING` containers first, then edges, then the remaining nodes; golden renders include a relation between two nodes inside a container.
+- Enforce i18n completeness across all locale catalogs (`en`, `ru`, `zh-CN`) so no UI surface (including new proposal operation types) can show a raw key.
+- Agent tools mutate state incrementally on the server (`apply_operations`, then `write_current_project`) rather than regenerating the full `.archjson`; tool input schemas state exact formats (`UPPER_SNAKE_CASE` type ids, `set` shape) and point to `describe_type`.
+- When adding or changing MCP tools, update `docs/agents.md` and hardcoded tool-list assertions in tests in the same commit.
+
 ## Work intake
 
 How a person or an agent finds what to do next. Decision record: [docs/adr/ADR-016](docs/adr/ADR-016-requirements-design-spec-workflow.md).
