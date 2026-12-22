@@ -13,6 +13,7 @@
  */
 import { tr } from './i18n.js';
 import { toastApi } from './ui/toast.js';
+import type { ArchProject } from '@linked-workspace/arch-core';
 
 export type ProposalView = {
   id: string;
@@ -231,8 +232,42 @@ export function installProposalsPanel(getModelId: () => string): void {
   // lw-chg-009 AC-1: per-proposal operation selection for partial accept.
   let selectedForId: string | null = null;
   let selectedOps = new Set<number>();
+  // lw-chg-033 P1/B1: proposal preview state.
+  let previewProject: ArchProject | null = null;
+  let previewViewIds: string[] = [];
+  let previewActiveViewId: string | null = null;
 
   let signature = '';
+
+  /** lw-chg-033 P1/B1: fetch the resolved proposal project and activate the preview override. */
+  async function activatePreview(p: ProposalView): Promise<void> {
+    const modelId = p.modelId ?? getModelId();
+    if (!modelId) return;
+    try {
+      const data = await fetchJson<{ project: ArchProject; viewIds: string[] }>(
+        `/api/models/${encodeURIComponent(modelId)}/proposals/${encodeURIComponent(p.id)}/preview`,
+      );
+      previewProject = data.project;
+      previewViewIds = data.viewIds;
+      previewActiveViewId = data.viewIds[0] ?? null;
+      window.dispatchEvent(
+        new CustomEvent('lw:proposal-preview-enter', {
+          detail: { proposalId: p.id, project: data.project, viewIds: data.viewIds },
+        }),
+      );
+      renderDetail();
+    } catch {
+      toastApi.error(tr('proposals.previewError'));
+    }
+  }
+
+  /** lw-chg-033 P1/B1: clear the preview override; the live canvas is restored untouched. */
+  function deactivatePreview(): void {
+    previewProject = null;
+    previewViewIds = [];
+    previewActiveViewId = null;
+    window.dispatchEvent(new CustomEvent('lw:proposal-preview-exit'));
+  }
 
   /** Top-bar icon: count of open proposals in the badge, aria-label and tooltip. */
   function renderCount(): void {
@@ -264,7 +299,10 @@ export function installProposalsPanel(getModelId: () => string): void {
       proposals = next;
       renderCount();
       renderList();
-      if (selectedId && !proposals.some((p) => p.id === selectedId)) selectedId = null;
+      if (selectedId && !proposals.some((p) => p.id === selectedId)) {
+        selectedId = null;
+        deactivatePreview();
+      }
       renderDetail();
     } catch {
       /* the panel keeps its last state; the next refresh retries */
@@ -290,7 +328,14 @@ export function installProposalsPanel(getModelId: () => string): void {
       sub.textContent = proposalSub(p);
       item.append(title, sub);
       item.addEventListener('click', () => {
-        selectedId = p.id;
+        if (selectedId === p.id) {
+          // Deselect: clear the preview override, restore the live canvas.
+          selectedId = null;
+          deactivatePreview();
+        } else {
+          selectedId = p.id;
+          void activatePreview(p);
+        }
         renderList();
         renderDetail();
       });
@@ -315,6 +360,31 @@ export function installProposalsPanel(getModelId: () => string): void {
     }
     banner.hidden = !p.stale && canEdit;
     detail.appendChild(banner);
+
+    // lw-chg-033 P1/B1: preview badge + view switcher when the preview is active.
+    if (previewProject && previewViewIds.length > 0) {
+      const previewBar = el('div', 'proposal-preview-bar', 'proposal-preview-bar');
+      const badge = el('span', 'proposal-preview-badge', 'proposal-preview-badge');
+      badge.textContent = tr('proposals.previewBadge');
+      previewBar.appendChild(badge);
+      if (previewViewIds.length > 1) {
+        const switcher = el('select', 'proposal-preview-view-switcher', 'proposal-preview-view-switcher') as HTMLSelectElement;
+        switcher.setAttribute('aria-label', tr('proposals.previewViewSwitcher'));
+        for (const vid of previewViewIds) {
+          const opt = document.createElement('option');
+          opt.value = vid;
+          opt.textContent = vid;
+          if (vid === previewActiveViewId) opt.selected = true;
+          switcher.appendChild(opt);
+        }
+        switcher.addEventListener('change', () => {
+          previewActiveViewId = switcher.value;
+          window.dispatchEvent(new CustomEvent('lw:proposal-preview-set-view', { detail: { viewId: switcher.value } }));
+        });
+        previewBar.appendChild(switcher);
+      }
+      detail.appendChild(previewBar);
+    }
 
     const prov = el('div', 'proposal-provenance');
     prov.append(
@@ -437,6 +507,7 @@ export function installProposalsPanel(getModelId: () => string): void {
       );
       selectedId = null;
       selectedForId = null;
+      deactivatePreview();
       await refresh();
       toastApi.success(
         tr(action === 'accept' ? (operations ? 'proposals.acceptedPartial' : 'proposals.accepted') : 'proposals.rejected'),
