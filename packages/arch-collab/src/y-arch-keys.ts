@@ -13,6 +13,8 @@ export const VIEW_KEY_NODES = 'viewNodes';
 export const VIEW_KEY_EDGES = 'viewEdges';
 export const VIEW_KEY_COMPOSITES = 'compositeSymbolsJson';
 export const VIEW_KEY_EDGE_ROUTING = 'edgeRouting';
+/** Presentation profile reference of the view (ADR-022 L2, lw-chg-032 P7.3). */
+export const VIEW_KEY_PROFILE_ID = 'profileId';
 
 /**
  * Flat in-view wire keys: viewNode / viewEdge live directly in the view map

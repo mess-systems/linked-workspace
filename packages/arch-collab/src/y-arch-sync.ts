@@ -35,6 +35,7 @@ import {
   VIEW_KEY_COMPOSITES,
   VIEW_KEY_EDGE_ROUTING,
   VIEW_KEY_NAME,
+  VIEW_KEY_PROFILE_ID,
   VIEW_NODE_PREFIX,
   createSiblingMap,
   elementsMap,
@@ -218,6 +219,11 @@ function writeArchProjectToYDoc(ydoc: YDoc, project: ArchProject): void {
       vm.set(VIEW_KEY_EDGE_ROUTING, view.edgeRouting);
     } else {
       vm.delete(VIEW_KEY_EDGE_ROUTING);
+    }
+    if (view.profileId !== undefined) {
+      vm.set(VIEW_KEY_PROFILE_ID, view.profileId);
+    } else {
+      vm.delete(VIEW_KEY_PROFILE_ID);
     }
   }
 
@@ -572,6 +578,8 @@ export function archProjectFromYDoc(ydoc: YDoc): ArchProject {
     if (compositeSymbols.length > 0) view.compositeSymbols = compositeSymbols;
     const routing = vm.get(VIEW_KEY_EDGE_ROUTING);
     if (routing === 'orthogonal' || routing === 'straight') view.edgeRouting = routing;
+    const profileId = vm.get(VIEW_KEY_PROFILE_ID);
+    if (typeof profileId === 'string' && profileId.length > 0) view.profileId = profileId;
     views.push(view);
   }
 
@@ -1955,6 +1963,29 @@ export function setViewEdgeRouting(
   ydoc.transact(() => {
     if (routing === 'orthogonal') vm.delete(VIEW_KEY_EDGE_ROUTING);
     else vm.set(VIEW_KEY_EDGE_ROUTING, routing);
+  });
+}
+
+/**
+ * Presentation profile reference of one view (ADR-022 L2, lw-chg-032 P7.3).
+ * Undefined when the view references no profile (the resolver then uses the
+ * default built-in profile).
+ */
+export function getViewProfileId(ydoc: YDoc, viewId: string): string | undefined {
+  const vm = viewMapFor(ydoc, viewId);
+  if (!vm.has(VIEW_KEY_NAME)) return undefined;
+  const v = vm.get(VIEW_KEY_PROFILE_ID);
+  return typeof v === 'string' && v.length > 0 ? v : undefined;
+}
+
+/** Set (or clear with null) the presentation profile reference of one view. */
+export function setViewProfileId(ydoc: YDoc, viewId: string, profileId: string | null): void {
+  ensureDefaultViewSkeleton(ydoc);
+  if (!hasView(ydoc, viewId)) throw new Error(`View not found: ${viewId}`);
+  const vm = viewMapFor(ydoc, viewId);
+  ydoc.transact(() => {
+    if (profileId === null || profileId.length === 0) vm.delete(VIEW_KEY_PROFILE_ID);
+    else vm.set(VIEW_KEY_PROFILE_ID, profileId);
   });
 }
 
