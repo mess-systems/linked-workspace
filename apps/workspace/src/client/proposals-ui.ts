@@ -15,6 +15,14 @@ import { tr } from './i18n.js';
 import { toastApi } from './ui/toast.js';
 import type { ArchProject } from '@linked-workspace/arch-core';
 
+/** lw-chg-033 P1/B4: structured diff item from the preview endpoint. */
+type StructuredDiffItem = { id: string; name: string; type: string };
+type StructuredDiff = {
+  added: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+  changed: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+  removed: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+};
+
 export type ProposalView = {
   id: string;
   modelId: string;
@@ -236,6 +244,8 @@ export function installProposalsPanel(getModelId: () => string): void {
   let previewProject: ArchProject | null = null;
   let previewViewIds: string[] = [];
   let previewActiveViewId: string | null = null;
+  // lw-chg-033 P1/B4: structured diff from the preview endpoint.
+  let previewDiff: StructuredDiff | null = null;
 
   let signature = '';
 
@@ -244,12 +254,13 @@ export function installProposalsPanel(getModelId: () => string): void {
     const modelId = p.modelId ?? getModelId();
     if (!modelId) return;
     try {
-      const data = await fetchJson<{ project: ArchProject; viewIds: string[] }>(
+      const data = await fetchJson<{ project: ArchProject; viewIds: string[]; diff: StructuredDiff }>(
         `/api/models/${encodeURIComponent(modelId)}/proposals/${encodeURIComponent(p.id)}/preview`,
       );
       previewProject = data.project;
       previewViewIds = data.viewIds;
       previewActiveViewId = data.viewIds[0] ?? null;
+      previewDiff = data.diff ?? null;
       window.dispatchEvent(
         new CustomEvent('lw:proposal-preview-enter', {
           detail: { proposalId: p.id, project: data.project, viewIds: data.viewIds },
@@ -266,6 +277,7 @@ export function installProposalsPanel(getModelId: () => string): void {
     previewProject = null;
     previewViewIds = [];
     previewActiveViewId = null;
+    previewDiff = null;
     window.dispatchEvent(new CustomEvent('lw:proposal-preview-exit'));
   }
 
@@ -384,6 +396,33 @@ export function installProposalsPanel(getModelId: () => string): void {
         previewBar.appendChild(switcher);
       }
       detail.appendChild(previewBar);
+    }
+
+    // lw-chg-033 P1/B4: structured change list with names and types.
+    if (previewDiff) {
+      const diffSection = el('div', 'proposal-diff-section', 'proposal-diff-section');
+      const diffLabel = el('p', 'proposal-ops-label');
+      diffLabel.textContent = tr('proposals.diffTitle');
+      diffSection.appendChild(diffLabel);
+      const buckets: [string, string, StructuredDiff[keyof StructuredDiff]][] = [
+        ['added', 'proposals.diff.added', previewDiff.added],
+        ['changed', 'proposals.diff.changed', previewDiff.changed],
+        ['removed', 'proposals.diff.removed', previewDiff.removed],
+      ];
+      for (const [bucket, labelKey, items] of buckets) {
+        const allItems = [...items.elements, ...items.relations, ...items.views];
+        if (allItems.length === 0) continue;
+        for (const item of allItems) {
+          const row = el('div', 'proposal-op-row', `proposal-diff-${bucket}-${item.id}`);
+          const badge = el('span', `proposal-op-badge proposal-op-${bucket === 'added' ? 'add_element' : bucket === 'changed' ? 'update_element' : 'remove'}`);
+          badge.textContent = tr(labelKey);
+          const text = el('p', 'proposal-op-text');
+          text.textContent = `${item.name} (${item.type})`;
+          row.append(badge, text);
+          diffSection.appendChild(row);
+        }
+      }
+      detail.appendChild(diffSection);
     }
 
     const prov = el('div', 'proposal-provenance');

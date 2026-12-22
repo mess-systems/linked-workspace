@@ -552,6 +552,7 @@
   "proposals.previewBadge": "Предпросмотр предложения — только чтение",
   "proposals.previewViewSwitcher": "Вид предпросмотра",
   "proposals.previewError": "Не удалось загрузить предпросмотр предложения.",
+  "proposals.diffTitle": "Предлагаемые изменения",
   "error.duplicateName": "Модель с таким именем уже существует.",
   "inspector.selectedCount": "Выбрано: {count}",
   "inspector.documentation": "Документация",

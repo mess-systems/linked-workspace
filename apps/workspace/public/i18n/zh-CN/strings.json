@@ -552,6 +552,7 @@
   "proposals.previewBadge": "提案预览 — 只读",
   "proposals.previewViewSwitcher": "预览视图",
   "proposals.previewError": "无法加载提案预览。",
+  "proposals.diffTitle": "拟议更改",
   "error.duplicateName": "已存在同名模型。",
   "inspector.selectedCount": "已选择 {count} 项",
   "inspector.documentation": "文档",

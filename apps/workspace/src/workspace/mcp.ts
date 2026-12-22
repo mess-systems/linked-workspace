@@ -1293,11 +1293,80 @@ async function handleValidateOperations(
  * Shared by the UI preview endpoint and the MCP render_png extension (B3),
  * so both surfaces agree on what a proposal means.
  */
+export type StructuredDiffItem = {
+  id: string;
+  name: string;
+  type: string;
+};
+
+export type StructuredDiff = {
+  added: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+  changed: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+  removed: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+};
+
+/** lw-chg-033 P1/B4: compute a structured diff between base and preview projects. */
+export function computeStructuredDiff(base: ArchProject | null, preview: ArchProject): StructuredDiff {
+  const diff: StructuredDiff = {
+    added: { elements: [], relations: [], views: [] },
+    changed: { elements: [], relations: [], views: [] },
+    removed: { elements: [], relations: [], views: [] },
+  };
+
+  const baseElements = new Map((base?.elements ?? []).map((e) => [e.id, e]));
+  const baseRelations = new Map((base?.relations ?? []).map((r) => [r.id, r]));
+  const baseViews = new Map((base?.views ?? []).map((v) => [v.id, v]));
+
+  for (const el of preview.elements) {
+    const b = baseElements.get(el.id);
+    if (!b) {
+      diff.added.elements.push({ id: el.id, name: el.name, type: el.type });
+    } else if (JSON.stringify(b) !== JSON.stringify(el)) {
+      diff.changed.elements.push({ id: el.id, name: el.name, type: el.type });
+    }
+  }
+  for (const [id, b] of baseElements) {
+    if (!preview.elements.some((e) => e.id === id)) {
+      diff.removed.elements.push({ id, name: b.name, type: b.type });
+    }
+  }
+
+  for (const rel of preview.relations) {
+    const b = baseRelations.get(rel.id);
+    if (!b) {
+      diff.added.relations.push({ id: rel.id, name: rel.label ?? rel.id, type: rel.type });
+    } else if (JSON.stringify(b) !== JSON.stringify(rel)) {
+      diff.changed.relations.push({ id: rel.id, name: rel.label ?? rel.id, type: rel.type });
+    }
+  }
+  for (const [id, b] of baseRelations) {
+    if (!preview.relations.some((r) => r.id === id)) {
+      diff.removed.relations.push({ id, name: b.label ?? id, type: b.type });
+    }
+  }
+
+  for (const v of preview.views) {
+    const b = baseViews.get(v.id);
+    if (!b) {
+      diff.added.views.push({ id: v.id, name: v.name, type: 'view' });
+    } else if (JSON.stringify(b) !== JSON.stringify(v)) {
+      diff.changed.views.push({ id: v.id, name: v.name, type: 'view' });
+    }
+  }
+  for (const [id, b] of baseViews) {
+    if (!preview.views.some((v) => v.id === id)) {
+      diff.removed.views.push({ id, name: b.name, type: 'view' });
+    }
+  }
+
+  return diff;
+}
+
 export async function resolveProposalProject(
   deps: CanvasMcpDeps,
   modelId: string,
   proposalId: string,
-): Promise<{ project: ArchProject; viewIds: string[] } | null> {
+): Promise<{ project: ArchProject; viewIds: string[]; base: ArchProject | null; diff: StructuredDiff } | null> {
   // Try the model's proposal directory first, then model_create proposals.
   let proposal = await readProposal(deps.archjsonDir, modelId, proposalId);
   if (!proposal) {
@@ -1309,9 +1378,12 @@ export async function resolveProposalProject(
   const kind = proposal.kind ?? 'operations';
   if (kind === 'model_create' || kind === 'import') {
     if (!proposal.document) return null;
+    const base = kind === 'import' ? await readModel(deps.archjsonDir, modelId) : null;
     return {
       project: proposal.document,
       viewIds: proposal.document.views.map((v) => v.id),
+      base,
+      diff: computeStructuredDiff(base, proposal.document),
     };
   }
 
@@ -1322,6 +1394,8 @@ export async function resolveProposalProject(
   return {
     project: preview,
     viewIds: preview.views.map((v) => v.id),
+    base,
+    diff: computeStructuredDiff(base, preview),
   };
 }
 
