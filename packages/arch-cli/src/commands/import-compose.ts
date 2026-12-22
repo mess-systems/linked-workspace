@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+/**
+ * lw-chg-034 AC-13: import:compose is a thin alias over the ingest pipeline.
+ * It delegates to the compose ingest adapter (which delegates to the single
+ * canonical Compose parser in @linked-workspace/arch-import). No duplicate
+ * Compose parsing logic lives in this file.
+ */
+import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { stringifyArchProject } from '@linked-workspace/arch-core';
-import { composeToArchProject } from '@linked-workspace/arch-import';
+import { composeAdapter } from '../ingest/adapters/compose.js';
 import { extractTarget, type ResolvedTarget } from '../target.js';
 
 const USAGE =
@@ -66,8 +72,8 @@ function parseArgs(
 async function main(): Promise<void> {
   const { target, rest } = extractTarget(process.argv.slice(2));
   const { file, out, name, viewId } = parseArgs(rest, target);
-  const yamlText = await readFile(file, 'utf8');
-  const project = composeToArchProject(yamlText, { name, viewId });
+  // AC-13: delegate to the compose ingest adapter (single parsing path).
+  const project = await composeAdapter.readProject(file, { name, viewId });
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, stringifyArchProject(project), 'utf8');
   console.log(

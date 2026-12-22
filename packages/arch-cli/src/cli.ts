@@ -28,6 +28,10 @@ const CLI_COMMANDS: Record<string, CommandTarget> = {
     script: 'packages/arch-cli/src/commands/import-compose.ts',
     usage: 'import:compose -- [--target <name>] --file <docker-compose.yml> [--out <file.archjson>] [--name <project-name>] [--view <id>]',
   },
+  ingest: {
+    script: 'packages/arch-cli/src/commands/ingest.ts',
+    usage: 'ingest -- --adapter <compose|k8s|lineage> --input <path> [--model <id>] --out <proposal.json>',
+  },
   'agent:diagram': {
     script: 'packages/arch-cli/src/commands/agent-diagram.ts',
     usage: 'agent:diagram -- [--target <name>] [--cwd <dir>] [--system <file>] [--model <id>] -- <prompt...>',

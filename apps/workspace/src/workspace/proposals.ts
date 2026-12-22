@@ -13,15 +13,47 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { join } from 'node:path';
 import { loadArchProject, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
 import { modelFilePath } from './paths.js';
+import type { EvidenceItem as CanonicalEvidenceItem, ExternalRef } from '@linked-workspace/arch-core';
 
 export type ProposalSourceKind = 'agent' | 'collector' | 'import' | 'human';
 
+/**
+ * lw-chg-034 Pillar 1 (AC-2): EvidenceItem unified with the canonical L0
+ * evidence[] schema. The old `kind`/`ref` fields are preserved as deprecated
+ * aliases mapping to `source`/`artifact` for backward compatibility with
+ * existing proposal files.
+ */
 export type EvidenceItem = {
-  kind: string;
-  ref: string;
-  observedAt?: string;
+  /** Canonical fields (W3C PROV-O-aligned). */
+  source: string;
+  artifact: string;
+  observedAt: string;
+  generatedBy?: string;
+  verifiedBy?: string;
+  verifiedAt?: string;
   note?: string;
+  confidence?: number;
+  /** @deprecated Use `source` instead. Maps kind -> source. */
+  kind?: string;
+  /** @deprecated Use `artifact` instead. Maps ref -> artifact. */
+  ref?: string;
 };
+
+/** Convert a legacy EvidenceItem (kind/ref) to the canonical shape. */
+export function normalizeEvidenceItem(item: EvidenceItem): CanonicalEvidenceItem {
+  return {
+    source: item.source ?? item.kind ?? '',
+    artifact: item.artifact ?? item.ref ?? '',
+    observedAt: item.observedAt ?? new Date().toISOString(),
+    ...(item.generatedBy ? { generatedBy: item.generatedBy } : {}),
+    ...(item.verifiedBy ? { verifiedBy: item.verifiedBy } : {}),
+    ...(item.verifiedAt ? { verifiedAt: item.verifiedAt } : {}),
+    ...(item.note ? { note: item.note } : {}),
+    ...(item.confidence !== undefined ? { confidence: item.confidence } : {}),
+  };
+}
+
+export type { ExternalRef };
 
 export type PlaceStrategy = 'below' | 'right' | 'inside' | 'row' | 'grid';
 
@@ -74,7 +106,7 @@ export type ProposalStatus = 'pending' | 'accepted' | 'partially-accepted' | 're
  * rendered `previewPng`; `model_create` also carries `name`/`templateId` and
  * has no base revision (there is no base model).
  */
-export type ProposalKind = 'operations' | 'model_create' | 'import';
+export type ProposalKind = 'operations' | 'model_create' | 'import' | 'doc';
 
 import type { DiffCounts, DiffSummary } from '@linked-workspace/arch-core';
 export type { DiffCounts, DiffSummary };
@@ -101,6 +133,10 @@ export type Proposal = {
   templateId?: string;
   /** model_create/import: base64 PNG of the default view, rendered at creation. */
   previewPng?: string | null;
+  /** lw-chg-034 AC-8: doc proposal - target path relative to docs/ (e.g. "adr/ADR-001-x.md"). */
+  docPath?: string;
+  /** lw-chg-034 AC-8: doc proposal - markdown content to write on accept. */
+  docContent?: string;
   provenance: ProposalProvenance;
   status: ProposalStatus;
   /** lw-chg-016: idempotency key of the creating call + hash of its body. */

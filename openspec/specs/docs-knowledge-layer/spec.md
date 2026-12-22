@@ -1,4 +1,4 @@
-# Spec Delta: docs-knowledge-layer
+# docs-knowledge-layer
 
 ## Purpose
 
@@ -6,7 +6,7 @@ Acceptance scenarios of `lw-chg-034-architecture-knowledge-standards` for the `d
 architecture knowledge layer linked to the graph (issue #127, Pillar 2). Ids AC-5 through AC-8
 are stable; tests carry `[lw-chg-034-architecture-knowledge-standards/AC-n]` in the title.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: ADRs and notes live in docs/ following open standards and link to the graph
 

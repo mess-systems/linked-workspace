@@ -1,4 +1,4 @@
-# Spec Delta: ingestion-pipeline
+# ingestion-pipeline
 
 ## Purpose
 
@@ -6,7 +6,7 @@ Acceptance scenarios of `lw-chg-034-architecture-knowledge-standards` for the re
 artifact ingestion pipeline (issue #127, Pillar 3). Ids AC-9 through AC-11 and AC-13 are
 stable; tests carry `[lw-chg-034-architecture-knowledge-standards/AC-n]` in the title.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: A read-only IngestAdapter contract normalizes artifacts into proposal payloads
 

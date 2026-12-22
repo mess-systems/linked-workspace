@@ -39,6 +39,27 @@ export const aspectPresentationSchema = z
   })
   .optional();
 
+/** lw-chg-034 Pillar 1: external reference (Backstage metadata.links shape). */
+export const externalRefSchema = z.object({
+  type: z.enum(['repo', 'terraform', 'helm', 'ansible', 'docker', 'openmetadata', 'runbook', 'dashboard', 'issue', 'pr']),
+  title: z.string().min(1),
+  url: z.string().min(1),
+});
+export type ExternalRef = z.infer<typeof externalRefSchema>;
+
+/** lw-chg-034 Pillar 1: flat W3C PROV-O-aligned evidence item (no RDF/JSON-LD). */
+export const evidenceItemSchema = z.object({
+  source: z.string().min(1),
+  artifact: z.string().min(1),
+  observedAt: z.string().min(1),
+  generatedBy: z.string().optional(),
+  verifiedBy: z.string().optional(),
+  verifiedAt: z.string().optional(),
+  note: z.string().optional(),
+  confidence: z.number().min(0).max(1).optional(),
+});
+export type EvidenceItem = z.infer<typeof evidenceItemSchema>;
+
 /** Semantic element — identity + ArchiMate-style `type` + names; no layout or canvas styling. */
 export const archElementSchema = z.object({
   id: z.string().min(1),
@@ -49,6 +70,13 @@ export const archElementSchema = z.object({
   documentation: z.string().optional(),
   tags: z.array(z.string().min(1)).optional(),
   properties: archPropertiesSchema.optional(),
+  /** lw-chg-034 Pillar 1: service-catalog metadata (Backstage/OTel/PROV-O aligned). */
+  owner: z.string().optional(),
+  lifecycle: z.enum(['experimental', 'production', 'deprecated']).optional(),
+  trustBoundary: z.string().optional(),
+  resourceAttrs: z.record(z.string(), z.string()).optional(),
+  externalRefs: z.array(externalRefSchema).optional(),
+  evidence: z.array(evidenceItemSchema).optional(),
 });
 export type ArchElement = z.infer<typeof archElementSchema>;
 

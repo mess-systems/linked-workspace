@@ -23,6 +23,8 @@
  * The caller cannot set either.
  */
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
@@ -36,6 +38,8 @@ import { listModels, readModel, writeModel } from './models.js';
 import { publish } from './events.js';
 import { modelNotFound, type WorkspaceError } from './errors.js';
 import { type AuditLog } from './audit.js';
+import { scanForSecrets } from './secret-scan.js';
+import { buildDocsIndex, type DocsIndex } from './docs-index.js';
 import {
   applyOperations,
   CANVAS_OPERATIONS,
@@ -440,6 +444,28 @@ const setViewProfileInputSchema = z.object({
   profileId: z.string().min(1),
 });
 
+// lw-chg-034 Pillar 1 (AC-4): impact_analysis input.
+const impactAnalysisInputSchema = z.object({
+  modelId: z.string().min(1),
+  elementId: z.string().min(1),
+  direction: z.enum(['upstream', 'downstream', 'both']).optional(),
+  maxDepth: z.number().int().min(1).max(10).optional(),
+});
+
+// lw-chg-034 Pillar 2 (AC-7): doc tool inputs.
+const docListInputSchema = z.object({
+  nodeId: z.string().min(1).optional(),
+  viewId: z.string().min(1).optional(),
+  kind: z.enum(['adr', 'note']).optional(),
+  status: z.string().min(1).optional(),
+});
+const docGetInputSchema = z.object({
+  path: z.string().min(1),
+});
+const docSearchInputSchema = z.object({
+  query: z.string().min(1),
+});
+
 type ToolResult = {
   content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[];
   structuredContent?: Record<string, unknown>;
@@ -448,6 +474,15 @@ type ToolResult = {
 const sourceSchema = z.object({
   kind: z.enum(['agent', 'collector', 'import', 'human']),
   confidence: z.number().min(0).max(1).optional(),
+});
+
+// lw-chg-034 AC-8: doc_propose - agent-authored doc create/update via proposal.
+const docProposeInputSchema = z.object({
+  modelId: z.string().min(1),
+  path: z.string().min(1).describe('Target path relative to docs/, e.g. "adr/ADR-001-x.md" or "notes/overview.md". Must start with "adr/" or "notes/".'),
+  content: z.string().min(1).describe('Markdown content for the doc.'),
+  reason: z.string().max(4000),
+  source: sourceSchema,
 });
 
 /** lw-chg-014 AC-4: model_create needs a name and exactly one of templateId / archjson. */
@@ -724,8 +759,44 @@ function toolDescriptors(canEdit: boolean, canSetViewProfile: boolean) {
       'Set the presentation profile reference of one view: {modelId, viewId, profileId}. Writes ONLY the view\'s profileId in the .archjson file (ADR-022 decision 5); elements, relations and every other model byte stay untouched (the semantic fingerprint of the model is unchanged). A direct write, not a proposal. profileId must be a known id: a project presentationProfiles id or a built-in (brand, plain).',
     inputSchema: z.toJSONSchema(setViewProfileInputSchema) as { type: 'object'; [k: string]: unknown },
   };
-  const readTools = [snapshot, listModels, getModel, proposalList, proposalGet, describeTypeTool, renderPng];
-  const writeTools = canEdit ? [validateOps, act, modelCreate, canvasImport] : [];
+  // lw-chg-034 Pillar 1 (AC-4): read-only impact analysis over the dependency graph.
+  const impactAnalysis = {
+    name: 'impact_analysis',
+    title: 'Impact analysis',
+    description:
+      'Read-only upstream/downstream dependency analysis for one element: {modelId, elementId, direction?, maxDepth?}. Returns impacted elements/relations with hop distance, crossed trustBoundary transitions, affected owner values, and linked docs/ entries. Never mutates the model.',
+    inputSchema: z.toJSONSchema(impactAnalysisInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  // lw-chg-034 Pillar 2 (AC-7): read-only docs knowledge tools.
+  const docList = {
+    name: 'doc_list',
+    title: 'List architecture docs',
+    description:
+      'List docs/ ADR and note entries with optional filtering by nodeId, viewId, kind (adr|note), status. Read-only.',
+    inputSchema: z.toJSONSchema(docListInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const docGet = {
+    name: 'doc_get',
+    title: 'Get architecture doc',
+    description: 'Return one docs/ entry by path with frontmatter refs and linked nodes/views. Read-only.',
+    inputSchema: z.toJSONSchema(docGetInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const docSearch = {
+    name: 'doc_search',
+    title: 'Search architecture docs',
+    description: 'Search docs/ entries by title or body text. Read-only.',
+    inputSchema: z.toJSONSchema(docSearchInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  // lw-chg-034 AC-8: proposal-gated doc create/update.
+  const docPropose = {
+    name: 'doc_propose',
+    title: 'Propose doc create/update',
+    description:
+      'Propose creating or updating a docs/ entry (ADR or note) via the proposal review path: {modelId, path, content, reason, source}. Path must be relative to docs/ and start with "adr/" or "notes/". Content passes the secret-scan gate. Creates a pending proposal; a human accepts or rejects it before anything is written to docs/. Never writes directly.',
+    inputSchema: z.toJSONSchema(docProposeInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
+  const readTools = [snapshot, listModels, getModel, proposalList, proposalGet, describeTypeTool, renderPng, impactAnalysis, docList, docGet, docSearch];
+  const writeTools = canEdit ? [validateOps, act, modelCreate, canvasImport, docPropose] : [];
   // lw-chg-032 P7.6: set_view_profile is gated on its own policy decision, not
   // on canvas_act edit access (ADR-022 decision 5: the OPA policy allows this
   // write for the agent role even when proposal writes are denied).
@@ -798,6 +869,18 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   const parsed = actInputSchema.safeParse(rawArgs);
   if (!parsed.success) return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid canvas_act arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
   const args = parsed.data;
+
+  // lw-chg-034 Pillar 1 (AC-3): secret-scan gate before any proposal is created.
+  const secretFindings = scanForSecrets(args.operations);
+  if (secretFindings.length > 0) {
+    return toolErrorShape({
+      code: 'SECRET_DETECTED',
+      message: `Secret-scan gate: ${secretFindings.length} potential secret(s) detected in operations.`,
+      hint: 'Remove secret values from operation payloads. Findings name field paths only, never secret values.',
+      details: { findings: secretFindings },
+    });
+  }
+
   const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
   const project = await readCurrentModel(deps, args.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
@@ -1068,6 +1151,18 @@ async function handleCanvasImport(deps: CanvasMcpDeps, session: Session, rawArgs
     return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid canvas_import arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
   }
   const args = parsed.data;
+
+  // lw-chg-034 Pillar 1 (AC-3): secret-scan gate on the imported document.
+  const importFindings = scanForSecrets(args.archjson);
+  if (importFindings.length > 0) {
+    return toolErrorShape({
+      code: 'SECRET_DETECTED',
+      message: `Secret-scan gate: ${importFindings.length} potential secret(s) detected in the imported document.`,
+      hint: 'Remove secret values before importing. Findings name field paths only, never secret values.',
+      details: { findings: importFindings },
+    });
+  }
+
   const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
   const allowed = await deps.policy.allow({
     action: 'write',
@@ -1653,6 +1748,248 @@ export async function buildMcpInstructions(deps: CanvasMcpDeps): Promise<string>
   ].join('\n');
 }
 
+// ---------------------------------------------------------------------------
+// lw-chg-034 Pillar 1 (AC-4): impact_analysis - read-only dependency analysis.
+// ---------------------------------------------------------------------------
+
+async function handleImpactAnalysis(deps: CanvasMcpDeps, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = impactAnalysisInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid impact_analysis arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
+  }
+  const { modelId, elementId, direction = 'both', maxDepth = 3 } = parsed.data;
+  const project = await readCurrentModel(deps, modelId);
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+
+  const el = project.elements.find((e) => e.id === elementId);
+  if (!el) {
+    return toolErrorShape({ code: 'NOT_FOUND', message: `Element not found: ${elementId}`, hint: 'List elements with canvas_snapshot and retry with a known id.' });
+  }
+
+  // BFS over the relation graph.
+  const visited = new Set<string>([elementId]);
+  const impacted: { id: string; name: string; type: string; hop: number; direction: string; owner?: string; trustBoundary?: string }[] = [];
+  const crossedBoundaries: { from: string; to: string; viaRelation: string }[] = [];
+  const owners = new Set<string>();
+  if (el.owner) owners.add(el.owner);
+
+  const elMap = new Map(project.elements.map((e) => [e.id, e]));
+  let frontier = [elementId];
+  for (let depth = 1; depth <= maxDepth; depth++) {
+    const next: string[] = [];
+    for (const currentId of frontier) {
+      const current = elMap.get(currentId);
+      if (!current) continue;
+      for (const rel of project.relations) {
+        let neighborId: string | null = null;
+        let dir: string = '';
+        if ((direction === 'downstream' || direction === 'both') && rel.source === currentId) {
+          neighborId = rel.target;
+          dir = 'downstream';
+        } else if ((direction === 'upstream' || direction === 'both') && rel.target === currentId) {
+          neighborId = rel.source;
+          dir = 'upstream';
+        }
+        if (!neighborId || visited.has(neighborId)) continue;
+        visited.add(neighborId);
+        const neighbor = elMap.get(neighborId);
+        if (!neighbor) continue;
+        impacted.push({
+          id: neighbor.id,
+          name: neighbor.name,
+          type: neighbor.type,
+          hop: depth,
+          direction: dir,
+          ...((neighbor as unknown as { owner?: string }).owner ? { owner: (neighbor as unknown as { owner: string }).owner } : {}),
+          ...((neighbor as unknown as { trustBoundary?: string }).trustBoundary ? { trustBoundary: (neighbor as unknown as { trustBoundary: string }).trustBoundary } : {}),
+        });
+        if (neighbor.owner) owners.add(neighbor.owner);
+        // Detect trust boundary crossings.
+        const curTb = (current as unknown as { trustBoundary?: string }).trustBoundary;
+        const nTb = (neighbor as unknown as { trustBoundary?: string }).trustBoundary;
+        if (curTb && nTb && curTb !== nTb) {
+          crossedBoundaries.push({ from: curTb, to: nTb, viaRelation: rel.id });
+        }
+        next.push(neighborId);
+      }
+    }
+    frontier = next;
+    if (frontier.length === 0) break;
+  }
+
+  // Linked docs (Pillar 2 integration).
+  let linkedDocs: unknown[] = [];
+  try {
+    const docsRoot = join(deps.archjsonDir, '..', '..', 'docs');
+    const index = await buildDocsIndex(docsRoot);
+    const allDocs = new Map<string, unknown>();
+    for (const id of visited) {
+      for (const doc of index.byNode.get(id) ?? []) {
+        allDocs.set(doc.path, { path: doc.path, kind: doc.kind, title: doc.title, status: doc.status });
+      }
+    }
+    linkedDocs = [...allDocs.values()];
+  } catch {
+    // Docs index unavailable; return empty.
+  }
+
+  const output = {
+    modelId,
+    elementId,
+    direction,
+    maxDepth,
+    impactedCount: impacted.length,
+    impacted,
+    crossedTrustBoundaries: crossedBoundaries,
+    affectedOwners: [...owners].sort(),
+    linkedDocs,
+  };
+  return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+}
+
+// ---------------------------------------------------------------------------
+// lw-chg-034 Pillar 2 (AC-7): doc_list / doc_get / doc_search - read-only.
+// ---------------------------------------------------------------------------
+
+function docsRootOf(deps: CanvasMcpDeps): string {
+  return join(deps.archjsonDir, '..', '..', 'docs');
+}
+
+async function handleDocList(deps: CanvasMcpDeps, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = docListInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid doc_list arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}` });
+  }
+  const index = await buildDocsIndex(docsRootOf(deps));
+  let docs = index.docs;
+  if (parsed.data.nodeId) docs = docs.filter((d) => d.nodes.includes(parsed.data.nodeId!));
+  if (parsed.data.viewId) docs = docs.filter((d) => d.views.includes(parsed.data.viewId!));
+  if (parsed.data.kind) docs = docs.filter((d) => d.kind === parsed.data.kind);
+  if (parsed.data.status) docs = docs.filter((d) => d.status === parsed.data.status);
+  const output = { docs: docs.map((d) => ({ path: d.path, kind: d.kind, title: d.title, status: d.status, stale: d.stale, nodes: d.nodes, views: d.views })) };
+  return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+}
+
+async function handleDocGet(deps: CanvasMcpDeps, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = docGetInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid doc_get arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}` });
+  }
+  const index = await buildDocsIndex(docsRootOf(deps));
+  const doc = index.docs.find((d) => d.path === parsed.data.path);
+  if (!doc) {
+    return toolErrorShape({ code: 'NOT_FOUND', message: `Doc not found: ${parsed.data.path}`, hint: 'List docs with doc_list and retry with a known path.' });
+  }
+  let body = '';
+  try {
+    body = await readFile(join(docsRootOf(deps), doc.path), 'utf8');
+  } catch {
+    // Body unavailable; return metadata only.
+  }
+  const output = { ...doc, body };
+  return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output as unknown as Record<string, unknown> };
+}
+
+async function handleDocSearch(deps: CanvasMcpDeps, rawArgs: unknown): Promise<ToolResult> {
+  const parsed = docSearchInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid doc_search arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}` });
+  }
+  const query = parsed.data.query.toLowerCase();
+  const index = await buildDocsIndex(docsRootOf(deps));
+  const results = index.docs.filter((d) => d.title.toLowerCase().includes(query) || d.path.toLowerCase().includes(query));
+  const output = { query: parsed.data.query, results: results.map((d) => ({ path: d.path, kind: d.kind, title: d.title })) };
+  return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+}
+
+// ---------------------------------------------------------------------------
+// lw-chg-034 AC-8: doc_propose - agent-authored doc create/update via proposal.
+// ---------------------------------------------------------------------------
+
+async function handleDocPropose(
+  deps: CanvasMcpDeps,
+  session: Session,
+  rawArgs: unknown,
+  clientInfo: McpClientInfo | null,
+): Promise<ToolResult> {
+  const parsed = docProposeInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid doc_propose arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
+  }
+  const args = parsed.data;
+
+  // Path safety: must be relative, under adr/ or notes/, no traversal.
+  const normalizedPath = args.path.replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!normalizedPath.startsWith('adr/') && !normalizedPath.startsWith('notes/')) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid doc path: "${args.path}". Must start with "adr/" or "notes/".`,
+      hint: 'Use a path like "adr/ADR-001-title.md" or "notes/overview.md".',
+    });
+  }
+  if (normalizedPath.includes('..')) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid doc path: "${args.path}". Path traversal is not allowed.`,
+      hint: 'Use a relative path under adr/ or notes/ without ".." segments.',
+    });
+  }
+
+  // AC-8: secret-scan gate on the doc content before any proposal is created.
+  const findings = scanForSecrets({ path: normalizedPath, content: args.content });
+  if (findings.length > 0) {
+    return toolErrorShape({
+      code: 'SECRET_DETECTED',
+      message: `Secret-scan gate: ${findings.length} potential secret(s) detected in doc content.`,
+      hint: 'Remove secret values from the doc content. Findings name field paths only, never secret values.',
+      details: { findings },
+    });
+  }
+
+  const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
+  const allowed = await deps.policy.allow({
+    action: 'write',
+    principal,
+    resource: { kind: 'mcp', tool: 'doc_propose' },
+  });
+  if (!allowed) {
+    await deps.audit.deny(principal, 'mcp:doc_propose', 'doc_propose', 'mcp');
+    return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with write access to call doc_propose.' });
+  }
+
+  // Verify the model exists (doc proposals are scoped to a model for listing).
+  const project = await readCurrentModel(deps, args.modelId);
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+
+  // Create a doc proposal. Nothing is written to docs/ until a human accepts.
+  const proposal = await createProposal(deps.archjsonDir, {
+    modelId: args.modelId,
+    kind: 'doc',
+    operations: [],
+    docPath: normalizedPath,
+    docContent: args.content,
+    provenance: {
+      principal: { kind: principal.type, id: principal.id },
+      client: clientInfo,
+      transport: session.transport,
+      createdAt: new Date().toISOString(),
+      source: { kind: args.source.kind },
+      reason: args.reason,
+    },
+    status: 'pending',
+    results: [],
+  });
+  await deps.audit.allow(principal, 'mcp:doc_propose', `proposal:${proposal.id}`, 'mcp');
+
+  const output = {
+    proposalId: proposal.id,
+    status: 'pending' as const,
+    docPath: normalizedPath,
+    message: 'Doc proposal created. A human must accept it before the doc is written to docs/.',
+  };
+  return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+}
+
 /** Build one MCP server instance for one serving unit (one HTTP request or one stdio connection). */
 export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Session): Promise<Server> {
   const instructions = await buildMcpInstructions(deps);
@@ -1766,6 +2103,22 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
     }
     if (params.name === 'set_view_profile') {
       return handleSetViewProfile(deps, session, params.arguments, clientInfo);
+    }
+    // lw-chg-034 Pillar 1/2: new read-only tools.
+    if (params.name === 'impact_analysis') {
+      return (await requireRead('impact_analysis')) ?? handleImpactAnalysis(deps, params.arguments);
+    }
+    if (params.name === 'doc_list') {
+      return (await requireRead('doc_list')) ?? handleDocList(deps, params.arguments);
+    }
+    if (params.name === 'doc_get') {
+      return (await requireRead('doc_get')) ?? handleDocGet(deps, params.arguments);
+    }
+    if (params.name === 'doc_search') {
+      return (await requireRead('doc_search')) ?? handleDocSearch(deps, params.arguments);
+    }
+    if (params.name === 'doc_propose') {
+      return handleDocPropose(deps, session, params.arguments, clientInfo);
     }
     const err = new Error(`Unknown tool: ${params.name}`) as Error & { code?: number };
     err.code = -32601;

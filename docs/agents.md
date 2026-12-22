@@ -60,6 +60,21 @@ direct call is denied):
   (size-capped); the proposal carries the diff against the current model.
 - `describe_type`: catalog metadata for one element or relation type (allowed
   relations, property registry, default size, example).
+- `impact_analysis`: read-only upstream/downstream dependency analysis for one
+  element (`{modelId, elementId, direction?, maxDepth?}`). Returns impacted
+  elements with hop distance, crossed `trustBoundary` transitions, affected
+  `owner` values, and linked `docs/` entries. Never mutates the model.
+- `doc_list`: list `docs/` ADR and note entries with optional filtering by
+  `nodeId`, `viewId`, `kind` (`adr | note`), `status`. Read-only.
+- `doc_get`: return one `docs/` entry by path with frontmatter refs and linked
+  nodes/views. Read-only.
+- `doc_search`: search `docs/` entries by title or path text. Read-only.
+- `doc_propose`: propose creating or updating a `docs/` entry (ADR or note)
+  via the proposal review path (`{modelId, path, content, reason, source}`).
+  Path must be relative to `docs/` and start with `adr/` or `notes/`.
+  Content passes the secret-scan gate. Creates a pending proposal; a human
+  accepts or rejects it before anything is written to `docs/`. Never writes
+  directly.
 - `set_view_profile`: set the presentation profile reference of one view
   (`{modelId, viewId, profileId}`). This is the one agent write that is **not**
   a proposal (ADR-022 decision 5): it writes only the view's `profileId` in the
