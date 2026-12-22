@@ -166,6 +166,8 @@ async function act(client: Client, operations: Record<string, unknown>[]): Promi
       reason: 'layout check',
       source: { kind: 'agent' },
       operations,
+      // lw-chg-033 P4/E3: includePreview defaults to false; these tests need the full preview.
+      includePreview: true,
     },
   });
   expect(res.isError).toBeFalsy();

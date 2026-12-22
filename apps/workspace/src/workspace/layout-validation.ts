@@ -11,7 +11,7 @@
  */
 import { findView, type ArchProject } from '@linked-workspace/arch-core';
 
-export type LayoutWarningCode = 'TITLE_CLIPPED' | 'NODE_OVERLAP' | 'OUTSIDE_CONTAINER' | 'OUTSIDE_VIEW';
+export type LayoutWarningCode = 'TITLE_CLIPPED' | 'NODE_OVERLAP' | 'OUTSIDE_CONTAINER' | 'OUTSIDE_VIEW' | 'LABEL_CLIPPED' | 'LABEL_COLLISION';
 
 export type LayoutWarning = { code: LayoutWarningCode; ref: string; message: string };
 
@@ -148,6 +148,44 @@ export function validateLayout(project: ArchProject, viewId: string | undefined)
           code: 'OUTSIDE_VIEW',
           ref: n.ref,
           message: `Node "${nname}" is outside the view bounds.`,
+        });
+      }
+    }
+  }
+
+  // lw-chg-033 P4/E5: edge-label warnings. Labels are placed at the midpoint
+  // of each viewEdge; LABEL_CLIPPED when the label would extend outside the
+  // view bounds, LABEL_COLLISION when two labels overlap.
+  const relById = new Map(project.relations.map((r) => [r.id, r]));
+  const nodeById = new Map(nodes.map((n) => [n.ref, n]));
+  const labelRects: { ref: string; x: number; y: number; w: number; h: number }[] = [];
+  const LABEL_W = 80;
+  const LABEL_H = 16;
+  for (const ve of view.viewEdges) {
+    const rel = relById.get(ve.relationId);
+    if (!rel) continue;
+    const src = nodeById.get(rel.source);
+    const tgt = nodeById.get(rel.target);
+    if (!src || !tgt) continue;
+    const lx = (src.x + src.w / 2 + tgt.x + tgt.w / 2) / 2 - LABEL_W / 2;
+    const ly = (src.y + src.h / 2 + tgt.y + tgt.h / 2) / 2 - LABEL_H / 2;
+    const labelRef = ve.relationId;
+    if (bounds && (lx < bounds.x || ly < bounds.y || lx + LABEL_W > bounds.x + bounds.width || ly + LABEL_H > bounds.y + bounds.height)) {
+      warnings.push({
+        code: 'LABEL_CLIPPED',
+        ref: labelRef,
+        message: `Edge label for relation "${labelRef}" is clipped by the view bounds.`,
+      });
+    }
+    labelRects.push({ ref: labelRef, x: lx, y: ly, w: LABEL_W, h: LABEL_H });
+  }
+  for (let i = 0; i < labelRects.length; i++) {
+    for (let j = i + 1; j < labelRects.length; j++) {
+      if (rectsOverlap(labelRects[i]!, labelRects[j]!)) {
+        warnings.push({
+          code: 'LABEL_COLLISION',
+          ref: labelRects[i]!.ref,
+          message: `Edge labels for "${labelRects[i]!.ref}" and "${labelRects[j]!.ref}" collide.`,
         });
       }
     }

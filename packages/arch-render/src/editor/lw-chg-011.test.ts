@@ -25,8 +25,10 @@ describe(`${CHANGE} AC-1 title-first`, () => {
   });
 
   it(`[${CHANGE}/AC-1] props strip is kept when there is room for both`, () => {
+    // lw-chg-033 P2/C4: props line removed (maintainer decision, issue #125).
+    // propsReserve is always 0 now; properties remain in the Inspector.
     const areas = nodeTextAreas({ x: 0, y: 0 }, 160, 80, viewport, 13, 10, true, true);
-    expect(areas.props.h).toBe(14);
+    expect(areas.props.h).toBe(0);
     expect(areas.title.h).toBeGreaterThan(0);
   });
 
@@ -38,10 +40,12 @@ describe(`${CHANGE} AC-1 title-first`, () => {
   });
 
   it(`[${CHANGE}/AC-1] props text is drawn when the node is tall enough`, () => {
+    // lw-chg-033 P2/C4: props line removed (maintainer decision, issue #125).
+    // No props text is drawn regardless of node height.
     const ctx = mockCtx();
     drawNode(ctx, propsNode(120), viewport, false, pres, 'full');
     const texts = fillTexts(ctx);
-    expect(texts.some((t) => t.startsWith('props:'))).toBe(true);
+    expect(texts.some((t) => t.startsWith('props:'))).toBe(false);
   });
 });
 

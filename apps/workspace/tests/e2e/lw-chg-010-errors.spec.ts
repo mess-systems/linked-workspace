@@ -146,7 +146,8 @@ test(`[${CHANGE}/AC-6] an older MCP handshake gets a hint naming revision 2026-0
   });
   expect(res.status()).toBe(400);
   const body = (await res.json()) as { hint?: string };
+  // lw-chg-033 P3/D1: hint now lists all accepted revisions.
   expect(body.hint).toContain('2026-07-28');
-  expect(body.hint).toContain('TypeScript SDK');
+  expect(body.hint).toContain('2025-03-26');
   expect(validError(body)).toBe(true);
 });

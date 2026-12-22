@@ -84,7 +84,7 @@ export function installLibrary(collab: CollabContext): void {
       nameEl.textContent = tr(`cloud.preset.${preset.id}`);
       const typeEl = document.createElement('span');
       typeEl.className = 'lib-type';
-      typeEl.textContent = preset.type;
+      typeEl.textContent = elementTypeMeta(preset.type).label;
       item.appendChild(dot);
       item.appendChild(nameEl);
       item.appendChild(typeEl);
@@ -154,7 +154,7 @@ export function installLibrary(collab: CollabContext): void {
         nameEl.textContent = el.name && el.name.length > 0 ? el.name : el.id;
         const typeEl = document.createElement('span');
         typeEl.className = 'lib-type';
-        typeEl.textContent = el.type;
+        typeEl.textContent = meta.label;
         item.appendChild(dot);
         item.appendChild(nameEl);
         item.appendChild(typeEl);

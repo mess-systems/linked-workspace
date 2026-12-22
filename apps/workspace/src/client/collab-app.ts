@@ -35,6 +35,7 @@ import { ARCHIMATE_NEW_TYPES, ASPECT_LABELS, ASPECT_ORDER } from './aspects.js';
 import { installLibrary } from './library.js';
 import { installViewbar } from './viewbar.js';
 import { installTimeline } from './timeline.js';
+import { installProposalPreview } from './proposal-preview.js';
 import { exportArchjson, exportMarkdown, exportMermaid, exportPng, exportSvg } from './export.js';
 import { installHistory } from './history.js';
 import { installInspector, isPopupDirty, requestClosePopup } from './inspector.js';
@@ -473,6 +474,7 @@ export function mountCollabFromDocument(): void {
   installLibrary(collab);
   installViewbar(collab);
   installTimeline(collab);
+  installProposalPreview(collab);
   installDock(collab);
   installInspectorPanel(collab);
   installSettings(collab);
@@ -2127,9 +2129,12 @@ export function mountCollabFromDocument(): void {
   wireIdentity();
 
   const unsubDiagram = subscribeDiagram(ydoc, (payload) => {
+    // lw-chg-033 P1/B1: proposal preview override wins over everything else;
+    // the live Yjs doc is never mutated, so exit() simply clears the override.
+    const previewOverride = collab.proposalPreview?.specOverride() ?? null;
     // lw-chg-031: while the local timeline lens is active it wins over the
     // shared payload; the shared active layer itself is never touched.
-    const override = collab.timeline.specOverride();
+    const override = previewOverride ?? collab.timeline?.specOverride() ?? null;
     const spec = override ? override.spec : payload.spec;
     const ghostUnderlay = override ? null : payload.ghostUnderlay;
     const positionGhosts = override ? [] : payload.positionGhosts;
@@ -2648,7 +2653,7 @@ export function mountCollabFromDocument(): void {
     try {
       const payload = diagramRenderPayloadFromYDoc(ydoc, ui.activeViewId);
       // lw-chg-031: the local timeline lens follows the new active view.
-      const override = collab.timeline.specOverride();
+      const override = collab.proposalPreview?.specOverride() ?? collab.timeline?.specOverride() ?? null;
       // lw-chg-032 P9: split states + derived ui.spec via the render boundary.
       applyRenderView(ui, override ? override.spec : payload.spec);
       ui.ghostUnderlay = override ? null : payload.ghostUnderlay;

@@ -19,6 +19,7 @@ import {
 } from '@linked-workspace/arch-core';
 import type { ResizeCorner } from '@linked-workspace/arch-render';
 import type { TimelineApi } from './timeline.js';
+import type { ProposalPreviewApi } from './proposal-preview.js';
 import {
   emptyEditorLayoutState,
   emptyEditorModelState,
@@ -227,4 +228,6 @@ export interface CollabContext {
   renderCompareOutput: () => void;
   /** lw-chg-031: local timeline playback (per-client; never writes the shared Y.Doc). */
   timeline: TimelineApi;
+  /** lw-chg-033 P1/B1: proposal preview override (per-client; never writes the shared Y.Doc). */
+  proposalPreview: ProposalPreviewApi;
 }

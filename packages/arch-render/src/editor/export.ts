@@ -31,12 +31,32 @@ export function computeDiagramExportLayout(spec: RenderView): DiagramExportLayou
     maxX = Math.max(maxX, node.x + (node.width ?? NODE_WIDTH));
     maxY = Math.max(maxY, node.y + (node.height ?? NODE_HEIGHT));
   }
-  if (!spec.nodes.length) {
-    return { width: 800, height: 600, viewport: { offsetX: 0, offsetY: 0, scale: 1 } };
+  // lw-chg-033 P2/C2: include routed edge polylines and label rects in bounds.
+  for (const edge of spec.edges ?? []) {
+    const routed = edge.routed;
+    if (routed?.points) {
+      for (const pt of routed.points) {
+        minX = Math.min(minX, pt.x);
+        minY = Math.min(minY, pt.y);
+        maxX = Math.max(maxX, pt.x);
+        maxY = Math.max(maxY, pt.y);
+      }
+    }
+    if (routed?.labelRect) {
+      minX = Math.min(minX, routed.labelRect.x);
+      minY = Math.min(minY, routed.labelRect.y);
+      maxX = Math.max(maxX, routed.labelRect.x + routed.labelRect.w);
+      maxY = Math.max(maxY, routed.labelRect.y + routed.labelRect.h);
+    }
+  }
+  if (!spec.nodes.length && !isFinite(minX)) {
+    // lw-chg-033 P2/C2: small sensible minimum for empty views (was 800x600).
+    return { width: 320, height: 200, viewport: { offsetX: 0, offsetY: 0, scale: 1 } };
   }
   const padding = 40;
-  const w = Math.max(maxX - minX + padding * 2, 800);
-  const h = Math.max(maxY - minY + padding * 2, 600);
+  // lw-chg-033 P2/C2: content bounds + uniform padding; 320x200 minimum only for tiny content.
+  const w = Math.max(maxX - minX + padding * 2, 320);
+  const h = Math.max(maxY - minY + padding * 2, 200);
   return {
     width: Math.ceil(w),
     height: Math.ceil(h),

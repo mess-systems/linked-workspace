@@ -13,6 +13,15 @@
  */
 import { tr } from './i18n.js';
 import { toastApi } from './ui/toast.js';
+import type { ArchProject } from '@linked-workspace/arch-core';
+
+/** lw-chg-033 P1/B4: structured diff item from the preview endpoint. */
+type StructuredDiffItem = { id: string; name: string; type: string };
+type StructuredDiff = {
+  added: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+  changed: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+  removed: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+};
 
 export type ProposalView = {
   id: string;
@@ -231,8 +240,118 @@ export function installProposalsPanel(getModelId: () => string): void {
   // lw-chg-009 AC-1: per-proposal operation selection for partial accept.
   let selectedForId: string | null = null;
   let selectedOps = new Set<number>();
+  // lw-chg-033 P1/B1: proposal preview state.
+  let previewProject: ArchProject | null = null;
+  let previewViewIds: string[] = [];
+  let previewActiveViewId: string | null = null;
+  // lw-chg-033 P1/B4: structured diff from the preview endpoint.
+  let previewDiff: StructuredDiff | null = null;
 
   let signature = '';
+
+  /** lw-chg-033 P1/B1: fetch the resolved proposal project and activate the preview override. */
+  async function activatePreview(p: ProposalView): Promise<void> {
+    const modelId = p.modelId ?? getModelId();
+    if (!modelId) return;
+    try {
+      const data = await fetchJson<{ project: ArchProject; viewIds: string[]; diff: StructuredDiff }>(
+        `/api/models/${encodeURIComponent(modelId)}/proposals/${encodeURIComponent(p.id)}/preview`,
+      );
+      previewProject = data.project;
+      previewViewIds = data.viewIds;
+      previewActiveViewId = data.viewIds[0] ?? null;
+      previewDiff = data.diff ?? null;
+      window.dispatchEvent(
+        new CustomEvent('lw:proposal-preview-enter', {
+          detail: { proposalId: p.id, project: data.project, viewIds: data.viewIds },
+        }),
+      );
+      // lw-chg-033 P1/B1: update the preview UI in place instead of calling
+      // renderDetail() — a full re-render replaces DOM elements mid-interaction
+      // (e2e tests hold element references across the async fetch).
+      updatePreviewUI();
+    } catch {
+      toastApi.error(tr('proposals.previewError'));
+    }
+  }
+
+  /** lw-chg-033 P1/B1: insert or update the preview bar + diff section without a full re-render. */
+  function updatePreviewUI(): void {
+    const detailEl = $('proposal-detail');
+    if (!detailEl) return;
+    // Remove any existing preview UI.
+    detailEl.querySelector('.proposal-preview-bar')?.remove();
+    detailEl.querySelector('.proposal-diff-section')?.remove();
+    if (!previewProject || previewViewIds.length === 0) return;
+
+    const banner = detailEl.querySelector('.proposal-banner');
+    const prov = detailEl.querySelector('.proposal-provenance');
+    const anchor = prov ?? banner;
+    if (!anchor) return;
+
+    // Preview bar.
+    const previewBar = el('div', 'proposal-preview-bar', 'proposal-preview-bar');
+    const badge = el('span', 'proposal-preview-badge', 'proposal-preview-badge');
+    badge.textContent = tr('proposals.previewBadge');
+    previewBar.appendChild(badge);
+    if (previewViewIds.length > 1) {
+      const switcher = el('select', 'proposal-preview-view-switcher', 'proposal-preview-view-switcher') as HTMLSelectElement;
+      switcher.setAttribute('aria-label', tr('proposals.previewViewSwitcher'));
+      for (const vid of previewViewIds) {
+        const opt = document.createElement('option');
+        opt.value = vid;
+        opt.textContent = vid;
+        if (vid === previewActiveViewId) opt.selected = true;
+        switcher.appendChild(opt);
+      }
+      switcher.addEventListener('change', () => {
+        previewActiveViewId = switcher.value;
+        window.dispatchEvent(new CustomEvent('lw:proposal-preview-set-view', { detail: { viewId: switcher.value } }));
+      });
+      previewBar.appendChild(switcher);
+    }
+    anchor.before(previewBar);
+
+    // Structured diff section.
+    if (previewDiff) {
+      const diffSection = el('div', 'proposal-diff-section', 'proposal-diff-section');
+      const diffLabel = el('p', 'proposal-ops-label');
+      diffLabel.textContent = tr('proposals.diffTitle');
+      diffSection.appendChild(diffLabel);
+      const buckets: [string, string, StructuredDiff[keyof StructuredDiff]][] = [
+        ['added', 'proposals.diff.added', previewDiff.added],
+        ['changed', 'proposals.diff.changed', previewDiff.changed],
+        ['removed', 'proposals.diff.removed', previewDiff.removed],
+      ];
+      for (const [bucket, labelKey, items] of buckets) {
+        const allItems = [...items.elements, ...items.relations, ...items.views];
+        if (allItems.length === 0) continue;
+        for (const item of allItems) {
+          const row = el('div', 'proposal-op-row', `proposal-diff-${bucket}-${item.id}`);
+          const badgeEl = el('span', `proposal-op-badge proposal-op-${bucket === 'added' ? 'add_element' : bucket === 'changed' ? 'update_element' : 'remove'}`);
+          badgeEl.textContent = tr(labelKey);
+          const text = el('p', 'proposal-op-text');
+          text.textContent = `${item.name} (${item.type})`;
+          row.append(badgeEl, text);
+          diffSection.appendChild(row);
+        }
+      }
+      previewBar.after(diffSection);
+    }
+  }
+
+  /** lw-chg-033 P1/B1: clear the preview override; the live canvas is restored untouched. */
+  function deactivatePreview(): void {
+    previewProject = null;
+    previewViewIds = [];
+    previewActiveViewId = null;
+    previewDiff = null;
+    window.dispatchEvent(new CustomEvent('lw:proposal-preview-exit'));
+    // Remove the preview UI in place (no full re-render).
+    const detailEl = $('proposal-detail');
+    detailEl?.querySelector('.proposal-preview-bar')?.remove();
+    detailEl?.querySelector('.proposal-diff-section')?.remove();
+  }
 
   /** Top-bar icon: count of open proposals in the badge, aria-label and tooltip. */
   function renderCount(): void {
@@ -264,7 +383,10 @@ export function installProposalsPanel(getModelId: () => string): void {
       proposals = next;
       renderCount();
       renderList();
-      if (selectedId && !proposals.some((p) => p.id === selectedId)) selectedId = null;
+      if (selectedId && !proposals.some((p) => p.id === selectedId)) {
+        selectedId = null;
+        deactivatePreview();
+      }
       renderDetail();
     } catch {
       /* the panel keeps its last state; the next refresh retries */
@@ -290,7 +412,14 @@ export function installProposalsPanel(getModelId: () => string): void {
       sub.textContent = proposalSub(p);
       item.append(title, sub);
       item.addEventListener('click', () => {
-        selectedId = p.id;
+        if (selectedId === p.id) {
+          // Deselect: clear the preview override, restore the live canvas.
+          selectedId = null;
+          deactivatePreview();
+        } else {
+          selectedId = p.id;
+          void activatePreview(p);
+        }
         renderList();
         renderDetail();
       });
@@ -315,6 +444,10 @@ export function installProposalsPanel(getModelId: () => string): void {
     }
     banner.hidden = !p.stale && canEdit;
     detail.appendChild(banner);
+
+    // lw-chg-033 P1/B1: preview bar + structured diff are managed in place by
+    // updatePreviewUI() (called from activatePreview/deactivatePreview), not
+    // here — a full re-render would replace DOM elements mid-interaction.
 
     const prov = el('div', 'proposal-provenance');
     prov.append(
@@ -437,6 +570,7 @@ export function installProposalsPanel(getModelId: () => string): void {
       );
       selectedId = null;
       selectedForId = null;
+      deactivatePreview();
       await refresh();
       toastApi.success(
         tr(action === 'accept' ? (operations ? 'proposals.acceptedPartial' : 'proposals.accepted') : 'proposals.rejected'),

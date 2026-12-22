@@ -253,28 +253,85 @@ const evidenceSchema = z.object({
   note: z.string().max(4000).optional(),
 });
 
-const operationSchema = z.object({
-  op: z.enum(['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout']),
+// lw-chg-033 P4/E2: discriminated union so tools/list exposes per-operation
+// required fields. Each variant marks its own required fields.
+const opBase = {
   tempId: z.string().regex(/^[A-Za-z0-9._-]+$/).optional(),
-  type: z.string().min(1).optional(),
-  name: z.string().min(1).max(200).optional(),
-  description: z.string().max(4000).optional(),
-  source: z.string().min(1).optional(),
-  target: z.string().min(1).optional(),
-  ref: z.string().min(1).optional(),
-  set: z.record(z.string(), z.unknown()).optional(),
-  x: z.number().optional(),
-  y: z.number().optional(),
-  w: z.number().positive().optional(),
-  h: z.number().positive().optional(),
-  strategy: z.enum(['below', 'right', 'inside', 'row', 'grid']).optional(),
-  anchor: z.string().min(1).optional(),
-  gap: z.number().optional(),
-  refs: z.array(z.string().min(1)).max(200).optional(),
-  container: z.string().min(1).optional(),
   confidence: z.number().min(0).max(1).optional(),
   evidence: z.array(evidenceSchema).max(50).optional(),
-});
+};
+
+const operationSchema = z.discriminatedUnion('op', [
+  z.object({
+    op: z.literal('add_element'),
+    type: z.string().min(1),
+    name: z.string().min(1).max(200),
+    description: z.string().max(4000).optional(),
+    set: z.record(z.string(), z.unknown()).optional(),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('update_element'),
+    ref: z.string().min(1),
+    set: z.record(z.string(), z.unknown()),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('add_relation'),
+    type: z.string().min(1),
+    source: z.string().min(1),
+    target: z.string().min(1),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('remove'),
+    ref: z.string().min(1),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('place'),
+    ref: z.string().min(1),
+    x: z.number().optional(),
+    y: z.number().optional(),
+    w: z.number().positive().optional(),
+    h: z.number().positive().optional(),
+    strategy: z.enum(['below', 'right', 'inside', 'row', 'grid']).optional(),
+    anchor: z.string().min(1).optional(),
+    gap: z.number().optional(),
+    refs: z.array(z.string().min(1)).max(200).optional(),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('auto_layout'),
+    container: z.string().min(1).optional(),
+    ...opBase,
+  }),
+  // lw-chg-033 P4/E4: new view/composite operations.
+  z.object({
+    op: z.literal('update_view'),
+    viewId: z.string().min(1),
+    name: z.string().min(1).max(200).optional(),
+    description: z.string().max(4000).optional(),
+    edgeRouting: z.enum(['orthogonal', 'straight']).optional(),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('upsert_composite'),
+    id: z.string().min(1),
+    label: z.string().min(1).max(200),
+    x: z.number(),
+    y: z.number(),
+    width: z.number().positive(),
+    height: z.number().positive(),
+    refs: z.array(z.string().min(1)).max(200).optional(),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('remove_composite'),
+    id: z.string().min(1),
+    ...opBase,
+  }),
+]);
 
 const actInputSchema = z.object({
   modelId: z.string().min(1),
@@ -290,6 +347,8 @@ const actInputSchema = z.object({
   dryRun: z.boolean().optional(),
   /** lw-chg-016 AC-1/AC-2: repeat-safe calls; the key is stored with the proposal. */
   idempotencyKey: z.string().regex(/^[A-Za-z0-9._-]{1,128}$/).optional(),
+  /** lw-chg-033 P4/E3: include full model JSON preview. Defaults to false (compact). */
+  includePreview: z.boolean().optional(),
 });
 
 const opResultSchema = z.object({
@@ -316,7 +375,8 @@ const getModelInputSchema = z.object({
   viewId: z.string().min(1).optional(),
 });
 const proposalListInputSchema = z.object({
-  modelId: z.string().min(1),
+  modelId: z.string().min(1).optional(),
+  status: z.enum(['pending', 'all']).optional(),
 });
 const proposalGetInputSchema = z.object({
   modelId: z.string().min(1),
@@ -326,10 +386,14 @@ const validateOperationsInputSchema = z.object({
   modelId: z.string().min(1),
   viewId: z.string().min(1).optional(),
   operations: z.array(operationSchema).max(200),
+  /** lw-chg-033 P4/E3: include full model JSON preview. Defaults to false (compact). */
+  includePreview: z.boolean().optional(),
 });
 const renderPngInputSchema = z.object({
   modelId: z.string().min(1),
   viewId: z.string().min(1).optional(),
+  /** lw-chg-033 P1/B3: render a pending proposal instead of the live model. */
+  proposalId: z.string().min(1).optional(),
 });
 /**
  * lw-chg-032 P7.6 (ADR-022 decision 5): set_view_profile writes only the
@@ -509,16 +573,17 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
   return { kind: 'ok' as const, snapshot };
 }
 
-/** Map stored proposal status to the MCP lifecycle vocabulary (open | accepted | rejected). */
-function mcpProposalStatus(p: Proposal): 'open' | 'accepted' | 'rejected' {
+/** Map stored proposal status to the MCP lifecycle vocabulary (pending | accepted | rejected). */
+function mcpProposalStatus(p: Proposal): 'pending' | 'accepted' | 'rejected' {
   if (p.status === 'accepted') return 'accepted';
   if (p.status === 'rejected') return 'rejected';
-  return 'open';
+  return 'pending';
 }
 
 async function proposalPublicView(archjsonDir: string, p: Proposal, currentRevision: string | null) {
-  // Q-05: model_create staleness (target id taken) comes from the same shared
-  // helper as the REST list, so both surfaces agree.
+  // lw-chg-033 P3/D5: decided proposals are never stale. The stored 'stale'
+  // status and the computed staleness helpers both short-circuit for
+  // non-pending proposals.
   const stale = p.status === 'stale' || isProposalStale(p, currentRevision) || (await isModelCreateProposalStale(archjsonDir, p));
   return {
     id: p.id,
@@ -803,14 +868,24 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   const warnings = validateLayout(preview, args.viewId);
 
   if (dryRun) {
-    const output = {
+    // lw-chg-033 P4/E3: compact response by default; full preview only on opt-in.
+    const includePreview = args.includePreview === true;
+    const output: Record<string, unknown> = {
       dryRun: true as const,
       status: 'dry_run' as const,
       results,
-      preview: preview as unknown as Record<string, unknown>,
       warnings,
       conflicts: [] as string[],
     };
+    if (includePreview) {
+      output.preview = preview as unknown as Record<string, unknown>;
+    } else {
+      output.counts = {
+        elements: preview.elements.length,
+        relations: preview.relations.length,
+        views: preview.views.length,
+      };
+    }
     return {
       content: [{ type: 'text', text: JSON.stringify(output) }],
       structuredContent: output,
@@ -834,14 +909,24 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
     results,
   });
   await deps.audit.allow(principal, 'mcp:canvas_act', `proposal:${proposal.id}`, 'mcp');
-  const output = {
+  // lw-chg-033 P4/E3: compact response by default; full preview only on opt-in.
+  const includePreview = args.includePreview === true;
+  const output: Record<string, unknown> = {
     proposalId: proposal.id,
     status: 'pending' as const,
     results,
-    preview: preview as unknown as Record<string, unknown>,
     warnings,
     conflicts: [] as string[],
   };
+  if (includePreview) {
+    output.preview = preview as unknown as Record<string, unknown>;
+  } else {
+    output.counts = {
+      elements: preview.elements.length,
+      relations: preview.relations.length,
+      views: preview.views.length,
+    };
+  }
   return {
     content: [{ type: 'text', text: JSON.stringify(output) }],
     structuredContent: output,
@@ -1055,6 +1140,34 @@ async function handleProposalList(deps: CanvasMcpDeps, rawArgs: unknown): Promis
       hint: 'Fix the arguments and retry.',
     });
   }
+
+  // lw-chg-033 P4/E1: modelId is optional. When omitted, list proposals across
+  // all models plus pending model_create proposals.
+  if (!parsed.data.modelId) {
+    const allProposals: { p: Proposal; current: string | null }[] = [];
+    const models = await listModels(deps.archjsonDir);
+    for (const m of models) {
+      const project = await readModel(deps.archjsonDir, m.id);
+      const current = project ? revisionOfProject(project) : null;
+      const props = await listProposals(deps.archjsonDir, m.id);
+      allProposals.push(...props.map((p) => ({ p, current })));
+    }
+    const creates = await listModelCreateProposals(deps.archjsonDir);
+    allProposals.push(...creates.map((p) => ({ p, current: null })));
+
+    let filtered = allProposals;
+    if (parsed.data.status === 'pending') {
+      filtered = allProposals.filter(({ p }) => p.status === 'pending' || p.status === 'stale');
+    }
+    const proposals = await Promise.all(
+      filtered.map(({ p, current }) => proposalPublicView(deps.archjsonDir, p, current)),
+    );
+    return {
+      content: [{ type: 'text', text: JSON.stringify({ proposals }) }],
+      structuredContent: { proposals },
+    };
+  }
+
   const project = await readModel(deps.archjsonDir, parsed.data.modelId);
   if (!project) {
     // lw-chg-021 AC-8 (F8): a model_create proposal's target id may not exist yet;
@@ -1068,8 +1181,12 @@ async function handleProposalList(deps: CanvasMcpDeps, rawArgs: unknown): Promis
     };
   }
   const current = revisionOfProject(project);
+  let proposalList = await listProposals(deps.archjsonDir, parsed.data.modelId);
+  if (parsed.data.status === 'pending') {
+    proposalList = proposalList.filter((p) => p.status === 'pending' || p.status === 'stale');
+  }
   const proposals = await Promise.all(
-    (await listProposals(deps.archjsonDir, parsed.data.modelId)).map((p) => proposalPublicView(deps.archjsonDir, p, current)),
+    proposalList.map((p) => proposalPublicView(deps.archjsonDir, p, current)),
   );
   return {
     content: [{ type: 'text', text: JSON.stringify({ proposals }) }],
@@ -1140,20 +1257,146 @@ async function handleValidateOperations(
   const ops = parsed.data.operations as ProposalOperation[];
   const outcome = validateOperations(project, parsed.data.viewId, ops);
   if (!outcome.ok) {
+    // lw-chg-033 P3/D3: set isError: true on validation failure, matching canvas_act.
     return {
       content: [{ type: 'text', text: JSON.stringify({ ok: false, results: outcome.results }) }],
       structuredContent: { ok: false, results: outcome.results },
+      isError: true,
     };
   }
   const { preview, results } = await applyOperations(project, parsed.data.viewId, ops);
   const warnings = validateLayout(preview, parsed.data.viewId);
-  const output = {
+  // lw-chg-033 P4/E3: compact response by default; full preview only on opt-in.
+  const includePreview = parsed.data.includePreview === true;
+  const output: Record<string, unknown> = {
     ok: true,
     results,
-    preview: preview as unknown as Record<string, unknown>,
     warnings,
   };
+  if (includePreview) {
+    output.preview = preview as unknown as Record<string, unknown>;
+  } else {
+    output.counts = {
+      elements: preview.elements.length,
+      relations: preview.relations.length,
+      views: preview.views.length,
+    };
+  }
   return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+}
+
+/**
+ * lw-chg-033 P1/B2: resolve the proposed ArchProject for a proposal id.
+ * - model_create / import: the stored proposal document directly.
+ * - operations: apply operations on a copy of the base model.
+ * Returns null when the proposal or its base model cannot be resolved.
+ * Shared by the UI preview endpoint and the MCP render_png extension (B3),
+ * so both surfaces agree on what a proposal means.
+ */
+export type StructuredDiffItem = {
+  id: string;
+  name: string;
+  type: string;
+};
+
+export type StructuredDiff = {
+  added: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+  changed: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+  removed: { elements: StructuredDiffItem[]; relations: StructuredDiffItem[]; views: StructuredDiffItem[] };
+};
+
+/** lw-chg-033 P1/B4: compute a structured diff between base and preview projects. */
+export function computeStructuredDiff(base: ArchProject | null, preview: ArchProject): StructuredDiff {
+  const diff: StructuredDiff = {
+    added: { elements: [], relations: [], views: [] },
+    changed: { elements: [], relations: [], views: [] },
+    removed: { elements: [], relations: [], views: [] },
+  };
+
+  const baseElements = new Map((base?.elements ?? []).map((e) => [e.id, e]));
+  const baseRelations = new Map((base?.relations ?? []).map((r) => [r.id, r]));
+  const baseViews = new Map((base?.views ?? []).map((v) => [v.id, v]));
+
+  for (const el of preview.elements) {
+    const b = baseElements.get(el.id);
+    if (!b) {
+      diff.added.elements.push({ id: el.id, name: el.name, type: el.type });
+    } else if (JSON.stringify(b) !== JSON.stringify(el)) {
+      diff.changed.elements.push({ id: el.id, name: el.name, type: el.type });
+    }
+  }
+  for (const [id, b] of baseElements) {
+    if (!preview.elements.some((e) => e.id === id)) {
+      diff.removed.elements.push({ id, name: b.name, type: b.type });
+    }
+  }
+
+  for (const rel of preview.relations) {
+    const b = baseRelations.get(rel.id);
+    if (!b) {
+      diff.added.relations.push({ id: rel.id, name: rel.label ?? rel.id, type: rel.type });
+    } else if (JSON.stringify(b) !== JSON.stringify(rel)) {
+      diff.changed.relations.push({ id: rel.id, name: rel.label ?? rel.id, type: rel.type });
+    }
+  }
+  for (const [id, b] of baseRelations) {
+    if (!preview.relations.some((r) => r.id === id)) {
+      diff.removed.relations.push({ id, name: b.label ?? id, type: b.type });
+    }
+  }
+
+  for (const v of preview.views) {
+    const b = baseViews.get(v.id);
+    if (!b) {
+      diff.added.views.push({ id: v.id, name: v.name, type: 'view' });
+    } else if (JSON.stringify(b) !== JSON.stringify(v)) {
+      diff.changed.views.push({ id: v.id, name: v.name, type: 'view' });
+    }
+  }
+  for (const [id, b] of baseViews) {
+    if (!preview.views.some((v) => v.id === id)) {
+      diff.removed.views.push({ id, name: b.name, type: 'view' });
+    }
+  }
+
+  return diff;
+}
+
+export async function resolveProposalProject(
+  deps: CanvasMcpDeps,
+  modelId: string,
+  proposalId: string,
+): Promise<{ project: ArchProject; viewIds: string[]; base: ArchProject | null; diff: StructuredDiff } | null> {
+  // Try the model's proposal directory first, then model_create proposals.
+  let proposal = await readProposal(deps.archjsonDir, modelId, proposalId);
+  if (!proposal) {
+    const creates = await listModelCreateProposals(deps.archjsonDir);
+    proposal = creates.find((p) => p.modelId === modelId && p.id === proposalId) ?? null;
+  }
+  if (!proposal) return null;
+
+  const kind = proposal.kind ?? 'operations';
+  if (kind === 'model_create' || kind === 'import') {
+    if (!proposal.document) return null;
+    const base = kind === 'import' ? await readModel(deps.archjsonDir, modelId) : null;
+    return {
+      project: proposal.document,
+      viewIds: proposal.document.views.map((v) => v.id),
+      base,
+      diff: computeStructuredDiff(base, proposal.document),
+    };
+  }
+
+  // operations: apply on a copy of the base model.
+  const base = await readModel(deps.archjsonDir, modelId);
+  if (!base) return null;
+  const { preview } = await applyOperations(base, undefined, proposal.operations as ProposalOperation[]);
+  return {
+    project: preview,
+    viewIds: preview.views.map((v) => v.id),
+    base,
+    diff: computeStructuredDiff(base, preview),
+  };
 }
 
 /** lw-chg-017 AC-4: render one view of a model to PNG image content. */
@@ -1166,6 +1409,48 @@ async function handleRenderPng(deps: CanvasMcpDeps, rawArgs: unknown): Promise<T
       hint: 'Fix the arguments and retry.',
     });
   }
+
+  // lw-chg-033 P1/B3: when proposalId is given, render the pending proposal
+  // instead of the live model. Works for model_create (model does not exist
+  // yet), import, and operations proposals (applied on a copy).
+  if (parsed.data.proposalId) {
+    const resolved = await resolveProposalProject(deps, parsed.data.modelId, parsed.data.proposalId);
+    if (!resolved) {
+      return toolErrorShape({
+        code: 'NOT_FOUND',
+        message: `Proposal not found or cannot be resolved: ${parsed.data.proposalId}`,
+        hint: 'List proposals with proposal_list and retry with a known id.',
+      });
+    }
+    const viewId = parsed.data.viewId ?? resolved.viewIds[0];
+    if (parsed.data.viewId && !resolved.viewIds.includes(parsed.data.viewId)) {
+      return toolErrorShape({
+        code: 'NOT_FOUND',
+        message: `View not found: ${parsed.data.viewId}`,
+        hint: `Known views: ${resolved.viewIds.join(', ')}.`,
+      });
+    }
+    const png = await renderArchJsonToPngBuffer(stringifyArchProject(resolved.project), {
+      viewId: viewId ?? undefined,
+      fontsDir: deps.fontsDir,
+      iconPacks: deps.iconPacks,
+    });
+    const structured = {
+      modelId: parsed.data.modelId,
+      proposalId: parsed.data.proposalId,
+      viewId: viewId ?? null,
+      bytes: png.length,
+      sha256: `sha256:${createHash('sha256').update(png).digest('hex')}`,
+    };
+    return {
+      content: [
+        { type: 'image', data: png.toString('base64'), mimeType: 'image/png' },
+        { type: 'text', text: JSON.stringify(structured) },
+      ],
+      structuredContent: structured,
+    };
+  }
+
   const project = await readModel(deps.archjsonDir, parsed.data.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
   const viewId = parsed.data.viewId ?? project.views[0]?.id;
@@ -1326,7 +1611,7 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
   const instructions = await buildMcpInstructions(deps);
   const server = new Server(
     { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
-    { capabilities: { tools: {} }, instructions },
+    { capabilities: { tools: {}, resources: {}, prompts: {} }, instructions },
   );
 
   const canRead = await deps.policy.allow({
@@ -1350,6 +1635,42 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
   server.setRequestHandler('tools/list', async () => ({
     tools: canRead ? toolDescriptors(canEdit, canSetViewProfile) : [],
   }));
+
+  // lw-chg-033 P3/D2: resources and prompts discovery so standard clients
+  // never get -32601 during auto-discovery.
+  server.setRequestHandler('resources/list', async () => ({
+    resources: [
+      {
+        uri: 'archjson://schema/v1',
+        name: 'archjson JSON Schema v1',
+        description: 'The published JSON Schema for .archjson files',
+        mimeType: 'application/schema+json',
+      },
+    ],
+  }));
+
+  server.setRequestHandler('resources/read', async (request) => {
+    const uri = (request.params as { uri?: string }).uri;
+    if (uri === 'archjson://schema/v1') {
+      return {
+        contents: [
+          {
+            uri,
+            mimeType: 'application/schema+json',
+            text: JSON.stringify({
+              $schema: 'https://json-schema.org/draft/2020-12/schema',
+              $id: 'https://mess.systems/schemas/linked-workspace/archjson/1.json',
+              title: 'linked-workspace ArchProject',
+              description: 'Single .archjson format. See schemas/archjson/1.json in the repository for the full schema.',
+            }),
+          },
+        ],
+      };
+    }
+    throw new Error(`Unknown resource: ${uri}`);
+  });
+
+  server.setRequestHandler('prompts/list', async () => ({ prompts: [] }));
 
   server.setRequestHandler('tools/call', async (request, ctx) => {
     const params = request.params as CallToolParams;
@@ -1419,41 +1740,29 @@ export function createCanvasHttpHandler(
   parsedBody: unknown,
   maxRequestBodySize: number,
 ): McpHttpHandler {
-  // lw-chg-010 AC-6: when an older MCP handshake is refused, the error hint
-  // names MCP revision 2026-07-28 and the official TypeScript SDK.
+  // lw-chg-033 P3/D1: accept standard MCP revisions 2025-03-26 through 2026-07-28.
+  // Standard JSON-RPC clients without params._meta or custom headers connect;
+  // existing 2026-07-28 envelope clients keep working unchanged.
   const b = parsedBody as { method?: string; params?: { protocolVersion?: string } } | null;
   if (b && b.method === 'initialize') {
     const pv0 = b.params?.protocolVersion;
-    if (typeof pv0 === 'string' && pv0 !== '2026-07-28' && pv0 !== '2025-11-25' && pv0 !== '2025-06-18') {
+    const ACCEPTED_REVISIONS = new Set(['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']);
+    if (typeof pv0 === 'string' && !ACCEPTED_REVISIONS.has(pv0)) {
       return {
         fetch: async () =>
           new Response(
             JSON.stringify({
               code: 'VALIDATION_FAILED',
               message: 'Unsupported MCP protocol revision.',
-              hint: 'Use MCP protocol revision 2026-07-28 with the official TypeScript SDK (@modelcontextprotocol/server).',
+              hint: 'Use one of: 2025-03-26, 2025-06-18, 2025-11-25, 2026-07-28.',
             }),
             { status: 400, headers: { 'Content-Type': 'application/json' } },
           ),
       } as unknown as McpHttpHandler;
     }
-    // lw-chg-021 AC-7 (F2): an envelope-less initialize used to get a self-contradictory
-    // "unsupported version" error. Name the real requirement instead. Legacy stays unsupported.
-    const meta = (b.params as Record<string, unknown> | undefined)?._meta;
-    if (!meta || typeof meta !== 'object') {
-      return {
-        fetch: async () =>
-          new Response(
-            JSON.stringify({
-              code: 'VALIDATION_FAILED',
-              message:
-                'This endpoint serves only the MCP 2026-07-28 revision envelope; a plain JSON-RPC initialize without _meta is not served.',
-              hint: 'Use @modelcontextprotocol/client >= 2.4 with versionNegotiation pinned to 2026-07-28 (README: Connect an agent (MCP)). Legacy revisions are not supported.',
-            }),
-            { status: 400, headers: { 'Content-Type': 'application/json' } },
-          ),
-      } as unknown as McpHttpHandler;
-    }
+    // lw-chg-033 P3/D1: envelope-less initialize is now accepted for standard revisions.
+    // The custom envelope path keeps working for existing 2026-07-28 clients.
+    // Malformed JSON-RPC still gets the actionable structured error downstream.
   }
   return createMcpHandler(
     async (ctx) => {
@@ -1462,7 +1771,7 @@ export function createCanvasHttpHandler(
       const principal = mcpPrincipal(authed, clientInfo);
       return createCanvasMcpServer(deps, { principal, clientInfo, transport: 'http' });
     },
-    { legacy: 'reject', maxRequestBodySize },
+    { legacy: 'stateless', maxRequestBodySize },
   );
 }
 

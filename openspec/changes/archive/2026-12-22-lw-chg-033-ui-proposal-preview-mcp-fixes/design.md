@@ -304,18 +304,15 @@ delivers.
 - **lw-chg-030-agent-panel-mcp-demo** (proposed) consumes `canvas_snapshot` /
   `canvas_act` / `proposal_list` as a client; Decisions E1-E3 change those tools' schemas and defaults, so its demo steps may need updating when it is implemented.
 
-## Open Questions
+## Open Questions (resolved by maintainer on 2026-12-22)
 
-1. No Figma frame exists for the P0 chrome fixes or the P1 preview badge. Does the
-   maintainer approve implementing this UI without a ready frame (as done under the
-   2026-12-06 standing permission), or should frames be drawn first?
-2. The four requirement-text conflicts above: does the maintainer update the
-   requirements repository texts in the same pass as the implementation PRs, or
-   track that separately?
-3. Decision B1 chose the badged main-canvas preview over a separate preview pane.
-   Confirm, or ask for the pane variant before implementation starts.
-4. Sequencing with lw-chg-029 (shared `mcp.ts` capabilities block): which proposal
-   merges first?
-5. P2 export-bounds change will move golden render fixtures; confirm the maintainer
-   expects the refreshed goldens to be listed in the implementation PR (as done for
-   lw-chg-032).
+1. **Figma frames:** Resolved -- maintainer approves implementing the P0 chrome fixes
+   and P1 preview badge without ready Figma frames (standing permission).
+2. **Requirement-text conflicts:** Resolved -- issue #125 decisions win on all four
+   conflicts (LW-FR-REV-003, LW-FR-AGT-010, LW-FR-AGT-012, LW-FR-RND-010/011). The
+   requirements repository will be synced separately by the maintainer.
+3. **Preview mechanism:** Resolved -- confirmed badged read-only mode on the main
+   canvas for proposal preview (Decision B1 stands).
+4. **Sequencing with lw-chg-029:** Resolved -- lw-chg-033 goes before lw-chg-029.
+5. **Golden fixtures:** Resolved -- refreshed goldens will be listed in the
+   implementation PR (as done for lw-chg-032).

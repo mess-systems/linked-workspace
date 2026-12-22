@@ -53,3 +53,22 @@ A `human` principal with write access SHALL be able to accept selected operation
 - **THEN** only those two appear on the canvas and in the saved file, and the saved file passes the schema
 - **AND** the audit log records the agent that proposed and the person who accepted
 - **AND** an operation that refers to an element created by an unselected operation cannot be selected
+
+### Requirement: A person sees a visual preview of a pending proposal
+
+The review panel SHALL show a person a read-only visual preview of the proposed
+diagram before they decide, and SHALL restore the live view cleanly afterwards
+(LW-FR-REV-002, LW-FR-REV-005, LW-FR-AGT-018, LW-FR-AGT-021).
+
+#### Scenario: AC-4 Selecting a pending proposal shows its diagram preview
+
+- **WHEN** the person selects a pending proposal in the review panel, whether it proposes a new model, an import, or a set of operations
+- **THEN** the panel shows a visual diagram preview of the proposed views, clearly marked as a proposal preview and read-only
+- **AND** a proposal with several views offers a view switcher
+- **AND** a readable list of the proposed added, changed and removed elements, relations and views (names and types, not raw counts) is shown before the accept action
+
+#### Scenario: AC-5 Deselecting the proposal restores the live canvas untouched
+
+- **WHEN** the person deselects the proposal or closes the review panel
+- **THEN** the normal live canvas is restored
+- **AND** the shared document and the saved model are unchanged by the preview

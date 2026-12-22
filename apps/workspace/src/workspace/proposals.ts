@@ -26,7 +26,7 @@ export type EvidenceItem = {
 export type PlaceStrategy = 'below' | 'right' | 'inside' | 'row' | 'grid';
 
 export type ProposalOperation = {
-  op: 'add_element' | 'add_relation' | 'update_element' | 'remove' | 'place' | 'auto_layout';
+  op: 'add_element' | 'add_relation' | 'update_element' | 'remove' | 'place' | 'auto_layout' | 'update_view' | 'upsert_composite' | 'remove_composite';
   tempId?: string;
   type?: string;
   name?: string;
@@ -46,6 +46,13 @@ export type ProposalOperation = {
   container?: string;
   confidence?: number;
   evidence?: EvidenceItem[];
+  // lw-chg-033 P4/E4: new view/composite operation fields.
+  viewId?: string;
+  edgeRouting?: 'orthogonal' | 'straight';
+  id?: string;
+  label?: string;
+  width?: number;
+  height?: number;
 };
 
 export type ProposalProvenance = {
@@ -211,8 +218,10 @@ export async function updateProposal(
   return next;
 }
 
-/** A proposal is stale when its base revision differs from the model's current revision. */
+/** A proposal is stale when its base revision differs from the model's current revision.
+ *  lw-chg-033 P3/D5: decided proposals (status !== 'pending') are never stale. */
 export function isProposalStale(proposal: Proposal, currentRevision: string | null): boolean {
+  if (proposal.status !== 'pending') return false;
   if (proposal.baseRevision === undefined) return false;
   return currentRevision !== null && proposal.baseRevision !== currentRevision;
 }
@@ -225,6 +234,7 @@ export function isProposalStale(proposal: Proposal, currentRevision: string | nu
  * carry a base revision and stay on isProposalStale.
  */
 export async function isModelCreateProposalStale(archjsonDir: string, proposal: Proposal): Promise<boolean> {
+  if (proposal.status !== 'pending') return false;
   if ((proposal.kind ?? 'operations') !== 'model_create') return false;
   return (await modelRevision(archjsonDir, proposal.modelId)) !== null;
 }

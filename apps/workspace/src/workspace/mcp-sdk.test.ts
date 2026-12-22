@@ -212,8 +212,10 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
       body: JSON.stringify({ jsonrpc: '2.0', id: 99, method: 'tools/list', params: {} }),
     });
     const text = await bare.text();
-    expect(text).toContain('-32022');
-    expect(text).toContain('Unsupported protocol version');
+    // lw-chg-033 P3/D1: legacy 'stateless' mode serves standard JSON-RPC clients
+    // without the custom envelope; a bare tools/list now succeeds instead of -32022.
+    expect(text).toContain('canvas_snapshot');
+    expect(text).not.toContain('Unsupported protocol version');
   });
 
   it(`[${CHANGE}/AC-3] canvas_snapshot returns one view with revision, catalog, operations; matches the published schema`, async () => {
@@ -263,6 +265,7 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
           baseRevision: snap.structuredContent.revision,
           reason: 'Add a cache between the API and the database',
           source: { kind: 'agent' },
+          includePreview: true,
           operations: [
             { op: 'add_element', tempId: 't1', type: 'SYSTEM_SOFTWARE', name: 'Cache', confidence: 0.8, evidence: [{ kind: 'trace', ref: 'trace/example', note: 'API calls the cache first' }] },
             { op: 'add_relation', tempId: 't2', type: 'SERVING', source: 't1', target: 'el-api' },

@@ -60,3 +60,30 @@ The `user_avatar` shape SHALL keep its title and description readable.
 - **WHEN** a node with kind `user_avatar` has a long title and a description
 - **THEN** no glyph is cut by the shape bounds and the title does not overlap the avatar circle
 - **AND** a pixel or geometry assertion pins the layout
+
+### Requirement: Routed edge labels stay inside their container
+
+Automatic edge routing SHALL place edge labels so they stay anchored beside their edge
+inside the containing frame, matching the interactive label placement rules
+(LW-FR-RND-011). This extends the accepted requirement that edge labels stay inside
+their frame to the routed (automatic) placement path.
+
+#### Scenario: AC-7 Edge labels inside containers stay anchored beside their edge
+
+- **WHEN** a diagram with edges inside a container is rendered, on the canvas or in an exported image
+- **THEN** each edge label sits beside its own edge inside the container
+- **AND** no label drifts outside the container or overlaps a sibling node
+
+### Requirement: Exported images fit their content
+
+Headless and export rendering SHALL size the image to the actual content - nodes,
+containers, routed edges, manual waypoints and edge labels - plus uniform padding,
+instead of a fixed minimum canvas (LW-FR-RND-002, LW-NFR-PERF-004, LW-NFR-TST-006).
+
+#### Scenario: AC-8 Exported PNG auto-fits content with uniform padding
+
+- **WHEN** a person or an agent exports or headlessly renders a diagram to PNG
+- **THEN** the image bounds contain every node, container, routed edge and edge label with uniform padding on all sides
+- **AND** no label is clipped at the top or left edge
+- **AND** a small diagram does not gain a forced empty strip at the bottom
+- **AND** an empty or tiny view still produces a small sensible minimum image
