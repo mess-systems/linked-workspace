@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { RenderView } from '@linked-workspace/arch-core';
+import type { CanvasTheme, PresentationProfile } from '@linked-workspace/arch-core';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 import { renderDiagram } from './canvas.js';
-import { useLightCanvasTheme } from './theme.js';
 import type { Viewport } from './viewport.js';
 
 export type ExportResult = {
@@ -44,10 +44,15 @@ export function computeDiagramExportLayout(spec: RenderView): DiagramExportLayou
   };
 }
 
-/** Off-screen export: scale 1, top-left fit, no grid (matches arch-editor export style). */
+/**
+ * Off-screen export: scale 1, top-left fit, no grid (matches arch-editor export style).
+ * Without an explicit `theme` the light brand tokens apply (the pre-P7.4
+ * behaviour of forcing the light theme); pass `theme`/`profile` to export
+ * with a different resolved presentation.
+ */
 export function renderDiagramExport(
   spec: RenderView,
-  options?: { showLegend?: boolean },
+  options?: { showLegend?: boolean; theme?: CanvasTheme; profile?: PresentationProfile },
 ): ExportResult {
   const layout = computeDiagramExportLayout(spec);
   const canvas = document.createElement('canvas');
@@ -58,11 +63,11 @@ export function renderDiagramExport(
     throw new Error('Could not get 2d context');
   }
 
-  // PNG/SVG export defaults to the light brand theme unless the caller set another.
-  useLightCanvasTheme();
   renderDiagram(ctx, layout.width, layout.height, spec, layout.viewport, new Set(), {
     showGrid: false,
     showLegend: options?.showLegend ?? false,
+    theme: options?.theme,
+    profile: options?.profile,
   });
 
   return { canvas, viewport: layout.viewport };

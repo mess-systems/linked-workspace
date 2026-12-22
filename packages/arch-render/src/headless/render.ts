@@ -9,7 +9,7 @@ import { computeDiagramExportLayout } from '../editor/export.js';
 import { resolveRenderModel } from '../editor/render-view.js';
 import { resolveRenderModelWithTimeLayers } from '../editor/time-layer-resolve.js';
 import type { LoadedIconPack, RenderView } from '@linked-workspace/arch-core';
-import { loadArchProject } from '@linked-workspace/arch-core';
+import { findView, loadArchProject, resolveProfile } from '@linked-workspace/arch-core';
 
 /** Optional render-time selectors. `viewId` chooses one view of an `ArchProject`. */
 export type HeadlessRenderOptions = {
@@ -75,6 +75,16 @@ export async function renderArchJsonToPngBuffer(
     }
     packIcons = { packs: options.iconPacks, images };
   }
+  // lw-chg-032 P7.4/P7.5: the view's presentation profile travels with the
+  // render call (edge flow styles resolve through it); the theme defaults to
+  // the profile tokens over the built-in light defaults.
+  let profileId: string | undefined;
+  try {
+    profileId = findView(project, options?.viewId).profileId;
+  } catch {
+    /* unknown view id: fall back to the default profile */
+  }
+  const profile = resolveProfile(project.presentationProfiles, profileId);
   renderDiagram(
     ctx as unknown as CanvasRenderingContext2D,
     layout.width,
@@ -82,7 +92,7 @@ export async function renderArchJsonToPngBuffer(
     spec,
     layout.viewport,
     new Set(),
-    { showGrid: false, packIcons },
+    { showGrid: false, packIcons, profile },
   );
 
   return canvas.toBuffer('image/png');

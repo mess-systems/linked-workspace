@@ -2,7 +2,7 @@
 /** Element library side panel: grouped searchable list, place-in-view, dock sync. */
 import { archProjectFromYDoc, getActiveTimeLayerId, upsertViewNodePatchInTimeLayer, yWriteElement, yWriteViewNode } from '@linked-workspace/arch-collab';
 import { ARCH_ELEMENT_SEMANTICS, DEFAULT_ASPECT_PRESENTATION, type ArchAspect } from '@linked-workspace/arch-core';
-import { getCanvasTheme, screenToWorld } from '@linked-workspace/arch-render';
+import { resolveLiveCanvasTheme, screenToWorld } from '@linked-workspace/arch-render';
 import { ASPECT_LABELS, ASPECT_ORDER } from './aspects.js';
 import type { CollabContext } from './context.js';
 import { toastApi } from './ui/toast.js';
@@ -27,7 +27,7 @@ export function installLibrary(collab: CollabContext): void {
         color: DEFAULT_ASPECT_PRESENTATION[def.aspect].stroke,
         aspect: def.aspect,
       };
-    return { label: type, color: getCanvasTheme().borderStrong, aspect: null };
+    return { label: type, color: resolveLiveCanvasTheme().borderStrong, aspect: null };
   }
 
   function renderLibrary(): void {

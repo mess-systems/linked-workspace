@@ -39,8 +39,7 @@ import { installHistory } from './history.js';
 import { installInspector, isPopupDirty, requestClosePopup } from './inspector.js';
 import { edgeLabelMeasure, installEdgeLabelEditor } from './edge-label-editor.js';
 import { openConfirmModal, openTextModal } from './modals.js';
-import { syncCanvasThemeFromDocument } from '@linked-workspace/arch-render';
-import { getCanvasTheme } from '@linked-workspace/arch-render';
+import { resolveLiveCanvasTheme } from '@linked-workspace/arch-render';
 
 import type {
   ArchElement,
@@ -84,7 +83,7 @@ import {
   computeDiagramExportLayout,
   renderDiagramExport,
 } from '@linked-workspace/arch-render';
-import { FLOW_ARROW_STYLES, resolveFlow } from '@linked-workspace/arch-render';
+import { resolveProfile, type PresentationProfile } from '@linked-workspace/arch-core';
 import {
   addEdge,
   computeEdgePath,
@@ -354,8 +353,8 @@ function drawHandleDots(
   viewport: { offsetX: number; offsetY: number; scale: number },
 ): void {
   const ps = 4 * viewport.scale;
-  c2.fillStyle = getCanvasTheme().handle;
-  c2.strokeStyle = getCanvasTheme().bgSurface;
+  c2.fillStyle = resolveLiveCanvasTheme().handle;
+  c2.strokeStyle = resolveLiveCanvasTheme().bgSurface;
   c2.lineWidth = Math.max(1, 1 * viewport.scale);
   for (const def of handlesForNode(node)) {
     const p = handleWorldPoint(node, def.id);
@@ -537,7 +536,8 @@ export function mountCollabFromDocument(): void {
   }
 
   document.addEventListener('linked-workspace:theme-changed', () => {
-    syncCanvasThemeFromDocument();
+    // lw-chg-032 P7.4: no theme singleton to sync anymore — the render loop
+    // resolves the theme from the document CSS tokens on every pass.
     ui.dirty = true;
   });
   // LW-FR-WIK-002: wiki `[[el:id]]` deep-link selects the element on the canvas.
@@ -1325,7 +1325,7 @@ export function mountCollabFromDocument(): void {
     const pts = fullRoutePoints(ends.src, ends.tgt, wps, edge.sourceHandle, edge.targetHandle);
     const mids = segmentMidpoints(pts);
     const wr = Math.max(5, 5 * vp.scale);
-    const theme = getCanvasTheme();
+    const theme = resolveLiveCanvasTheme();
     ctx.save();
     ctx.strokeStyle = theme.handle;
     ctx.fillStyle = theme.bgSurface;
@@ -2508,12 +2508,12 @@ export function mountCollabFromDocument(): void {
       if (clientId === ydoc.clientID) return;
       if (!aState.cursor || !aState.user) return;
       const sc = worldToScreen(vp, aState.cursor.x, aState.cursor.y);
-      c.fillStyle = aState.user.color ?? getCanvasTheme().textPrimary;
+      c.fillStyle = aState.user.color ?? resolveLiveCanvasTheme().textPrimary;
       c.beginPath();
       c.arc(sc.x, sc.y, 5, 0, Math.PI * 2);
       c.fill();
       c.font = `bold ${11 * vp.scale}px "IBM Plex Mono", monospace`;
-      c.fillStyle = aState.user.color ?? getCanvasTheme().textPrimary;
+      c.fillStyle = aState.user.color ?? resolveLiveCanvasTheme().textPrimary;
       c.fillText(aState.user.name, sc.x + 10, sc.y - 6);
     });
   }
@@ -2538,7 +2538,7 @@ export function mountCollabFromDocument(): void {
     );
     const s = worldToScreen(vp, start.x, start.y);
     const t = worldToScreen(vp, end.x, end.y);
-    c.strokeStyle = getCanvasTheme().selection;
+    c.strokeStyle = resolveLiveCanvasTheme().selection;
     c.lineWidth = 2 * vp.scale;
     c.setLineDash([6 * vp.scale, 4 * vp.scale]);
     c.beginPath();
@@ -2551,7 +2551,7 @@ export function mountCollabFromDocument(): void {
   function drawAlignmentGuides(vp: ReturnType<typeof viewport>): void {
     if (!ui.guides) return;
     c.save();
-    c.strokeStyle = getCanvasTheme().brandSignal;
+    c.strokeStyle = resolveLiveCanvasTheme().brandSignal;
     c.lineWidth = 1;
     c.setLineDash([4, 4]);
     for (const gx of ui.guides.v) {
@@ -2585,6 +2585,25 @@ export function mountCollabFromDocument(): void {
    *  here because the first loop() frame runs synchronously and calls renderMinimap(). */
   let minimapRevision = -1;
 
+  // lw-chg-032 P7.4/P7.5: the active view's presentation profile, resolved
+  // from the project and memoized per spec revision (ui.specRevision bumps
+  // exactly when ui.spec is rebuilt), so the render loop never re-parses the
+  // project per frame. Passed to renderDiagram by argument.
+  let profileSpecRevision = -1;
+  let activeProfile: PresentationProfile = resolveProfile(undefined, undefined);
+  function activePresentationProfile(): PresentationProfile {
+    if (profileSpecRevision === ui.specRevision) return activeProfile;
+    profileSpecRevision = ui.specRevision;
+    try {
+      const project = archProjectFromYDoc(ydoc);
+      const view = project.views.find((v) => v.id === ui.activeViewId);
+      activeProfile = resolveProfile(project.presentationProfiles, view?.profileId);
+    } catch {
+      /* transient invalid state — keep the previous profile */
+    }
+    return activeProfile;
+  }
+
   function loop(): void {
     // lw-chg-003 / AC-3 fallback: some engines change devicePixelRatio without
     // firing the matchMedia change (e.g. CDP device metrics override).
@@ -2608,6 +2627,9 @@ export function mountCollabFromDocument(): void {
         packIcons: packIconContext ?? undefined,
         showGrid: ui.showGrid,
         showLegend: ui.showLegend,
+        // lw-chg-032 P7.4: resolved presentation by argument (no theme singleton).
+        theme: resolveLiveCanvasTheme(),
+        profile: activePresentationProfile(),
         ghostUnderlay:
           collab.agent.previewOn && collab.agent.proposalSpec
             ? ui.draftFilter === 'changes'
@@ -2627,7 +2649,7 @@ export function mountCollabFromDocument(): void {
         const a = worldToScreen(vp, mx0, my0);
         const b = worldToScreen(vp, mx1, my1);
         c.save();
-        c.strokeStyle = getCanvasTheme().selection;
+        c.strokeStyle = resolveLiveCanvasTheme().selection;
         c.setLineDash([4, 4]);
         c.lineWidth = 1;
         c.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
@@ -2676,12 +2698,12 @@ export function mountCollabFromDocument(): void {
     const h = nh * vp.scale;
     const handle = Math.max(5, 5 * vp.scale);
     ctx.save();
-    ctx.strokeStyle = getCanvasTheme().handle;
+    ctx.strokeStyle = resolveLiveCanvasTheme().handle;
     ctx.lineWidth = Math.max(1.5, 1.5 * vp.scale);
     ctx.strokeRect(origin.x, origin.y, w, h);
 
-    ctx.fillStyle = getCanvasTheme().bgSurface;
-    ctx.strokeStyle = getCanvasTheme().handle;
+    ctx.fillStyle = resolveLiveCanvasTheme().bgSurface;
+    ctx.strokeStyle = resolveLiveCanvasTheme().handle;
     ctx.lineWidth = 1;
     for (const p of Object.values(resizeCornerCentersWorld(n))) {
       const s = worldToScreen(vp, p.x, p.y);
@@ -2698,9 +2720,9 @@ export function mountCollabFromDocument(): void {
       const r = Math.max(9, 11 * vp.scale);
       ctx.beginPath();
       ctx.arc(as.x, as.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = getCanvasTheme().handle;
+      ctx.fillStyle = resolveLiveCanvasTheme().handle;
       ctx.fill();
-      ctx.strokeStyle = getCanvasTheme().bgSurface;
+      ctx.strokeStyle = resolveLiveCanvasTheme().bgSurface;
       ctx.lineWidth = Math.max(1.5, 1.6 * vp.scale);
       ctx.beginPath();
       ctx.moveTo(as.x - r * 0.28, as.y - r * 0.22);
@@ -2722,8 +2744,8 @@ export function mountCollabFromDocument(): void {
     const b = worldToScreen(vp, origin.x, origin.y + nh / 2);
     const g = worldToScreen(vp, origin.x, origin.y);
     ctx.save();
-    ctx.strokeStyle = getCanvasTheme().handle;
-    ctx.fillStyle = getCanvasTheme().bgSubtle;
+    ctx.strokeStyle = resolveLiveCanvasTheme().handle;
+    ctx.fillStyle = resolveLiveCanvasTheme().bgSubtle;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
@@ -2758,7 +2780,7 @@ export function mountCollabFromDocument(): void {
       }
       return;
     }
-    const theme = getCanvasTheme();
+    const theme = resolveLiveCanvasTheme();
     canvas.dataset.cidrHighlight = highlight.targets.map((t) => t.elementId).join(' ');
     canvas.dataset.cidrOverlap = String(highlight.overlap);
     ctx.save();
@@ -2831,14 +2853,19 @@ export function mountCollabFromDocument(): void {
       offsetY: -(minY - pad) * scale + (H - ch * scale) / 2,
       scale,
     };
-    renderDiagram(mctx, W, H, ui.spec, minimapVp, new Set(), { showGrid: false, lod: 'simple' });
+    renderDiagram(mctx, W, H, ui.spec, minimapVp, new Set(), {
+      showGrid: false,
+      lod: 'simple',
+      theme: resolveLiveCanvasTheme(),
+      profile: activePresentationProfile(),
+    });
     // Viewport rectangle of the main canvas.
     const tl = screenToWorld(viewport(), 0, 0);
     const br = screenToWorld(viewport(), canvasCssW, canvasCssH);
     const a = worldToScreen(minimapVp, tl.x, tl.y);
     const b = worldToScreen(minimapVp, br.x, br.y);
     mctx.save();
-    mctx.strokeStyle = getCanvasTheme().selection;
+    mctx.strokeStyle = resolveLiveCanvasTheme().selection;
     mctx.lineWidth = 1.5;
     mctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     mctx.restore();

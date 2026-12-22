@@ -10,6 +10,9 @@ import { semanticFingerprint } from '../schema/semantic-fingerprint.js';
 import {
   BUILT_IN_PROFILES,
   DEFAULT_PROFILE_ID,
+  LIGHT_CANVAS_THEME,
+  profileEdgeRule,
+  resolveCanvasTheme,
   resolveNodeStyle,
   resolveProfile,
   type PresentationProfile,
@@ -157,5 +160,74 @@ describe('presentation profile (lw-chg-032 P7.2)', () => {
       profile: plain,
     });
     expect(style).toMatchObject({ kind: 'rect', fill: '#FFFFFF', stroke: '#424A53', icon: null });
+  });
+
+  it(`[${CHANGE}/AC-49] theme and edge-style changes write nothing semantic`, () => {
+    const base = fixtureProject();
+    // A file profile that changes theme tokens and edge flow styles only.
+    const restyled = parseArchProjectValue({
+      ...base,
+      presentationProfiles: [
+        {
+          id: 'night',
+          name: 'Night',
+          theme: {
+            bgCanvas: '#111418',
+            flow: { read: { color: '#FF7A5C', dash: [4, 4], width: 2 } },
+          },
+          edges: {
+            flows: { read: { color: '#123456' } },
+            default: { width: 2.5 },
+          },
+        },
+      ],
+      views: base.views.map((v) => ({ ...v, profileId: 'night' })),
+    });
+
+    // No element or relation is written: the L0 fingerprint is byte-equal.
+    expect(semanticFingerprint(restyled)).toBe(semanticFingerprint(base));
+    expect(restyled.elements).toEqual(base.elements);
+    expect(restyled.relations).toEqual(base.relations);
+
+    // The presentation really changed: the profile carries the tokens and the
+    // resolver applies them over the built-in light defaults.
+    const profile = resolveProfile(restyled.presentationProfiles, 'night');
+    const theme = resolveCanvasTheme(profile);
+    expect(theme.bgCanvas).toBe('#111418');
+    expect(theme.flow.read).toEqual({ color: '#FF7A5C', dash: [4, 4], width: 2 });
+    // Untouched tokens fall back to the built-in light defaults.
+    expect(theme.bgSurface).toBe(LIGHT_CANVAS_THEME.bgSurface);
+    expect(theme.layer.application).toEqual(LIGHT_CANVAS_THEME.layer.application);
+    // Edge style rules resolve keyed by flow (P7.5).
+    expect(profileEdgeRule(profile, undefined, 'read').color).toBe('#123456');
+    expect(profileEdgeRule(profile, undefined, 'read').width).toBe(2.5);
+  });
+
+  it('resolves theme tokens with precedence: light defaults <- profile theme <- caller theme', () => {
+    const profile: PresentationProfile = {
+      id: 'p',
+      name: 'P',
+      theme: {
+        bgCanvas: '#000000',
+        layer: { application: { stroke: '#111111' } },
+      },
+    };
+    const fromProfile = resolveCanvasTheme(profile);
+    expect(fromProfile.bgCanvas).toBe('#000000');
+    expect(fromProfile.layer.application.stroke).toBe('#111111');
+    // Untouched tokens keep the built-in light defaults.
+    expect(fromProfile.layer.application.fill).toBe(LIGHT_CANVAS_THEME.layer.application.fill);
+    expect(fromProfile.flow.read).toEqual(LIGHT_CANVAS_THEME.flow.read);
+
+    // A caller-supplied full theme wins per field over the profile tokens.
+    const callerTheme = { ...LIGHT_CANVAS_THEME, bgCanvas: '#222222' };
+    const withCaller = resolveCanvasTheme(profile, callerTheme);
+    expect(withCaller.bgCanvas).toBe('#222222');
+    expect(withCaller.layer.application.stroke).toBe(LIGHT_CANVAS_THEME.layer.application.stroke);
+
+    // No profile and no caller: the built-in light defaults.
+    expect(resolveCanvasTheme()).toEqual(LIGHT_CANVAS_THEME);
+    // The built-in brand profile reproduces the light default look exactly.
+    expect(resolveCanvasTheme(resolveProfile(undefined, 'brand'))).toEqual(LIGHT_CANVAS_THEME);
   });
 });

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 export { renderDiagram, renderProjectView } from './canvas.js';
+export type { RenderPresentationOptions } from './canvas.js';
 export {
-  FLOW_ARROW_STYLES,
   resolveFlow,
   resolveFlowFromRelationType,
+  resolveFlowArrowStyle,
 } from './flow.js';
 export type { FlowArrowStyle } from './flow.js';
 export {
@@ -17,18 +18,18 @@ export type { Shape, ShapeDecorateFn, ShapePathFn } from './shapes/index.js';
 export { renderDiagramExport, computeDiagramExportLayout } from './export.js';
 export type { ExportResult, DiagramExportLayout } from './export.js';
 export {
-  getCanvasTheme,
-  setCanvasTheme,
   syncCanvasThemeFromDocument,
-  useLightCanvasTheme,
-  useDarkCanvasTheme,
   resolveCanvasThemeFromCss,
+  resolveLiveCanvasTheme,
+  resolvePresentation,
   contrastRatio,
   relativeLuminance,
   LIGHT_CANVAS_THEME,
   DARK_CANVAS_THEME,
+  resolveCanvasTheme,
+  cloneCanvasTheme,
 } from './theme.js';
-export type { CanvasTheme } from './theme.js';
+export type { CanvasTheme, ResolvedPresentation } from './theme.js';
 export { drawEdge } from './edges.js';
 export { drawNode } from './nodes.js';
 export { layoutWrappedText } from './text-layout.js';

@@ -15,7 +15,7 @@ import type { PackIconContext } from './icon-packs.js';
 import { isOffscreen, type DrawLod } from './lod.js';
 import { drawShapeCtx } from './shapes/index.js';
 import { layoutWrappedText } from './text-layout.js';
-import { getCanvasTheme } from './theme.js';
+import type { ResolvedPresentation } from './theme.js';
 import type { Viewport } from './viewport.js';
 import { worldToScreen } from './viewport.js';
 
@@ -117,6 +117,7 @@ function drawNodeText(
   subPx: number,
   titleColor: string,
   subColor: string,
+  propsColor: string,
   includeProps: boolean,
 ): void {
   const dpr = devicePixelRatioOf(ctx);
@@ -187,7 +188,7 @@ function drawNodeText(
     const propsPx = 9 * viewport.scale;
     if (propCount > 0 && propsPx >= MIN_LABEL_PX) {
       ctx.font = `${propsPx}px ${FONT_MONO}`;
-      ctx.fillStyle = getCanvasTheme().ok;
+      ctx.fillStyle = propsColor;
       ctx.fillText(`props: ${propCount}`, pos.x + padX, alignToDevicePx(pos.y + h - 10 * viewport.scale, dpr));
     }
   }
@@ -198,10 +199,11 @@ export function drawNode(
   node: RenderNode,
   viewport: Viewport,
   isSelected: boolean,
+  pres: ResolvedPresentation,
   lod: DrawLod = 'full',
   packIcons?: PackIconContext,
 ): void {
-  const theme = getCanvasTheme();
+  const theme = pres.theme;
   const archType = elementTypeOrFallback(node);
   const aspect = aspectForElementType(archType);
   const aspectDefaults = DEFAULT_ASPECT_PRESENTATION[aspect];
@@ -340,6 +342,7 @@ export function drawNode(
     subPx,
     theme.labelOnNode,
     theme.labelMuted,
+    theme.ok,
     lod === 'full' && layerVis !== 'ghost',
   );
 

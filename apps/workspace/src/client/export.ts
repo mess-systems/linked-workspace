@@ -3,7 +3,7 @@
 import { Context as SvgContext } from 'svgcanvas';
 import { archProjectFromYDoc } from '@linked-workspace/arch-collab';
 import { revalidateSpec, stringifyArchProject, type RenderView } from '@linked-workspace/arch-core';
-import { computeDiagramExportLayout, renderDiagram, renderDiagramExport } from '@linked-workspace/arch-render';
+import { computeDiagramExportLayout, renderDiagram, renderDiagramExport, resolveLiveCanvasTheme } from '@linked-workspace/arch-render';
 import {
   prependDiagramImageAfterTitle,
   renderArchProjectToMarkdown,
@@ -77,7 +77,7 @@ export function exportSvg(collab: CollabContext): void {
       ui.spec,
       layout.viewport,
       new Set(),
-      { showGrid: false, showLegend: ui.showLegend },
+      { showGrid: false, showLegend: ui.showLegend, theme: resolveLiveCanvasTheme() },
     );
     downloadText(
       svgCtx.getSerializedSvg(true),

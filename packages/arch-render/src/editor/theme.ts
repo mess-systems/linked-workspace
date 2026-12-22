@@ -1,138 +1,56 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Canvas / diagram colours. Live UI resolves CSS semantic tokens via getComputedStyle.
+ * Canvas / diagram colours (lw-chg-032 P7.4, ADR-022 step 4).
+ *
+ * The theme tokens live in the presentation profile (arch-core L2); this
+ * module keeps only stateless helpers. There is NO module-level mutable
+ * theme singleton anymore: the renderer receives the resolved presentation
+ * ({@link ResolvedPresentation}) by argument, and the live UI resolves its
+ * theme from the document CSS tokens at render time.
+ *
+ * Live UI resolves CSS semantic tokens via getComputedStyle.
  * Headless PNG/SVG export defaults to the light brand palette (mess.systems tokens).
  */
+import {
+  LIGHT_CANVAS_THEME,
+  cloneCanvasTheme,
+  resolveCanvasTheme,
+  resolveProfile,
+  type CanvasTheme,
+  type PresentationProfile,
+} from '@linked-workspace/arch-core';
 
-/** Light-theme fallbacks — same hex as brand tokens/tokens.css primitives (no invented colours). */
-export const LIGHT_CANVAS_THEME = {
-  bgCanvas: '#FAF9F6',
-  bgSurface: '#FFFFFF',
-  bgSubtle: '#F1EEE6',
-  textPrimary: '#1F2328',
-  textSecondary: '#59636E',
-  textInverse: '#FAF9F6',
-  textAccent: '#B5341A',
-  textLink: '#0B5CAD',
-  borderDefault: '#D8DEE4',
-  borderStrong: '#818B98',
-  brandSignal: '#E5482D',
-  grid: '#D8DEE4',
-  selection: '#0B5CAD',
-  labelOnNode: '#1F2328',
-  labelMuted: '#59636E',
-  handle: '#0B5CAD',
-  danger: '#B5341A',
-  ok: '#2E7D5B',
-  legendBg: '#FFFFFF',
-  legendBorder: '#D8DEE4',
-  layer: {
-    business: { stroke: '#8A5A12', fill: '#FFFFFF' },
-    application: { stroke: '#0B5CAD', fill: '#FFFFFF' },
-    technology: { stroke: '#2E7D5B', fill: '#FFFFFF' },
-    motivation: { stroke: '#424A53', fill: '#FFFFFF' },
-  },
-  flow: {
-    read: { color: '#59636E', dash: [] as number[], width: 1.5 },
-    write: { color: '#B5341A', dash: [] as number[], width: 1.6 },
-    control: { color: '#0B5CAD', dash: [] as number[], width: 1.6 },
-    data: { color: '#2E7D5B', dash: [] as number[], width: 1.6 },
-    async: { color: '#8A5A12', dash: [4, 4] as number[], width: 1.6 },
-    feedback: { color: '#818B98', dash: [2, 4] as number[], width: 1.4 },
-  },
-} as const;
+export {
+  DARK_CANVAS_THEME,
+  LIGHT_CANVAS_THEME,
+  cloneCanvasTheme,
+  resolveCanvasTheme,
+  type CanvasTheme,
+} from '@linked-workspace/arch-core';
 
-/** Dark-theme fallbacks — brand dark semantics (ink-850 surface, ink-100/300 text). */
-export const DARK_CANVAS_THEME = {
-  bgCanvas: '#111418',
-  bgSurface: '#1A1E24',
-  bgSubtle: '#1A1E24',
-  textPrimary: '#EAEDF0',
-  textSecondary: '#9AA4AF',
-  textInverse: '#111418',
-  textAccent: '#FF7A5C',
-  textLink: '#6CB6FF',
-  borderDefault: '#2D333B',
-  borderStrong: '#818B98',
-  brandSignal: '#FF7A5C',
-  grid: '#2D333B',
-  selection: '#6CB6FF',
-  labelOnNode: '#EAEDF0',
-  labelMuted: '#9AA4AF',
-  handle: '#6CB6FF',
-  danger: '#FF7A5C',
-  ok: '#3FB27F',
-  legendBg: '#1A1E24',
-  legendBorder: '#2D333B',
-  layer: {
-    business: { stroke: '#E3A548', fill: '#1A1E24' },
-    application: { stroke: '#6CB6FF', fill: '#1A1E24' },
-    technology: { stroke: '#3FB27F', fill: '#1A1E24' },
-    motivation: { stroke: '#9AA4AF', fill: '#1A1E24' },
-  },
-  flow: {
-    read: { color: '#818B98', dash: [] as number[], width: 1.5 },
-    write: { color: '#FF7A5C', dash: [] as number[], width: 1.6 },
-    control: { color: '#6CB6FF', dash: [] as number[], width: 1.6 },
-    data: { color: '#3FB27F', dash: [] as number[], width: 1.6 },
-    async: { color: '#E3A548', dash: [4, 4] as number[], width: 1.6 },
-    feedback: { color: '#818B98', dash: [2, 4] as number[], width: 1.4 },
-  },
-} as const;
-
-export type CanvasTheme = {
-  bgCanvas: string;
-  bgSurface: string;
-  bgSubtle: string;
-  textPrimary: string;
-  textSecondary: string;
-  textInverse: string;
-  textAccent: string;
-  textLink: string;
-  borderDefault: string;
-  borderStrong: string;
-  brandSignal: string;
-  grid: string;
-  selection: string;
-  labelOnNode: string;
-  labelMuted: string;
-  handle: string;
-  danger: string;
-  ok: string;
-  legendBg: string;
-  legendBorder: string;
-  layer: {
-    business: { stroke: string; fill: string };
-    application: { stroke: string; fill: string };
-    technology: { stroke: string; fill: string };
-    motivation: { stroke: string; fill: string };
-  };
-  flow: {
-    read: { color: string; dash: number[]; width: number };
-    write: { color: string; dash: number[]; width: number };
-    control: { color: string; dash: number[]; width: number };
-    data: { color: string; dash: number[]; width: number };
-    async: { color: string; dash: number[]; width: number };
-    feedback: { color: string; dash: number[]; width: number };
-  };
+/**
+ * Resolved presentation handed to every draw function (ADR-022 L3 input,
+ * lw-chg-032 P7.4): the effective theme tokens plus the presentation profile
+ * the view selected (edge flow styles resolve through it, P7.5).
+ */
+export type ResolvedPresentation = {
+  theme: CanvasTheme;
+  profile: PresentationProfile;
 };
 
-let activeTheme: CanvasTheme = { ...LIGHT_CANVAS_THEME, layer: { ...LIGHT_CANVAS_THEME.layer }, flow: { ...LIGHT_CANVAS_THEME.flow } };
-
-export function getCanvasTheme(): CanvasTheme {
-  return activeTheme;
-}
-
-export function setCanvasTheme(theme: CanvasTheme): void {
-  activeTheme = theme;
-}
-
-export function useLightCanvasTheme(): void {
-  activeTheme = structuredClone(LIGHT_CANVAS_THEME) as CanvasTheme;
-}
-
-export function useDarkCanvasTheme(): void {
-  activeTheme = structuredClone(DARK_CANVAS_THEME) as CanvasTheme;
+/**
+ * Resolve the presentation for one render pass. Precedence per theme token:
+ * built-in light defaults <- profile `theme` tokens <- `options.theme`
+ * (a full token set, e.g. resolved from the live document CSS). Without a
+ * profile the built-in default profile applies.
+ */
+export function resolvePresentation(options?: {
+  theme?: CanvasTheme;
+  profile?: PresentationProfile;
+}): ResolvedPresentation {
+  const profile = options?.profile ?? resolveProfile(undefined, undefined);
+  const theme = resolveCanvasTheme(profile, options?.theme);
+  return { theme, profile };
 }
 
 /** Relative luminance (sRGB), WCAG 2. */
@@ -163,7 +81,7 @@ function cssVar(style: CSSStyleDeclaration, name: string, fallback: string): str
 /** Resolve theme from CSS custom properties on `el` (usually document.documentElement). */
 export function resolveCanvasThemeFromCss(el: Element | null | undefined): CanvasTheme {
   if (!el || typeof getComputedStyle !== 'function') {
-    return structuredClone(LIGHT_CANVAS_THEME) as CanvasTheme;
+    return cloneCanvasTheme(LIGHT_CANVAS_THEME);
   }
   const s = getComputedStyle(el);
   const L = LIGHT_CANVAS_THEME;
@@ -217,11 +135,22 @@ export function resolveCanvasThemeFromCss(el: Element | null | undefined): Canva
   };
 }
 
-/** Sync active theme from the live document (no-op in headless without CSS). */
+/**
+ * Theme of the live document, resolved from its CSS custom properties.
+ * Pure: reads the DOM, writes no global state (lw-chg-032 P7.4). Callers pass
+ * the result through the render call chain (render options / draw arguments).
+ */
+export function resolveLiveCanvasTheme(): CanvasTheme {
+  const root = typeof document !== 'undefined' ? document.documentElement : null;
+  return resolveCanvasThemeFromCss(root);
+}
+
+/**
+ * Kept only for callers outside the lw-chg-032 P7.4 file set
+ * (apps/workspace/src/client/theme.ts); unlike the pre-P7.4 version it no
+ * longer stores any global state. Use {@link resolveLiveCanvasTheme} and pass
+ * the theme by argument through the render call chain.
+ */
 export function syncCanvasThemeFromDocument(): CanvasTheme {
-  const root =
-    typeof document !== 'undefined' ? document.documentElement : null;
-  const theme = resolveCanvasThemeFromCss(root);
-  setCanvasTheme(theme);
-  return theme;
+  return resolveLiveCanvasTheme();
 }
