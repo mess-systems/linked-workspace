@@ -77,7 +77,7 @@ See `design.md` and `tasks.md`. Key affected areas:
 
 ## Traceability
 
-- Status: approved
+- Status: done
 - Requirements: LW-FR-MDL-001, LW-FR-MDL-002, LW-FR-MDL-006, LW-FR-MDL-009, LW-FR-RND-001, LW-FR-RND-009, LW-FR-RND-010, LW-FR-RND-011, LW-FR-EDT-002, LW-FR-EDT-003, LW-FR-EDT-004, LW-FR-EDT-005, LW-FR-EDT-006, LW-FR-EDT-007
 - ADR: ADR-006 (applied), ADR-016 (applied), ADR-022 (new, draft in this PR)
 - Design: none (no Figma frames; LW-UI frames are reference only)
