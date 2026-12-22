@@ -124,7 +124,7 @@ function findInsideSlot(
   return null;
 }
 
-export const CANVAS_OPERATIONS = ['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout'] as const;
+export const CANVAS_OPERATIONS = ['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout', 'update_view', 'upsert_composite', 'remove_composite'] as const;
 export type CanvasOperationName = (typeof CANVAS_OPERATIONS)[number];
 
 export type OperationResult = { ok: boolean; id?: string; error?: string; warnings?: { code: string; ref: string; message: string }[] };
@@ -237,6 +237,31 @@ function validateOperation(
           project.elements.some((e) => e.id === op.container && e.type === 'GROUPING');
         if (!known) return fail(`unknown container "${op.container}"`);
       }
+      return null;
+    }
+    // lw-chg-033 P4/E4: new view/composite operations.
+    case 'update_view': {
+      if (typeof op.viewId !== 'string' || op.viewId.length === 0) return fail('viewId is required');
+      const host = findView(project, op.viewId);
+      if (!host || host.id !== op.viewId) return fail(`unknown view "${op.viewId}"`);
+      if (op.edgeRouting !== undefined && !['orthogonal', 'straight'].includes(op.edgeRouting)) {
+        return fail('edgeRouting must be "orthogonal" or "straight"');
+      }
+      return null;
+    }
+    case 'upsert_composite': {
+      if (typeof op.id !== 'string' || op.id.length === 0) return fail('id is required');
+      if (typeof op.label !== 'string' || op.label.length === 0) return fail('label is required');
+      if (!isFiniteNumber(op.x) || !isFiniteNumber(op.y)) return fail('x and y are required numbers');
+      if (!isFiniteNumber(op.width) || op.width <= 0) return fail('width must be a positive number');
+      if (!isFiniteNumber(op.height) || op.height <= 0) return fail('height must be a positive number');
+      return null;
+    }
+    case 'remove_composite': {
+      if (typeof op.id !== 'string' || op.id.length === 0) return fail('id is required');
+      const host = findView(project, viewId);
+      const known = (host.containers ?? []).some((c) => c.id === op.id);
+      if (!known) return fail(`unknown composite "${op.id}"`);
       return null;
     }
     default:
@@ -629,6 +654,45 @@ export async function applyOperations(
         // containers first, then resize each container around its children.
         await arrangeView(view, next, op.container);
         results.push({ ok: true });
+        break;
+      }
+      // lw-chg-033 P4/E4: new view/composite operations.
+      case 'update_view': {
+        const targetView = findView(next, op.viewId);
+        if (!targetView || targetView.id !== op.viewId) throw new Error(`unknown view "${op.viewId}"`);
+        if (op.name !== undefined) targetView.name = op.name;
+        if (op.description !== undefined) targetView.description = op.description;
+        if (op.edgeRouting !== undefined) targetView.edgeRouting = op.edgeRouting;
+        results.push({ ok: true, id: op.viewId });
+        break;
+      }
+      case 'upsert_composite': {
+        const containers = view.containers ?? [];
+        const existing = containers.find((c) => c.id === op.id);
+        const composite = {
+          id: op.id!,
+          label: op.label!,
+          x: op.x!,
+          y: op.y!,
+          width: op.width!,
+          height: op.height!,
+          ...(op.refs ? { refs: op.refs.map(resolveRef) } : {}),
+        };
+        if (existing) {
+          Object.assign(existing, composite);
+        } else {
+          if (!view.containers) view.containers = [];
+          view.containers.push(composite as (typeof view.containers)[number]);
+        }
+        results.push({ ok: true, id: op.id });
+        break;
+      }
+      case 'remove_composite': {
+        if (!view.containers) throw new Error(`unknown composite "${op.id}"`);
+        const before = view.containers.length;
+        view.containers = view.containers.filter((c) => c.id !== op.id);
+        if (view.containers.length === before) throw new Error(`unknown composite "${op.id}"`);
+        results.push({ ok: true, id: op.id });
         break;
       }
     }

@@ -253,28 +253,85 @@ const evidenceSchema = z.object({
   note: z.string().max(4000).optional(),
 });
 
-const operationSchema = z.object({
-  op: z.enum(['add_element', 'update_element', 'add_relation', 'remove', 'place', 'auto_layout']),
+// lw-chg-033 P4/E2: discriminated union so tools/list exposes per-operation
+// required fields. Each variant marks its own required fields.
+const opBase = {
   tempId: z.string().regex(/^[A-Za-z0-9._-]+$/).optional(),
-  type: z.string().min(1).optional(),
-  name: z.string().min(1).max(200).optional(),
-  description: z.string().max(4000).optional(),
-  source: z.string().min(1).optional(),
-  target: z.string().min(1).optional(),
-  ref: z.string().min(1).optional(),
-  set: z.record(z.string(), z.unknown()).optional(),
-  x: z.number().optional(),
-  y: z.number().optional(),
-  w: z.number().positive().optional(),
-  h: z.number().positive().optional(),
-  strategy: z.enum(['below', 'right', 'inside', 'row', 'grid']).optional(),
-  anchor: z.string().min(1).optional(),
-  gap: z.number().optional(),
-  refs: z.array(z.string().min(1)).max(200).optional(),
-  container: z.string().min(1).optional(),
   confidence: z.number().min(0).max(1).optional(),
   evidence: z.array(evidenceSchema).max(50).optional(),
-});
+};
+
+const operationSchema = z.discriminatedUnion('op', [
+  z.object({
+    op: z.literal('add_element'),
+    type: z.string().min(1),
+    name: z.string().min(1).max(200),
+    description: z.string().max(4000).optional(),
+    set: z.record(z.string(), z.unknown()).optional(),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('update_element'),
+    ref: z.string().min(1),
+    set: z.record(z.string(), z.unknown()),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('add_relation'),
+    type: z.string().min(1),
+    source: z.string().min(1),
+    target: z.string().min(1),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('remove'),
+    ref: z.string().min(1),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('place'),
+    ref: z.string().min(1),
+    x: z.number().optional(),
+    y: z.number().optional(),
+    w: z.number().positive().optional(),
+    h: z.number().positive().optional(),
+    strategy: z.enum(['below', 'right', 'inside', 'row', 'grid']).optional(),
+    anchor: z.string().min(1).optional(),
+    gap: z.number().optional(),
+    refs: z.array(z.string().min(1)).max(200).optional(),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('auto_layout'),
+    container: z.string().min(1).optional(),
+    ...opBase,
+  }),
+  // lw-chg-033 P4/E4: new view/composite operations.
+  z.object({
+    op: z.literal('update_view'),
+    viewId: z.string().min(1),
+    name: z.string().min(1).max(200).optional(),
+    description: z.string().max(4000).optional(),
+    edgeRouting: z.enum(['orthogonal', 'straight']).optional(),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('upsert_composite'),
+    id: z.string().min(1),
+    label: z.string().min(1).max(200),
+    x: z.number(),
+    y: z.number(),
+    width: z.number().positive(),
+    height: z.number().positive(),
+    refs: z.array(z.string().min(1)).max(200).optional(),
+    ...opBase,
+  }),
+  z.object({
+    op: z.literal('remove_composite'),
+    id: z.string().min(1),
+    ...opBase,
+  }),
+]);
 
 const actInputSchema = z.object({
   modelId: z.string().min(1),
@@ -290,6 +347,8 @@ const actInputSchema = z.object({
   dryRun: z.boolean().optional(),
   /** lw-chg-016 AC-1/AC-2: repeat-safe calls; the key is stored with the proposal. */
   idempotencyKey: z.string().regex(/^[A-Za-z0-9._-]{1,128}$/).optional(),
+  /** lw-chg-033 P4/E3: include full model JSON preview. Defaults to false (compact). */
+  includePreview: z.boolean().optional(),
 });
 
 const opResultSchema = z.object({
@@ -327,6 +386,8 @@ const validateOperationsInputSchema = z.object({
   modelId: z.string().min(1),
   viewId: z.string().min(1).optional(),
   operations: z.array(operationSchema).max(200),
+  /** lw-chg-033 P4/E3: include full model JSON preview. Defaults to false (compact). */
+  includePreview: z.boolean().optional(),
 });
 const renderPngInputSchema = z.object({
   modelId: z.string().min(1),
@@ -805,14 +866,24 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   const warnings = validateLayout(preview, args.viewId);
 
   if (dryRun) {
-    const output = {
+    // lw-chg-033 P4/E3: compact response by default; full preview only on opt-in.
+    const includePreview = args.includePreview === true;
+    const output: Record<string, unknown> = {
       dryRun: true as const,
       status: 'dry_run' as const,
       results,
-      preview: preview as unknown as Record<string, unknown>,
       warnings,
       conflicts: [] as string[],
     };
+    if (includePreview) {
+      output.preview = preview as unknown as Record<string, unknown>;
+    } else {
+      output.counts = {
+        elements: preview.elements.length,
+        relations: preview.relations.length,
+        views: preview.views.length,
+      };
+    }
     return {
       content: [{ type: 'text', text: JSON.stringify(output) }],
       structuredContent: output,
@@ -836,14 +907,24 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
     results,
   });
   await deps.audit.allow(principal, 'mcp:canvas_act', `proposal:${proposal.id}`, 'mcp');
-  const output = {
+  // lw-chg-033 P4/E3: compact response by default; full preview only on opt-in.
+  const includePreview = args.includePreview === true;
+  const output: Record<string, unknown> = {
     proposalId: proposal.id,
     status: 'pending' as const,
     results,
-    preview: preview as unknown as Record<string, unknown>,
     warnings,
     conflicts: [] as string[],
   };
+  if (includePreview) {
+    output.preview = preview as unknown as Record<string, unknown>;
+  } else {
+    output.counts = {
+      elements: preview.elements.length,
+      relations: preview.relations.length,
+      views: preview.views.length,
+    };
+  }
   return {
     content: [{ type: 'text', text: JSON.stringify(output) }],
     structuredContent: output,
@@ -1183,12 +1264,22 @@ async function handleValidateOperations(
   }
   const { preview, results } = await applyOperations(project, parsed.data.viewId, ops);
   const warnings = validateLayout(preview, parsed.data.viewId);
-  const output = {
+  // lw-chg-033 P4/E3: compact response by default; full preview only on opt-in.
+  const includePreview = parsed.data.includePreview === true;
+  const output: Record<string, unknown> = {
     ok: true,
     results,
-    preview: preview as unknown as Record<string, unknown>,
     warnings,
   };
+  if (includePreview) {
+    output.preview = preview as unknown as Record<string, unknown>;
+  } else {
+    output.counts = {
+      elements: preview.elements.length,
+      relations: preview.relations.length,
+      views: preview.views.length,
+    };
+  }
   return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
 }
 
