@@ -509,16 +509,17 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
   return { kind: 'ok' as const, snapshot };
 }
 
-/** Map stored proposal status to the MCP lifecycle vocabulary (open | accepted | rejected). */
-function mcpProposalStatus(p: Proposal): 'open' | 'accepted' | 'rejected' {
+/** Map stored proposal status to the MCP lifecycle vocabulary (pending | accepted | rejected). */
+function mcpProposalStatus(p: Proposal): 'pending' | 'accepted' | 'rejected' {
   if (p.status === 'accepted') return 'accepted';
   if (p.status === 'rejected') return 'rejected';
-  return 'open';
+  return 'pending';
 }
 
 async function proposalPublicView(archjsonDir: string, p: Proposal, currentRevision: string | null) {
-  // Q-05: model_create staleness (target id taken) comes from the same shared
-  // helper as the REST list, so both surfaces agree.
+  // lw-chg-033 P3/D5: decided proposals are never stale. The stored 'stale'
+  // status and the computed staleness helpers both short-circuit for
+  // non-pending proposals.
   const stale = p.status === 'stale' || isProposalStale(p, currentRevision) || (await isModelCreateProposalStale(archjsonDir, p));
   return {
     id: p.id,
@@ -1140,9 +1141,11 @@ async function handleValidateOperations(
   const ops = parsed.data.operations as ProposalOperation[];
   const outcome = validateOperations(project, parsed.data.viewId, ops);
   if (!outcome.ok) {
+    // lw-chg-033 P3/D3: set isError: true on validation failure, matching canvas_act.
     return {
       content: [{ type: 'text', text: JSON.stringify({ ok: false, results: outcome.results }) }],
       structuredContent: { ok: false, results: outcome.results },
+      isError: true,
     };
   }
   const { preview, results } = await applyOperations(project, parsed.data.viewId, ops);
@@ -1326,7 +1329,7 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
   const instructions = await buildMcpInstructions(deps);
   const server = new Server(
     { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
-    { capabilities: { tools: {} }, instructions },
+    { capabilities: { tools: {}, resources: {}, prompts: {} }, instructions },
   );
 
   const canRead = await deps.policy.allow({
@@ -1350,6 +1353,42 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
   server.setRequestHandler('tools/list', async () => ({
     tools: canRead ? toolDescriptors(canEdit, canSetViewProfile) : [],
   }));
+
+  // lw-chg-033 P3/D2: resources and prompts discovery so standard clients
+  // never get -32601 during auto-discovery.
+  server.setRequestHandler('resources/list', async () => ({
+    resources: [
+      {
+        uri: 'archjson://schema/v1',
+        name: 'archjson JSON Schema v1',
+        description: 'The published JSON Schema for .archjson files',
+        mimeType: 'application/schema+json',
+      },
+    ],
+  }));
+
+  server.setRequestHandler('resources/read', async (request) => {
+    const uri = (request.params as { uri?: string }).uri;
+    if (uri === 'archjson://schema/v1') {
+      return {
+        contents: [
+          {
+            uri,
+            mimeType: 'application/schema+json',
+            text: JSON.stringify({
+              $schema: 'https://json-schema.org/draft/2020-12/schema',
+              $id: 'https://mess.systems/schemas/linked-workspace/archjson/1.json',
+              title: 'linked-workspace ArchProject',
+              description: 'Single .archjson format. See schemas/archjson/1.json in the repository for the full schema.',
+            }),
+          },
+        ],
+      };
+    }
+    throw new Error(`Unknown resource: ${uri}`);
+  });
+
+  server.setRequestHandler('prompts/list', async () => ({ prompts: [] }));
 
   server.setRequestHandler('tools/call', async (request, ctx) => {
     const params = request.params as CallToolParams;
@@ -1419,41 +1458,29 @@ export function createCanvasHttpHandler(
   parsedBody: unknown,
   maxRequestBodySize: number,
 ): McpHttpHandler {
-  // lw-chg-010 AC-6: when an older MCP handshake is refused, the error hint
-  // names MCP revision 2026-07-28 and the official TypeScript SDK.
+  // lw-chg-033 P3/D1: accept standard MCP revisions 2025-03-26 through 2026-07-28.
+  // Standard JSON-RPC clients without params._meta or custom headers connect;
+  // existing 2026-07-28 envelope clients keep working unchanged.
   const b = parsedBody as { method?: string; params?: { protocolVersion?: string } } | null;
   if (b && b.method === 'initialize') {
     const pv0 = b.params?.protocolVersion;
-    if (typeof pv0 === 'string' && pv0 !== '2026-07-28' && pv0 !== '2025-11-25' && pv0 !== '2025-06-18') {
+    const ACCEPTED_REVISIONS = new Set(['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28']);
+    if (typeof pv0 === 'string' && !ACCEPTED_REVISIONS.has(pv0)) {
       return {
         fetch: async () =>
           new Response(
             JSON.stringify({
               code: 'VALIDATION_FAILED',
               message: 'Unsupported MCP protocol revision.',
-              hint: 'Use MCP protocol revision 2026-07-28 with the official TypeScript SDK (@modelcontextprotocol/server).',
+              hint: 'Use one of: 2025-03-26, 2025-06-18, 2025-11-25, 2026-07-28.',
             }),
             { status: 400, headers: { 'Content-Type': 'application/json' } },
           ),
       } as unknown as McpHttpHandler;
     }
-    // lw-chg-021 AC-7 (F2): an envelope-less initialize used to get a self-contradictory
-    // "unsupported version" error. Name the real requirement instead. Legacy stays unsupported.
-    const meta = (b.params as Record<string, unknown> | undefined)?._meta;
-    if (!meta || typeof meta !== 'object') {
-      return {
-        fetch: async () =>
-          new Response(
-            JSON.stringify({
-              code: 'VALIDATION_FAILED',
-              message:
-                'This endpoint serves only the MCP 2026-07-28 revision envelope; a plain JSON-RPC initialize without _meta is not served.',
-              hint: 'Use @modelcontextprotocol/client >= 2.4 with versionNegotiation pinned to 2026-07-28 (README: Connect an agent (MCP)). Legacy revisions are not supported.',
-            }),
-            { status: 400, headers: { 'Content-Type': 'application/json' } },
-          ),
-      } as unknown as McpHttpHandler;
-    }
+    // lw-chg-033 P3/D1: envelope-less initialize is now accepted for standard revisions.
+    // The custom envelope path keeps working for existing 2026-07-28 clients.
+    // Malformed JSON-RPC still gets the actionable structured error downstream.
   }
   return createMcpHandler(
     async (ctx) => {
@@ -1462,7 +1489,7 @@ export function createCanvasHttpHandler(
       const principal = mcpPrincipal(authed, clientInfo);
       return createCanvasMcpServer(deps, { principal, clientInfo, transport: 'http' });
     },
-    { legacy: 'reject', maxRequestBodySize },
+    { legacy: 'stateless', maxRequestBodySize },
   );
 }
 

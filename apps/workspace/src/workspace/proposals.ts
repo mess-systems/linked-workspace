@@ -211,8 +211,10 @@ export async function updateProposal(
   return next;
 }
 
-/** A proposal is stale when its base revision differs from the model's current revision. */
+/** A proposal is stale when its base revision differs from the model's current revision.
+ *  lw-chg-033 P3/D5: decided proposals (status !== 'pending') are never stale. */
 export function isProposalStale(proposal: Proposal, currentRevision: string | null): boolean {
+  if (proposal.status !== 'pending') return false;
   if (proposal.baseRevision === undefined) return false;
   return currentRevision !== null && proposal.baseRevision !== currentRevision;
 }
@@ -225,6 +227,7 @@ export function isProposalStale(proposal: Proposal, currentRevision: string | nu
  * carry a base revision and stay on isProposalStale.
  */
 export async function isModelCreateProposalStale(archjsonDir: string, proposal: Proposal): Promise<boolean> {
+  if (proposal.status !== 'pending') return false;
   if ((proposal.kind ?? 'operations') !== 'model_create') return false;
   return (await modelRevision(archjsonDir, proposal.modelId)) !== null;
 }
