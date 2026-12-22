@@ -14,7 +14,9 @@
  */
 import type { ArchProject, RenderView } from '@linked-workspace/arch-core';
 import { resolveRenderModel } from '@linked-workspace/arch-render';
+import { diagramRenderPayloadFromYDoc } from '@linked-workspace/arch-collab';
 import type { CollabContext } from './context.js';
+import { applyRenderView } from './editor-state.js';
 
 export type ProposalPreviewPayload = {
   spec: RenderView;
@@ -62,19 +64,49 @@ export function installProposalPreview(collab: CollabContext): ProposalPreviewAp
     }
   }
 
+  /**
+   * Push the current override (or the live Yjs state when no override) into
+   * ui.spec via the render boundary, then mark dirty. Without this the render
+   * loop keeps drawing the previous ui.spec even though ui.dirty is set.
+   */
+  function applyCurrentSpec(): void {
+    const override = specOverride();
+    if (override) {
+      applyRenderView(ui, {
+        nodes: Array.isArray(override.spec.nodes) ? override.spec.nodes : [],
+        edges: Array.isArray(override.spec.edges) ? override.spec.edges : [],
+      });
+      ui.ghostUnderlay = null;
+      ui.positionGhosts = [];
+    } else {
+      // No override: restore the live canvas from the shared Yjs document.
+      try {
+        const payload = diagramRenderPayloadFromYDoc(collab.ydoc, ui.activeViewId);
+        applyRenderView(ui, payload.spec);
+        ui.ghostUnderlay = payload.ghostUnderlay;
+        ui.positionGhosts = payload.positionGhosts;
+      } catch {
+        /* transient invalid state: the next doc update re-renders */
+      }
+    }
+    ui.dirty = true;
+  }
+
   function enter(proposalId: string, project: ArchProject, viewIds: string[]): void {
     activeProposalId = proposalId;
     previewProject = project;
     previewViewIds = viewIds;
     previewActiveViewId = viewIds[0] ?? null;
-    ui.dirty = true;
+    applyCurrentSpec();
+    collab.fitView();
     window.dispatchEvent(new CustomEvent('lw:proposal-preview-changed', { detail: { active: true, proposalId, viewIds, activeViewId: previewActiveViewId } }));
   }
 
   function setView(viewId: string): void {
     if (!previewViewIds.includes(viewId)) return;
     previewActiveViewId = viewId;
-    ui.dirty = true;
+    applyCurrentSpec();
+    collab.fitView();
     window.dispatchEvent(new CustomEvent('lw:proposal-preview-changed', { detail: { active: true, proposalId: activeProposalId, viewIds: previewViewIds, activeViewId: viewId } }));
   }
 
@@ -84,7 +116,8 @@ export function installProposalPreview(collab: CollabContext): ProposalPreviewAp
     previewProject = null;
     previewViewIds = [];
     previewActiveViewId = null;
-    ui.dirty = true;
+    applyCurrentSpec();
+    collab.fitView();
     window.dispatchEvent(new CustomEvent('lw:proposal-preview-changed', { detail: { active: false } }));
     return true;
   }

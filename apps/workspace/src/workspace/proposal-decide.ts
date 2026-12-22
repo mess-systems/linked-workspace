@@ -12,6 +12,7 @@
 import type { PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import { CATALOG_DOC } from './policy-resource.js';
 import { loadArchProject, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
+import { archProjectFromYDoc, ensureDocShape } from '@linked-workspace/arch-collab';
 import { readFile } from 'node:fs/promises';
 import type { Doc as YDoc } from 'yjs';
 import { type AuditLog } from './audit.js';
@@ -83,6 +84,24 @@ async function readRawModel(archjsonDir: string, modelId: string): Promise<strin
   }
 }
 
+/**
+ * Read the authoritative current model state: the live Yjs room when one is
+ * open, otherwise the file on disk. Keeps accept/reject consistent with the
+ * live canvas so stale checks and diffs use the same revision.
+ */
+async function readCurrentModel(deps: DecideDeps, modelId: string): Promise<ArchProject | null> {
+  const ydoc = deps.getRoom?.(modelId);
+  if (ydoc) {
+    try {
+      ensureDocShape(ydoc);
+      return archProjectFromYDoc(ydoc);
+    } catch {
+      /* fall through to disk on transient invalid room state */
+    }
+  }
+  return readModel(deps.archjsonDir, modelId);
+}
+
 export async function decideProposal(
   deps: DecideDeps,
   principal: Principal,
@@ -94,7 +113,7 @@ export async function decideProposal(
   // Access through the same PolicyEngine as canvas writes (LW-FR-ACC-009).
   // lw-chg-022 AC-2: decide() surfaces the reason code in the 403 and the audit
   // line; the current model and catalog go in as OPA data (AC-1).
-  const model = await readModel(deps.archjsonDir, modelId);
+  const model = await readCurrentModel(deps, modelId);
   const decision = await deps.policy.decide({
     action: 'write',
     principal,
@@ -149,7 +168,7 @@ export async function decideProposal(
   const kind = proposal.kind ?? 'operations';
   if (kind === 'model_create') {
     // AC-2: the target id is fixed at proposal time; it must still be free, and the name still unique.
-    const existing = await readModel(deps.archjsonDir, modelId);
+    const existing = await readCurrentModel(deps, modelId);
     if (existing) {
       return { ok: false, status: 409, code: 'CONFLICT', message: `Model ${modelId} already exists`, hint: 'Choose another name and propose again.' };
     }
@@ -234,7 +253,7 @@ export async function decideProposal(
   if (isProposalStale(proposal, current)) {
     return { ok: false, status: 409, code: 'STALE_PROPOSAL', message: 'Proposal is stale: the model moved on; a new proposal is needed', hint: 'Take a new snapshot with canvas_snapshot and propose again from that revision.' };
   }
-  const project = await readModel(deps.archjsonDir, modelId);
+  const project = await readCurrentModel(deps, modelId);
   if (!project) return { ok: false, status: 404, code: 'MODEL_NOT_FOUND', message: 'Model not found' };
 
   // Partial accept (lw-chg-009, AC-1): the caller may name the operations to
