@@ -1,4 +1,4 @@
-# Spec Delta: secret-scan-gate
+# secret-scan-gate
 
 ## Purpose
 
@@ -6,7 +6,7 @@ Acceptance scenarios of `lw-chg-034-architecture-knowledge-standards` for the bu
 secret-scan gate on all write paths (issue #127, Pillar 1). Ids AC-3 and AC-12 are stable; tests
 carry `[lw-chg-034-architecture-knowledge-standards/AC-n]` in the title.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: A deterministic secret-scan gate protects every write path
 

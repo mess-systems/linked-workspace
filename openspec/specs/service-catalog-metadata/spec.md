@@ -1,4 +1,4 @@
-# Spec Delta: service-catalog-metadata
+# service-catalog-metadata
 
 ## Purpose
 
@@ -6,7 +6,7 @@ Acceptance scenarios of `lw-chg-034-architecture-knowledge-standards` for standa
 service-catalog metadata on canonical L0 elements (issue #127, Pillar 1). Ids AC-1 and AC-2 are
 stable; tests carry `[lw-chg-034-architecture-knowledge-standards/AC-n]` in the title.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: L0 elements carry standards-aligned service-catalog metadata
 

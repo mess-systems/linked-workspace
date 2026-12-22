@@ -147,7 +147,7 @@ TypeScript with no new runtime dependencies).
 
 ## Traceability
 
-- Status: proposed
+- Status: done
 - Requirements: none (no existing LW-FR/LW-NFR covers service-catalog metadata, secret-scan
   gate, impact analysis, docs knowledge layer, or artifact ingestion; new requirement ids must
   come from the maintainer before Stage 2 implementation -- see design.md Open Questions)

@@ -1,4 +1,4 @@
-# Spec Delta: impact-analysis
+# impact-analysis
 
 ## Purpose
 
@@ -6,7 +6,7 @@ Acceptance scenarios of `lw-chg-034-architecture-knowledge-standards` for the re
 `impact_analysis` MCP tool (issue #127, Pillar 1). Id AC-4 is stable; tests carry
 `[lw-chg-034-architecture-knowledge-standards/AC-n]` in the title.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: An agent analyses upstream and downstream impact of an element
 

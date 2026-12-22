@@ -33,6 +33,34 @@
       "propertyNames": { "minLength": 1 },
       "additionalProperties": { "type": "string" }
     },
+    "externalRef": {
+      "type": "object",
+      "required": ["type", "title", "url"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["repo", "terraform", "helm", "ansible", "docker", "openmetadata", "runbook", "dashboard", "issue", "pr"]
+        },
+        "title": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "minLength": 1 }
+      }
+    },
+    "evidenceItem": {
+      "type": "object",
+      "required": ["source", "artifact", "observedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "artifact": { "type": "string", "minLength": 1 },
+        "observedAt": { "type": "string", "minLength": 1 },
+        "generatedBy": { "type": "string" },
+        "verifiedBy": { "type": "string" },
+        "verifiedAt": { "type": "string" },
+        "note": { "type": "string" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
     "presentationLayer": {
       "type": "object",
       "additionalProperties": false,
@@ -103,7 +131,22 @@
         "description": { "type": "string" },
         "documentation": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-        "properties": { "$ref": "#/$defs/properties" }
+        "properties": { "$ref": "#/$defs/properties" },
+        "owner": { "type": "string" },
+        "lifecycle": { "type": "string", "enum": ["experimental", "production", "deprecated"] },
+        "trustBoundary": { "type": "string" },
+        "resourceAttrs": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "externalRefs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/externalRef" }
+        },
+        "evidence": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/evidenceItem" }
+        }
       }
     },
     "relation": {
