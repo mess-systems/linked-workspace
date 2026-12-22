@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { RenderView } from './schema/render-model.js';
-import { validateRenderView } from './schema/render-model.js';
+import type { RenderView } from './render-model.js';
+import { validateRenderView } from './render-model.js';
 
 export function emptyRenderView(): RenderView {
   return { nodes: [], edges: [] };

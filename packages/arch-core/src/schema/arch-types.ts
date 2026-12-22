@@ -2,81 +2,28 @@
 import { z } from 'zod';
 
 /**
- * Semantic type catalog for the workspace (model layer only).
+ * Semantic type catalog for the workspace (model layer L0 only).
  *
  * Element `type` strings reference {@link ARCH_ELEMENT_SEMANTICS}: **aspect** (layer)
  * and human **label** only. Shape, stroke, fill, and icons belong to **views**
  * (`viewNodes`, `presentationDefaults`, project `aspectPresentation`), not to the
- * semantic element record — see {@link DEFAULT_ASPECT_PRESENTATION} for diagram defaults.
+ * semantic element record. The presentation vocabulary (node kinds, edge routings,
+ * icons, aspect presentation defaults) lives in the presentation module
+ * (`../presentation/`, ADR-022 layer L2); model modules must not import it
+ * (enforced by scripts/check-boundaries.ts).
  *
  * Relation types carry optional default **flow** semantics for arrow styling when a
  * viewEdge omits `flow` (meaning of the relation class, not canvas geometry).
+ * `flow` stays semantic here per ADR-022 decision 3; only its arrowhead rendering
+ * moves to the presentation profile.
  */
 
 export const ARCH_ASPECTS = ['technology', 'application', 'business', 'motivation'] as const;
 export type ArchAspect = (typeof ARCH_ASPECTS)[number];
 
-export const NODE_KINDS = [
-  'rect',
-  'cylinder',
-  'hexagon',
-  'document',
-  'user_avatar',
-  'pipe',
-] as const;
-export type NodeKind = (typeof NODE_KINDS)[number];
-export const nodeKindSchema = z.enum(NODE_KINDS);
-
 export const EDGE_FLOWS = ['read', 'write', 'control', 'data', 'async', 'feedback'] as const;
 export type EdgeFlow = (typeof EDGE_FLOWS)[number];
 export const edgeFlowSchema = z.enum(EDGE_FLOWS);
-
-/** Edge path style: `orthogonal` = Manhattan elbows (default), `straight` = one segment between the ports. */
-export const EDGE_ROUTINGS = ['orthogonal', 'straight'] as const;
-export type EdgeRouting = (typeof EDGE_ROUTINGS)[number];
-export const edgeRoutingSchema = z.enum(EDGE_ROUTINGS);
-
-/** Auto = computed elbow/straight path; manual = stored interior waypoints. */
-export const EDGE_ROUTING_MODES = ['auto', 'manual'] as const;
-export type EdgeRoutingMode = (typeof EDGE_ROUTING_MODES)[number];
-export const edgeRoutingModeSchema = z.enum(EDGE_ROUTING_MODES);
-
-export const edgeWaypointSchema = z.object({
-  x: z.number(),
-  y: z.number(),
-});
-export type EdgeWaypoint = z.infer<typeof edgeWaypointSchema>;
-
-/** Handle positions (world) captured when a manual route was last edited. */
-export const edgeRouteAnchorsSchema = z.object({
-  sx: z.number(),
-  sy: z.number(),
-  tx: z.number(),
-  ty: z.number(),
-});
-export type EdgeRouteAnchors = z.infer<typeof edgeRouteAnchorsSchema>;
-
-/** Decorative icon overlaid on rect-kind nodes (presentation layer). */
-export type ArchIcon =
-  | 'hexagon'
-  | 'cylinder'
-  | 'stack'
-  | 'diamond'
-  | 'lightning'
-  | 'monitor'
-  | 'cloud';
-
-const ARCH_ICON_VALUES = [
-  'hexagon',
-  'cylinder',
-  'stack',
-  'diamond',
-  'lightning',
-  'monitor',
-  'cloud',
-] as const satisfies readonly ArchIcon[];
-
-export const archIconSchema = z.enum(ARCH_ICON_VALUES);
 
 export type ElementSemanticDef = {
   aspect: ArchAspect;
@@ -90,7 +37,8 @@ export type ElementSemanticDef = {
  *
  * Also includes **`DOMAIN_AGGREGATE`** and **`GROUPING`** (view symbols).
  *
- * No presentation here; canvas defaults live in {@link DEFAULT_ASPECT_PRESENTATION}.
+ * No presentation here; canvas defaults live in the presentation module
+ * (`../presentation/vocabulary.js`, `DEFAULT_ASPECT_PRESENTATION`).
  */
 export const ARCH_ELEMENT_SEMANTICS = {
   // Business layer — bundled example catalog
@@ -152,42 +100,6 @@ const archElementTypeNames = Object.keys(ARCH_ELEMENT_SEMANTICS) as [
   ...ArchElementType[],
 ];
 export const archElementTypeSchema = z.enum(archElementTypeNames);
-
-/** Last-resort diagram defaults per aspect when view/project omit presentation. */
-export type AspectPresentationDefaults = {
-  kind: NodeKind;
-  stroke: string;
-  fill: string;
-  icon: ArchIcon | null;
-};
-
-/** Light-theme brand defaults (mess.systems tokens). Live canvas may override via CSS theme. */
-export const DEFAULT_ASPECT_PRESENTATION: Record<ArchAspect, AspectPresentationDefaults> = {
-  technology: {
-    kind: 'rect',
-    stroke: '#2E7D5B',
-    fill: '#FFFFFF',
-    icon: null,
-  },
-  application: {
-    kind: 'rect',
-    stroke: '#0B5CAD',
-    fill: '#FFFFFF',
-    icon: null,
-  },
-  business: {
-    kind: 'rect',
-    stroke: '#8A5A12',
-    fill: '#FFFFFF',
-    icon: null,
-  },
-  motivation: {
-    kind: 'rect',
-    stroke: '#424A53',
-    fill: '#FFFFFF',
-    icon: null,
-  },
-};
 
 type RelationTypeDef = {
   label: string;

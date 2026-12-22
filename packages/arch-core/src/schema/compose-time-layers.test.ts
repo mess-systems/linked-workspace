@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { composeTimeLayeredProject } from './compose-time-layers.js';
-import { parseArchProject } from './arch-project.js';
+import { parseArchProject } from '../arch-project.js';
 import {
   computeCompareGhostRenderView,
   computePositionGhostNodes,

@@ -12,11 +12,11 @@ import {
   parseArchProjectValue,
   stringifyArchProject,
 } from './arch-project.js';
-import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES } from './arch-types.js';
-import { loadArchProject } from './load.js';
+import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES } from './schema/arch-types.js';
+import { loadArchProject } from './schema/load.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repoRoot = join(here, '../../../..');
+const repoRoot = join(here, '../../..');
 const sampleFixture = join(repoRoot, 'tools/fixtures/arch-diagram/sample.archjson');
 
 function minimalProject(): unknown {

@@ -4,15 +4,14 @@
  *  - relative imports stay inside the importing package;
  *  - cross-package imports use the package name and are declared dependencies;
  *  - library packages never read process.env (entry points apps/* and arch-cli do).
- *  - lw-chg-032 P0.3 (ADR-022): model modules (arch-core/src/schema/) never import
+ *  - lw-chg-032 P0.3/P7.1 (ADR-022): model modules (arch-core/src/schema/) never import
  *    from the presentation module (arch-core/src/presentation/), and behaviour
- *    packages never import presentation internals. Initially a no-op (no
- *    presentation module exists yet); enforced from P7 onward.
+ *    packages never import presentation internals. Active since P7 created the
+ *    presentation module; covered by scripts/check-boundaries.test.ts (AC-51).
  */
+import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-
-const repoRoot = process.cwd();
 
 const importRegex =
   /(?:import\s+[^'"]*from\s+|import\s*\(\s*|export\s+[^'"]*from\s+)["']([^"']+)["']/g;
@@ -31,11 +30,28 @@ function ownerOf(file: string): string | null {
   return m ? m[1]! : null;
 }
 
-async function main(): Promise<void> {
-  const glob = new Bun.Glob('**/*.ts');
-  const files = [...glob.scanSync({ cwd: repoRoot })]
-    .map(norm)
-    .filter((p) => !p.startsWith('node_modules/') && !p.startsWith('dist/') && !p.startsWith('.qwen/'));
+/** All *.ts files under `root`, repo-relative, skipping dependency/build dirs. */
+function listTsFiles(root: string): string[] {
+  const out: string[] = [];
+  const skipDirs = new Set(['node_modules', 'dist', '.qwen', '.git']);
+  const walk = (dir: string, prefix: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (skipDirs.has(entry.name)) continue;
+        walk(join(dir, entry.name), rel);
+      } else if (entry.name.endsWith('.ts')) {
+        out.push(rel);
+      }
+    }
+  };
+  walk(root, '');
+  return out.map(norm);
+}
+
+/** Scan the tree at `repoRoot` and return every boundary violation found. */
+export async function collectBoundaryViolations(repoRoot: string): Promise<string[]> {
+  const files = listTsFiles(repoRoot);
 
   const manifests = new Map<string, { deps: Set<string> }>();
   async function depsOf(owner: string): Promise<Set<string>> {
@@ -66,9 +82,11 @@ async function main(): Promise<void> {
     while ((match = importRegex.exec(text)) !== null) {
       const spec = match[1]!;
 
-      // lw-chg-032 P0.3 (ADR-022): model modules must not import presentation internals.
+      // lw-chg-032 P0.3/P7.1 (ADR-022): model modules must not import presentation internals.
       // Model modules live in packages/arch-core/src/schema/; the presentation module
-      // will live in packages/arch-core/src/presentation/ (created in P7).
+      // lives in packages/arch-core/src/presentation/ (created in P7). The wire-format
+      // and render-input modules (arch-project.ts, render-model.ts) sit at src/ level
+      // precisely so they can reference both layers without violating this rule.
       const isModelModule = file.startsWith('packages/arch-core/src/schema/');
       const isPresentationImport =
         spec.includes('/presentation/') ||
@@ -111,6 +129,11 @@ async function main(): Promise<void> {
     }
   }
 
+  return violations;
+}
+
+async function main(): Promise<void> {
+  const violations = await collectBoundaryViolations(process.cwd());
   if (violations.length > 0) {
     console.error('Boundary check failed:\n');
     for (const v of violations) console.error(`- ${v}`);

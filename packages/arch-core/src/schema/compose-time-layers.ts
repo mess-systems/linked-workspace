@@ -7,9 +7,9 @@ import type {
   ArchView,
   ViewLayerPatch,
   ViewNode,
-} from './arch-project.js';
-import { parseArchProjectValue } from './arch-project.js';
-import type { TimeLayerElementDelta, TimeLayerRelationDelta } from './arch-project.js';
+} from '../arch-project.js';
+import { parseArchProjectValue } from '../arch-project.js';
+import type { TimeLayerElementDelta, TimeLayerRelationDelta } from '../arch-project.js';
 
 export type TimeLayerLineageKind = 'inherited' | 'added' | 'modified' | 'deprecated';
 

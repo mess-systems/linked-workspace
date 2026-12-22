@@ -9,7 +9,7 @@
  *
  * Test title convention: [lw-chg-032-canvas-edges-palette-presentation/AC-n]
  */
-import type { ArchProject } from './arch-project.js';
+import type { ArchProject } from '../arch-project.js';
 
 /** Deterministic JSON: sorted keys, no whitespace. */
 function stableStringify(value: unknown): string {

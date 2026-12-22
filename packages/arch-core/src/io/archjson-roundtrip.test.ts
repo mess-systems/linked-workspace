@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadArchProject } from '../schema/load.js';
-import { parseArchProjectValue, stringifyArchProject, type ArchProject } from '../schema/arch-project.js';
+import { parseArchProjectValue, stringifyArchProject, type ArchProject } from '../arch-project.js';
 import { composeTimeLayeredProject } from '../schema/compose-time-layers.js';
 
 const here = dirname(fileURLToPath(import.meta.url));

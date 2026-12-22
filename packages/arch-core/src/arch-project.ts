@@ -2,16 +2,18 @@
 import { z } from 'zod';
 import {
   archElementTypeSchema,
-  archIconSchema,
   archPropertiesSchema,
   archRelationTypeSchema,
   edgeFlowSchema,
+} from './schema/arch-types.js';
+import {
+  archIconSchema,
   edgeRouteAnchorsSchema,
   edgeRoutingModeSchema,
   edgeRoutingSchema,
   edgeWaypointSchema,
   nodeKindSchema,
-} from './arch-types.js';
+} from './presentation/index.js';
 
 export const DEFAULT_VIEW_ID = 'default';
 
