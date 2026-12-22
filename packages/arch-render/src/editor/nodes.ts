@@ -79,13 +79,11 @@ export function nodeTextAreas(
   const padX = 12 * viewport.scale;
   const padTop = 24 * viewport.scale;
   const bottomPad = 8 * viewport.scale;
-  // lw-chg-011 (AC-1): title first - drop the props strip when it does not fit.
-  const propsStripH = 14 * viewport.scale;
+  // lw-chg-033 P2/C4: props line removed (maintainer decision, issue #125).
+  // Properties remain inspectable in the Inspector panel.
+  const propsStripH = 0;
   const titleNeedsH = padTop + titlePx * 1.25 + bottomPad;
-  let propsReserve = includeProps && hasProps ? propsStripH : 0;
-  if (includeProps && hasProps && h < titleNeedsH + propsStripH) {
-    propsReserve = 0;
-  }
+  const propsReserve = 0;
   const maxTextW = Math.max(8, w - padX * 2);
   const textBottom = pos.y + h - bottomPad - propsReserve;
   const titleH = Math.min(2 * titlePx * 1.25, Math.max(0, textBottom - (pos.y + padTop)));
@@ -136,12 +134,10 @@ function drawNodeText(
   // property line do not all fit, the property line is dropped first; the
   // title is always drawn (truncated per LW-FR-RND-010, never removed).
   const hasProps = includeProps && node.properties !== undefined && Object.keys(node.properties).length > 0;
-  const propsStripH = 14 * viewport.scale;
+  // lw-chg-033 P2/C4: props line removed; no reserve needed.
+  const propsStripH = 0;
   const titleNeedsH = padTop + titleLineH + bottomPad;
-  let propsReserve = hasProps ? propsStripH : 0;
-  if (hasProps && h < titleNeedsH + propsStripH) {
-    propsReserve = 0;
-  }
+  const propsReserve = 0;
   const textBottom = pos.y + h - bottomPad - propsReserve;
 
   // AC-9: no canvas text below MIN_LABEL_PX.
@@ -181,17 +177,8 @@ function drawNodeText(
     }
   }
 
-  // lw-chg-011 AC-1: draw the props line only when the strip was reserved
-  // (propsReserve > 0), so it never overlaps the title when space is short.
-  if (includeProps && propsReserve > 0) {
-    const propCount = node.properties ? Object.keys(node.properties).length : 0;
-    const propsPx = 9 * viewport.scale;
-    if (propCount > 0 && propsPx >= MIN_LABEL_PX) {
-      ctx.font = `${propsPx}px ${FONT_MONO}`;
-      ctx.fillStyle = propsColor;
-      ctx.fillText(`props: ${propCount}`, pos.x + padX, alignToDevicePx(pos.y + h - 10 * viewport.scale, dpr));
-    }
-  }
+  // lw-chg-033 P2/C4: props line removed (maintainer decision, issue #125).
+  // Properties remain inspectable in the Inspector panel.
 }
 
 export function drawNode(
@@ -288,8 +275,14 @@ export function drawNode(
       ctx.fillStyle = theme.labelOnNode;
       const t = (node.title ?? '').trim().length > 0 ? node.title : ' ';
       const maxW = Math.max(8, w - 30 * viewport.scale);
-      const layout = layoutWrappedText(ctx, t, maxW, 1, groupLabelPx * 0.55);
-      ctx.fillText(layout.lines[0] ?? t, pos.x + 22 * viewport.scale, alignToDevicePx(pos.y + 18 * viewport.scale, dpr));
+      // lw-chg-033 P2/C3: container headers wrap onto up to two lines.
+      const layout = layoutWrappedText(ctx, t, maxW, 2, groupLabelPx * 0.55);
+      const lineH = groupLabelPx * 1.25;
+      let ly = pos.y + 18 * viewport.scale;
+      for (const line of layout.lines) {
+        ctx.fillText(line, pos.x + 22 * viewport.scale, alignToDevicePx(ly, dpr));
+        ly += lineH;
+      }
     }
     ctx.restore();
     return;
