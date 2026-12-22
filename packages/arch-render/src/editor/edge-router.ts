@@ -47,6 +47,10 @@ export const SEPARATION_PENALTY = 300;
 export const LABEL_GAP = 4;
 /** Padding added around nodes and frames when testing label overlaps. */
 export const LABEL_PAD = 4;
+/** lw-chg-033 P2/C1: GROUPING frame header-band height. Shared with edge-label.ts
+ *  so routed and interactive label placement agree: only the title band and
+ *  border strokes block a label, the interior stays available. */
+export const GROUPING_HEADER_BAND_H = 24;
 /** Margin around the endpoint bounding box that bounds the search lattice. */
 export const ROUTER_WINDOW_MARGIN = 256;
 /** Expansion cap per search attempt; exceeding it falls through to the next attempt. */
@@ -877,8 +881,13 @@ function placeLabel(
     for (const rect of nodes.values()) {
       if (rectsOverlapStrict(r, padRect(rect, cfg.labelPad))) return true;
     }
+    // lw-chg-033 P2/C1: frames (GROUPING containers) only block labels in their
+    // header band (top GROUPING_HEADER_BAND_H px) plus border strokes, matching
+    // the interactive edge-label.ts placement. The interior stays available for
+    // labels of edges that live inside the container.
     for (const frame of frames) {
-      if (rectsOverlapStrict(r, padRect(frame, cfg.labelPad))) return true;
+      const headerBand = { x: frame.x, y: frame.y, w: frame.w, h: Math.min(frame.h, GROUPING_HEADER_BAND_H) };
+      if (rectsOverlapStrict(r, padRect(headerBand, cfg.labelPad))) return true;
     }
     for (const other of routed) {
       const pts = other.points;

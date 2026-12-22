@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { RenderEdge, RenderNode } from '@linked-workspace/arch-core';
 import { MIN_LABEL_PX } from './constants.js';
+import { GROUPING_HEADER_BAND_H } from './edge-router.js';
 import type { EdgePath } from './edge-geometry.js';
 import type { Viewport } from './viewport.js';
 import { worldToScreen } from './viewport.js';
@@ -55,7 +56,7 @@ export function edgeLabelRect(
       const nx = n.x * scale + viewport.offsetX;
       const ny = n.y * scale + viewport.offsetY;
       const nw = (n.width ?? 180) * scale;
-      const nh = (n.type === 'GROUPING' ? Math.min(n.height ?? 80, 24) : (n.height ?? 80)) * scale;
+      const nh = (n.type === 'GROUPING' ? Math.min(n.height ?? 80, GROUPING_HEADER_BAND_H) : (n.height ?? 80)) * scale;
       const lx = midX - labelW / 2;
       const ly = midY - labelH / 2;
       const overlaps =
