@@ -1435,6 +1435,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
           templatesDir: TEMPLATES_DIR,
           fontsDir: path.join(PUBLIC_DIR, 'fonts'),
           iconPacks: iconPacksLoaded.packs,
+          // Room-first reads so MCP tools see the same state as the live canvas.
+          getRoom: (modelId) => docs.get(modelId) as YDoc | undefined,
         },
         { headers: req.headers },
         parsedBody,
@@ -1500,9 +1502,12 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       const principal = await authorizeRead(req, res, { kind: 'proposals', modelId });
       if (!principal) return true;
       const { resolveProposalProject } = await import('./workspace/mcp.js');
-      // Build minimal deps for resolveProposalProject.
+      // Build deps with getRoom so preview reads the same state as the live canvas.
       const resolved = await resolveProposalProject(
-        { archjsonDir: workspace.archjsonDir } as Parameters<typeof resolveProposalProject>[0],
+        {
+          archjsonDir: workspace.archjsonDir,
+          getRoom: (id) => docs.get(id) as YDoc | undefined,
+        } as Parameters<typeof resolveProposalProject>[0],
         modelId,
         proposalId,
       );

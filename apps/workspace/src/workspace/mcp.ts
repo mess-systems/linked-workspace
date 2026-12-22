@@ -30,6 +30,8 @@ import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headles
 import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, BUILT_IN_PROFILES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
 import { CATALOG_DOC } from './policy-resource.js';
 import { z } from 'zod/v4';
+import type { Doc as YDoc } from 'yjs';
+import { archProjectFromYDoc, ensureDocShape } from '@linked-workspace/arch-collab';
 import { listModels, readModel, writeModel } from './models.js';
 import { publish } from './events.js';
 import { modelNotFound, type WorkspaceError } from './errors.js';
@@ -76,9 +78,35 @@ export type CanvasMcpDeps = {
   fontsDir?: string;
   /** lw-chg-020: validated icon packs for render_png / proposal previews (AC-2 in headless export). */
   iconPacks?: LoadedIconPack[];
+  /**
+   * Live Yjs room for a model id, if one is open in this process.
+   * When set, model reads prefer the room state over the file on disk
+   * so MCP tools see the same revision as the live canvas.
+   */
+  getRoom?: (modelId: string) => YDoc | undefined;
 };
 
 export type McpClientInfo = { name: string; version: string };
+
+/**
+ * Read the authoritative current model state: the live Yjs room when one is
+ * open in this process, otherwise the file on disk. This keeps MCP tools
+ * (get_model, canvas_act, proposal preview/diff) consistent with the live
+ * canvas so proposals are not falsely flagged stale and diffs do not report
+ * live room nodes as REMOVED.
+ */
+async function readCurrentModel(deps: CanvasMcpDeps, modelId: string): Promise<ArchProject | null> {
+  const ydoc = deps.getRoom?.(modelId);
+  if (ydoc) {
+    try {
+      ensureDocShape(ydoc);
+      return archProjectFromYDoc(ydoc);
+    } catch {
+      /* fall through to disk on transient invalid room state */
+    }
+  }
+  return readModel(deps.archjsonDir, modelId);
+}
 
 type Session = {
   principal: Principal;
@@ -492,7 +520,7 @@ function containerOfNode(
 }
 
 async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infer<typeof snapshotInputSchema>) {
-  const project = await readModel(deps.archjsonDir, args.modelId);
+  const project = await readCurrentModel(deps, args.modelId);
   if (!project) return { kind: 'error' as const, error: await mcpModelNotFound(deps) };
   const canEdit = await deps.policy.allow({
     action: 'write',
@@ -771,7 +799,7 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   if (!parsed.success) return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid canvas_act arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
   const args = parsed.data;
   const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
-  const project = await readModel(deps.archjsonDir, args.modelId);
+  const project = await readCurrentModel(deps, args.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
   // LW-FR-ACC-009: a direct call without edit gets the same denial as a canvas write.
   // lw-chg-022 AC-1/AC-2: the current model, the proposed operations and the
@@ -1105,7 +1133,7 @@ async function handleListModels(deps: CanvasMcpDeps): Promise<ToolResult> {
   const models = await listModels(deps.archjsonDir);
   const out = [];
   for (const m of models) {
-    const project = await readModel(deps.archjsonDir, m.id);
+    const project = await readCurrentModel(deps, m.id);
     out.push({
       id: m.id,
       name: m.name,
@@ -1134,7 +1162,7 @@ async function handleGetModel(deps: CanvasMcpDeps, session: Session, rawArgs: un
       structuredContent: built.snapshot,
     };
   }
-  const project = await readModel(deps.archjsonDir, modelId);
+  const project = await readCurrentModel(deps, modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
   const body = { modelId, revision: revisionOfProject(project), project };
   return { content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body as unknown as Record<string, unknown> };
@@ -1156,7 +1184,7 @@ async function handleProposalList(deps: CanvasMcpDeps, rawArgs: unknown): Promis
     const allProposals: { p: Proposal; current: string | null }[] = [];
     const models = await listModels(deps.archjsonDir);
     for (const m of models) {
-      const project = await readModel(deps.archjsonDir, m.id);
+      const project = await readCurrentModel(deps, m.id);
       const current = project ? revisionOfProject(project) : null;
       const props = await listProposals(deps.archjsonDir, m.id);
       allProposals.push(...props.map((p) => ({ p, current })));
@@ -1177,7 +1205,7 @@ async function handleProposalList(deps: CanvasMcpDeps, rawArgs: unknown): Promis
     };
   }
 
-  const project = await readModel(deps.archjsonDir, parsed.data.modelId);
+  const project = await readCurrentModel(deps, parsed.data.modelId);
   if (!project) {
     // lw-chg-021 AC-8 (F8): a model_create proposal's target id may not exist yet;
     // resolve it like REST does instead of answering MODEL_NOT_FOUND.
@@ -1212,7 +1240,7 @@ async function handleProposalGet(deps: CanvasMcpDeps, rawArgs: unknown): Promise
       hint: 'Fix the arguments and retry.',
     });
   }
-  const project = await readModel(deps.archjsonDir, parsed.data.modelId);
+  const project = await readCurrentModel(deps, parsed.data.modelId);
   if (!project) {
     // lw-chg-021 AC-8 (F8): read back a model_create proposal by its target id.
     const create = (await listModelCreateProposals(deps.archjsonDir)).find(
@@ -1261,7 +1289,7 @@ async function handleValidateOperations(
       hint: 'Ask a principal with edit access to call validate_operations.',
     });
   }
-  const project = await readModel(deps.archjsonDir, parsed.data.modelId);
+  const project = await readCurrentModel(deps, parsed.data.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
   const ops = parsed.data.operations as ProposalOperation[];
   const outcome = validateOperations(project, parsed.data.viewId, ops);
@@ -1387,7 +1415,7 @@ export async function resolveProposalProject(
   const kind = proposal.kind ?? 'operations';
   if (kind === 'model_create' || kind === 'import') {
     if (!proposal.document) return null;
-    const base = kind === 'import' ? await readModel(deps.archjsonDir, modelId) : null;
+    const base = kind === 'import' ? await readCurrentModel(deps, modelId) : null;
     return {
       project: proposal.document,
       viewIds: proposal.document.views.map((v) => v.id),
@@ -1399,7 +1427,7 @@ export async function resolveProposalProject(
   // operations: prefer the stored resolved preview (applied exactly once at
   // creation time). Fall back to re-applying only for legacy proposals that
   // predate the resolvedProject field.
-  const base = await readModel(deps.archjsonDir, modelId);
+  const base = await readCurrentModel(deps, modelId);
   if (!base) return null;
   if (proposal.resolvedProject) {
     return {
@@ -1470,7 +1498,7 @@ async function handleRenderPng(deps: CanvasMcpDeps, rawArgs: unknown): Promise<T
     };
   }
 
-  const project = await readModel(deps.archjsonDir, parsed.data.modelId);
+  const project = await readCurrentModel(deps, parsed.data.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
   const viewId = parsed.data.viewId ?? project.views[0]?.id;
   if (parsed.data.viewId && !project.views.some((v) => v.id === parsed.data.viewId)) {
@@ -1540,7 +1568,7 @@ async function handleSetViewProfile(
   }
   const args = parsed.data;
   const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
-  const project = await readModel(deps.archjsonDir, args.modelId);
+  const project = await readCurrentModel(deps, args.modelId);
   if (!project) return toolErrorShape(await mcpModelNotFound(deps));
   const view = project.views.find((v) => v.id === args.viewId);
   if (!view) {

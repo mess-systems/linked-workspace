@@ -148,11 +148,23 @@ export function renderDiagram(
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const offsets = duplicateOffsetMap(edges);
 
+  // Z-order: container/GROUPING frames first (background), then edges, then
+  // regular nodes on top. Without this, container fills paint over edges
+  // between nodes inside the container and they become invisible.
+  const isContainerFrame = (n: (typeof nodes)[number]): boolean =>
+    n.type === 'GROUPING';
+
+  for (const node of nodes) {
+    if (!isContainerFrame(node)) continue;
+    drawNode(ctx, node, viewport, selectedIds.has(node.id), pres, lod, options?.packIcons);
+  }
+
   for (const edge of edges) {
     drawEdge(ctx, edge, nodeById, viewport, selectedIds.has(edge.id), pres, lod, offsets.get(edge.id) ?? 0);
   }
 
   for (const node of nodes) {
+    if (isContainerFrame(node)) continue;
     drawNode(ctx, node, viewport, selectedIds.has(node.id), pres, lod, options?.packIcons);
   }
 
