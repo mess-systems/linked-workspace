@@ -38,7 +38,8 @@ describe(`${CHANGE} Pillar 3: ingestion`, () => {
       expect(result.elements.some((e) => e.name === 'web')).toBe(true);
       expect(result.elements.some((e) => e.name === 'api')).toBe(true);
       expect(result.relations.length).toBe(1);
-      expect(result.relations[0]!.type).toBe('SERVING');
+      // Canonical parser maps depends_on to ASSOCIATION with condition label.
+      expect(result.relations[0]!.type).toBe('ASSOCIATION');
       const web = result.elements.find((e) => e.name === 'web')!;
       expect(web.resourceAttrs['service.name']).toBe('web');
       expect(web.resourceAttrs['container.image.name']).toBe('nginx:latest');

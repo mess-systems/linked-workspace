@@ -28,7 +28,7 @@ async function walkMd(dir: string, base: string, acc: string[]): Promise<void> {
   }
 }
 
-function titleFromMarkdown(md: string, slug: string): string {
+export function titleFromMarkdown(md: string, slug: string): string {
   const m = md.match(/^#\s+(.+)$/m);
   if (m?.[1]) return m[1]!.trim();
   const leaf = slug.split('/').pop() ?? slug;

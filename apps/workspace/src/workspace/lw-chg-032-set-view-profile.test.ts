@@ -316,6 +316,7 @@ describe('lw-chg-032 P7.6 set_view_profile', () => {
         'describe_type',
         'doc_get',
         'doc_list',
+        'doc_propose',
         'doc_search',
         'get_model',
         'impact_analysis',

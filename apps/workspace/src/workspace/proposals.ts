@@ -106,7 +106,7 @@ export type ProposalStatus = 'pending' | 'accepted' | 'partially-accepted' | 're
  * rendered `previewPng`; `model_create` also carries `name`/`templateId` and
  * has no base revision (there is no base model).
  */
-export type ProposalKind = 'operations' | 'model_create' | 'import';
+export type ProposalKind = 'operations' | 'model_create' | 'import' | 'doc';
 
 import type { DiffCounts, DiffSummary } from '@linked-workspace/arch-core';
 export type { DiffCounts, DiffSummary };
@@ -133,6 +133,10 @@ export type Proposal = {
   templateId?: string;
   /** model_create/import: base64 PNG of the default view, rendered at creation. */
   previewPng?: string | null;
+  /** lw-chg-034 AC-8: doc proposal - target path relative to docs/ (e.g. "adr/ADR-001-x.md"). */
+  docPath?: string;
+  /** lw-chg-034 AC-8: doc proposal - markdown content to write on accept. */
+  docContent?: string;
   provenance: ProposalProvenance;
   status: ProposalStatus;
   /** lw-chg-016: idempotency key of the creating call + hash of its body. */

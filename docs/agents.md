@@ -69,6 +69,12 @@ direct call is denied):
 - `doc_get`: return one `docs/` entry by path with frontmatter refs and linked
   nodes/views. Read-only.
 - `doc_search`: search `docs/` entries by title or path text. Read-only.
+- `doc_propose`: propose creating or updating a `docs/` entry (ADR or note)
+  via the proposal review path (`{modelId, path, content, reason, source}`).
+  Path must be relative to `docs/` and start with `adr/` or `notes/`.
+  Content passes the secret-scan gate. Creates a pending proposal; a human
+  accepts or rejects it before anything is written to `docs/`. Never writes
+  directly.
 - `set_view_profile`: set the presentation profile reference of one view
   (`{modelId, viewId, profileId}`). This is the one agent write that is **not**
   a proposal (ADR-022 decision 5): it writes only the view's `profileId` in the

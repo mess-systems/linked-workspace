@@ -13,12 +13,14 @@ import type { PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import { CATALOG_DOC } from './policy-resource.js';
 import { loadArchProject, stringifyArchProject, type ArchProject } from '@linked-workspace/arch-core';
 import { archProjectFromYDoc, ensureDocShape } from '@linked-workspace/arch-collab';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import type { Doc as YDoc } from 'yjs';
 import { type AuditLog } from './audit.js';
 import { applyOperations, validateOperations } from './canvas-ops.js';
 import { duplicateName } from './errors.js';
 import { readModel } from './models.js';
+import { scanForSecrets } from './secret-scan.js';
 import { findDuplicateName } from './model-ids.js';
 import { modelFilePath } from './paths.js';
 import {
@@ -246,6 +248,56 @@ export async function decideProposal(
     };
     await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
     return { ok: true, status: 'accepted', id: modelId, project: written.project, applied: written.applied, revision: written.revision };
+  }
+
+  // lw-chg-034 AC-8: doc proposals write markdown to docs/ on human accept.
+  if (kind === 'doc') {
+    const docPath = proposal.docPath;
+    const docContent = proposal.docContent;
+    if (!docPath || !docContent) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: 'Doc proposal carries no path or content' };
+    }
+    // Path safety re-check (defense in depth; doc_propose already validated).
+    const normalizedPath = docPath.replace(/\\/g, '/').replace(/^\/+/, '');
+    if ((!normalizedPath.startsWith('adr/') && !normalizedPath.startsWith('notes/')) || normalizedPath.includes('..')) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: `Invalid doc path: "${docPath}"` };
+    }
+    // Re-run secret-scan at accept time (defense in depth).
+    const findings = scanForSecrets({ path: normalizedPath, content: docContent });
+    if (findings.length > 0) {
+      return {
+        ok: false,
+        status: 409,
+        code: 'SECRET_DETECTED',
+        message: `Secret-scan gate: ${findings.length} potential secret(s) detected in doc content.`,
+        hint: 'Reject this proposal and ask the author to remove secret values.',
+        details: { findings },
+      };
+    }
+    // Resolve the docs/ directory relative to archjsonDir.
+    const docsRoot = join(deps.archjsonDir, '..', '..', 'docs');
+    const targetPath = join(docsRoot, normalizedPath);
+    // Path safety: ensure the resolved path is under docsRoot.
+    const resolvedTarget = resolve(targetPath);
+    const resolvedRoot = resolve(docsRoot);
+    if (!resolvedTarget.startsWith(resolvedRoot + '/') && resolvedTarget !== resolvedRoot) {
+      return { ok: false, status: 409, code: 'CONFLICT', message: `Doc path escapes docs/: "${docPath}"` };
+    }
+    await mkdir(dirname(resolvedTarget), { recursive: true });
+    await writeFile(resolvedTarget, docContent.endsWith('\n') ? docContent : `${docContent}\n`, 'utf8');
+    await updateProposal(deps.archjsonDir, modelId, proposalId, {
+      status: 'accepted',
+      decidedBy: { kind: principal.type, id: principal.id },
+      decidedAt: new Date().toISOString(),
+    });
+    const proposer: Principal = {
+      type: proposal.provenance.principal.kind as Principal['type'],
+      id: proposal.provenance.principal.id,
+      role: 'agent',
+      authenticated: false,
+    };
+    await deps.audit.recordProposalApply(proposer, principal, `proposal:${proposalId}`, 'api');
+    return { ok: true, status: 'accepted', id: modelId };
   }
 
   // Accept: stale proposals cannot be accepted (AC-13).

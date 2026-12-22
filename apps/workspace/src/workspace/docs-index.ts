@@ -8,9 +8,15 @@
  * docPath -> { nodes, views, status, stale }.
  *
  * Git files are the sole canonical store; the index rebuilds from disk.
+ *
+ * Unification (Pillar 2): wikilink extraction reuses parseWikiTokens from
+ * wikilinks.ts and title extraction reuses titleFromMarkdown from pages.ts,
+ * so workspace pages and docs/ share one parsing path.
  */
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
+import { parseWikiTokens } from './wikilinks.js';
+import { titleFromMarkdown } from './pages.js';
 
 export type DocKind = 'adr' | 'note';
 
@@ -75,15 +81,27 @@ function parseFrontmatter(raw: string): { data: Record<string, unknown>; body: s
   return { data, body };
 }
 
-/** Extract inline [[el:id]] and [[view:id]] wikilink tokens from markdown body. */
+/**
+ * Extract inline [[el:id]] wikilink refs from markdown body.
+ * Reuses parseWikiTokens from wikilinks.ts (single parsing path).
+ * Note: parseWikiTokens handles [[el:id]] as 'element' tokens and
+ * ![[model:view]] as 'embed' tokens. The docs index also accepts
+ * [[view:id]] as a view reference (not a standard wikilinks.ts token),
+ * so we handle that case with a supplementary regex.
+ */
 function extractWikiRefs(body: string): { nodes: string[]; views: string[] } {
   const nodes: string[] = [];
   const views: string[] = [];
-  const re = /\[\[(el|view):([^\]]+)\]\]/g;
+  // Use the shared tokenizer for [[el:id]] element refs.
+  for (const token of parseWikiTokens(body)) {
+    if (token.kind === 'element') nodes.push(token.elementId);
+    if (token.kind === 'embed') views.push(token.viewId);
+  }
+  // Supplementary: [[view:id]] is a docs-index convention not in wikilinks.ts.
+  const viewRe = /\[\[view:([^\]]+)\]\]/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(body)) !== null) {
-    if (m[1] === 'el') nodes.push(m[2]);
-    else views.push(m[2]);
+  while ((m = viewRe.exec(body)) !== null) {
+    views.push(m[1]);
   }
   return { nodes, views };
 }
@@ -103,14 +121,6 @@ function extractFrontmatterRefs(data: Record<string, unknown>): { nodes: string[
     nodes: asStringArray(refs.nodes),
     views: asStringArray(refs.views),
   };
-}
-
-/** Extract the title from markdown (first # heading or frontmatter title). */
-function extractTitle(body: string, data: Record<string, unknown>, fallback: string): string {
-  if (typeof data.title === 'string' && data.title) return data.title;
-  const heading = body.match(/^#\s+(.+)$/m);
-  if (heading) return heading[1].trim();
-  return fallback;
 }
 
 /** Check if a note is stale based on stale_after frontmatter. */
@@ -149,10 +159,14 @@ export async function buildDocsIndex(docsRoot: string): Promise<DocsIndex> {
         const nodes = [...new Set([...fmRefs.nodes, ...wikiRefs.nodes])];
         const views = [...new Set([...fmRefs.views, ...wikiRefs.views])];
         const relPath = relative(docsRoot, filePath);
+        const title =
+          typeof data.title === 'string' && data.title
+            ? data.title
+            : titleFromMarkdown(body, relPath);
         docs.push({
           path: relPath,
           kind,
-          title: extractTitle(body, data, relPath),
+          title,
           ...(typeof data.status === 'string' ? { status: data.status } : {}),
           ...(kind === 'note' ? { stale: isStale(data) } : {}),
           nodes,

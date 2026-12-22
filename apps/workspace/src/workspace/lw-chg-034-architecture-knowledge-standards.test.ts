@@ -212,3 +212,169 @@ x-lw-refs:
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Pillar 2 / AC-8: proposal-gated doc updates
+// ---------------------------------------------------------------------------
+
+describe(`${CHANGE} Pillar 2: proposal-gated doc updates (AC-8)`, () => {
+  it(`[${CHANGE}/AC-8] doc proposal kind is stored with docPath and docContent`, async () => {
+    const { createProposal, readProposal } = await import('./proposals.js');
+    const dir = await mkdtemp(join(tmpdir(), 'lw-docprop-'));
+    try {
+      const archjsonDir = join(dir, 'archjson');
+      await mkdir(archjsonDir, { recursive: true });
+      // Need a model file for proposalsDir to resolve.
+      const { writeModel } = await import('./models.js');
+      await writeModel(archjsonDir, 'm', parseArchProjectValue({
+        name: 'm',
+        elements: [],
+        relations: [],
+        views: [{ id: 'default', name: 'Default', viewNodes: [], viewEdges: [] }],
+      }), 'seed');
+
+      const proposal = await createProposal(archjsonDir, {
+        modelId: 'm',
+        kind: 'doc',
+        operations: [],
+        docPath: 'adr/ADR-001-test.md',
+        docContent: '# ADR-001\n\nTest decision.\n',
+        provenance: {
+          principal: { kind: 'agent', id: 'bot' },
+          client: null,
+          transport: 'http',
+          createdAt: new Date().toISOString(),
+          source: { kind: 'agent' },
+          reason: 'test doc proposal',
+        },
+        status: 'pending',
+        results: [],
+      });
+
+      expect(proposal.kind).toBe('doc');
+      expect(proposal.docPath).toBe('adr/ADR-001-test.md');
+      expect(proposal.docContent).toContain('ADR-001');
+
+      const read = await readProposal(archjsonDir, 'm', proposal.id);
+      expect(read?.kind).toBe('doc');
+      expect(read?.docPath).toBe('adr/ADR-001-test.md');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it(`[${CHANGE}/AC-8] accepting a doc proposal writes the file to docs/`, async () => {
+    const { createProposal } = await import('./proposals.js');
+    const { decideProposal } = await import('./proposal-decide.js');
+    const { writeModel } = await import('./models.js');
+    const { createPolicyEngine } = await import('@linked-workspace/arch-access');
+    const { AuditLog } = await import('./audit.js');
+    const { readFile: rf } = await import('node:fs/promises');
+
+    const dir = await mkdtemp(join(tmpdir(), 'lw-docacc-'));
+    try {
+      const archjsonDir = join(dir, 'archjson');
+      await mkdir(archjsonDir, { recursive: true });
+
+      await writeModel(archjsonDir, 'm', parseArchProjectValue({
+        name: 'm',
+        elements: [],
+        relations: [],
+        views: [{ id: 'default', name: 'Default', viewNodes: [], viewEdges: [] }],
+      }), 'seed');
+
+      const proposal = await createProposal(archjsonDir, {
+        modelId: 'm',
+        kind: 'doc',
+        operations: [],
+        docPath: 'adr/ADR-001-test.md',
+        docContent: '# ADR-001\n\nTest decision content.\n',
+        provenance: {
+          principal: { kind: 'agent', id: 'bot' },
+          client: null,
+          transport: 'http',
+          createdAt: new Date().toISOString(),
+          source: { kind: 'agent' },
+          reason: 'test',
+        },
+        status: 'pending',
+        results: [],
+      });
+
+      // The decideProposal resolves docs/ as ../../docs relative to archjsonDir.
+      const expectedDocsRoot = join(archjsonDir, '..', '..', 'docs');
+      await mkdir(join(expectedDocsRoot, 'adr'), { recursive: true });
+
+      const deps = {
+        archjsonDir,
+        policy: createPolicyEngine({ mode: 'allow-all' }),
+        audit: new AuditLog(dir),
+      };
+      const HUMAN = { type: 'human', id: 'alice', role: 'admin', authenticated: true } as never;
+
+      const result = await decideProposal(deps as never, HUMAN, 'm', proposal.id, 'accept');
+      expect(result.ok).toBe(true);
+
+      // Verify the file was written.
+      const written = await rf(join(expectedDocsRoot, 'adr', 'ADR-001-test.md'), 'utf8');
+      expect(written).toContain('ADR-001');
+      expect(written).toContain('Test decision content');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it(`[${CHANGE}/AC-8] accepting a doc proposal with secrets is rejected`, async () => {
+    const { createProposal } = await import('./proposals.js');
+    const { decideProposal } = await import('./proposal-decide.js');
+    const { writeModel } = await import('./models.js');
+    const { createPolicyEngine } = await import('@linked-workspace/arch-access');
+    const { AuditLog } = await import('./audit.js');
+
+    const dir = await mkdtemp(join(tmpdir(), 'lw-docsec-'));
+    try {
+      const archjsonDir = join(dir, 'archjson');
+      await mkdir(archjsonDir, { recursive: true });
+
+      await writeModel(archjsonDir, 'm', parseArchProjectValue({
+        name: 'm',
+        elements: [],
+        relations: [],
+        views: [{ id: 'default', name: 'Default', viewNodes: [], viewEdges: [] }],
+      }), 'seed');
+
+      const proposal = await createProposal(archjsonDir, {
+        modelId: 'm',
+        kind: 'doc',
+        operations: [],
+        docPath: 'notes/secret-note.md',
+        docContent: '# Note\n\npassword: hunter2hunter2\n',
+        provenance: {
+          principal: { kind: 'agent', id: 'bot' },
+          client: null,
+          transport: 'http',
+          createdAt: new Date().toISOString(),
+          source: { kind: 'agent' },
+          reason: 'test',
+        },
+        status: 'pending',
+        results: [],
+      });
+
+      const deps = {
+        archjsonDir,
+        policy: createPolicyEngine({ mode: 'allow-all' }),
+        audit: new AuditLog(dir),
+      };
+      const HUMAN = { type: 'human', id: 'alice', role: 'admin', authenticated: true } as never;
+
+      const result = await decideProposal(deps as never, HUMAN, 'm', proposal.id, 'accept');
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.code).toBe('SECRET_DETECTED');
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

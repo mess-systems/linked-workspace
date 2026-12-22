@@ -476,6 +476,15 @@ const sourceSchema = z.object({
   confidence: z.number().min(0).max(1).optional(),
 });
 
+// lw-chg-034 AC-8: doc_propose - agent-authored doc create/update via proposal.
+const docProposeInputSchema = z.object({
+  modelId: z.string().min(1),
+  path: z.string().min(1).describe('Target path relative to docs/, e.g. "adr/ADR-001-x.md" or "notes/overview.md". Must start with "adr/" or "notes/".'),
+  content: z.string().min(1).describe('Markdown content for the doc.'),
+  reason: z.string().max(4000),
+  source: sourceSchema,
+});
+
 /** lw-chg-014 AC-4: model_create needs a name and exactly one of templateId / archjson. */
 const modelCreateInputSchema = z.object({
   name: z.string().min(1).max(200),
@@ -778,8 +787,16 @@ function toolDescriptors(canEdit: boolean, canSetViewProfile: boolean) {
     description: 'Search docs/ entries by title or body text. Read-only.',
     inputSchema: z.toJSONSchema(docSearchInputSchema) as { type: 'object'; [k: string]: unknown },
   };
+  // lw-chg-034 AC-8: proposal-gated doc create/update.
+  const docPropose = {
+    name: 'doc_propose',
+    title: 'Propose doc create/update',
+    description:
+      'Propose creating or updating a docs/ entry (ADR or note) via the proposal review path: {modelId, path, content, reason, source}. Path must be relative to docs/ and start with "adr/" or "notes/". Content passes the secret-scan gate. Creates a pending proposal; a human accepts or rejects it before anything is written to docs/. Never writes directly.',
+    inputSchema: z.toJSONSchema(docProposeInputSchema) as { type: 'object'; [k: string]: unknown },
+  };
   const readTools = [snapshot, listModels, getModel, proposalList, proposalGet, describeTypeTool, renderPng, impactAnalysis, docList, docGet, docSearch];
-  const writeTools = canEdit ? [validateOps, act, modelCreate, canvasImport] : [];
+  const writeTools = canEdit ? [validateOps, act, modelCreate, canvasImport, docPropose] : [];
   // lw-chg-032 P7.6: set_view_profile is gated on its own policy decision, not
   // on canvas_act edit access (ADR-022 decision 5: the OPA policy allows this
   // write for the agent role even when proposal writes are denied).
@@ -1885,6 +1902,94 @@ async function handleDocSearch(deps: CanvasMcpDeps, rawArgs: unknown): Promise<T
   return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
 }
 
+// ---------------------------------------------------------------------------
+// lw-chg-034 AC-8: doc_propose - agent-authored doc create/update via proposal.
+// ---------------------------------------------------------------------------
+
+async function handleDocPropose(
+  deps: CanvasMcpDeps,
+  session: Session,
+  rawArgs: unknown,
+  clientInfo: McpClientInfo | null,
+): Promise<ToolResult> {
+  const parsed = docProposeInputSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: `Invalid doc_propose arguments: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, hint: 'Fix the arguments and retry.' });
+  }
+  const args = parsed.data;
+
+  // Path safety: must be relative, under adr/ or notes/, no traversal.
+  const normalizedPath = args.path.replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!normalizedPath.startsWith('adr/') && !normalizedPath.startsWith('notes/')) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid doc path: "${args.path}". Must start with "adr/" or "notes/".`,
+      hint: 'Use a path like "adr/ADR-001-title.md" or "notes/overview.md".',
+    });
+  }
+  if (normalizedPath.includes('..')) {
+    return toolErrorShape({
+      code: 'VALIDATION_FAILED',
+      message: `Invalid doc path: "${args.path}". Path traversal is not allowed.`,
+      hint: 'Use a relative path under adr/ or notes/ without ".." segments.',
+    });
+  }
+
+  // AC-8: secret-scan gate on the doc content before any proposal is created.
+  const findings = scanForSecrets({ path: normalizedPath, content: args.content });
+  if (findings.length > 0) {
+    return toolErrorShape({
+      code: 'SECRET_DETECTED',
+      message: `Secret-scan gate: ${findings.length} potential secret(s) detected in doc content.`,
+      hint: 'Remove secret values from the doc content. Findings name field paths only, never secret values.',
+      details: { findings },
+    });
+  }
+
+  const principal: Principal = { ...session.principal, id: clientInfo?.name ?? session.principal.id };
+  const allowed = await deps.policy.allow({
+    action: 'write',
+    principal,
+    resource: { kind: 'mcp', tool: 'doc_propose' },
+  });
+  if (!allowed) {
+    await deps.audit.deny(principal, 'mcp:doc_propose', 'doc_propose', 'mcp');
+    return toolErrorShape({ code: 'FORBIDDEN', message: 'Forbidden by policy', hint: 'Ask a principal with write access to call doc_propose.' });
+  }
+
+  // Verify the model exists (doc proposals are scoped to a model for listing).
+  const project = await readCurrentModel(deps, args.modelId);
+  if (!project) return toolErrorShape(await mcpModelNotFound(deps));
+
+  // Create a doc proposal. Nothing is written to docs/ until a human accepts.
+  const proposal = await createProposal(deps.archjsonDir, {
+    modelId: args.modelId,
+    kind: 'doc',
+    operations: [],
+    docPath: normalizedPath,
+    docContent: args.content,
+    provenance: {
+      principal: { kind: principal.type, id: principal.id },
+      client: clientInfo,
+      transport: session.transport,
+      createdAt: new Date().toISOString(),
+      source: { kind: args.source.kind },
+      reason: args.reason,
+    },
+    status: 'pending',
+    results: [],
+  });
+  await deps.audit.allow(principal, 'mcp:doc_propose', `proposal:${proposal.id}`, 'mcp');
+
+  const output = {
+    proposalId: proposal.id,
+    status: 'pending' as const,
+    docPath: normalizedPath,
+    message: 'Doc proposal created. A human must accept it before the doc is written to docs/.',
+  };
+  return { content: [{ type: 'text', text: JSON.stringify(output) }], structuredContent: output };
+}
+
 /** Build one MCP server instance for one serving unit (one HTTP request or one stdio connection). */
 export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Session): Promise<Server> {
   const instructions = await buildMcpInstructions(deps);
@@ -2011,6 +2116,9 @@ export async function createCanvasMcpServer(deps: CanvasMcpDeps, session: Sessio
     }
     if (params.name === 'doc_search') {
       return (await requireRead('doc_search')) ?? handleDocSearch(deps, params.arguments);
+    }
+    if (params.name === 'doc_propose') {
+      return handleDocPropose(deps, session, params.arguments, clientInfo);
     }
     const err = new Error(`Unknown tool: ${params.name}`) as Error & { code?: number };
     err.code = -32601;
