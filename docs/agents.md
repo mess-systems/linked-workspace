@@ -60,6 +60,16 @@ direct call is denied):
   (size-capped); the proposal carries the diff against the current model.
 - `describe_type`: catalog metadata for one element or relation type (allowed
   relations, property registry, default size, example).
+- `set_view_profile`: set the presentation profile reference of one view
+  (`{modelId, viewId, profileId}`). This is the one agent write that is **not**
+  a proposal (ADR-022 decision 5): it writes only the view's `profileId` in the
+  `.archjson` file and never touches elements, relations or any other model
+  data; the semantic fingerprint of the model is unchanged. `profileId` must
+  be a known id: a project `presentationProfiles` id or a built-in (`brand`,
+  `plain`); unknown ids are rejected with the list of known ids. It is listed
+  only when the policy allows this specific write (the OPA policy allows it for
+  the agent role), independently of `canvas_act` access, and a direct call is
+  denied with `FORBIDDEN` when the policy denies it.
 
 ## A full workflow
 
@@ -89,8 +99,9 @@ Every tool error is one object, published as
 returned with `isError: true` and the object as `structuredContent`. Common codes:
 `MODEL_NOT_FOUND`, `VALIDATION_FAILED`, `CONFLICT` (stale `baseRevision` or a reused
 `idempotencyKey` with a different body), `STALE_PROPOSAL`, `FORBIDDEN`,
-`AGENT_WRITE_REQUIRES_PROPOSAL` (agents must propose, not write), `PROPOSAL_LIMIT`,
-`TOO_LARGE`.
+`AGENT_WRITE_REQUIRES_PROPOSAL` (agents must propose, not write; the single
+exception is `set_view_profile`, which writes only a view's profile reference),
+`PROPOSAL_LIMIT`, `TOO_LARGE`.
 
 ## Keeping a workspace
 

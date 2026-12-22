@@ -145,3 +145,63 @@ test_base_write_allowed_for_arch_agent if {
   }
   d.allow == true
 }
+
+# --- lw-chg-032 P7.6 (ADR-022 decision 5): set_view_profile ----------------
+
+set_view_profile_input(principal) := {
+  "action": "write",
+  "resource": {
+    "kind": "mcp",
+    "tool": "set_view_profile",
+    "modelId": "demo",
+    "viewId": "default",
+    "profileId": "plain",
+  },
+  "principal": principal,
+}
+
+test_agent_role_set_view_profile_allowed if {
+  allow with input as set_view_profile_input({
+    "type": "agent",
+    "id": "mcp-client",
+    "role": "agent",
+    "authenticated": false,
+  })
+}
+
+test_non_agent_role_set_view_profile_denied if {
+  not allow with input as set_view_profile_input({
+    "type": "human",
+    "id": "eve",
+    "role": "viewer",
+    "authenticated": true,
+  })
+}
+
+test_set_view_profile_denial_carries_stable_reason_code if {
+  d := decision with input as set_view_profile_input({
+    "type": "human",
+    "id": "eve",
+    "role": "viewer",
+    "authenticated": true,
+  })
+  d.allow == false
+  d.reasonCode == "policy.write.denied"
+}
+
+# Denies stay denied: the new rule must not leak to other tools or actions.
+test_agent_role_other_mcp_tool_write_stay_denied if {
+  not allow with input as {
+    "action": "write",
+    "resource": {"kind": "mcp", "tool": "canvas_act", "modelId": "demo"},
+    "principal": {"type": "agent", "id": "mcp-client", "role": "agent", "authenticated": false},
+  }
+}
+
+test_agent_role_set_view_profile_read_action_not_matched if {
+  not allow with input as {
+    "action": "read",
+    "resource": {"kind": "mcp", "tool": "set_view_profile"},
+    "principal": {"type": "agent", "id": "mcp-client", "role": "agent", "authenticated": false},
+  }
+}

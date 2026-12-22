@@ -66,6 +66,17 @@ allow if {
   input.principal.id == "arch-agent"
 }
 
+# lw-chg-032 P7.6 (ADR-022 decision 5): set_view_profile writes only the
+# view's presentation profile reference (layer L2), never L0 model data.
+# Allowed for the agent role; every other write keeps the rules above, so
+# denies stay denied (a non-agent role, or any other tool, is still denied).
+allow if {
+  input.action == "write"
+  input.resource.kind == "mcp"
+  input.resource.tool == "set_view_profile"
+  input.principal.role == "agent"
+}
+
 is_arch_agent if {
   input.principal.type == "agent"
   input.principal.id == "arch-agent"

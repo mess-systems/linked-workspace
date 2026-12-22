@@ -76,3 +76,101 @@ describe('check-boundaries (lw-chg-032 P7.1, ADR-022)', () => {
     expect(violations).toEqual([]);
   });
 });
+
+describe('check-boundaries (lw-chg-032 P7.6, ADR-022 decision 5): set_view_profile code path', () => {
+  const MCP = 'apps/workspace/src/workspace/mcp.ts';
+
+  function mcpRoot(mcpSource: string): string {
+    const root = syntheticRoot();
+    write(root, 'apps/workspace/package.json', JSON.stringify({ name: 'workspace' }));
+    write(root, MCP, mcpSource);
+    return root;
+  }
+
+  it('fails when the handler uses a proposal-module binding', async () => {
+    const root = mcpRoot(
+      [
+        "import { createProposal } from './proposals.js';",
+        "import { readModel } from './models.js';",
+        'async function handleSetViewProfile(deps: unknown) {',
+        '  const project = await readModel(deps);',
+        '  return createProposal(project);',
+        '}',
+        "// tools/call routing: if (params.name === 'set_view_profile') ...",
+        '',
+      ].join('\n'),
+    );
+    const violations = await collectBoundaryViolations(root);
+    expect(violations.some((v) => v.startsWith(`model-write-in-set-view-profile: ${MCP}`) && v.includes('createProposal'))).toBe(true);
+  });
+
+  it('fails when a local helper called by the handler uses a model-write binding (transitive)', async () => {
+    const root = mcpRoot(
+      [
+        "import { applyOperations } from './canvas-ops.js';",
+        'function helperMutate(project: unknown) {',
+        '  return applyOperations(project);',
+        '}',
+        'async function handleSetViewProfile(deps: unknown) {',
+        '  return helperMutate(deps);',
+        '}',
+        "// tools/call routing: if (params.name === 'set_view_profile') ...",
+        '',
+      ].join('\n'),
+    );
+    const violations = await collectBoundaryViolations(root);
+    expect(violations.some((v) => v.startsWith(`model-write-in-set-view-profile: ${MCP}`) && v.includes('applyOperations'))).toBe(true);
+  });
+
+  it('fails when set_view_profile is wired but the handler is missing', async () => {
+    const root = mcpRoot(
+      ["// tools/call routing: if (params.name === 'set_view_profile') return handleSomethingElse();", ''].join('\n'),
+    );
+    const violations = await collectBoundaryViolations(root);
+    expect(violations.some((v) => v.includes('handler was not found'))).toBe(true);
+  });
+
+  it('passes when the code path only uses file load/save and local helpers', async () => {
+    const root = mcpRoot(
+      [
+        "import { readModel, writeModel } from './models.js';",
+        "import { publish } from './events.js';",
+        'function revisionHashOf(project: unknown): string {',
+        "  return 'sha256:abc';",
+        '}',
+        'async function handleSetViewProfile(deps: unknown, project: unknown) {',
+        '  const before = await readModel(deps);',
+        '  await writeModel(deps, project);',
+        "  publish('models.changed', { revision: revisionHashOf(project) });",
+        '  return before;',
+        '}',
+        "// tools/call routing: if (params.name === 'set_view_profile') ...",
+        '',
+      ].join('\n'),
+    );
+    const violations = await collectBoundaryViolations(root);
+    expect(violations.filter((v) => v.startsWith('model-write-in-set-view-profile'))).toEqual([]);
+  });
+
+  it('ignores model-write names that appear only in comments', async () => {
+    const root = mcpRoot(
+      [
+        "import { revisionOfProject, createProposal } from './proposals.js';",
+        'async function handleSetViewProfile(deps: unknown) {',
+        '  // Deliberately NOT createProposal and NOT revisionOfProject: direct write only.',
+        "  return 'ok';",
+        '}',
+        "// tools/call routing: if (params.name === 'set_view_profile') ...",
+        '',
+      ].join('\n'),
+    );
+    const violations = await collectBoundaryViolations(root);
+    expect(violations.filter((v) => v.startsWith('model-write-in-set-view-profile'))).toEqual([]);
+  });
+
+  it('passes when the tool is not wired at all', async () => {
+    const root = mcpRoot("import { readModel } from './models.js';\nexport const x = 1;\n");
+    const violations = await collectBoundaryViolations(root);
+    expect(violations.filter((v) => v.startsWith('model-write-in-set-view-profile'))).toEqual([]);
+  });
+});

@@ -173,6 +173,8 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
         'proposal_get',
         'proposal_list',
         'render_png',
+        // lw-chg-032 P7.6: direct view-profile write tool (ADR-022 decision 5).
+        'set_view_profile',
         'validate_operations',
       ]);
     } finally {
@@ -197,6 +199,8 @@ describe(`${CHANGE} MCP protocol (both transports)`, () => {
         'proposal_get',
         'proposal_list',
         'render_png',
+        // lw-chg-032 P7.6: direct view-profile write tool (ADR-022 decision 5).
+        'set_view_profile',
         'validate_operations',
       ]);
     } finally {

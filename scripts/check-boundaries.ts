@@ -8,6 +8,10 @@
  *    from the presentation module (arch-core/src/presentation/), and behaviour
  *    packages never import presentation internals. Active since P7 created the
  *    presentation module; covered by scripts/check-boundaries.test.ts (AC-51).
+ *  - lw-chg-032 P7.6 (ADR-022 decision 5): the set_view_profile MCP tool writes
+ *    only the view's profile reference. Its code path in mcp.ts (the handler and
+ *    the local helpers it calls, transitively) must not use the model-write
+ *    modules (the one write path, the proposal model, the operation applier).
  */
 import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -49,6 +53,232 @@ function listTsFiles(root: string): string[] {
   return out.map(norm);
 }
 
+/**
+ * lw-chg-032 P7.6 (ADR-022 decision 5): the set_view_profile MCP tool writes
+ * only the view's profile reference, so its code path must not use the
+ * model-write modules. Those are the one write path (write-path.ts), the
+ * proposal model (proposals.ts, proposal-document.ts, proposal-decide.ts) and
+ * the operation applier (canvas-ops.ts): all of them can change L0 model data.
+ * models.ts (file load/save) and events.ts (revision announcement) are NOT
+ * model-write modules; the tool persists through them.
+ */
+const SET_VIEW_PROFILE_MCP_FILE = 'apps/workspace/src/workspace/mcp.ts';
+const SET_VIEW_PROFILE_HANDLER = 'handleSetViewProfile';
+const MODEL_WRITE_MODULE_SPECS = ['./write-path.js', './proposals.js', './proposal-document.js', './proposal-decide.js', './canvas-ops.js'];
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Skip comments and string/template literals at or after `i`; returns the
+ * index of the next plain-code character. Template `${...}` expressions are
+ * scanned as code (recursively). Regex literals are NOT recognised: a regex
+ * with unbalanced braces inside a scanned body would confuse the brace
+ * matching (none exists in the scanned files today).
+ */
+function skipNonCode(text: string, i: number): number {
+  const n = text.length;
+  while (i < n) {
+    const two = text.slice(i, i + 2);
+    if (two === '//') {
+      const e = text.indexOf('\n', i + 2);
+      i = e < 0 ? n : e + 1;
+      continue;
+    }
+    if (two === '/*') {
+      const e = text.indexOf('*/', i + 2);
+      i = e < 0 ? n : e + 2;
+      continue;
+    }
+    const c = text[i]!;
+    if (c === "'" || c === '"') {
+      i++;
+      while (i < n && text[i] !== c) {
+        if (text[i] === '\\') i++;
+        i++;
+      }
+      i++;
+      continue;
+    }
+    if (c === '`') {
+      i++;
+      while (i < n) {
+        if (text[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (text[i] === '`') {
+          i++;
+          break;
+        }
+        if (text.slice(i, i + 2) === '${') {
+          const close = matchBrace(text, i + 1);
+          if (close < 0) return n;
+          i = close + 1;
+          continue;
+        }
+        i++;
+      }
+      continue;
+    }
+    return i;
+  }
+  return i;
+}
+
+/** Index of the `}` matching the `{` at `open`, or -1 when unbalanced. */
+function matchBrace(text: string, open: number): number {
+  let depth = 0;
+  let i = open;
+  while (i < text.length) {
+    i = skipNonCode(text, i);
+    if (i >= text.length) return -1;
+    const c = text[i]!;
+    if (c === '{') depth++;
+    else if (c === '}') {
+      depth--;
+      if (depth === 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+/** Remove line and block comments; string and template literals are kept verbatim. */
+function stripComments(text: string): string {
+  let out = '';
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const two = text.slice(i, i + 2);
+    if (two === '//') {
+      const e = text.indexOf('\n', i + 2);
+      if (e < 0) break;
+      out += '\n';
+      i = e + 1;
+      continue;
+    }
+    if (two === '/*') {
+      const e = text.indexOf('*/', i + 2);
+      i = e < 0 ? n : e + 2;
+      continue;
+    }
+    const c = text[i]!;
+    if (c === "'" || c === '"' || c === '`') {
+      const start = i;
+      i++;
+      while (i < n) {
+        if (text[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (text[i] === c) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      out += text.slice(start, i);
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+/** Body (braces included) of a top-level function declaration, or null. */
+function extractFunctionBody(text: string, name: string): string | null {
+  const decl = new RegExp(`^(?:export\\s+)?(?:async\\s+)?function\\s+${escapeRegExp(name)}\\s*\\(`, 'm');
+  const m = decl.exec(text);
+  if (!m) return null;
+  const open = text.indexOf('{', m.index + m[0].length);
+  if (open < 0) return null;
+  const close = matchBrace(text, open);
+  if (close < 0) return null;
+  return text.slice(open, close + 1);
+}
+
+/** Names of all top-level function declarations (non-indented, repo style). */
+function topLevelFunctionNames(text: string): string[] {
+  const re = /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/gm;
+  const names: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) names.push(m[1]!);
+  return names;
+}
+
+/** Local binding name -> module specifier, for imports from the model-write modules. */
+function modelWriteBindings(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const re = /import\s+(?:type\s+)?(?:{([^}]*)}|([A-Za-z0-9_$]+)|\*\s+as\s+([A-Za-z0-9_$]+))\s+from\s+['"]([^'"]+)['"]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const spec = m[4]!;
+    if (!MODEL_WRITE_MODULE_SPECS.includes(spec)) continue;
+    if (m[1] !== undefined) {
+      for (const part of m[1].split(',')) {
+        const trimmed = part.trim().replace(/^type\s+/, '');
+        if (!trimmed) continue;
+        const asMatch = trimmed.match(/\bas\s+([A-Za-z0-9_$]+)$/);
+        out.set(asMatch ? asMatch[1]! : trimmed.split(/\s+/)[0]!, spec);
+      }
+    } else if (m[2] !== undefined) {
+      out.set(m[2], spec);
+    } else if (m[3] !== undefined) {
+      out.set(m[3], spec);
+    }
+  }
+  return out;
+}
+
+/**
+ * Boundary rule for the set_view_profile tool (ADR-022 decision 5): the
+ * handler and every local helper it calls (transitively, following top-level
+ * function declarations) must not reference a binding imported from a
+ * model-write module. Comments are stripped first, so a doc comment that
+ * names a module or a function never trips the check.
+ */
+function checkSetViewProfileBoundary(text: string): string[] {
+  if (!text.includes('set_view_profile')) return []; // tool not wired yet
+  const code = stripComments(text);
+  const handler = extractFunctionBody(code, SET_VIEW_PROFILE_HANDLER);
+  if (handler === null) {
+    return [
+      `model-write-in-set-view-profile: ${SET_VIEW_PROFILE_MCP_FILE} wires set_view_profile but the ${SET_VIEW_PROFILE_HANDLER} handler was not found`,
+    ];
+  }
+  const localFunctions = new Set(topLevelFunctionNames(code));
+  const seen = new Set<string>([SET_VIEW_PROFILE_HANDLER]);
+  const queue: string[] = [SET_VIEW_PROFILE_HANDLER];
+  let codePath = handler;
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const body = current === SET_VIEW_PROFILE_HANDLER ? handler : extractFunctionBody(code, current);
+    if (body === null) continue;
+    for (const name of localFunctions) {
+      if (seen.has(name)) continue;
+      if (new RegExp(`\\b${escapeRegExp(name)}\\b`).test(body)) {
+        seen.add(name);
+        queue.push(name);
+        const extracted = extractFunctionBody(code, name);
+        if (extracted !== null) codePath += `\n${extracted}`;
+      }
+    }
+  }
+  const violations: string[] = [];
+  for (const [local, spec] of modelWriteBindings(code)) {
+    if (new RegExp(`\\b${escapeRegExp(local)}\\b`).test(codePath)) {
+      violations.push(
+        `model-write-in-set-view-profile: ${SET_VIEW_PROFILE_MCP_FILE} set_view_profile code path uses ${local} from ${spec}` +
+          ' (ADR-022 decision 5: the tool writes only the view profile reference and must not use model-write modules)',
+      );
+    }
+  }
+  return violations;
+}
+
 /** Scan the tree at `repoRoot` and return every boundary violation found. */
 export async function collectBoundaryViolations(repoRoot: string): Promise<string[]> {
   const files = listTsFiles(repoRoot);
@@ -75,6 +305,11 @@ export async function collectBoundaryViolations(repoRoot: string): Promise<strin
     const isLibrary = owner?.startsWith('packages/arch-') && owner !== 'packages/arch-cli';
     if (isLibrary && !isTest && /process\.env/.test(text)) {
       violations.push(`env-in-library: ${file} reads process.env (pass options instead)`);
+    }
+
+    // lw-chg-032 P7.6 (ADR-022 decision 5): set_view_profile code-path boundary.
+    if (file === SET_VIEW_PROFILE_MCP_FILE) {
+      violations.push(...checkSetViewProfileBoundary(text));
     }
 
     let match: RegExpExecArray | null;
