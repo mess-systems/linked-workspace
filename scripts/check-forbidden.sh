@@ -78,6 +78,7 @@ is_allowed_host() {
 # Directories that are never published as source
 excludes=(
   --exclude-dir=.git
+  --exclude=.git
   --exclude-dir=.idea
   --exclude-dir=node_modules
   --exclude-dir=dist

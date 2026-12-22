@@ -2131,10 +2131,10 @@ export function mountCollabFromDocument(): void {
   const unsubDiagram = subscribeDiagram(ydoc, (payload) => {
     // lw-chg-033 P1/B1: proposal preview override wins over everything else;
     // the live Yjs doc is never mutated, so exit() simply clears the override.
-    const previewOverride = collab.proposalPreview.specOverride();
+    const previewOverride = collab.proposalPreview?.specOverride() ?? null;
     // lw-chg-031: while the local timeline lens is active it wins over the
     // shared payload; the shared active layer itself is never touched.
-    const override = previewOverride ?? collab.timeline.specOverride();
+    const override = previewOverride ?? collab.timeline?.specOverride() ?? null;
     const spec = override ? override.spec : payload.spec;
     const ghostUnderlay = override ? null : payload.ghostUnderlay;
     const positionGhosts = override ? [] : payload.positionGhosts;
@@ -2653,7 +2653,7 @@ export function mountCollabFromDocument(): void {
     try {
       const payload = diagramRenderPayloadFromYDoc(ydoc, ui.activeViewId);
       // lw-chg-031: the local timeline lens follows the new active view.
-      const override = collab.proposalPreview.specOverride() ?? collab.timeline.specOverride();
+      const override = collab.proposalPreview?.specOverride() ?? collab.timeline?.specOverride() ?? null;
       // lw-chg-032 P9: split states + derived ui.spec via the render boundary.
       applyRenderView(ui, override ? override.spec : payload.spec);
       ui.ghostUnderlay = override ? null : payload.ghostUnderlay;

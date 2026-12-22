@@ -99,9 +99,14 @@ forEachViewport(`[${CHANGE}/AC-9] reviewer sees provenance as plain text next to
   await expect(detail.locator('.proposal-op-row')).toHaveCount(4);
   await expect(page.getByTestId('proposal-accept')).toBeEnabled();
   await expect(page.getByTestId('proposal-reject')).toBeEnabled();
+  // lw-chg-033 P1/B1: the preview bar + structured diff push the actions down;
+  // scroll them into view before checking their relative positions.
+  await page.getByTestId('proposal-accept').scrollIntoViewIfNeeded();
   // Accept all and Reject sit in one row, as in the frame.
   const a = await page.getByTestId('proposal-accept').boundingBox();
   const r = await page.getByTestId('proposal-reject').boundingBox();
+  expect(a).not.toBeNull();
+  expect(r).not.toBeNull();
   expect(Math.abs(a!.y - r!.y)).toBeLessThan(2);
   expect(r!.x).toBeGreaterThan(a!.x + a!.width - 1);
 });
