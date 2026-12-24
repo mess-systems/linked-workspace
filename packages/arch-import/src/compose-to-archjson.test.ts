@@ -27,8 +27,8 @@ describe('composeToArchProject', () => {
     const project = composeToArchProject(await fixtureYaml());
     const typeById = new Map(project.elements.map((el) => [el.id, el.type]));
     expect(typeById.get('svc-gateway')).toBe('APPLICATION_COMPONENT');
-    expect(typeById.get('svc-api')).toBe('APPLICATION_SERVICE');
-    expect(typeById.get('svc-worker')).toBe('APPLICATION_SERVICE');
+    expect(typeById.get('svc-api')).toBe('SERVICE');
+    expect(typeById.get('svc-worker')).toBe('SERVICE');
     expect(typeById.get('svc-db')).toBe('SYSTEM_SOFTWARE');
     expect(typeById.get('svc-cache')).toBe('SYSTEM_SOFTWARE');
     expect(typeById.get('svc-queue')).toBe('SYSTEM_SOFTWARE');

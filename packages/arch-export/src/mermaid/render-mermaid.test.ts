@@ -16,7 +16,7 @@ describe('renderMermaidFlowchart', () => {
         },
         {
           id: 'svc',
-          type: 'APPLICATION_SERVICE',
+          type: 'SERVICE',
           title: 'Service A',
           subtitle: '',
           x: 400,

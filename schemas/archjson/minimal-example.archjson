@@ -2,7 +2,7 @@
   "$schema": "https://mess.systems/schemas/linked-workspace/archjson/1.json",
   "name": "Minimal example",
   "elements": [
-    { "id": "svc", "type": "APPLICATION_SERVICE", "name": "Service" }
+    { "id": "svc", "type": "SERVICE", "name": "Service" }
   ],
   "relations": [],
   "views": [

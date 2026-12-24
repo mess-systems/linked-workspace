@@ -38,36 +38,27 @@ the canonical term here is **element** (`ArchElement`).
 
 ## Metamodel (type catalog)
 
-The allowed types and default rendering behaviour live in code, not a separate
-schema file:
+The [active catalog](../metamodel/archimate-4.json) supplies types and domains.
+Only `DOMAIN_AGGREGATE` is a view symbol. A `GROUPING` stores member element IDs in
+`memberIds`. Use outgoing `AGGREGATION` for requirements or principles. A constraint
+is a requirement with `properties.requirementKind` set to `constraint`. Multiplicities
+are optional strings in relation properties `sourceMultiplicity` and `targetMultiplicity`.
 
-- [`ARCH_ELEMENT_SEMANTICS`](../packages/arch-core/src/schema/arch-types.ts) - element
-  `type` strings are ArchiMate-style Core elements for the **Business**,
-  **Application** and **Technology** layers, each mapping to an `aspect`. Plus the
-  view-only symbols `DOMAIN_AGGREGATE` and `GROUPING`. The example catalog is mirrored
-  in [`metamodel/archimate-3.2.json`](../metamodel/archimate-3.2.json) (kept in sync by
-  a test).
-- [`ARCH_RELATION_TYPES`](../packages/arch-core/src/schema/arch-types.ts) - relation
-  `type` → human `label` + default arrow `flow` (`read`, `write`, `control`, `data`,
-  `async`, `feedback`), used when a `viewEdge` omits `flow`.
-
-Canvas presentation (shape, stroke, fill, icon) is **not** stored on the semantic
-type; it is resolved per view via `viewNodes`, optional `presentationDefaults` /
-`aspectPresentation`, and `DEFAULT_ASPECT_PRESENTATION`. View overrides win.
-
-### Element types
-
-| Layer | `type` values |
+| Domain | Types |
 |---|---|
-| Business | `BUSINESS_ACTOR`, `BUSINESS_ROLE`, `BUSINESS_COLLABORATION`, `BUSINESS_INTERFACE`, `BUSINESS_PROCESS`, `BUSINESS_FUNCTION`, `BUSINESS_INTERACTION`, `BUSINESS_EVENT`, `BUSINESS_SERVICE`, `BUSINESS_OBJECT`, `CONTRACT`, `REPRESENTATION`, `PRODUCT` |
-| Application | `APPLICATION_COMPONENT`, `APPLICATION_COLLABORATION`, `APPLICATION_INTERFACE`, `APPLICATION_FUNCTION`, `APPLICATION_INTERACTION`, `APPLICATION_PROCESS`, `APPLICATION_EVENT`, `APPLICATION_SERVICE`, `DATA_OBJECT` |
-| Technology | `NODE`, `DEVICE`, `SYSTEM_SOFTWARE`, `TECHNOLOGY_COLLABORATION`, `TECHNOLOGY_INTERFACE`, `PATH`, `COMMUNICATION_NETWORK`, `TECHNOLOGY_FUNCTION`, `TECHNOLOGY_PROCESS`, `TECHNOLOGY_INTERACTION`, `TECHNOLOGY_EVENT`, `TECHNOLOGY_SERVICE`, `ARTIFACT`, `EQUIPMENT`, `FACILITY`, `DISTRIBUTION_NETWORK`, `MATERIAL` |
-| View symbols | `DOMAIN_AGGREGATE`, `GROUPING` |
+| Common | ROLE COLLABORATION PROCESS FUNCTION EVENT SERVICE PATH |
+| Business | BUSINESS_ACTOR BUSINESS_INTERFACE BUSINESS_OBJECT PRODUCT |
+| Application | APPLICATION_COMPONENT APPLICATION_INTERFACE DATA_OBJECT |
+| Technology | NODE DEVICE SYSTEM_SOFTWARE TECHNOLOGY_INTERFACE ARTIFACT COMMUNICATION_NETWORK EQUIPMENT FACILITY DISTRIBUTION_NETWORK MATERIAL |
+| Motivation | STAKEHOLDER DRIVER ASSESSMENT GOAL OUTCOME PRINCIPLE REQUIREMENT MEANING VALUE |
+| Strategy | RESOURCE CAPABILITY VALUE_STREAM COURSE_OF_ACTION |
+| Implementation | WORK_PACKAGE DELIVERABLE PLATEAU |
+| Composite | GROUPING LOCATION DOMAIN_AGGREGATE |
 
 ### Relation types
 
 `SERVING`, `FLOW`, `TRIGGERING`, `COMPOSITION`, `AGGREGATION`, `ASSIGNMENT`,
-`REALIZATION`, `ACCESS`, `INFLUENCE`, `ASSOCIATION`.
+`REALIZATION`, `ACCESS`, `INFLUENCE`, `ASSOCIATION`, `SPECIALIZATION`.
 
 ## Element
 

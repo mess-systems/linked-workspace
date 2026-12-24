@@ -20,13 +20,13 @@
     },
     {
       "id": "auth",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "Auth Service",
       "description": "Kotlin / JWT"
     },
     {
       "id": "api",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "Core API",
       "description": "Kotlin / Ktor"
     },
@@ -38,7 +38,7 @@
     },
     {
       "id": "worker",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "Worker Service",
       "description": "Kotlin Coroutines"
     },

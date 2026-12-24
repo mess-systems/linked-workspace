@@ -147,10 +147,10 @@ describe('lw-chg-019-public-demo-cloudflare', () => {
     expect(model.name).toBe('Serverless web app');
     const expectedElements: Array<[string, string, string]> = [
       ['web-user', 'BUSINESS_ACTOR', 'Web user'],
-      ['cloudfront', 'TECHNOLOGY_SERVICE', 'Amazon CloudFront'],
+      ['cloudfront', 'SERVICE', 'Amazon CloudFront'],
       ['api-gateway', 'TECHNOLOGY_INTERFACE', 'Amazon API Gateway'],
       ['lambda', 'NODE', 'AWS Lambda'],
-      ['s3', 'TECHNOLOGY_SERVICE', 'Amazon S3'],
+      ['s3', 'SERVICE', 'Amazon S3'],
       ['dynamodb', 'SYSTEM_SOFTWARE', 'Amazon DynamoDB'],
       ['orders-api', 'ARTIFACT', 'orders-api.zip'],
     ];

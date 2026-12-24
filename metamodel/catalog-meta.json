@@ -1,7 +1,7 @@
 {
   "id": "example-catalog-meta-1",
   "title": "Example catalog metadata: allowed relations, property registry, default sizes, examples",
-  "notice": "Companion metadata for archimate-3.2.json: per-type allowed relations with direction, required/optional property keys, default node sizes and one example, plus the registry of known property vocabularies. Example data for the fictional mess.systems workspace; not a specification and not an official language resource. The product kernel compiles this file into packages/arch-core (a test keeps the two in sync).",
+  "notice": "Optional metadata for the active example catalog.",
   "properties": {
     "cloud.kind": {
       "aspect": "technology",
@@ -42,6 +42,440 @@
     }
   },
   "types": {
+    "ROLE": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "ROLE",
+        "name": "Role example"
+      }
+    },
+    "COLLABORATION": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "COLLABORATION",
+        "name": "Collaboration example"
+      }
+    },
+    "PROCESS": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "PROCESS",
+        "name": "Process example"
+      }
+    },
+    "FUNCTION": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "FUNCTION",
+        "name": "Function example"
+      }
+    },
+    "EVENT": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "EVENT",
+        "name": "Event example"
+      }
+    },
+    "SERVICE": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": [
+          "cloud.kind",
+          "cloud.tier",
+          "cloud.cidr"
+        ]
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "SERVICE",
+        "name": "Service example",
+        "properties": {
+          "cloud.kind": "network"
+        }
+      }
+    },
+    "PATH": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": [
+          "cloud.kind",
+          "cloud.tier",
+          "cloud.cidr"
+        ]
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "PATH",
+        "name": "Path example",
+        "properties": {
+          "cloud.kind": "network"
+        }
+      }
+    },
     "BUSINESS_ACTOR": {
       "allowedRelations": [
         {
@@ -83,6 +517,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -96,118 +534,6 @@
       "example": {
         "type": "BUSINESS_ACTOR",
         "name": "Business Actor example"
-      }
-    },
-    "BUSINESS_ROLE": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "BUSINESS_ROLE",
-        "name": "Business Role example"
-      }
-    },
-    "BUSINESS_COLLABORATION": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "BUSINESS_COLLABORATION",
-        "name": "Business Collaboration example"
       }
     },
     "BUSINESS_INTERFACE": {
@@ -251,6 +577,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -264,286 +594,6 @@
       "example": {
         "type": "BUSINESS_INTERFACE",
         "name": "Business Interface example"
-      }
-    },
-    "BUSINESS_PROCESS": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "BUSINESS_PROCESS",
-        "name": "Business Process example"
-      }
-    },
-    "BUSINESS_FUNCTION": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "BUSINESS_FUNCTION",
-        "name": "Business Function example"
-      }
-    },
-    "BUSINESS_INTERACTION": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "BUSINESS_INTERACTION",
-        "name": "Business Interaction example"
-      }
-    },
-    "BUSINESS_EVENT": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "BUSINESS_EVENT",
-        "name": "Business Event example"
-      }
-    },
-    "BUSINESS_SERVICE": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "BUSINESS_SERVICE",
-        "name": "Business Service example"
       }
     },
     "BUSINESS_OBJECT": {
@@ -587,6 +637,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -600,118 +654,6 @@
       "example": {
         "type": "BUSINESS_OBJECT",
         "name": "Business Object example"
-      }
-    },
-    "CONTRACT": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "CONTRACT",
-        "name": "Contract example"
-      }
-    },
-    "REPRESENTATION": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "REPRESENTATION",
-        "name": "Representation example"
       }
     },
     "PRODUCT": {
@@ -754,6 +696,10 @@
         },
         {
           "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
           "direction": "both"
         }
       ],
@@ -811,6 +757,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -824,62 +774,6 @@
       "example": {
         "type": "APPLICATION_COMPONENT",
         "name": "Application Component example"
-      }
-    },
-    "APPLICATION_COLLABORATION": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "APPLICATION_COLLABORATION",
-        "name": "Application Collaboration example"
       }
     },
     "APPLICATION_INTERFACE": {
@@ -923,6 +817,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -936,286 +834,6 @@
       "example": {
         "type": "APPLICATION_INTERFACE",
         "name": "Application Interface example"
-      }
-    },
-    "APPLICATION_FUNCTION": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "APPLICATION_FUNCTION",
-        "name": "Application Function example"
-      }
-    },
-    "APPLICATION_INTERACTION": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "APPLICATION_INTERACTION",
-        "name": "Application Interaction example"
-      }
-    },
-    "APPLICATION_PROCESS": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "APPLICATION_PROCESS",
-        "name": "Application Process example"
-      }
-    },
-    "APPLICATION_EVENT": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "APPLICATION_EVENT",
-        "name": "Application Event example"
-      }
-    },
-    "APPLICATION_SERVICE": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": []
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "APPLICATION_SERVICE",
-        "name": "Application Service example"
       }
     },
     "DATA_OBJECT": {
@@ -1258,6 +876,10 @@
         },
         {
           "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
           "direction": "both"
         }
       ],
@@ -1315,6 +937,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -1331,7 +957,7 @@
       },
       "example": {
         "type": "NODE",
-        "name": "Web server",
+        "name": "Node example",
         "properties": {
           "cloud.kind": "vm"
         }
@@ -1377,6 +1003,10 @@
         },
         {
           "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
           "direction": "both"
         }
       ],
@@ -1441,6 +1071,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -1458,69 +1092,6 @@
       "example": {
         "type": "SYSTEM_SOFTWARE",
         "name": "System Software example",
-        "properties": {
-          "cloud.kind": "network"
-        }
-      }
-    },
-    "TECHNOLOGY_COLLABORATION": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": [
-          "cloud.kind",
-          "cloud.tier",
-          "cloud.cidr"
-        ]
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "TECHNOLOGY_COLLABORATION",
-        "name": "Technology Collaboration example",
         "properties": {
           "cloud.kind": "network"
         }
@@ -1567,6 +1138,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -1584,447 +1159,6 @@
       "example": {
         "type": "TECHNOLOGY_INTERFACE",
         "name": "Technology Interface example",
-        "properties": {
-          "cloud.kind": "network"
-        }
-      }
-    },
-    "PATH": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": [
-          "cloud.kind",
-          "cloud.tier",
-          "cloud.cidr"
-        ]
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "PATH",
-        "name": "Path example",
-        "properties": {
-          "cloud.kind": "network"
-        }
-      }
-    },
-    "COMMUNICATION_NETWORK": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": [
-          "cloud.kind",
-          "cloud.tier",
-          "cloud.cidr"
-        ]
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "COMMUNICATION_NETWORK",
-        "name": "Communication Network example",
-        "properties": {
-          "cloud.kind": "network"
-        }
-      }
-    },
-    "TECHNOLOGY_FUNCTION": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": [
-          "cloud.kind",
-          "cloud.tier",
-          "cloud.cidr"
-        ]
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "TECHNOLOGY_FUNCTION",
-        "name": "Technology Function example",
-        "properties": {
-          "cloud.kind": "network"
-        }
-      }
-    },
-    "TECHNOLOGY_PROCESS": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": [
-          "cloud.kind",
-          "cloud.tier",
-          "cloud.cidr"
-        ]
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "TECHNOLOGY_PROCESS",
-        "name": "Technology Process example",
-        "properties": {
-          "cloud.kind": "network"
-        }
-      }
-    },
-    "TECHNOLOGY_INTERACTION": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": [
-          "cloud.kind",
-          "cloud.tier",
-          "cloud.cidr"
-        ]
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "TECHNOLOGY_INTERACTION",
-        "name": "Technology Interaction example",
-        "properties": {
-          "cloud.kind": "network"
-        }
-      }
-    },
-    "TECHNOLOGY_EVENT": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": [
-          "cloud.kind",
-          "cloud.tier",
-          "cloud.cidr"
-        ]
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "TECHNOLOGY_EVENT",
-        "name": "Technology Event example",
-        "properties": {
-          "cloud.kind": "network"
-        }
-      }
-    },
-    "TECHNOLOGY_SERVICE": {
-      "allowedRelations": [
-        {
-          "type": "ACCESS",
-          "direction": "both"
-        },
-        {
-          "type": "AGGREGATION",
-          "direction": "both"
-        },
-        {
-          "type": "ASSIGNMENT",
-          "direction": "both"
-        },
-        {
-          "type": "ASSOCIATION",
-          "direction": "both"
-        },
-        {
-          "type": "COMPOSITION",
-          "direction": "both"
-        },
-        {
-          "type": "FLOW",
-          "direction": "both"
-        },
-        {
-          "type": "INFLUENCE",
-          "direction": "both"
-        },
-        {
-          "type": "REALIZATION",
-          "direction": "both"
-        },
-        {
-          "type": "SERVING",
-          "direction": "both"
-        },
-        {
-          "type": "TRIGGERING",
-          "direction": "both"
-        }
-      ],
-      "properties": {
-        "required": [],
-        "optional": [
-          "cloud.kind",
-          "cloud.tier",
-          "cloud.cidr"
-        ]
-      },
-      "defaultSize": {
-        "w": 180,
-        "h": 80
-      },
-      "example": {
-        "type": "TECHNOLOGY_SERVICE",
-        "name": "Technology Service example",
         "properties": {
           "cloud.kind": "network"
         }
@@ -2071,6 +1205,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -2088,6 +1226,73 @@
       "example": {
         "type": "ARTIFACT",
         "name": "Artifact example",
+        "properties": {
+          "cloud.kind": "network"
+        }
+      }
+    },
+    "COMMUNICATION_NETWORK": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": [
+          "cloud.kind",
+          "cloud.tier",
+          "cloud.cidr"
+        ]
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "COMMUNICATION_NETWORK",
+        "name": "Communication Network example",
         "properties": {
           "cloud.kind": "network"
         }
@@ -2133,6 +1338,10 @@
         },
         {
           "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
           "direction": "both"
         }
       ],
@@ -2197,6 +1406,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -2259,6 +1472,10 @@
         },
         {
           "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
           "direction": "both"
         }
       ],
@@ -2323,6 +1540,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -2345,7 +1566,7 @@
         }
       }
     },
-    "DOMAIN_AGGREGATE": {
+    "STAKEHOLDER": {
       "allowedRelations": [
         {
           "type": "ACCESS",
@@ -2386,6 +1607,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -2393,12 +1618,912 @@
         "optional": []
       },
       "defaultSize": {
-        "w": 360,
-        "h": 220
+        "w": 180,
+        "h": 80
       },
       "example": {
-        "type": "DOMAIN_AGGREGATE",
-        "name": "Domain aggregate example"
+        "type": "STAKEHOLDER",
+        "name": "Stakeholder example"
+      }
+    },
+    "DRIVER": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "DRIVER",
+        "name": "Driver example"
+      }
+    },
+    "ASSESSMENT": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "ASSESSMENT",
+        "name": "Assessment example"
+      }
+    },
+    "GOAL": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "GOAL",
+        "name": "Goal example"
+      }
+    },
+    "OUTCOME": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "OUTCOME",
+        "name": "Outcome example"
+      }
+    },
+    "PRINCIPLE": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "PRINCIPLE",
+        "name": "Principle example"
+      }
+    },
+    "REQUIREMENT": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "REQUIREMENT",
+        "name": "Requirement example"
+      }
+    },
+    "MEANING": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "MEANING",
+        "name": "Meaning example"
+      }
+    },
+    "VALUE": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "VALUE",
+        "name": "Value example"
+      }
+    },
+    "RESOURCE": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "RESOURCE",
+        "name": "Resource example"
+      }
+    },
+    "CAPABILITY": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "CAPABILITY",
+        "name": "Capability example"
+      }
+    },
+    "VALUE_STREAM": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "VALUE_STREAM",
+        "name": "Value Stream example"
+      }
+    },
+    "COURSE_OF_ACTION": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "COURSE_OF_ACTION",
+        "name": "Course Of Action example"
+      }
+    },
+    "WORK_PACKAGE": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "WORK_PACKAGE",
+        "name": "Work Package example"
+      }
+    },
+    "DELIVERABLE": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "DELIVERABLE",
+        "name": "Deliverable example"
+      }
+    },
+    "PLATEAU": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "PLATEAU",
+        "name": "Plateau example"
       }
     },
     "GROUPING": {
@@ -2442,6 +2567,10 @@
         {
           "type": "TRIGGERING",
           "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
         }
       ],
       "properties": {
@@ -2455,6 +2584,126 @@
       "example": {
         "type": "GROUPING",
         "name": "Grouping example"
+      }
+    },
+    "LOCATION": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 180,
+        "h": 80
+      },
+      "example": {
+        "type": "LOCATION",
+        "name": "Location example"
+      }
+    },
+    "DOMAIN_AGGREGATE": {
+      "allowedRelations": [
+        {
+          "type": "ACCESS",
+          "direction": "both"
+        },
+        {
+          "type": "AGGREGATION",
+          "direction": "both"
+        },
+        {
+          "type": "ASSIGNMENT",
+          "direction": "both"
+        },
+        {
+          "type": "ASSOCIATION",
+          "direction": "both"
+        },
+        {
+          "type": "COMPOSITION",
+          "direction": "both"
+        },
+        {
+          "type": "FLOW",
+          "direction": "both"
+        },
+        {
+          "type": "INFLUENCE",
+          "direction": "both"
+        },
+        {
+          "type": "REALIZATION",
+          "direction": "both"
+        },
+        {
+          "type": "SERVING",
+          "direction": "both"
+        },
+        {
+          "type": "TRIGGERING",
+          "direction": "both"
+        },
+        {
+          "type": "SPECIALIZATION",
+          "direction": "both"
+        }
+      ],
+      "properties": {
+        "required": [],
+        "optional": []
+      },
+      "defaultSize": {
+        "w": 360,
+        "h": 220
+      },
+      "example": {
+        "type": "DOMAIN_AGGREGATE",
+        "name": "Domain Aggregate example"
       }
     }
   }

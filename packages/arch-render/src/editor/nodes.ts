@@ -306,6 +306,8 @@ export function drawNode(
   }
 
   drawShapeCtx(ctx, kind, {
+    square: !['PROCESS', 'FUNCTION', 'EVENT', 'SERVICE', 'CAPABILITY', 'VALUE_STREAM',
+      'COURSE_OF_ACTION', 'WORK_PACKAGE'].includes(node.type ?? ''),
     x: pos.x,
     y: pos.y,
     w,

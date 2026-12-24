@@ -56,6 +56,7 @@ export function drawShapeCtx(
     y: number;
     w: number;
     h: number;
+    square?: boolean;
     scale: number;
     fillStyle: string;
     strokeStyle: string;
@@ -73,7 +74,8 @@ export function drawShapeCtx(
   }
   ctx.fillStyle = opts.fillStyle;
   ctx.beginPath();
-  shape.pathOutline(ctx, opts.x, opts.y, opts.w, opts.h, opts.scale);
+  if (opts.square && kind === 'rect') ctx.rect(opts.x, opts.y, opts.w, opts.h);
+  else shape.pathOutline(ctx, opts.x, opts.y, opts.w, opts.h, opts.scale);
   ctx.fill();
   if (opts.shadow) {
     ctx.shadowColor = 'transparent';

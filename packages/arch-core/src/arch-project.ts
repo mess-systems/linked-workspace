@@ -35,6 +35,10 @@ export const aspectPresentationSchema = z
     technology: presentationLayerSchema.optional(),
     application: presentationLayerSchema.optional(),
     business: presentationLayerSchema.optional(),
+    common: presentationLayerSchema.optional(),
+    strategy: presentationLayerSchema.optional(),
+    implementation: presentationLayerSchema.optional(),
+    composite: presentationLayerSchema.optional(),
     motivation: presentationLayerSchema.optional(),
   })
   .optional();
@@ -64,6 +68,7 @@ export type EvidenceItem = z.infer<typeof evidenceItemSchema>;
 export const archElementSchema = z.object({
   id: z.string().min(1),
   type: archElementTypeSchema,
+  memberIds: z.array(z.string().min(1)).optional(),
   name: z.string().min(1),
   description: z.string().optional(),
   /** Long-form documentation (markdown-friendly); not shown as subtitle on canvas. */

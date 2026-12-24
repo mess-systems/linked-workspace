@@ -40,7 +40,7 @@ Top-level fields:
 
 ArchElement (elements[]):
 - id: unique string (stable slug, e.g. pc, router_home)
-- type: must be a key from ARCH_ELEMENT_SEMANTICS (see packages/arch-core/src/schema/arch-types.ts). Examples: NODE, DEVICE, APPLICATION_SERVICE, COMMUNICATION_NETWORK, APPLICATION_COMPONENT, SYSTEM_SOFTWARE, … When unsure, NODE or DEVICE is acceptable if it matches infrastructure.
+- type: must be a key from ARCH_ELEMENT_SEMANTICS (see packages/arch-core/src/schema/arch-types.ts). Examples: NODE, DEVICE, SERVICE, COMMUNICATION_NETWORK, APPLICATION_COMPONENT, SYSTEM_SOFTWARE, … When unsure, NODE or DEVICE is acceptable if it matches infrastructure.
 - name: required human label
 - Optional: description, documentation, tags, properties
 

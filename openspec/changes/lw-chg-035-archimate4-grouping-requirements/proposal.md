@@ -41,8 +41,6 @@ Size: L. One change in four phases, with the issue's acceptance ranges below.
 
 ## Capabilities
 
-This proposal-only draft has no capability deltas. The lists below describe the scope after
-approval. Remove `skip_specs: true` from `.openspec.yaml` when adding the delta specs.
 
 ### New Capabilities
 
@@ -70,17 +68,18 @@ approval. Remove `skip_specs: true` from `.openspec.yaml` when adding the delta 
   [type list](https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=40-932)
   and [review panel](https://www.figma.com/design/OEoN3K4GnszuNu7rSHqQ6N/linked-workspace-editor-UI?node-id=74-3317).
 
-## Decisions requested
+## Approved decisions
 
-- Use `memberIds` on `GROUPING`? This keeps membership distinct from independent
+- Use `memberIds` on `GROUPING`. This keeps membership distinct from independent
   `COMPOSITION` relations and avoids adding synthetic edges to impact analysis.
-- Keep `DOMAIN_AGGREGATE` as a product view symbol, as listed in phase 1?
+- Keep `DOMAIN_AGGREGATE` as a product view symbol, as listed in phase 1.
 - Resolve catalog and profiles from a local checkout or pinned release, with a separate
-  input for project adoption? This lets the process catalog live in a separate repository.
+  input for project adoption. This lets the process catalog live in a separate repository.
 
 ## Traceability
 
-- Status: proposed
+- Status: approved
+- Approval: Maintainer approved all four phases and the three decisions in chat on 2026-12-25.
 - Requirements: LW-FR-META-001, LW-FR-META-002, LW-FR-META-003, LW-FR-MDL-002, LW-FR-MDL-003, LW-FR-MDL-006, LW-FR-MDL-007, LW-FR-MDL-008, LW-FR-EDT-001, LW-FR-EDT-006, LW-FR-RND-001, LW-FR-RND-011, LW-FR-DAT-004, LW-FR-DAT-009, LW-FR-AGT-005, LW-FR-AGT-006, LW-FR-AGT-012, LW-FR-AGT-015, LW-FR-AGT-020, LW-FR-AGT-022, LW-FR-REV-002, LW-FR-REV-005, LW-FR-I18N-001, LW-NFR-SEC-009
 - Design: LW-UI-004, LW-UI-013, LW-UI-022
 - Milestone: none

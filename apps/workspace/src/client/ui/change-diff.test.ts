@@ -20,7 +20,7 @@ describe('L-07 diffArchProjects', () => {
       name: 'm',
       elements: [
         { id: 'a', type: 'APPLICATION_COMPONENT', name: 'A2' }, // changed (name)
-        { id: 'c', type: 'APPLICATION_SERVICE', name: 'C' }, // added
+        { id: 'c', type: 'SERVICE', name: 'C' }, // added
       ],
       relations: [], // r1 removed
       views: [{ id: 'default', name: 'D', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] }],

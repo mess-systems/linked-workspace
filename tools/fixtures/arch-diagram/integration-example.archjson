@@ -16,19 +16,19 @@
     },
     {
       "id": "checkout",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "Checkout API",
       "description": "Orchestrates catalog read + order placement"
     },
     {
       "id": "catalog",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "Catalog API",
       "description": "Product catalog reads"
     },
     {
       "id": "orders",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "Orders API",
       "description": "Writes orders; emits domain events"
     },
@@ -40,7 +40,7 @@
     },
     {
       "id": "projector",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "Read-model projector",
       "description": "Consumes events; updates query side"
     },

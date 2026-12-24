@@ -202,8 +202,8 @@ describe('arch-project schema', () => {
     const project = parseArchProjectValue({
       name: 'x',
       elements: [
-        { id: 'el-a', type: 'APPLICATION_SERVICE', name: 'Svc A' },
-        { id: 'el-b', type: 'APPLICATION_SERVICE', name: 'Svc B' },
+        { id: 'el-a', type: 'SERVICE', name: 'Svc A' },
+        { id: 'el-b', type: 'SERVICE', name: 'Svc B' },
       ],
       relations: [{ id: 'rel1', type: 'FLOW', source: 'el-a', target: 'el-b' }],
       views: [
@@ -223,7 +223,7 @@ describe('arch-project schema', () => {
 
   it('exposes the documented type tables', () => {
     expect(Object.keys(ARCH_ELEMENT_SEMANTICS)).toContain('BUSINESS_ACTOR');
-    expect(Object.keys(ARCH_ELEMENT_SEMANTICS)).toContain('APPLICATION_SERVICE');
+    expect(Object.keys(ARCH_ELEMENT_SEMANTICS)).toContain('SERVICE');
     expect(Object.keys(ARCH_RELATION_TYPES)).toEqual(
       expect.arrayContaining([
         'SERVING',

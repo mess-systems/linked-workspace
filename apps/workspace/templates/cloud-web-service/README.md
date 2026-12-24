@@ -14,12 +14,12 @@ creation time.
 | Neutral cloud entity | Element `type` | `properties` / `tags` |
 |---|---|---|
 | Region, Zone (AZ), Network (VPC/VNet), Subnet | `GROUPING` (nested frame composites in the view) + `COMPOSITION` relations | `cloud.kind` = `region \| zone \| network \| subnet`; `cloud.cidr` for network/subnets; `cloud.tier` = `public \| private \| data` |
-| Internet Gateway, NAT Gateway, Load Balancer, DNS, CDN, WAF, monitoring, queue, secrets manager, CI/CD | `TECHNOLOGY_SERVICE` | `cloud.kind` = `internet-gateway \| nat-gateway \| load-balancer \| dns \| cdn \| waf \| monitoring \| queue \| secrets-manager \| ci-cd`; WAF/security groups also carry tag `cloud:security` |
+| Internet Gateway, NAT Gateway, Load Balancer, DNS, CDN, WAF, monitoring, queue, secrets manager, CI/CD | `SERVICE` | `cloud.kind` = `internet-gateway \| nat-gateway \| load-balancer \| dns \| cdn \| waf \| monitoring \| queue \| secrets-manager \| ci-cd`; WAF/security groups also carry tag `cloud:security` |
 | VM / Kubernetes worker | `NODE` | `cloud.kind` = `vm` |
 | Database (primary + Multi-AZ replica), cache | `SYSTEM_SOFTWARE` | `cloud.kind` = `database \| cache` |
 | Object storage | `DATA_OBJECT` | `cloud.kind` = `object-storage` |
 | Container registry | `ARTIFACT` | `cloud.kind` = `container-registry` |
-| Security group | `TECHNOLOGY_SERVICE` | `cloud.kind` = `security-group`, tag `cloud:security` |
+| Security group | `SERVICE` | `cloud.kind` = `security-group`, tag `cloud:security` |
 | Internet users | `BUSINESS_ACTOR` | none |
 
 ## Relation mapping

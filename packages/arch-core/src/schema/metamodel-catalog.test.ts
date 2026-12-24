@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES } from './arch-types.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const catalogPath = join(here, '../../../../metamodel/archimate-3.2.json');
+const catalogPath = join(here, '../../../../metamodel/archimate-4.json');
 
 describe('user-supplied type catalog', () => {
   it('stays in sync with the bundled TypeScript table', () => {

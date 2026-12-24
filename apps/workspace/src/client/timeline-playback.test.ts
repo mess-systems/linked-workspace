@@ -210,7 +210,7 @@ describe('per-step change summary', () => {
       JSON.stringify({
         name: 't',
         elements: [
-          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'a', type: 'SERVICE', name: 'A' },
           { id: 'b', type: 'SYSTEM_SOFTWARE', name: 'B' },
           { id: 'c', type: 'APPLICATION_COMPONENT', name: 'C' },
         ],
@@ -233,7 +233,7 @@ describe('per-step change summary', () => {
             label: 'L1',
             orderIndex: 1,
             elementDeltas: [
-              { op: 'add', element: { id: 'd', type: 'APPLICATION_SERVICE', name: 'D new' } },
+              { op: 'add', element: { id: 'd', type: 'SERVICE', name: 'D new' } },
               { op: 'patch', id: 'a', patch: { name: 'A1' } },
               { op: 'remove', id: 'b' },
               { op: 'deprecate', id: 'c' },

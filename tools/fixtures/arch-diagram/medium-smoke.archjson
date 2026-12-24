@@ -14,7 +14,7 @@
     },
     {
       "id": "api",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "Backend API"
     }
   ],

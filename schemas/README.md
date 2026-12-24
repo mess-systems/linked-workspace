@@ -28,7 +28,7 @@ A document is rejected (and never rewritten) when it:
 6. Reuses an id within `elements`, within `relations`, or within `views`.
 7. Uses non-string `properties` values, empty property keys, or more than 100 keys.
 8. Uses an element or relation `type` outside the active catalog
-   ([`metamodel/archimate-3.2.json`](../metamodel/archimate-3.2.json)).
+   ([`metamodel/archimate-4.json`](../metamodel/archimate-4.json)).
 9. Encodes a time-layer patch as a second fake `view` instead of `timeLayers` deltas.
 
 ## Validate

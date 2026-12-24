@@ -20,7 +20,7 @@ describe('time layers', () => {
       JSON.stringify({
         name: 't',
         elements: [
-          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'a', type: 'SERVICE', name: 'A' },
           { id: 'b', type: 'SYSTEM_SOFTWARE', name: 'B' },
         ],
         relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
@@ -72,7 +72,7 @@ describe('time layers', () => {
       JSON.stringify({
         name: 't',
         elements: [
-          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'a', type: 'SERVICE', name: 'A' },
           { id: 'b', type: 'SYSTEM_SOFTWARE', name: 'B' },
         ],
         relations: [],
@@ -113,7 +113,7 @@ describe('time layers', () => {
       JSON.stringify({
         name: 't',
         elements: [
-          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+          { id: 'a', type: 'SERVICE', name: 'A' },
           { id: 'b', type: 'SYSTEM_SOFTWARE', name: 'B' },
         ],
         relations: [],
@@ -167,7 +167,7 @@ describe('time layers', () => {
     const project = parseArchProject(
       JSON.stringify({
         name: 't',
-        elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
+        elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
         relations: [],
         views: [
           {
@@ -204,7 +204,7 @@ describe('time layers', () => {
     const project = parseArchProject(
       JSON.stringify({
         name: 't',
-        elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
+        elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
         relations: [],
         views: [
           {

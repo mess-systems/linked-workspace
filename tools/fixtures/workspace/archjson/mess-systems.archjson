@@ -9,13 +9,13 @@
     },
     {
       "id": "product_team",
-      "type": "BUSINESS_ROLE",
+      "type": "ROLE",
       "name": "Product team",
       "description": "People who change the model and review agent proposals."
     },
     {
       "id": "review_change",
-      "type": "BUSINESS_PROCESS",
+      "type": "PROCESS",
       "name": "Review a change",
       "description": "A person applies a proposed change to the model after review."
     },
@@ -33,7 +33,7 @@
     },
     {
       "id": "catalog",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "Project catalogue",
       "description": "Public list of mess.systems projects at mess.systems."
     },
@@ -63,33 +63,41 @@
     },
     {
       "id": "el_tsnyhars",
-      "type": "BUSINESS_ROLE",
+      "type": "ROLE",
       "name": "New"
     },
     {
       "id": "el_lxlxs4mc",
-      "type": "BUSINESS_COLLABORATION",
+      "type": "COLLABORATION",
       "name": "New"
     },
     {
       "id": "el_472x8je4",
-      "type": "BUSINESS_ROLE",
+      "type": "ROLE",
       "name": "New"
     },
     {
       "id": "el_w4e2m4d2",
-      "type": "BUSINESS_COLLABORATION",
+      "type": "COLLABORATION",
       "name": "New"
     },
     {
       "id": "el_w3opet2x",
-      "type": "BUSINESS_COLLABORATION",
+      "type": "COLLABORATION",
       "name": "New"
     },
     {
       "id": "el_18nhhuik",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "New"
+    },
+    {
+      "id": "grp_mx2ehw1a_onhcy",
+      "name": "Group",
+      "type": "GROUPING",
+      "memberIds": [
+        "company"
+      ]
     }
   ],
   "relations": [
@@ -217,23 +225,6 @@
       "id": "system-context",
       "name": "System context",
       "edgeRouting": "orthogonal",
-      "compositeSymbols": [
-        {
-          "id": "grp_mx2ehw1a_onhcy",
-          "domainLabel": "Group",
-          "x": 1128,
-          "y": 240,
-          "width": 357.48266956610905,
-          "height": 104,
-          "stroke": "#94a3b8",
-          "fill": "rgba(30,41,59,0.45)",
-          "memberElementIds": [
-            "company"
-          ],
-          "layoutMode": "frame",
-          "collapsed": false
-        }
-      ],
       "viewNodes": [
         {
           "elementId": "product_team",
@@ -298,6 +289,15 @@
           "kind": "rect",
           "fill": "#FFFFFF",
           "stroke": "#0B5CAD"
+        },
+        {
+          "elementId": "grp_mx2ehw1a_onhcy",
+          "x": 1128,
+          "y": 240,
+          "width": 357.48266956610905,
+          "height": 104,
+          "stroke": "#94a3b8",
+          "fill": "rgba(30,41,59,0.45)"
         }
       ],
       "viewEdges": [

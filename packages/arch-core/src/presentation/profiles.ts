@@ -108,6 +108,10 @@ export const canvasThemeSchema = z.object({
     business: layerTokensSchema,
     application: layerTokensSchema,
     technology: layerTokensSchema,
+    common: layerTokensSchema,
+    strategy: layerTokensSchema,
+    implementation: layerTokensSchema,
+    composite: layerTokensSchema,
     motivation: layerTokensSchema,
   }),
   flow: z.object({
@@ -148,6 +152,10 @@ export const canvasThemeOverrideSchema = z.object({
       business: layerTokensOverrideSchema.optional(),
       application: layerTokensOverrideSchema.optional(),
       technology: layerTokensOverrideSchema.optional(),
+      common: layerTokensOverrideSchema.optional(),
+      strategy: layerTokensOverrideSchema.optional(),
+      implementation: layerTokensOverrideSchema.optional(),
+      composite: layerTokensOverrideSchema.optional(),
       motivation: layerTokensOverrideSchema.optional(),
     })
     .optional(),
@@ -190,6 +198,10 @@ export const LIGHT_CANVAS_THEME: CanvasTheme = {
     business: { stroke: '#8A5A12', fill: '#FFFFFF' },
     application: { stroke: '#0B5CAD', fill: '#FFFFFF' },
     technology: { stroke: '#2E7D5B', fill: '#FFFFFF' },
+    common: { stroke: '#424A53', fill: '#FFFFFF' },
+    strategy: { stroke: '#424A53', fill: '#FFFFFF' },
+    implementation: { stroke: '#424A53', fill: '#FFFFFF' },
+    composite: { stroke: '#424A53', fill: '#FFFFFF' },
     motivation: { stroke: '#424A53', fill: '#FFFFFF' },
   },
   flow: {
@@ -228,6 +240,10 @@ export const DARK_CANVAS_THEME: CanvasTheme = {
     business: { stroke: '#E3A548', fill: '#1A1E24' },
     application: { stroke: '#6CB6FF', fill: '#1A1E24' },
     technology: { stroke: '#3FB27F', fill: '#1A1E24' },
+    common: { stroke: '#9AA4AF', fill: '#1A1E24' },
+    strategy: { stroke: '#9AA4AF', fill: '#1A1E24' },
+    implementation: { stroke: '#9AA4AF', fill: '#1A1E24' },
+    composite: { stroke: '#9AA4AF', fill: '#1A1E24' },
     motivation: { stroke: '#9AA4AF', fill: '#1A1E24' },
   },
   flow: {
@@ -240,7 +256,7 @@ export const DARK_CANVAS_THEME: CanvasTheme = {
   },
 };
 
-const THEME_ASPECTS = ['business', 'application', 'technology', 'motivation'] as const;
+const THEME_ASPECTS = ['business', 'application', 'technology', 'motivation', 'common', 'strategy', 'implementation', 'composite'] as const;
 const THEME_FLOWS = ['read', 'write', 'control', 'data', 'async', 'feedback'] as const;
 
 /** Deep copy of a theme (fresh nested objects and dash arrays). */
@@ -251,6 +267,10 @@ export function cloneCanvasTheme(theme: CanvasTheme): CanvasTheme {
       business: { ...theme.layer.business },
       application: { ...theme.layer.application },
       technology: { ...theme.layer.technology },
+      common: { ...theme.layer.common },
+      strategy: { ...theme.layer.strategy },
+      implementation: { ...theme.layer.implementation },
+      composite: { ...theme.layer.composite },
       motivation: { ...theme.layer.motivation },
     },
     flow: {
@@ -381,6 +401,10 @@ export const BUILT_IN_PROFILES: PresentationProfile[] = [
         technology: { ...DEFAULT_ASPECT_PRESENTATION.technology },
         application: { ...DEFAULT_ASPECT_PRESENTATION.application },
         business: { ...DEFAULT_ASPECT_PRESENTATION.business },
+        common: { ...DEFAULT_ASPECT_PRESENTATION.common },
+        strategy: { ...DEFAULT_ASPECT_PRESENTATION.strategy },
+        implementation: { ...DEFAULT_ASPECT_PRESENTATION.implementation },
+        composite: { ...DEFAULT_ASPECT_PRESENTATION.composite },
         motivation: { ...DEFAULT_ASPECT_PRESENTATION.motivation },
       },
     },

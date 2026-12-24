@@ -119,6 +119,22 @@ export function resolveCanvasThemeFromCss(el: Element | null | undefined): Canva
         stroke: cssVar(s, '--layer-technology-stroke', L.layer.technology.stroke),
         fill: cssVar(s, '--layer-technology-fill', L.layer.technology.fill),
       },
+      common: {
+        stroke: cssVar(s, '--layer-common-stroke', L.layer.common.stroke),
+        fill: cssVar(s, '--layer-common-fill', L.layer.common.fill),
+      },
+      strategy: {
+        stroke: cssVar(s, '--layer-strategy-stroke', L.layer.strategy.stroke),
+        fill: cssVar(s, '--layer-strategy-fill', L.layer.strategy.fill),
+      },
+      implementation: {
+        stroke: cssVar(s, '--layer-implementation-stroke', L.layer.implementation.stroke),
+        fill: cssVar(s, '--layer-implementation-fill', L.layer.implementation.fill),
+      },
+      composite: {
+        stroke: cssVar(s, '--layer-composite-stroke', L.layer.composite.stroke),
+        fill: cssVar(s, '--layer-composite-fill', L.layer.composite.fill),
+      },
       motivation: {
         stroke: cssVar(s, '--layer-motivation-stroke', L.layer.motivation.stroke),
         fill: cssVar(s, '--layer-motivation-fill', L.layer.motivation.fill),

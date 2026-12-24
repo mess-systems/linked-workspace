@@ -20,7 +20,7 @@ const path: EdgePath = {
 const measure = (text: string, scale: number): number => text.length * 6 * scale;
 
 function node(id: string, x: number, y: number, w = 180, h = 80): RenderNode {
-  return { id, type: 'APPLICATION_SERVICE', title: id, subtitle: '', x, y, width: w, height: h };
+  return { id, type: 'SERVICE', title: id, subtitle: '', x, y, width: w, height: h };
 }
 
 describe('edgeLabelRect (lw-chg-032 P5.1)', () => {

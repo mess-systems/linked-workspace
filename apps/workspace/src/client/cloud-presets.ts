@@ -15,10 +15,10 @@ export type CloudPreset = {
 
 export const CLOUD_PRESETS: CloudPreset[] = [
   { id: 'subnet', type: 'GROUPING', properties: { 'cloud.kind': 'subnet', 'cloud.tier': 'public' } },
-  { id: 'loadBalancer', type: 'TECHNOLOGY_SERVICE', properties: { 'cloud.kind': 'load-balancer' } },
+  { id: 'loadBalancer', type: 'SERVICE', properties: { 'cloud.kind': 'load-balancer' } },
   { id: 'vm', type: 'NODE', properties: { 'cloud.kind': 'vm' } },
   { id: 'database', type: 'SYSTEM_SOFTWARE', properties: { 'cloud.kind': 'database' } },
-  { id: 'natGateway', type: 'TECHNOLOGY_SERVICE', properties: { 'cloud.kind': 'nat-gateway' } },
-  { id: 'internetGateway', type: 'TECHNOLOGY_SERVICE', properties: { 'cloud.kind': 'internet-gateway' } },
-  { id: 'securityGroup', type: 'TECHNOLOGY_SERVICE', tags: ['cloud:security'], properties: { 'cloud.kind': 'security-group' } },
+  { id: 'natGateway', type: 'SERVICE', properties: { 'cloud.kind': 'nat-gateway' } },
+  { id: 'internetGateway', type: 'SERVICE', properties: { 'cloud.kind': 'internet-gateway' } },
+  { id: 'securityGroup', type: 'SERVICE', tags: ['cloud:security'], properties: { 'cloud.kind': 'security-group' } },
 ];
