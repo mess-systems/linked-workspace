@@ -96,7 +96,7 @@
     },
     {
       "id": "igw",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "Интернет-шлюз",
       "properties": {
         "cloud.kind": "internet-gateway"
@@ -104,7 +104,7 @@
     },
     {
       "id": "nat-a",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "NAT-шлюз A",
       "properties": {
         "cloud.kind": "nat-gateway"
@@ -112,7 +112,7 @@
     },
     {
       "id": "nat-b",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "NAT-шлюз B",
       "properties": {
         "cloud.kind": "nat-gateway"
@@ -120,7 +120,7 @@
     },
     {
       "id": "lb",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "Балансировщик нагрузки",
       "properties": {
         "cloud.kind": "load-balancer"
@@ -128,7 +128,7 @@
     },
     {
       "id": "waf",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "WAF",
       "tags": [
         "cloud:security"
@@ -203,7 +203,7 @@
     },
     {
       "id": "dns",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "DNS",
       "properties": {
         "cloud.kind": "dns"
@@ -211,7 +211,7 @@
     },
     {
       "id": "cdn",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "CDN",
       "properties": {
         "cloud.kind": "cdn"
@@ -219,7 +219,7 @@
     },
     {
       "id": "monitoring",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "Мониторинг",
       "properties": {
         "cloud.kind": "monitoring"
@@ -227,7 +227,7 @@
     },
     {
       "id": "sg-lb",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "SG балансировщика",
       "tags": [
         "cloud:security"
@@ -238,7 +238,7 @@
     },
     {
       "id": "sg-app",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "SG приложения",
       "tags": [
         "cloud:security"
@@ -249,7 +249,7 @@
     },
     {
       "id": "sg-db",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "SG базы данных",
       "tags": [
         "cloud:security"
@@ -273,7 +273,7 @@
     },
     {
       "id": "queue",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "Очередь сообщений",
       "properties": {
         "cloud.kind": "queue"
@@ -281,7 +281,7 @@
     },
     {
       "id": "secrets",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "Менеджер секретов",
       "tags": [
         "cloud:security"
@@ -292,7 +292,7 @@
     },
     {
       "id": "ci",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "CI/CD",
       "properties": {
         "cloud.kind": "ci-cd"

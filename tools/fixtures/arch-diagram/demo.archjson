@@ -4,7 +4,7 @@
   "elements": [
     {
       "id": "api",
-      "type": "APPLICATION_SERVICE",
+      "type": "SERVICE",
       "name": "Core API",
       "description": "Kotlin / Ktor"
     },

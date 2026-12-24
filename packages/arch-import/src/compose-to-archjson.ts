@@ -64,7 +64,7 @@ export function elementTypeForService(name: string, svc: ComposeService): ArchEl
   for (const { pattern, type } of TYPE_HEURISTICS) {
     if (pattern.test(haystack)) return type;
   }
-  return 'APPLICATION_SERVICE';
+  return 'SERVICE';
 }
 
 export function slugId(prefix: string, name: string): string {

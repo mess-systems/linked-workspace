@@ -47,13 +47,13 @@ function seedProject(): ArchProject {
   });
 }
 
-async function makeServer() {
+async function makeServer(seed = seedProject()) {
   const dir = await mkdtemp(join(tmpdir(), 'lw-015-mcp-'));
   const archjsonDir = join(dir, 'archjson');
   const pagesDir = join(dir, 'pages');
   await mkdir(archjsonDir, { recursive: true });
   await mkdir(pagesDir, { recursive: true });
-  await writeFile(join(archjsonDir, 'm.archjson'), stringifyArchProject(seedProject()), 'utf8');
+  await writeFile(join(archjsonDir, 'm.archjson'), stringifyArchProject(seed), 'utf8');
   const deps: CanvasMcpDeps = {
     archjsonDir,
     pagesDir,
@@ -88,6 +88,7 @@ async function makeServer() {
     dir,
     archjsonDir,
     client,
+    url: `http://127.0.0.1:${port}`,
     close: async () => {
       await client.close();
       await new Promise<void>((r) => server.close(() => r()));
@@ -241,4 +242,71 @@ describe(`${CHANGE}`, () => {
     // Unregistered keys stay free.
     expect(propertyAllowedValues('acme.internal')).toBeNull();
   });
+});
+
+it('[lw-chg-035-archimate4-grouping-requirements/AC-9] MCP returns inspector requirements from nested groups', async () => {
+  const project = seedProject();
+  project.elements.push({ id: 'g', name: 'Services', type: 'GROUPING', memberIds: ['el-api'] },
+    { id: 'r', name: 'Review', type: 'REQUIREMENT' });
+  project.relations.push({ id: 'gr', source: 'g', target: 'r', type: 'AGGREGATION' });
+  const s = await makeServer(project);
+  try {
+    const result = await s.client.callTool({ name: 'impact_analysis', arguments: { modelId: 'm', elementId: 'el-api' } });
+    expect(result.structuredContent).toMatchObject({
+      effectiveRequirements: [{ id: 'r', sources: [{ groupingId: 'g', grouping: 'Services' }] }],
+    });
+  } finally { await s.close(); }
+});
+
+it('stages a CLI requirement import through the live MCP endpoint', async () => {
+  const s = await makeServer();
+  try {
+    await mkdir(join(s.dir, 'catalog/iam'), { recursive: true });
+    await mkdir(join(s.dir, 'profiles/sets'), { recursive: true });
+    await writeFile(join(s.dir, 'catalog/iam/T-IAM-008.md'), '---\nid: T-IAM-008\ntitle: Review\nlevel: MUST\nstatus: proposed\n---\n');
+    await writeFile(join(s.dir, 'profiles/sets/test.yaml'), 'id: test\nitems: [{id: T-IAM-008}]');
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const { stdout } = await promisify(execFile)('bun', ['packages/arch-cli/src/cli.ts', 'import:requirements',
+      '--root', s.dir, '--profile', 'test', '--bind', 'el-api', '--model', 'm', '--server', s.url]);
+    expect(stdout).toContain('Pending proposal');
+    const { listProposals } = await import('./proposals.js');
+    const [pending] = await listProposals(s.archjsonDir, 'm');
+    expect(pending.document?.elements.at(-1)?.properties?.requirementId).toBe('T-IAM-008');
+    expect(pending.status).toBe('pending');
+  } finally { await s.close(); }
+});
+
+it('[lw-chg-035-archimate4-grouping-requirements/AC-17] canvas_act scans names before creating any proposal', async () => {
+  const s = await makeServer();
+  try {
+    const { listProposals } = await import('./proposals.js');
+    const add = (name: string) => s.client.callTool({ name: 'canvas_act', arguments: {
+      modelId: 'm', baseRevision: revisionOfProject(seedProject()), reason: 'Add a service',
+      source: { kind: 'agent' }, operations: [{ op: 'add_element', name, type: 'SERVICE' }],
+    } });
+    const fake = ['ghp', 'a'.repeat(36)].join('_');
+    const result = await add('Example ' + fake);
+    expect(result.structuredContent).toMatchObject({ code: 'SECRET_DETECTED' });
+    expect(JSON.stringify(result)).not.toContain(fake);
+    expect(await listProposals(s.archjsonDir, 'm')).toHaveLength(0);
+    expect((await add('Public application gateway')).isError).toBeFalsy();
+  } finally { await s.close(); }
+});
+
+it('[lw-chg-035-archimate4-grouping-requirements/AC-18] ingest submits a pending proposal and leaves the model alone', async () => {
+  const s = await makeServer();
+  try {
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const { listProposals } = await import('./proposals.js');
+    const path = join(s.archjsonDir, 'm.archjson');
+    const original = await readFile(path, 'utf8');
+    await promisify(execFile)('bun', ['packages/arch-cli/src/cli.ts', 'ingest', '--adapter', 'compose',
+      '--input', 'tools/fixtures/compose/sample-compose.yml', '--server', s.url, '--model', 'm']);
+    const [pending] = await listProposals(s.archjsonDir, 'm');
+    expect(pending.status).toBe('pending');
+    expect(pending.document?.elements.length).toBeGreaterThan(seedProject().elements.length);
+    expect(await readFile(path, 'utf8')).toBe(original);
+  } finally { await s.close(); }
 });

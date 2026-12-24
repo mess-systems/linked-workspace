@@ -125,3 +125,46 @@ in it survives a restart. To keep models, run the server (or `mess-arch mcp`)
 with a persistent `DATA_DIR` / `--workspace <dir>` and keep that directory under
 version control: models are plain `.archjson` files, and proposals are files
 under `.proposals/`, so both show up in git diffs.
+
+### Group membership and effective requirements
+
+Use `describe_type` for the active domain (the `layer` field). In `canvas_act`,
+propose `set: { "memberIds": ["api"] }` on a `GROUPING` and add an outgoing
+`AGGREGATION` to a `REQUIREMENT` or `PRINCIPLE`. Cycles fail validation with
+`GROUPING_CYCLE`. Membership applies across views. For a read-only check call
+`impact_analysis` with `modelId` and `elementId`. Its `effectiveRequirements`
+contains each requirement once, including direct and inherited sources, module
+identifiers and project adoption properties.
+
+### Import requirement modules
+
+Run against a local checkout or an extracted release. Pass the matching tag or commit
+as `--ref` for pinned source links (default `main`). The adoption file is optional.
+
+```sh
+mess-arch import:requirements --root requirements --profile ent-baseline --bind group-a,api --adoption adoption.yaml --server "$WORKSPACE_URL" --model demo
+```
+
+The CLI resolves sets, classes and includes locally. It reads the base with `get_model`
+and calls `canvas_import` with `requirements` in place of `archjson`. MCP clients can
+submit the same object with `module`, `bind` (element IDs) and `items`. Each item has
+`requirementId`, `title`, `level`, `status`, `link` and `mode`. Use `inherit`,
+`refine` with `by` (comma-separated IDs), or `waive` with `reason`, `owner` and
+`review`. The review panel shows additions and updates before a person accepts.
+
+### Graph and ingest
+
+`impact_analysis` returns the containing `views` and all `relations` between reached
+elements. Ctrl+F focuses a search result in the editor. Open its inspector to jump
+to other views or explore the neighbourhood by depth and relation type. Both graph
+displays are read-only.
+
+```sh
+mess-arch ingest --adapter compose --input compose.yaml --model demo --server "$WORKSPACE_URL"
+```
+
+The server option targets a running workspace via MCP. The model argument is its ID.
+The CLI proposes changes against the live revision. A reviewer accepts or rejects the
+pending import. Without the server option use `--out proposal.json` and optionally
+`--model model.archjson` for file-based drift detection. Operation names are scanned
+for secrets before storage.

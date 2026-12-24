@@ -102,6 +102,30 @@ export const DEFAULT_ASPECT_PRESENTATION: Record<ArchAspect, AspectPresentationD
     fill: '#FFFFFF',
     icon: null,
   },
+  common: {
+    kind: 'rect',
+    stroke: '#424A53',
+    fill: '#FFFFFF',
+    icon: null,
+  },
+  strategy: {
+    kind: 'rect',
+    stroke: '#424A53',
+    fill: '#FFFFFF',
+    icon: null,
+  },
+  implementation: {
+    kind: 'rect',
+    stroke: '#424A53',
+    fill: '#FFFFFF',
+    icon: null,
+  },
+  composite: {
+    kind: 'rect',
+    stroke: '#424A53',
+    fill: '#FFFFFF',
+    icon: null,
+  },
   motivation: {
     kind: 'rect',
     stroke: '#424A53',

@@ -18,7 +18,7 @@ import { z } from 'zod';
  * moves to the presentation profile.
  */
 
-export const ARCH_ASPECTS = ['technology', 'application', 'business', 'motivation'] as const;
+export const ARCH_ASPECTS = ['common', 'business', 'application', 'technology', 'motivation', 'strategy', 'implementation', 'composite'] as const;
 export type ArchAspect = (typeof ARCH_ASPECTS)[number];
 
 export const EDGE_FLOWS = ['read', 'write', 'control', 'data', 'async', 'feedback'] as const;
@@ -30,102 +30,26 @@ export type ElementSemanticDef = {
   label: string;
 };
 
-/**
- * Canonical semantic element kinds in the bundled example catalog (business,
- * application and technology layers). Aspects follow those layers;
- * `{@link ARCH_ASPECTS}` still includes `motivation` for presentation defaults only.
- *
- * Also includes **`DOMAIN_AGGREGATE`** and **`GROUPING`** (view symbols).
- *
- * No presentation here; canvas defaults live in the presentation module
- * (`../presentation/vocabulary.js`, `DEFAULT_ASPECT_PRESENTATION`).
- */
-export const ARCH_ELEMENT_SEMANTICS = {
-  // Business layer — bundled example catalog
-  BUSINESS_ACTOR: { aspect: 'business', label: 'Business Actor' },
-  BUSINESS_ROLE: { aspect: 'business', label: 'Business Role' },
-  BUSINESS_COLLABORATION: { aspect: 'business', label: 'Business Collaboration' },
-  BUSINESS_INTERFACE: { aspect: 'business', label: 'Business Interface' },
-  BUSINESS_PROCESS: { aspect: 'business', label: 'Business Process' },
-  BUSINESS_FUNCTION: { aspect: 'business', label: 'Business Function' },
-  BUSINESS_INTERACTION: { aspect: 'business', label: 'Business Interaction' },
-  BUSINESS_EVENT: { aspect: 'business', label: 'Business Event' },
-  BUSINESS_SERVICE: { aspect: 'business', label: 'Business Service' },
-  BUSINESS_OBJECT: { aspect: 'business', label: 'Business Object' },
-  CONTRACT: { aspect: 'business', label: 'Contract' },
-  REPRESENTATION: { aspect: 'business', label: 'Representation' },
-  PRODUCT: { aspect: 'business', label: 'Product' },
+// [impl->req~LW-FR-META-003~1] One build-time selection for browser, server and CLI.
+import catalog from '../../../../metamodel/archimate-4.json' with { type: 'json' };
 
-  // Application layer — bundled example catalog
-  APPLICATION_COMPONENT: { aspect: 'application', label: 'Application Component' },
-  APPLICATION_COLLABORATION: { aspect: 'application', label: 'Application Collaboration' },
-  APPLICATION_INTERFACE: { aspect: 'application', label: 'Application Interface' },
-  APPLICATION_FUNCTION: { aspect: 'application', label: 'Application Function' },
-  APPLICATION_INTERACTION: { aspect: 'application', label: 'Application Interaction' },
-  APPLICATION_PROCESS: { aspect: 'application', label: 'Application Process' },
-  APPLICATION_EVENT: { aspect: 'application', label: 'Application Event' },
-  APPLICATION_SERVICE: { aspect: 'application', label: 'Application Service' },
-  DATA_OBJECT: { aspect: 'application', label: 'Data Object' },
+export function loadTypeCatalog(input: unknown) {
+  const key = z.string().regex(/^[A-Z][A-Z0-9_]*$/);
+  const entries = <T extends z.ZodTypeAny>(schema: T) =>
+    z.record(key, schema).refine((items) => Object.keys(items).length > 0);
+  return z.object({
+    elements: entries(z.object({ aspect: z.enum(ARCH_ASPECTS), label: z.string().min(1) })),
+    relations: entries(z.object({ label: z.string().min(1), flow: edgeFlowSchema })),
+  }).parse(input);
+}
 
-  // Technology layer — bundled example catalog
-  NODE: { aspect: 'technology', label: 'Node' },
-  DEVICE: { aspect: 'technology', label: 'Device' },
-  SYSTEM_SOFTWARE: { aspect: 'technology', label: 'System Software' },
-  TECHNOLOGY_COLLABORATION: { aspect: 'technology', label: 'Technology Collaboration' },
-  TECHNOLOGY_INTERFACE: { aspect: 'technology', label: 'Technology Interface' },
-  PATH: { aspect: 'technology', label: 'Path' },
-  COMMUNICATION_NETWORK: { aspect: 'technology', label: 'Communication Network' },
-  TECHNOLOGY_FUNCTION: { aspect: 'technology', label: 'Technology Function' },
-  TECHNOLOGY_PROCESS: { aspect: 'technology', label: 'Technology Process' },
-  TECHNOLOGY_INTERACTION: { aspect: 'technology', label: 'Technology Interaction' },
-  TECHNOLOGY_EVENT: { aspect: 'technology', label: 'Technology Event' },
-  TECHNOLOGY_SERVICE: { aspect: 'technology', label: 'Technology Service' },
-  ARTIFACT: { aspect: 'technology', label: 'Artifact' },
-  EQUIPMENT: { aspect: 'technology', label: 'Equipment' },
-  FACILITY: { aspect: 'technology', label: 'Facility' },
-  DISTRIBUTION_NETWORK: { aspect: 'technology', label: 'Distribution Network' },
-  MATERIAL: { aspect: 'technology', label: 'Material' },
-
-  /** View-only aggregate symbol (diagramming); not a core catalog element. */
-  DOMAIN_AGGREGATE: { aspect: 'application', label: 'Domain aggregate' },
-
-  /** View-only movable frame that keeps member elements visible (see `ViewCompositeSymbol.layoutMode: 'frame'`). */
-  GROUPING: { aspect: 'application', label: 'Grouping' },
-} as const satisfies Record<string, ElementSemanticDef>;
-
-export type ArchElementType = keyof typeof ARCH_ELEMENT_SEMANTICS;
-
-const archElementTypeNames = Object.keys(ARCH_ELEMENT_SEMANTICS) as [
-  ArchElementType,
-  ...ArchElementType[],
-];
-export const archElementTypeSchema = z.enum(archElementTypeNames);
-
-type RelationTypeDef = {
-  label: string;
-  flow: EdgeFlow;
-};
-
-export const ARCH_RELATION_TYPES = {
-  SERVING: { label: 'serves', flow: 'read' },
-  FLOW: { label: 'flows to', flow: 'data' },
-  TRIGGERING: { label: 'triggers', flow: 'control' },
-  COMPOSITION: { label: 'composes', flow: 'control' },
-  AGGREGATION: { label: 'aggregates', flow: 'control' },
-  ASSIGNMENT: { label: 'assigned to', flow: 'control' },
-  REALIZATION: { label: 'realizes', flow: 'control' },
-  ACCESS: { label: 'accesses', flow: 'data' },
-  INFLUENCE: { label: 'influences', flow: 'control' },
-  ASSOCIATION: { label: 'associated', flow: 'data' },
-} as const satisfies Record<string, RelationTypeDef>;
-
-export type ArchRelationType = keyof typeof ARCH_RELATION_TYPES;
-
-const archRelationTypeNames = Object.keys(ARCH_RELATION_TYPES) as [
-  ArchRelationType,
-  ...ArchRelationType[],
-];
-export const archRelationTypeSchema = z.enum(archRelationTypeNames);
+const active = loadTypeCatalog(catalog);
+export const ARCH_ELEMENT_SEMANTICS = active.elements;
+export const ARCH_RELATION_TYPES = active.relations;
+export type ArchElementType = string;
+export type ArchRelationType = string;
+export const archElementTypeSchema = z.enum(Object.keys(active.elements) as [string, ...string[]]);
+export const archRelationTypeSchema = z.enum(Object.keys(active.relations) as [string, ...string[]]);
 
 export function resolveFlowFromRelationType(type: ArchRelationType): EdgeFlow {
   return ARCH_RELATION_TYPES[type].flow;

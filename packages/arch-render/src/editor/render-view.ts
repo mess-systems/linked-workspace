@@ -7,7 +7,7 @@ import type {
   ViewEdge,
   ViewNode,
 } from '@linked-workspace/arch-core';
-import { findView, resolveNodeStyle, resolveProfile } from '@linked-workspace/arch-core';
+import { withGroupFrames, findView, resolveNodeStyle, resolveProfile } from '@linked-workspace/arch-core';
 import {
   type ArchAspect,
   type ArchIcon,
@@ -253,7 +253,7 @@ export function resolveRenderModelForView(
     });
   }
 
-  for (const vn of view.viewNodes) {
+  for (const vn of withGroupFrames(project, view)) {
     if (hiddenMembers.has(vn.elementId)) continue;
 
     const element = elementById.get(vn.elementId);

@@ -861,7 +861,7 @@ select:focus, input:focus, textarea:focus {
 
 /* ---- Diagram pane / canvas ---- */
 #diagram-pane { top: 48px; }
-#canvas-container { top: 0; }
+#canvas-container { top: 0; container-type: inline-size; }
 #diagram-pane.dock-open #canvas-container { right: var(--dock-width); }
 
 /* Zoom block: bottom-left of canvas, 165x41 */
@@ -874,7 +874,13 @@ select:focus, input:focus, textarea:focus {
 #zoom-block .btn { min-width: 32px; min-height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 #zoom-block #zoom-label { min-width: 52px; font-size: 13px; text-transform: none; letter-spacing: normal; }
 #zoom-block .toolbar-sep { height: 20px; align-self: center; }
-/* Dock open: zoom sits above the island's left edge */
+/* Keep the full zoom control clickable when the centred tools fill the canvas. */
+@container (max-width: 1320px) {
+  #zoom-block { bottom: calc(var(--island-h) + 24px); }
+}
+#diagram-pane #canvas-container.timeline-visible #zoom-block {
+  bottom: calc(var(--island-h) + 32px + var(--timeline-h, 88px));
+}
 #diagram-pane.dock-open #zoom-block { bottom: calc(var(--island-h) + 24px); }
 
 /* Minimap: bottom-right 180x120; dock open -> top-right under the draft banner */
@@ -1336,3 +1342,27 @@ body.demo-mode #page-pane { bottom: var(--demo-footer-height); }
 .library-pack-name { font: var(--type-small); color: var(--text-primary); }
 .library-pack-meta { font: var(--type-small); color: var(--text-secondary); }
 .library-pack-source { font: var(--type-small); color: var(--text-link); overflow-wrap: anywhere; }
+
+.graph-dialog {
+  margin: auto;
+  width: min(760px, 90vw);
+  max-height: 85vh;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  padding: 16px;
+  font: var(--type-body);
+}
+.graph-dialog strong { display: block; margin: 8px 0 16px; }
+.graph-dialog label { display: inline-flex; align-items: center; gap: 6px; margin: 6px; }
+.graph-dialog input[type="number"] { width: 5em; }
+.graph-dialog input[type="search"] { width: 100%; margin-bottom: 8px; }
+.graph-dialog div > .btn { display: block; width: 100%; text-align: start; }
+.graph-dialog > .btn { float: right; }
+.graph-output { overflow: auto; max-height: 65vh; }
+.graph-output canvas { display: block; margin-inline: auto; }
+.graph-output li { margin-inline-start: 1.5em; overflow-wrap: anywhere; }
+[data-testid="graph-controls"] { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 8px; }
+[data-testid="graph-controls"] strong { width: 100%; }
+[data-testid="graph-controls"] .btn { white-space: normal; overflow-wrap: anywhere; }

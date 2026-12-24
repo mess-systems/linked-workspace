@@ -19,8 +19,8 @@ function seedDoc(): Y.Doc {
     parseArchProjectValue({
       name: 't',
       elements: [
-        { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
-        { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
+        { id: 'a', type: 'SERVICE', name: 'A' },
+        { id: 'b', type: 'SERVICE', name: 'B' },
         { id: 'c', type: 'SYSTEM_SOFTWARE', name: 'C' },
       ],
       relations: [],

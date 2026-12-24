@@ -18,6 +18,7 @@ export {
 export type { CatalogPropertyDef, CatalogRelationRule, CatalogTypeMeta } from './catalog-meta.js';
 
 export {
+  loadTypeCatalog,
   ARCH_ASPECTS,
   ARCH_ELEMENT_SEMANTICS,
   ARCH_RELATION_TYPES,

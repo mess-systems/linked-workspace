@@ -9,7 +9,7 @@ describe('renderDiagramMarkdown', () => {
       nodes: [
         {
           id: 'a',
-          type: 'APPLICATION_SERVICE',
+          type: 'SERVICE',
           title: 'Alpha & Co',
           subtitle: 'Test <service>',
           x: 0,

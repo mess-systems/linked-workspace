@@ -103,3 +103,34 @@ export function computeDelta(result: IngestResult, existing: ArchProject | null)
 
   return delta;
 }
+
+// Project a delta onto a copy for canvas_import. Reuse the same correlation
+// keys as file-mode drift detection, including unchanged relation endpoints.
+export function mergeIngest(project: ArchProject, result: IngestResult): ArchProject {
+  const draft = structuredClone(project);
+  const existing = existingKeyMap(project);
+  const delta = computeDelta(result, project);
+  const ids = new Map(result.elements.map(e => [e.stableId, existing.get(candidateKey(e))?.id ?? e.stableId]));
+  for (const { candidate, existingId } of delta.updatedElements) {
+    const el = draft.elements.find(e => e.id === existingId)!;
+    el.name = candidate.name;
+    el.resourceAttrs = { ...el.resourceAttrs, ...candidate.resourceAttrs };
+    el.evidence = candidate.evidence;
+  }
+  const view = draft.views[0];
+  const start = Math.max(0, ...view.viewNodes.map(n => n.y + (n.height ?? 80))) + 80;
+  for (const [i, { stableId, ...fields }] of delta.addedElements.entries()) {
+    draft.elements.push({ id: stableId, ...fields });
+    view.viewNodes.push({ elementId: stableId, x: (i % 4) * 240, y: start + Math.floor(i / 4) * 140 });
+  }
+  for (const r of delta.addedRelations) {
+    const source = ids.get(r.sourceStableId)!;
+    const target = ids.get(r.targetStableId)!;
+    draft.relations.push({ id: r.stableId, source, target, type: r.type, label: r.label });
+    for (const v of draft.views) {
+      const placed = new Set(v.viewNodes.map(n => n.elementId));
+      if (placed.has(source) && placed.has(target)) v.viewEdges.push({ relationId: r.stableId });
+    }
+  }
+  return draft;
+}

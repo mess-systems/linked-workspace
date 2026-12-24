@@ -45,7 +45,7 @@ function archJsonSchemaHintsPayload() {
     referenceArchjsonRelativePaths: [...REFERENCE_ARCHJSON_FILES],
     structuralRules: STRUCTURAL_RULES,
     mappingHints:
-      'Use ONLY these exact strings for elements[].type and relations[].type. Do not use informal names (host, switch, lan, router) as type — put those in name, description, or properties. Examples: PC/workstation → NODE or DEVICE; physical/virtual switch → DEVICE; LAN segment → COMMUNICATION_NETWORK; API gateway/router/firewall → APPLICATION_COMPONENT or NODE; application/service → APPLICATION_SERVICE or APPLICATION_COMPONENT; database/queue/cache → SYSTEM_SOFTWARE; external system → APPLICATION_COMPONENT; relationships/traffic → FLOW or SERVING.',
+      'Use ONLY these exact strings for elements[].type and relations[].type. Do not use informal names (host, switch, lan, router) as type — put those in name, description, or properties. Examples: PC/workstation → NODE or DEVICE; physical/virtual switch → DEVICE; LAN segment → COMMUNICATION_NETWORK; API gateway/router/firewall → APPLICATION_COMPONENT or NODE; application/service → SERVICE or APPLICATION_COMPONENT; database/queue/cache → SYSTEM_SOFTWARE; external system → APPLICATION_COMPONENT; relationships/traffic → FLOW or SERVING.',
   };
 }
 

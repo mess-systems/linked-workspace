@@ -40,6 +40,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   // stays the pan hold, so play/pause keeps P to avoid a collision).
   { keys: '←', label: 'Timeline step back', action: 'timeline-back', group: 'view' },
   { keys: '→', label: 'Timeline step forward', action: 'timeline-forward', group: 'view' },
+  { keys: 'Ctrl+F', label: 'Find an element', action: 'find-element', group: 'view' },
   { keys: 'F', label: 'Fit view', action: 'fit', group: 'view' },
   { keys: '+', label: 'Zoom in', action: 'zoom-in', group: 'view' },
   { keys: '-', label: 'Zoom out', action: 'zoom-out', group: 'view' },
@@ -75,6 +76,7 @@ export function matchShortcut(e: {
   const mod = e.ctrlKey || e.metaKey;
   const code = e.code ?? '';
   const key = e.key;
+  if (mod && code === 'KeyF') return 'find-element';
   if (mod && code === 'KeyK') return 'command-palette';
   if (mod && code === 'KeyZ') return e.shiftKey ? 'redo' : 'undo';
   if (mod && code === 'KeyY') return 'redo';

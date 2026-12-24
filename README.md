@@ -31,7 +31,7 @@ Choose your entry point: [For leaders](#for-leaders) or [For engineers](#for-eng
 - **Headless CLI.** Validate a model, render a PNG, export Markdown, import docker-compose, run the diagram agent. See [AGENTS.md](AGENTS.md).
 - **Optional agent.** Set `AGENT_BASE_URL`, `AGENT_API_KEY` and `AGENT_MODEL` to any OpenAI-compatible API, for example `https://llm.example.com/v1`. With those unset, agent features stay off.
 - **Optional auth/policy.** `AUTH_MODE` (no-auth / oidc / proxy-headers) and `POLICY_MODE` (allow-all / opa) plug in external identity and policy. See [docs/deployment.md](docs/deployment.md).
-- **Type catalog.** Element and relation types are not the ArchiMate specification. The repository ships an example catalog of type names and layers in [`metamodel/archimate-3.2.json`](metamodel/archimate-3.2.json). You may replace it with your own catalog. The kernel does not bundle specification text.
+- **Type catalog.** Element and relation types are not the ArchiMate specification. The repository ships an example catalog of type names and layers in [`metamodel/archimate-4.json`](metamodel/archimate-4.json). You may replace it with your own catalog. The kernel does not bundle specification text.
 
 ## Quick start
 

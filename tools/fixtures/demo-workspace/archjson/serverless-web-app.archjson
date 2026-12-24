@@ -9,13 +9,13 @@
     },
     {
       "id": "cloudfront",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "Amazon CloudFront",
       "description": "Content delivery network in front of the static site and the API."
     },
     {
       "id": "s3",
-      "type": "TECHNOLOGY_SERVICE",
+      "type": "SERVICE",
       "name": "Amazon S3",
       "description": "Stores the static files of the web application."
     },

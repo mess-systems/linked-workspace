@@ -18,6 +18,10 @@
         "technology": { "$ref": "#/$defs/presentationLayer" },
         "application": { "$ref": "#/$defs/presentationLayer" },
         "business": { "$ref": "#/$defs/presentationLayer" },
+        "common": { "$ref": "#/$defs/presentationLayer" },
+        "strategy": { "$ref": "#/$defs/presentationLayer" },
+        "implementation": { "$ref": "#/$defs/presentationLayer" },
+        "composite": { "$ref": "#/$defs/presentationLayer" },
         "motivation": { "$ref": "#/$defs/presentationLayer" }
       }
     },
@@ -130,6 +134,7 @@
         "name": { "type": "string", "minLength": 1 },
         "description": { "type": "string" },
         "documentation": { "type": "string" },
+        "memberIds": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
         "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "properties": { "$ref": "#/$defs/properties" },
         "owner": { "type": "string" },

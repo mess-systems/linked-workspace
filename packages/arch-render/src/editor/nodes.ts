@@ -306,6 +306,8 @@ export function drawNode(
   }
 
   drawShapeCtx(ctx, kind, {
+    square: !['PROCESS', 'FUNCTION', 'EVENT', 'SERVICE', 'CAPABILITY', 'VALUE_STREAM',
+      'COURSE_OF_ACTION', 'WORK_PACKAGE'].includes(node.type ?? ''),
     x: pos.x,
     y: pos.y,
     w,
@@ -366,6 +368,21 @@ export function drawNode(
       const iconX = pos.x + w - 20 * viewport.scale;
       const iconY = pos.y + 18 * viewport.scale;
       drawIcon(ctx, icon, iconX, iconY, visualColor, 10 * viewport.scale);
+    }
+    if (!hit && !icon && archType === 'APPLICATION_COMPONENT' && kind === 'rect' &&
+        w >= 32 * viewport.scale && h >= 24 * viewport.scale) {
+      // Component notation fits in the header above the title.
+      const unit = viewport.scale;
+      const x = pos.x + w - 22 * unit;
+      const y = pos.y + 5 * unit;
+      ctx.strokeStyle = visualColor;
+      ctx.fillStyle = bodyFill;
+      ctx.lineWidth = 1.25 * unit;
+      ctx.strokeRect(x, y, 14 * unit, 14 * unit);
+      for (const dy of [3, 8]) {
+        ctx.fillRect(x - 3 * unit, y + dy * unit, 6 * unit, 3 * unit);
+        ctx.strokeRect(x - 3 * unit, y + dy * unit, 6 * unit, 3 * unit);
+      }
     }
     if (layerVis === 'ghost') ctx.globalAlpha = 1;
   }

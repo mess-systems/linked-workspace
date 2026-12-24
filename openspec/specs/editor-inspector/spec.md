@@ -45,3 +45,12 @@ The editor SHALL provide an inspector that edits the name, description, document
 
 - **WHEN** the user edits a field that has the same value on every selected object
 - **THEN** the new value is stored on each of those objects
+
+### Requirement: Consistent inspection
+
+The workspace SHALL ensure that when an agent reads effective requirements, the result agrees with the inspector.
+
+#### Scenario: AC-9 Consistent inspection
+
+- **WHEN** an agent reads effective requirements
+- **THEN** the result agrees with the inspector

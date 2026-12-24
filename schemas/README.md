@@ -28,7 +28,7 @@ A document is rejected (and never rewritten) when it:
 6. Reuses an id within `elements`, within `relations`, or within `views`.
 7. Uses non-string `properties` values, empty property keys, or more than 100 keys.
 8. Uses an element or relation `type` outside the active catalog
-   ([`metamodel/archimate-3.2.json`](../metamodel/archimate-3.2.json)).
+   ([`metamodel/archimate-4.json`](../metamodel/archimate-4.json)).
 9. Encodes a time-layer patch as a second fake `view` instead of `timeLayers` deltas.
 
 ## Validate
@@ -39,3 +39,11 @@ bun run mess-arch -- validate:archjson path/to/model.archjson
 
 Exit code is non-zero when the schema or any rule above is violated; the message
 names the offending field path.
+
+## Groups and requirement links
+
+Only `GROUPING` elements carry `memberIds`, an optional array of distinct existing
+element IDs. The membership graph must be acyclic. View nodes control placement.
+A group can own outgoing `AGGREGATION` links to requirements and principles.
+Use string properties for `sourceMultiplicity` and `targetMultiplicity`.
+See the [migration command](../metamodel/README.md) before opening older documents.

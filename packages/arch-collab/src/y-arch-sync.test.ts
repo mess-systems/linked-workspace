@@ -65,7 +65,7 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     let spec = emptyRenderView();
-    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
+    spec = addNode(spec, 'SERVICE', 100, 100);
     spec = addNode(spec, 'SYSTEM_SOFTWARE', 300, 100);
     const a = spec.nodes[0]!.id;
     const b = spec.nodes[1]!.id;
@@ -95,7 +95,7 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     let spec = emptyRenderView();
-    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
+    spec = addNode(spec, 'SERVICE', 100, 100);
     spec = addNode(spec, 'SYSTEM_SOFTWARE', 300, 100);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
@@ -122,7 +122,7 @@ describe('y-arch-sync', () => {
     const project = parseArchProjectValue({
       name: 'p',
       elements: [
-        { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
+        { id: 'a', type: 'SERVICE', name: 'A' },
         { id: 'b', type: 'SYSTEM_SOFTWARE', name: 'B' },
       ],
       relations: [],
@@ -182,7 +182,7 @@ describe('y-arch-sync', () => {
     ensureDocShape(ydoc);
     const project = parseArchProjectValue({
       name: 'p',
-      elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
+      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
       relations: [],
       views: [
         {
@@ -225,7 +225,7 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     let spec = emptyRenderView();
-    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
+    spec = addNode(spec, 'SERVICE', 100, 100);
     spec = addNode(spec, 'SYSTEM_SOFTWARE', 300, 100);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
@@ -248,7 +248,7 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     let spec = emptyRenderView();
-    spec = addNode(spec, 'APPLICATION_SERVICE', 50, 50);
+    spec = addNode(spec, 'SERVICE', 50, 50);
     spec = addNode(spec, 'SYSTEM_SOFTWARE', 200, 50);
     spec = addNode(spec, 'APPLICATION_COMPONENT', 400, 50);
     spec = revalidateSpec(spec);
@@ -276,13 +276,13 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     let spec = emptyRenderView();
-    spec = addNode(spec, 'APPLICATION_SERVICE', 40, 40);
+    spec = addNode(spec, 'SERVICE', 40, 40);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
     const elId = archProjectFromYDoc(ydoc).elements[0]!.id;
     const disk = parseArchProjectValue({
       name: 'p',
-      elements: [{ id: elId, type: 'APPLICATION_SERVICE', name: 'A' }],
+      elements: [{ id: elId, type: 'SERVICE', name: 'A' }],
       relations: [],
       views: [
         {
@@ -314,7 +314,7 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     let spec = emptyRenderView();
-    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
+    spec = addNode(spec, 'SERVICE', 100, 100);
     spec = addNode(spec, 'SYSTEM_SOFTWARE', 300, 100);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
@@ -336,7 +336,7 @@ describe('y-arch-sync', () => {
     const ydoc = new Y.Doc();
     ensureDocShape(ydoc);
     let spec = emptyRenderView();
-    spec = addNode(spec, 'APPLICATION_SERVICE', 100, 100);
+    spec = addNode(spec, 'SERVICE', 100, 100);
     spec = revalidateSpec(spec);
     replaceDiagramInYDoc(ydoc, spec);
     const a = archProjectFromYDoc(ydoc).elements[0]!.id;
@@ -707,7 +707,7 @@ describe('y-arch-sync', () => {
     ensureDocShape(ydoc);
     const project = parseArchProjectValue({
       name: 'p',
-      elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
+      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
       relations: [],
       views: [{ id: 'default', name: 'D', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] }],
       timeLayers: [
@@ -738,7 +738,7 @@ describe('y-arch-sync', () => {
     ensureDocShape(ydoc);
     const project = parseArchProjectValue({
       name: 'p',
-      elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
+      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
       relations: [],
       views: [{ id: 'default', name: 'D', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] }],
       timeLayers: [],
@@ -754,7 +754,7 @@ describe('y-arch-sync', () => {
     ensureDocShape(ydoc);
     const project = parseArchProjectValue({
       name: 'p',
-      elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
+      elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
       relations: [],
       views: [{ id: 'default', name: 'D', viewNodes: [{ elementId: 'a', x: 0, y: 0 }], viewEdges: [] }],
       timeLayers: [
@@ -778,8 +778,8 @@ describe('y-arch-sync', () => {
     const project = parseArchProjectValue({
       name: 'p',
       elements: [
-        { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
-        { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
+        { id: 'a', type: 'SERVICE', name: 'A' },
+        { id: 'b', type: 'SERVICE', name: 'B' },
       ],
       relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
       views: [
@@ -820,8 +820,8 @@ describe('y-arch-sync', () => {
       parseArchProjectValue({
         name: 'p',
         elements: [
-          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
-          { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
+          { id: 'a', type: 'SERVICE', name: 'A' },
+          { id: 'b', type: 'SERVICE', name: 'B' },
         ],
         relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b' }],
         views: [
@@ -867,8 +867,8 @@ describe('y-arch-sync', () => {
       parseArchProjectValue({
         name: 't',
         elements: [
-          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
-          { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
+          { id: 'a', type: 'SERVICE', name: 'A' },
+          { id: 'b', type: 'SERVICE', name: 'B' },
         ],
         relations: [{ id: 'r1', type: 'SERVING', source: 'a', target: 'b', label: 'old' }],
         views: [
@@ -909,8 +909,8 @@ describe('y-arch-sync', () => {
       parseArchProjectValue({
         name: 't',
         elements: [
-          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
-          { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
+          { id: 'a', type: 'SERVICE', name: 'A' },
+          { id: 'b', type: 'SERVICE', name: 'B' },
         ],
         relations: [],
         views: [
@@ -962,8 +962,8 @@ describe('y-arch-sync', () => {
       parseArchProjectValue({
         name: 't',
         elements: [
-          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
-          { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
+          { id: 'a', type: 'SERVICE', name: 'A' },
+          { id: 'b', type: 'SERVICE', name: 'B' },
         ],
         relations: [],
         views: [
@@ -1028,7 +1028,7 @@ describe('y-arch-sync', () => {
     appendElementAddInTimeLayer(
       ydoc,
       't1',
-      { id: 'el_src', type: 'APPLICATION_SERVICE', name: 'Src' },
+      { id: 'el_src', type: 'SERVICE', name: 'Src' },
       'system-context',
       { x: 10, y: 20 },
     );
@@ -1055,8 +1055,8 @@ describe('y-arch-sync', () => {
       parseArchProjectValue({
         name: 't',
         elements: [
-          { id: 'a', type: 'APPLICATION_SERVICE', name: 'A' },
-          { id: 'b', type: 'APPLICATION_SERVICE', name: 'B' },
+          { id: 'a', type: 'SERVICE', name: 'A' },
+          { id: 'b', type: 'SERVICE', name: 'B' },
         ],
         relations: [],
         views: [
@@ -1106,14 +1106,14 @@ describe('y-arch-sync', () => {
     appendElementAddInTimeLayer(
       ydoc,
       't1',
-      { id: 'el_src', type: 'APPLICATION_SERVICE', name: 'Src' },
+      { id: 'el_src', type: 'SERVICE', name: 'Src' },
       'system-context',
       { x: 10, y: 20 },
     );
     appendElementAddInTimeLayer(
       ydoc,
       't1',
-      { id: 'el_tgt', type: 'APPLICATION_SERVICE', name: 'Tgt' },
+      { id: 'el_tgt', type: 'SERVICE', name: 'Tgt' },
       'system-context',
       { x: 300, y: 20 },
     );
@@ -1208,7 +1208,7 @@ describe('A7 base layer without time layers', () => {
       ydoc,
       parseArchProjectValue({
         name: 't',
-        elements: [{ id: 'a', type: 'APPLICATION_SERVICE', name: 'A' }],
+        elements: [{ id: 'a', type: 'SERVICE', name: 'A' }],
         relations: [],
         views: [
           {

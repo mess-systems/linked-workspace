@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { groupingError } from './grouping.js';
 import { z } from 'zod';
 import {
   archElementTypeSchema,
@@ -35,6 +36,10 @@ export const aspectPresentationSchema = z
     technology: presentationLayerSchema.optional(),
     application: presentationLayerSchema.optional(),
     business: presentationLayerSchema.optional(),
+    common: presentationLayerSchema.optional(),
+    strategy: presentationLayerSchema.optional(),
+    implementation: presentationLayerSchema.optional(),
+    composite: presentationLayerSchema.optional(),
     motivation: presentationLayerSchema.optional(),
   })
   .optional();
@@ -64,6 +69,7 @@ export type EvidenceItem = z.infer<typeof evidenceItemSchema>;
 export const archElementSchema = z.object({
   id: z.string().min(1),
   type: archElementTypeSchema,
+  memberIds: z.array(z.string().min(1)).optional(),
   name: z.string().min(1),
   description: z.string().optional(),
   /** Long-form documentation (markdown-friendly); not shown as subtitle on canvas. */
@@ -296,6 +302,12 @@ export const archProjectSchema = baseProjectSchema.superRefine((data, ctx) => {
     }
     elementIds.add(e.id);
   }
+
+  const error = groupingError(data.elements);
+  if (error) ctx.addIssue({
+    code: z.ZodIssueCode.custom, path: ['elements'], params: error,
+    message: error.code + ': ' + error.id,
+  });
 
   const relationIds = new Set<string>();
   for (const r of data.relations) {
@@ -576,7 +588,7 @@ export function parseArchProject(raw: string): ArchProject {
 }
 
 export function stringifyArchProject(project: ArchProject): string {
-  return JSON.stringify({ ...project, $schema: ARCHJSON_SCHEMA_URI }, null, 2) + '\n';
+  return JSON.stringify({ $schema: ARCHJSON_SCHEMA_URI, ...project }, null, 2) + '\n';
 }
 
 /**

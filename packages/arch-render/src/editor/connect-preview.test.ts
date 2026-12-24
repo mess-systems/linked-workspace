@@ -6,7 +6,7 @@ import { connectPreviewEndpoints, nearestSidePoint } from './connect-preview.js'
 const CHANGE = 'lw-chg-032-canvas-edges-palette-presentation';
 
 function node(id: string, x: number, y: number, w = 180, h = 80): RenderNode {
-  return { id, type: 'APPLICATION_SERVICE', title: id, subtitle: '', x, y, width: w, height: h };
+  return { id, type: 'SERVICE', title: id, subtitle: '', x, y, width: w, height: h };
 }
 
 describe('nearestSidePoint', () => {

@@ -14,6 +14,7 @@ import {
   ARCH_RELATION_TYPES,
   catalogDefaultSize,
   findView,
+  groupingError,
   parseArchProjectValue,
   propertyAllowedValues,
   type ArchElement,
@@ -479,6 +480,7 @@ export async function applyOperations(
         };
         // lw-chg-027: properties/tags/description from set must survive accept.
         Object.assign(element, op.set ?? {});
+        if (Array.isArray(op.set?.memberIds)) element.memberIds = op.set.memberIds.map(resolveRef);
         next.elements.push(element);
         takenElements.add(id);
         if (op.tempId) tempIds.set(op.tempId, id);
@@ -504,6 +506,7 @@ export async function applyOperations(
         const element = next.elements.find((e) => e.id === id);
         if (!element) throw new Error(`unknown element ref "${op.ref}"`);
         Object.assign(element, op.set ?? {});
+        if (Array.isArray(op.set?.memberIds)) element.memberIds = op.set.memberIds.map(resolveRef);
         results.push({ ok: true, id });
         break;
       }
@@ -515,6 +518,9 @@ export async function applyOperations(
           next.relations = next.relations.filter((r) => r.id !== id);
         } else {
           // Removing an element removes its relations and view projections.
+          for (const group of next.elements) {
+            if (group.memberIds) group.memberIds = group.memberIds.filter(member => member !== id);
+          }
           const removed = new Set([id]);
           next.relations = next.relations.filter((r) => !removed.has(r.source) && !removed.has(r.target));
           for (const v of next.views) {
@@ -715,7 +721,7 @@ export async function applyOperations(
     }
   }
   // Ensure viewEdges exist for all relations whose endpoints are placed on the view.
-  syncViewEdges(next, view);
+  for (const target of next.views) syncViewEdges(next, target);
   // The preview must pass the archjson schema.
   const preview = parseArchProjectValue(next);
   // lw-chg-011: run validateLayout on the preview and attach warnings to the
@@ -743,11 +749,14 @@ export async function applyOperations(
 function validateElementSet(set: unknown): { message: string; details?: Record<string, unknown> } | null {
   if (typeof set !== 'object' || set === null || Array.isArray(set)) return { message: 'set must be an object' };
   for (const key of Object.keys(set)) {
-    if (!['name', 'description', 'documentation', 'tags', 'properties'].includes(key)) {
+    if (!['name', 'description', 'documentation', 'tags', 'properties', 'memberIds'].includes(key)) {
       return { message: `field "${key}" cannot be updated` };
     }
   }
   const s = set as Record<string, unknown>;
+  if ('memberIds' in s && (!Array.isArray(s.memberIds) || !s.memberIds.every(id => typeof id === 'string' && id))) {
+    return { message: 'memberIds must contain element IDs' };
+  }
   if ('name' in s && (typeof s.name !== 'string' || (s.name as string).trim().length === 0)) {
     return { message: 'name must be a non-empty string' };
   }
@@ -777,6 +786,30 @@ export function validateOperations(
       if (op.tempId) tempIds.add(op.tempId);
     }
   });
+  if (!errors.length && operations.some(op => op.set?.memberIds !== undefined)) {
+    const elements = new Map(project.elements.map(e => [e.id, { ...e }]));
+    let index = 0;
+    operations.forEach((op, i) => {
+      if (op.op === 'add_element') {
+        const id = op.tempId ?? 'new:' + i;
+        elements.set(id, { id, name: op.name!, type: op.type! });
+      }
+      if (op.op === 'remove') {
+        elements.delete(op.ref!);
+        for (const e of elements.values()) if (e.memberIds) e.memberIds = e.memberIds.filter(id => id !== op.ref);
+      }
+      if (!Array.isArray(op.set?.memberIds)) return;
+      index = i;
+      const e = elements.get(op.ref ?? op.tempId ?? 'new:' + i);
+      if (e) e.memberIds = op.set.memberIds;
+    });
+    const error = groupingError([...elements.values()]);
+    if (error) {
+      const message = error.code + ': ' + error.id;
+      errors.push({ index, message, ...{ details: error } });
+      results[index] = { ok: false, error: message };
+    }
+  }
   // Second pass for refs that point at tempIds created by failing ops is not
   // needed: a failing op leaves its tempId unregistered, so later ops that
   // reference it fail too, which is the intended atomic semantics.

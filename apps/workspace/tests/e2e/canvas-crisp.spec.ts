@@ -13,7 +13,7 @@ const ROOM = 'chg003-room';
 const RU_PROJECT = {
   name: 'chg003-ru',
   elements: [
-    { id: 'a', type: 'APPLICATION_SERVICE', name: 'Сервис А', properties: { note: 'привет' } },
+    { id: 'a', type: 'SERVICE', name: 'Сервис А', properties: { note: 'привет' } },
     { id: 'b', type: 'SYSTEM_SOFTWARE', name: 'База данных' },
     { id: 'c', type: 'BUSINESS_ACTOR', name: 'Аналитик' },
   ],
@@ -35,7 +35,7 @@ const RU_PROJECT = {
 const ZH_PROJECT = {
   name: 'chg003-zh',
   elements: [
-    { id: 'a', type: 'APPLICATION_SERVICE', name: '云服务 A' },
+    { id: 'a', type: 'SERVICE', name: '云服务 A' },
     { id: 'b', type: 'SYSTEM_SOFTWARE', name: '数据库' },
     { id: 'c', type: 'BUSINESS_ACTOR', name: '分析师' },
   ],

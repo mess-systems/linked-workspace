@@ -16,7 +16,7 @@ import { handlesForNode, hitTestHandleAtWorld } from './handles.js';
 import { NODE_HEIGHT, NODE_WIDTH } from './constants.js';
 
 function node(id: string, x: number, y: number, extra: Partial<RenderNode> = {}): RenderNode {
-  return { id, type: 'APPLICATION_SERVICE', title: id, subtitle: '', x, y, ...extra };
+  return { id, type: 'SERVICE', title: id, subtitle: '', x, y, ...extra };
 }
 
 describe('handlesForNode', () => {

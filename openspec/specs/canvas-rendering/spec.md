@@ -139,3 +139,12 @@ LW-FR-RND-010 described; the requirements repository text needs a matching updat
 - **WHEN** a person looks at a node card on the canvas or in an exported PNG, and the node carries properties
 - **THEN** no raw property-count text is drawn on the card
 - **AND** the node's properties remain visible in the Inspector panel when the node is selected
+
+### Requirement: Secrets management pilot
+
+The workspace SHALL ensure that when a user opens the reference model, it validates and all four views render.
+
+#### Scenario: AC-5 Secrets management pilot
+
+- **WHEN** a user opens the reference model
+- **THEN** it validates and all four views render

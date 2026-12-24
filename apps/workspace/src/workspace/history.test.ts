@@ -10,7 +10,7 @@ import { readModel, writeModel } from './models.js';
 function project(name: string, elementName: string): ArchProject {
   return {
     name,
-    elements: [{ id: 'e1', type: 'APPLICATION_SERVICE', name: elementName }],
+    elements: [{ id: 'e1', type: 'SERVICE', name: elementName }],
     relations: [],
     views: [{ id: 'default', name: 'Default', viewNodes: [{ elementId: 'e1', x: 0, y: 0 }], viewEdges: [] }],
   };

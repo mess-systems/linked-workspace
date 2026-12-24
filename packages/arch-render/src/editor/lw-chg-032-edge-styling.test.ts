@@ -23,7 +23,7 @@ const CHANGE = 'lw-chg-032-canvas-edges-palette-presentation';
 const vp = { offsetX: 0, offsetY: 0, scale: 1 };
 
 function node(id: string, x: number, y: number): RenderNode {
-  return { id, type: 'APPLICATION_SERVICE', title: id, subtitle: '', x, y };
+  return { id, type: 'SERVICE', title: id, subtitle: '', x, y };
 }
 
 function projectWithRouting(routing: string): string {

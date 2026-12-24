@@ -29,7 +29,7 @@ import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprot
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
-import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, BUILT_IN_PROFILES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
+import { impactGraph, whereUsed, bindRequirements, requirementModuleSchema, effectiveRequirements, ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, BUILT_IN_PROFILES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
 import { CATALOG_DOC } from './policy-resource.js';
 import { z } from 'zod/v4';
 import type { Doc as YDoc } from 'yjs';
@@ -99,7 +99,7 @@ export type McpClientInfo = { name: string; version: string };
  * canvas so proposals are not falsely flagged stale and diffs do not report
  * live room nodes as REMOVED.
  */
-async function readCurrentModel(deps: CanvasMcpDeps, modelId: string): Promise<ArchProject | null> {
+export async function readCurrentModel(deps: Pick<CanvasMcpDeps, 'archjsonDir' | 'getRoom'>, modelId: string): Promise<ArchProject | null> {
   const ydoc = deps.getRoom?.(modelId);
   if (ydoc) {
     try {
@@ -219,6 +219,7 @@ const snapshotOutputSchema = z.object({
         name: z.string(),
         description: z.string().optional(),
         documentation: z.string().optional(),
+        memberIds: z.array(z.string()).optional(),
         tags: z.array(z.string()).optional(),
         properties: z.record(z.string(), z.string()).optional(),
       }),
@@ -297,7 +298,7 @@ const TYPE_DESCRIPTION =
   'UPPER_SNAKE_CASE catalog id (e.g. APPLICATION_COMPONENT, SERVING, FLOW). Use describe_type to inspect allowed values, or canvas_snapshot with include=["catalog"] to list all types.';
 
 const SET_DESCRIPTION =
-  'Fields to set on the element. Supported keys: name, description, documentation, tags, properties. Use { properties: { "key": "value" } } for custom properties (string values only).';
+  'Fields to set on the element. Supported keys: name, description, documentation, tags, properties, memberIds (array of element IDs for GROUPING). Use { properties: { "key": "value" } } for custom properties (string values only).';
 
 const operationSchema = z.discriminatedUnion('op', [
   z.object({
@@ -499,7 +500,8 @@ const modelCreateInputSchema = z.object({
 const canvasImportInputSchema = z.object({
   modelId: z.string().min(1),
   baseRevision: z.string().regex(/^sha256:[0-9a-f]{64}$/),
-  archjson: z.string().min(1),
+  archjson: z.string().min(1).optional(),
+  requirements: requirementModuleSchema.optional(),
   reason: z.string().max(4000),
   source: sourceSchema,
   idempotencyKey: z.string().regex(/^[A-Za-z0-9._-]{1,128}$/).optional(),
@@ -590,6 +592,7 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
       name: e.name,
       ...(e.description !== undefined ? { description: e.description } : {}),
       ...(e.documentation !== undefined ? { documentation: e.documentation } : {}),
+      ...(e.memberIds ? { memberIds: e.memberIds } : {}),
       ...(e.tags !== undefined ? { tags: e.tags } : {}),
       ...(e.properties !== undefined ? { properties: e.properties } : {}),
     }));
@@ -749,7 +752,7 @@ function toolDescriptors(canEdit: boolean, canSetViewProfile: boolean) {
     name: 'canvas_import',
     title: 'Import document (proposal)',
     description:
-      'Propose replacing a model with a whole .archjson document as ONE proposal against one baseRevision: {modelId, baseRevision, archjson, reason, source}. Not limited by the 200-operation cap; bounded by LW_IMPORT_MAX_BYTES (TOO_LARGE over the limit). Carries a diff summary and a rendered preview. A stale proposal cannot be accepted. A person accepts it in the review panel.',
+      'Propose replacing a model with a whole .archjson document as ONE proposal against one baseRevision: {modelId, baseRevision, archjson, reason, source}. Supply requirements {module, bind: element IDs, items: requirement metadata} instead of archjson to bind a module. Not limited by the 200-operation cap; bounded by LW_IMPORT_MAX_BYTES (TOO_LARGE over the limit). Carries a diff summary and a rendered preview. A stale proposal cannot be accepted. A person accepts it in the review panel.',
     inputSchema: z.toJSONSchema(canvasImportInputSchema) as { type: 'object'; [k: string]: unknown },
   };
   const setViewProfile = {
@@ -764,7 +767,7 @@ function toolDescriptors(canEdit: boolean, canSetViewProfile: boolean) {
     name: 'impact_analysis',
     title: 'Impact analysis',
     description:
-      'Read-only upstream/downstream dependency analysis for one element: {modelId, elementId, direction?, maxDepth?}. Returns impacted elements/relations with hop distance, crossed trustBoundary transitions, affected owner values, and linked docs/ entries. Never mutates the model.',
+      'Read-only upstream/downstream dependency analysis for one element: {modelId, elementId, direction?, maxDepth?}. Returns impacted elements/relations with hop distance, crossed trustBoundary transitions, affected owner values, effectiveRequirements with grouping and module sources, and linked docs/ entries. Never mutates the model.',
     inputSchema: z.toJSONSchema(impactAnalysisInputSchema) as { type: 'object'; [k: string]: unknown },
   };
   // lw-chg-034 Pillar 2 (AC-7): read-only docs knowledge tools.
@@ -1012,6 +1015,7 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   const proposal = await createProposal(deps.archjsonDir, {
     modelId: args.modelId,
     baseRevision: args.baseRevision,
+    viewId: args.viewId,
     operations: args.operations as ProposalOperation[],
     // Store the resolved preview so resolveProposalProject never re-applies
     // operations (which would duplicate elements after the base model changes).
@@ -1153,7 +1157,15 @@ async function handleCanvasImport(deps: CanvasMcpDeps, session: Session, rawArgs
   const args = parsed.data;
 
   // lw-chg-034 Pillar 1 (AC-3): secret-scan gate on the imported document.
-  const importFindings = scanForSecrets(args.archjson);
+  if (!!args.archjson === !!args.requirements) {
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: 'Supply either archjson or requirements.' });
+  }
+  let payload: unknown = args.requirements;
+  if (args.archjson) {
+    try { payload = JSON.parse(args.archjson); }
+    catch { return toolErrorShape({ code: 'VALIDATION_FAILED', message: 'Invalid import JSON.' }); }
+  }
+  const importFindings = scanForSecrets(payload);
   if (importFindings.length > 0) {
     return toolErrorShape({
       code: 'SECRET_DETECTED',
@@ -1194,12 +1206,23 @@ async function handleCanvasImport(deps: CanvasMcpDeps, session: Session, rawArgs
     }
   }
   try {
+    const current = await readCurrentModel(deps, args.modelId);
+    if (!current) return toolErrorShape(await mcpModelNotFound(deps));
+    let archjsonRaw = args.archjson;
+    if (args.requirements) {
+      if (revisionOfProject(current) !== args.baseRevision) {
+        return toolErrorShape({ code: 'STALE_PROPOSAL', message: 'Refresh the model before importing.' });
+      }
+      try { archjsonRaw = stringifyArchProject(bindRequirements(current, args.requirements)); }
+      catch { return toolErrorShape({ code: 'VALIDATION_FAILED', message: 'Invalid requirement bindings or adoption.' }); }
+    }
     const proposal = await createImportProposal({
+      current,
       archjsonDir: deps.archjsonDir,
       fontsDir: deps.fontsDir,
       modelId: args.modelId,
       baseRevision: args.baseRevision,
-      archjsonRaw: args.archjson,
+      archjsonRaw: archjsonRaw!,
       reason: args.reason,
       sourceKind: args.source.kind,
       principal: { kind: principal.type, id: principal.id },
@@ -1532,7 +1555,7 @@ export async function resolveProposalProject(
       diff: computeStructuredDiff(base, proposal.resolvedProject),
     };
   }
-  const { preview } = await applyOperations(base, undefined, proposal.operations as ProposalOperation[]);
+  const { preview } = await applyOperations(base, proposal.viewId, proposal.operations as ProposalOperation[]);
   return {
     project: preview,
     viewIds: preview.views.map((v) => v.id),
@@ -1766,56 +1789,20 @@ async function handleImpactAnalysis(deps: CanvasMcpDeps, rawArgs: unknown): Prom
     return toolErrorShape({ code: 'NOT_FOUND', message: `Element not found: ${elementId}`, hint: 'List elements with canvas_snapshot and retry with a known id.' });
   }
 
-  // BFS over the relation graph.
-  const visited = new Set<string>([elementId]);
-  const impacted: { id: string; name: string; type: string; hop: number; direction: string; owner?: string; trustBoundary?: string }[] = [];
-  const crossedBoundaries: { from: string; to: string; viaRelation: string }[] = [];
+  const { steps, visited, relations } = impactGraph(project, elementId, maxDepth, direction);
+  const elMap = new Map(project.elements.map(e => [e.id, e]));
   const owners = new Set<string>();
   if (el.owner) owners.add(el.owner);
-
-  const elMap = new Map(project.elements.map((e) => [e.id, e]));
-  let frontier = [elementId];
-  for (let depth = 1; depth <= maxDepth; depth++) {
-    const next: string[] = [];
-    for (const currentId of frontier) {
-      const current = elMap.get(currentId);
-      if (!current) continue;
-      for (const rel of project.relations) {
-        let neighborId: string | null = null;
-        let dir: string = '';
-        if ((direction === 'downstream' || direction === 'both') && rel.source === currentId) {
-          neighborId = rel.target;
-          dir = 'downstream';
-        } else if ((direction === 'upstream' || direction === 'both') && rel.target === currentId) {
-          neighborId = rel.source;
-          dir = 'upstream';
-        }
-        if (!neighborId || visited.has(neighborId)) continue;
-        visited.add(neighborId);
-        const neighbor = elMap.get(neighborId);
-        if (!neighbor) continue;
-        impacted.push({
-          id: neighbor.id,
-          name: neighbor.name,
-          type: neighbor.type,
-          hop: depth,
-          direction: dir,
-          ...((neighbor as unknown as { owner?: string }).owner ? { owner: (neighbor as unknown as { owner: string }).owner } : {}),
-          ...((neighbor as unknown as { trustBoundary?: string }).trustBoundary ? { trustBoundary: (neighbor as unknown as { trustBoundary: string }).trustBoundary } : {}),
-        });
-        if (neighbor.owner) owners.add(neighbor.owner);
-        // Detect trust boundary crossings.
-        const curTb = (current as unknown as { trustBoundary?: string }).trustBoundary;
-        const nTb = (neighbor as unknown as { trustBoundary?: string }).trustBoundary;
-        if (curTb && nTb && curTb !== nTb) {
-          crossedBoundaries.push({ from: curTb, to: nTb, viaRelation: rel.id });
-        }
-        next.push(neighborId);
-      }
-    }
-    frontier = next;
-    if (frontier.length === 0) break;
-  }
+  const impacted = steps.map(({ id, hop, direction }) => {
+    const { name, type, owner, trustBoundary } = elMap.get(id)!;
+    if (owner) owners.add(owner);
+    return { id, name, type, hop, direction, owner, trustBoundary };
+  });
+  const crossedBoundaries = relations.flatMap(r => {
+    const from = elMap.get(r.source)?.trustBoundary;
+    const to = elMap.get(r.target)?.trustBoundary;
+    return from && to && from !== to ? [{ from, to, viaRelation: r.id }] : [];
+  });
 
   // Linked docs (Pillar 2 integration).
   let linkedDocs: unknown[] = [];
@@ -1823,7 +1810,7 @@ async function handleImpactAnalysis(deps: CanvasMcpDeps, rawArgs: unknown): Prom
     const docsRoot = join(deps.archjsonDir, '..', '..', 'docs');
     const index = await buildDocsIndex(docsRoot);
     const allDocs = new Map<string, unknown>();
-    for (const id of visited) {
+    for (const id of visited.keys()) {
       for (const doc of index.byNode.get(id) ?? []) {
         allDocs.set(doc.path, { path: doc.path, kind: doc.kind, title: doc.title, status: doc.status });
       }
@@ -1838,6 +1825,9 @@ async function handleImpactAnalysis(deps: CanvasMcpDeps, rawArgs: unknown): Prom
     elementId,
     direction,
     maxDepth,
+    effectiveRequirements: effectiveRequirements(project, elementId),
+    views: whereUsed(project, elementId).map(({ id, name }) => ({ id, name })),
+    relations,
     impactedCount: impacted.length,
     impacted,
     crossedTrustBoundaries: crossedBoundaries,
