@@ -234,6 +234,11 @@ function writeArchProjectToYDoc(ydoc: YDoc, project: ArchProject): void {
 function writeElementFields(inner: YMap<unknown>, el: ArchElement): void {
   inner.set('type', el.type);
   inner.set('name', el.name);
+  // Keep semantic fields across room hydration and visual-only edits.
+  for (const key of ['memberIds', 'resourceAttrs', 'owner', 'lifecycle', 'trustBoundary', 'externalRefs', 'evidence'] as const) {
+    if (el[key] !== undefined) inner.set(key, el[key]);
+    else inner.delete(key);
+  }
   if (el.description !== undefined) inner.set('description', el.description);
   else inner.delete('description');
   if (el.documentation !== undefined) inner.set('documentation', el.documentation);
@@ -355,6 +360,9 @@ function readElementFromY(id: string, inner: YMap<unknown>): ArchElement {
   };
   const desc = inner.get('description');
   if (desc !== undefined && String(desc).length > 0) el.description = String(desc);
+  for (const key of ['memberIds', 'resourceAttrs', 'owner', 'lifecycle', 'trustBoundary', 'externalRefs', 'evidence'] as const) {
+    if (inner.has(key)) Object.assign(el, { [key]: inner.get(key) });
+  }
   const doc = inner.get('documentation');
   if (typeof doc === 'string' && doc.length > 0) el.documentation = doc;
   const tagsRaw = inner.get('tags');
@@ -967,7 +975,8 @@ function writeNodeV2(ydoc: YDoc, node: RenderNode, viewId?: string): void {
     inner = createSiblingMap<unknown>(elRoot);
     elRoot.set(node.id, inner);
   }
-  writeElementFields(inner, diagramNodeToElement(node));
+  const current = inner.has('type') ? readElementFromY(node.id, inner) : undefined;
+  writeElementFields(inner, { ...current, ...diagramNodeToElement(node) });
 
   const vm = viewMapFor(ydoc, viewId ?? activeViewId(ydoc));
   let vnInner = viewNodeInnerByDiagramOrElementId(vm, node.id);

@@ -1088,7 +1088,7 @@ export function mountCollabFromDocument(): void {
   }
 
   function isSemanticElementNode(node: RenderNode): boolean {
-    return node.type !== 'GROUPING' && parseSyntheticCompositeDiagramId(node.id) === null;
+    return parseSyntheticCompositeDiagramId(node.id) === null;
   }
 
   function selectionChromeNode(): RenderNode | null {

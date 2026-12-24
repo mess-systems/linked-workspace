@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { groupingError } from './grouping.js';
 import { z } from 'zod';
 import {
   archElementTypeSchema,
@@ -301,6 +302,12 @@ export const archProjectSchema = baseProjectSchema.superRefine((data, ctx) => {
     }
     elementIds.add(e.id);
   }
+
+  const error = groupingError(data.elements);
+  if (error) ctx.addIssue({
+    code: z.ZodIssueCode.custom, path: ['elements'], params: error,
+    message: error.code + ': ' + error.id,
+  });
 
   const relationIds = new Set<string>();
   for (const r of data.relations) {

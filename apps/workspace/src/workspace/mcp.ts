@@ -29,7 +29,7 @@ import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprot
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
-import { ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, BUILT_IN_PROFILES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
+import { effectiveRequirements, ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, BUILT_IN_PROFILES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
 import { CATALOG_DOC } from './policy-resource.js';
 import { z } from 'zod/v4';
 import type { Doc as YDoc } from 'yjs';
@@ -219,6 +219,7 @@ const snapshotOutputSchema = z.object({
         name: z.string(),
         description: z.string().optional(),
         documentation: z.string().optional(),
+        memberIds: z.array(z.string()).optional(),
         tags: z.array(z.string()).optional(),
         properties: z.record(z.string(), z.string()).optional(),
       }),
@@ -297,7 +298,7 @@ const TYPE_DESCRIPTION =
   'UPPER_SNAKE_CASE catalog id (e.g. APPLICATION_COMPONENT, SERVING, FLOW). Use describe_type to inspect allowed values, or canvas_snapshot with include=["catalog"] to list all types.';
 
 const SET_DESCRIPTION =
-  'Fields to set on the element. Supported keys: name, description, documentation, tags, properties. Use { properties: { "key": "value" } } for custom properties (string values only).';
+  'Fields to set on the element. Supported keys: name, description, documentation, tags, properties, memberIds (array of element IDs for GROUPING). Use { properties: { "key": "value" } } for custom properties (string values only).';
 
 const operationSchema = z.discriminatedUnion('op', [
   z.object({
@@ -590,6 +591,7 @@ async function buildSnapshot(deps: CanvasMcpDeps, session: Session, args: z.infe
       name: e.name,
       ...(e.description !== undefined ? { description: e.description } : {}),
       ...(e.documentation !== undefined ? { documentation: e.documentation } : {}),
+      ...(e.memberIds ? { memberIds: e.memberIds } : {}),
       ...(e.tags !== undefined ? { tags: e.tags } : {}),
       ...(e.properties !== undefined ? { properties: e.properties } : {}),
     }));
@@ -764,7 +766,7 @@ function toolDescriptors(canEdit: boolean, canSetViewProfile: boolean) {
     name: 'impact_analysis',
     title: 'Impact analysis',
     description:
-      'Read-only upstream/downstream dependency analysis for one element: {modelId, elementId, direction?, maxDepth?}. Returns impacted elements/relations with hop distance, crossed trustBoundary transitions, affected owner values, and linked docs/ entries. Never mutates the model.',
+      'Read-only upstream/downstream dependency analysis for one element: {modelId, elementId, direction?, maxDepth?}. Returns impacted elements/relations with hop distance, crossed trustBoundary transitions, affected owner values, effectiveRequirements with grouping and module sources, and linked docs/ entries. Never mutates the model.',
     inputSchema: z.toJSONSchema(impactAnalysisInputSchema) as { type: 'object'; [k: string]: unknown },
   };
   // lw-chg-034 Pillar 2 (AC-7): read-only docs knowledge tools.
@@ -1838,6 +1840,7 @@ async function handleImpactAnalysis(deps: CanvasMcpDeps, rawArgs: unknown): Prom
     elementId,
     direction,
     maxDepth,
+    effectiveRequirements: effectiveRequirements(project, elementId),
     impactedCount: impacted.length,
     impacted,
     crossedTrustBoundaries: crossedBoundaries,

@@ -10,6 +10,7 @@ import { archProjectFromYDoc } from '@linked-workspace/arch-collab';
 import { tr } from '../i18n.js';
 import { aspectLabel, typeLabel } from '../type-labels.js';
 import {
+  effectiveRequirements,
   ARCH_ELEMENT_SEMANTICS,
   NODE_KINDS,
   type NodeKind,
@@ -215,7 +216,10 @@ export function renderInspectorPanel(collab: CollabContext): void {
   const tagsMixed = !edgeOnly && semantic.length > 1 && tagsValue === undefined;
   const propsMixed = edgeOnly ? edges.length > 1 && relProps === undefined : semantic.length > 1 && propsValue === undefined;
 
+  const selected = selectedElements.length === 1 ? selectedElements[0] : undefined;
+  const requirements = project && selected ? effectiveRequirements(project, selected.id) : [];
   const key = [
+    JSON.stringify(requirements),
     nodes.map((n) => n.id).sort().join(','),
     edges.map((e) => e.id).sort().join(','),
     types ?? 'mix',
@@ -228,6 +232,23 @@ export function renderInspectorPanel(collab: CollabContext): void {
   ].join('|');
   if (key === lastKey) return;
   lastKey = key;
+  fields.querySelector('[data-testid="effective-requirements"]')?.remove();
+  if (requirements.length) {
+    const panel = document.createElement('section');
+    panel.dataset.testid = 'effective-requirements';
+    const title = document.createElement('strong');
+    title.textContent = tr('insp.requirements');
+    panel.append(title);
+    for (const item of requirements) {
+      const row = document.createElement('p');
+      const p = item.properties;
+      const sources = item.sources.map(s => [s.grouping ?? tr('insp.direct'), s.module].filter(Boolean).join(' / '));
+      row.textContent = [p?.requirementId, item.name, ...sources,
+        p?.mode ? tr('insp.' + p.mode) : '', p?.by, p?.reason, p?.owner, p?.review].filter(Boolean).join(' · ');
+      panel.append(row);
+    }
+    fields.append(panel);
+  }
 
   if (typeSel) {
     typeSel.disabled = semantic.length === 0;

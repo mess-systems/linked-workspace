@@ -125,3 +125,13 @@ in it survives a restart. To keep models, run the server (or `mess-arch mcp`)
 with a persistent `DATA_DIR` / `--workspace <dir>` and keep that directory under
 version control: models are plain `.archjson` files, and proposals are files
 under `.proposals/`, so both show up in git diffs.
+
+### Group membership and effective requirements
+
+Use `describe_type` for the active domain (the `layer` field). In `canvas_act`,
+propose `set: { "memberIds": ["api"] }` on a `GROUPING` and add an outgoing
+`AGGREGATION` to a `REQUIREMENT` or `PRINCIPLE`. Cycles fail validation with
+`GROUPING_CYCLE`. Membership applies across views. For a read-only check call
+`impact_analysis` with `modelId` and `elementId`. Its `effectiveRequirements`
+contains each requirement once, including direct and inherited sources, module
+identifiers and project adoption properties.

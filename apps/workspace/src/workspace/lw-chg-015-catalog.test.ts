@@ -47,13 +47,13 @@ function seedProject(): ArchProject {
   });
 }
 
-async function makeServer() {
+async function makeServer(seed = seedProject()) {
   const dir = await mkdtemp(join(tmpdir(), 'lw-015-mcp-'));
   const archjsonDir = join(dir, 'archjson');
   const pagesDir = join(dir, 'pages');
   await mkdir(archjsonDir, { recursive: true });
   await mkdir(pagesDir, { recursive: true });
-  await writeFile(join(archjsonDir, 'm.archjson'), stringifyArchProject(seedProject()), 'utf8');
+  await writeFile(join(archjsonDir, 'm.archjson'), stringifyArchProject(seed), 'utf8');
   const deps: CanvasMcpDeps = {
     archjsonDir,
     pagesDir,
@@ -241,4 +241,18 @@ describe(`${CHANGE}`, () => {
     // Unregistered keys stay free.
     expect(propertyAllowedValues('acme.internal')).toBeNull();
   });
+});
+
+it('[lw-chg-035-archimate4-grouping-requirements/AC-9] MCP returns inspector requirements from nested groups', async () => {
+  const project = seedProject();
+  project.elements.push({ id: 'g', name: 'Services', type: 'GROUPING', memberIds: ['el-api'] },
+    { id: 'r', name: 'Review', type: 'REQUIREMENT' });
+  project.relations.push({ id: 'gr', source: 'g', target: 'r', type: 'AGGREGATION' });
+  const s = await makeServer(project);
+  try {
+    const result = await s.client.callTool({ name: 'impact_analysis', arguments: { modelId: 'm', elementId: 'el-api' } });
+    expect(result.structuredContent).toMatchObject({
+      effectiveRequirements: [{ id: 'r', sources: [{ groupingId: 'g', grouping: 'Services' }] }],
+    });
+  } finally { await s.close(); }
 });
