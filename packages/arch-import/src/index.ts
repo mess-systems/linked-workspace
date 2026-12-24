@@ -5,3 +5,4 @@ export {
   slugId,
   type ComposeImportOptions,
 } from './compose-to-archjson.js';
+export { readRequirements } from './requirements.js';

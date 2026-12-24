@@ -88,6 +88,7 @@ async function makeServer(seed = seedProject()) {
     dir,
     archjsonDir,
     client,
+    url: `http://127.0.0.1:${port}`,
     close: async () => {
       await client.close();
       await new Promise<void>((r) => server.close(() => r()));
@@ -254,5 +255,24 @@ it('[lw-chg-035-archimate4-grouping-requirements/AC-9] MCP returns inspector req
     expect(result.structuredContent).toMatchObject({
       effectiveRequirements: [{ id: 'r', sources: [{ groupingId: 'g', grouping: 'Services' }] }],
     });
+  } finally { await s.close(); }
+});
+
+it('stages a CLI requirement import through the live MCP endpoint', async () => {
+  const s = await makeServer();
+  try {
+    await mkdir(join(s.dir, 'catalog/iam'), { recursive: true });
+    await mkdir(join(s.dir, 'profiles/sets'), { recursive: true });
+    await writeFile(join(s.dir, 'catalog/iam/T-IAM-008.md'), '---\nid: T-IAM-008\ntitle: Review\nlevel: MUST\nstatus: proposed\n---\n');
+    await writeFile(join(s.dir, 'profiles/sets/test.yaml'), 'id: test\nitems: [{id: T-IAM-008}]');
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const { stdout } = await promisify(execFile)('bun', ['packages/arch-cli/src/cli.ts', 'import:requirements',
+      '--root', s.dir, '--profile', 'test', '--bind', 'el-api', '--model', 'm', '--server', s.url]);
+    expect(stdout).toContain('Pending proposal');
+    const { listProposals } = await import('./proposals.js');
+    const [pending] = await listProposals(s.archjsonDir, 'm');
+    expect(pending.document?.elements.at(-1)?.properties?.requirementId).toBe('T-IAM-008');
+    expect(pending.status).toBe('pending');
   } finally { await s.close(); }
 });

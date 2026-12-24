@@ -25,7 +25,6 @@ import { findDuplicateName } from './model-ids.js';
 import { modelFilePath } from './paths.js';
 import {
   isProposalStale,
-  modelRevision,
   readProposal,
   revisionOfProject,
   updateProposal,
@@ -210,7 +209,8 @@ export async function decideProposal(
   }
   if (kind === 'import') {
     // AC-7: a stale import cannot be accepted.
-    const current = await modelRevision(deps.archjsonDir, modelId);
+    const live = await readCurrentModel(deps, modelId);
+    const current = live ? revisionOfProject(live) : null;
     if (isProposalStale(proposal, current)) {
       return {
         ok: false,
@@ -224,6 +224,9 @@ export async function decideProposal(
     if (!document) return { ok: false, status: 409, code: 'CONFLICT', message: 'Proposal carries no document' };
     let project: ArchProject;
     try {
+      if (scanForSecrets(document).length) {
+        return { ok: false, status: 409, code: 'SECRET_DETECTED', message: 'Import contains a potential secret.' };
+      }
       project = loadArchProject(stringifyArchProject(document));
     } catch (e) {
       return { ok: false, status: 409, code: 'CONFLICT', message: `Proposal document no longer validates: ${e instanceof Error ? e.message : String(e)}` };
@@ -301,11 +304,11 @@ export async function decideProposal(
   }
 
   // Accept: stale proposals cannot be accepted (AC-13).
-  const current = await modelRevision(deps.archjsonDir, modelId);
+  const project = await readCurrentModel(deps, modelId);
+  const current = project ? revisionOfProject(project) : null;
   if (isProposalStale(proposal, current)) {
     return { ok: false, status: 409, code: 'STALE_PROPOSAL', message: 'Proposal is stale: the model moved on; a new proposal is needed', hint: 'Take a new snapshot with canvas_snapshot and propose again from that revision.' };
   }
-  const project = await readCurrentModel(deps, modelId);
   if (!project) return { ok: false, status: 404, code: 'MODEL_NOT_FOUND', message: 'Model not found' };
 
   // Partial accept (lw-chg-009, AC-1): the caller may name the operations to

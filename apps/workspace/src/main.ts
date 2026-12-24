@@ -1476,13 +1476,17 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     const modelId = decodeURIComponent(proposalsMatch[1]!);
     const proposalId = proposalsMatch[2] ? decodeURIComponent(proposalsMatch[2]) : undefined;
     const action = proposalsMatch[3] as 'accept' | 'reject' | 'preview' | undefined;
-    const { listProposals, listModelCreateProposals, readProposal, updateProposal, modelRevision, isProposalStale, isModelCreateProposalStale } = await import(
+    const { listProposals, listModelCreateProposals, readProposal, updateProposal, revisionOfProject, isProposalStale, isModelCreateProposalStale } = await import(
       './workspace/proposals.js'
     );
     if (req.method === 'GET' && !proposalId) {
       const principal = await authorizeRead(req, res, { kind: 'proposals', modelId });
       if (!principal) return true;
-      const current = await modelRevision(workspace.archjsonDir, modelId);
+      const { readCurrentModel } = await import('./workspace/mcp.js');
+      const live = await readCurrentModel({
+        archjsonDir: workspace.archjsonDir, getRoom: id => docs.get(id) as YDoc | undefined,
+      }, modelId);
+      const current = live ? revisionOfProject(live) : null;
       const proposals = (await listProposals(workspace.archjsonDir, modelId)).map((p) => ({
         ...p,
         stale: isProposalStale(p, current),

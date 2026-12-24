@@ -149,6 +149,7 @@ export async function createModelCreateProposal(input: ModelCreateInput): Promis
 }
 
 export type ImportProposalInput = {
+  current?: ArchProject;
   archjsonDir: string;
   fontsDir?: string;
   /** lw-chg-020: icon packs for the preview PNG. */
@@ -173,7 +174,7 @@ export type ImportProposalInput = {
  */
 export async function createImportProposal(input: ImportProposalInput): Promise<Proposal> {
   const { archjsonDir, modelId } = input;
-  const current = await readModel(archjsonDir, modelId);
+  const current = input.current ?? await readModel(archjsonDir, modelId);
   if (!current) {
     const { listModels } = await import('./models.js');
     const models = await listModels(archjsonDir);

@@ -29,7 +29,7 @@ import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprot
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
-import { effectiveRequirements, ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, BUILT_IN_PROFILES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
+import { bindRequirements, requirementModuleSchema, effectiveRequirements, ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, BUILT_IN_PROFILES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
 import { CATALOG_DOC } from './policy-resource.js';
 import { z } from 'zod/v4';
 import type { Doc as YDoc } from 'yjs';
@@ -99,7 +99,7 @@ export type McpClientInfo = { name: string; version: string };
  * canvas so proposals are not falsely flagged stale and diffs do not report
  * live room nodes as REMOVED.
  */
-async function readCurrentModel(deps: CanvasMcpDeps, modelId: string): Promise<ArchProject | null> {
+export async function readCurrentModel(deps: Pick<CanvasMcpDeps, 'archjsonDir' | 'getRoom'>, modelId: string): Promise<ArchProject | null> {
   const ydoc = deps.getRoom?.(modelId);
   if (ydoc) {
     try {
@@ -500,7 +500,8 @@ const modelCreateInputSchema = z.object({
 const canvasImportInputSchema = z.object({
   modelId: z.string().min(1),
   baseRevision: z.string().regex(/^sha256:[0-9a-f]{64}$/),
-  archjson: z.string().min(1),
+  archjson: z.string().min(1).optional(),
+  requirements: requirementModuleSchema.optional(),
   reason: z.string().max(4000),
   source: sourceSchema,
   idempotencyKey: z.string().regex(/^[A-Za-z0-9._-]{1,128}$/).optional(),
@@ -751,7 +752,7 @@ function toolDescriptors(canEdit: boolean, canSetViewProfile: boolean) {
     name: 'canvas_import',
     title: 'Import document (proposal)',
     description:
-      'Propose replacing a model with a whole .archjson document as ONE proposal against one baseRevision: {modelId, baseRevision, archjson, reason, source}. Not limited by the 200-operation cap; bounded by LW_IMPORT_MAX_BYTES (TOO_LARGE over the limit). Carries a diff summary and a rendered preview. A stale proposal cannot be accepted. A person accepts it in the review panel.',
+      'Propose replacing a model with a whole .archjson document as ONE proposal against one baseRevision: {modelId, baseRevision, archjson, reason, source}. Supply requirements {module, bind: element IDs, items: requirement metadata} instead of archjson to bind a module. Not limited by the 200-operation cap; bounded by LW_IMPORT_MAX_BYTES (TOO_LARGE over the limit). Carries a diff summary and a rendered preview. A stale proposal cannot be accepted. A person accepts it in the review panel.',
     inputSchema: z.toJSONSchema(canvasImportInputSchema) as { type: 'object'; [k: string]: unknown },
   };
   const setViewProfile = {
@@ -1155,7 +1156,15 @@ async function handleCanvasImport(deps: CanvasMcpDeps, session: Session, rawArgs
   const args = parsed.data;
 
   // lw-chg-034 Pillar 1 (AC-3): secret-scan gate on the imported document.
-  const importFindings = scanForSecrets(args.archjson);
+  if (!!args.archjson === !!args.requirements) {
+    return toolErrorShape({ code: 'VALIDATION_FAILED', message: 'Supply either archjson or requirements.' });
+  }
+  let payload: unknown = args.requirements;
+  if (args.archjson) {
+    try { payload = JSON.parse(args.archjson); }
+    catch { return toolErrorShape({ code: 'VALIDATION_FAILED', message: 'Invalid import JSON.' }); }
+  }
+  const importFindings = scanForSecrets(payload);
   if (importFindings.length > 0) {
     return toolErrorShape({
       code: 'SECRET_DETECTED',
@@ -1196,12 +1205,23 @@ async function handleCanvasImport(deps: CanvasMcpDeps, session: Session, rawArgs
     }
   }
   try {
+    const current = await readCurrentModel(deps, args.modelId);
+    if (!current) return toolErrorShape(await mcpModelNotFound(deps));
+    let archjsonRaw = args.archjson;
+    if (args.requirements) {
+      if (revisionOfProject(current) !== args.baseRevision) {
+        return toolErrorShape({ code: 'STALE_PROPOSAL', message: 'Refresh the model before importing.' });
+      }
+      try { archjsonRaw = stringifyArchProject(bindRequirements(current, args.requirements)); }
+      catch { return toolErrorShape({ code: 'VALIDATION_FAILED', message: 'Invalid requirement bindings or adoption.' }); }
+    }
     const proposal = await createImportProposal({
+      current,
       archjsonDir: deps.archjsonDir,
       fontsDir: deps.fontsDir,
       modelId: args.modelId,
       baseRevision: args.baseRevision,
-      archjsonRaw: args.archjson,
+      archjsonRaw: archjsonRaw!,
       reason: args.reason,
       sourceKind: args.source.kind,
       principal: { kind: principal.type, id: principal.id },

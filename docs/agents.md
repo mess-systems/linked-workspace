@@ -135,3 +135,19 @@ propose `set: { "memberIds": ["api"] }` on a `GROUPING` and add an outgoing
 `impact_analysis` with `modelId` and `elementId`. Its `effectiveRequirements`
 contains each requirement once, including direct and inherited sources, module
 identifiers and project adoption properties.
+
+### Import requirement modules
+
+Run against a local checkout or an extracted release. Pass the matching tag or commit
+as `--ref` for pinned source links (default `main`). The adoption file is optional.
+
+```sh
+mess-arch import:requirements --root requirements --profile ent-baseline --bind group-a,api --adoption adoption.yaml --server "$WORKSPACE_URL" --model demo
+```
+
+The CLI resolves sets, classes and includes locally. It reads the base with `get_model`
+and calls `canvas_import` with `requirements` in place of `archjson`. MCP clients can
+submit the same object with `module`, `bind` (element IDs) and `items`. Each item has
+`requirementId`, `title`, `level`, `status`, `link` and `mode`. Use `inherit`,
+`refine` with `by` (comma-separated IDs), or `waive` with `reason`, `owner` and
+`review`. The review panel shows additions and updates before a person accepts.

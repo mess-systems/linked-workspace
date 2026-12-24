@@ -588,7 +588,7 @@ export function parseArchProject(raw: string): ArchProject {
 }
 
 export function stringifyArchProject(project: ArchProject): string {
-  return JSON.stringify({ ...project, $schema: ARCHJSON_SCHEMA_URI }, null, 2) + '\n';
+  return JSON.stringify({ $schema: ARCHJSON_SCHEMA_URI, ...project }, null, 2) + '\n';
 }
 
 /**

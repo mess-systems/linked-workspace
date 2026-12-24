@@ -12,3 +12,4 @@ export * from './presentation/index.js';
 export * from './diagram-document.js';
 export * from './diff.js';
 export * from './grouping.js';
+export * from './requirements.js';
