@@ -72,3 +72,12 @@ diagram before they decide, and SHALL restore the live view cleanly afterwards
 - **WHEN** the person deselects the proposal or closes the review panel
 - **THEN** the normal live canvas is restored
 - **AND** the shared document and the saved model are unchanged by the preview
+
+### Requirement: Re-import
+
+The workspace SHALL ensure that when an upstream requirement changes, a proposed update awaits human acceptance.
+
+#### Scenario: AC-12 Re-import
+
+- **WHEN** an upstream requirement changes
+- **THEN** a proposed update awaits human acceptance

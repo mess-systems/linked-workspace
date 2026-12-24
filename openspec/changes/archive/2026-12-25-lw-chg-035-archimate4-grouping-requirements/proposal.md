@@ -78,7 +78,7 @@ Size: L. One change in four phases, with the issue's acceptance ranges below.
 
 ## Traceability
 
-- Status: approved
+- Status: done
 - Approval: Maintainer approved all four phases and the three decisions in chat on 2026-12-25.
 - Requirements: LW-FR-META-001, LW-FR-META-002, LW-FR-META-003, LW-FR-MDL-002, LW-FR-MDL-003, LW-FR-MDL-006, LW-FR-MDL-007, LW-FR-MDL-008, LW-FR-EDT-001, LW-FR-EDT-006, LW-FR-RND-001, LW-FR-RND-011, LW-FR-DAT-004, LW-FR-DAT-009, LW-FR-AGT-005, LW-FR-AGT-006, LW-FR-AGT-012, LW-FR-AGT-015, LW-FR-AGT-020, LW-FR-AGT-022, LW-FR-REV-002, LW-FR-REV-005, LW-FR-I18N-001, LW-NFR-SEC-009
 - Design: LW-UI-004, LW-UI-013, LW-UI-022

@@ -56,3 +56,12 @@ no duplicated compose parser left behind.
 - **THEN** the command delegates to the same ingestion pipeline as `mess-arch ingest --adapter
   compose`
 - **AND** no separate, duplicated compose parsing logic remains in the codebase
+
+### Requirement: Submit for review
+
+The workspace SHALL ensure that when a user submits ingest output to a running server, a pending proposal appears and the model stays unchanged until acceptance.
+
+#### Scenario: AC-18 Submit for review
+
+- **WHEN** a user submits ingest output to a running server
+- **THEN** a pending proposal appears and the model stays unchanged until acceptance

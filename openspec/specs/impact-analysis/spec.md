@@ -26,3 +26,12 @@ and/or downstream dependency graph for a given L0 element, with hop distance, cr
   knowledge layer is present, or an empty array otherwise
 - **AND** the result respects `maxDepth` when provided
 - **AND** the tool performs no mutation and creates no proposal
+
+### Requirement: Model-wide graph
+
+The workspace SHALL ensure that when a user requests impact, connections outside the active view appear.
+
+#### Scenario: AC-16 Model-wide graph
+
+- **WHEN** a user requests impact
+- **THEN** connections outside the active view appear

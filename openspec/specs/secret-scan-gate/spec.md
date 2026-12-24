@@ -37,3 +37,12 @@ output; only names and references are carried.
 - **THEN** only the reference names (not the secret values) appear in `resourceAttrs`,
   `properties`, `evidence`, or the emitted proposal
 - **AND** any accidental inline secret causes the secret-scan gate to reject the proposal
+
+### Requirement: Scan names
+
+The workspace SHALL ensure that when an agent submits a secret in an element name, SECRET_DETECTED is returned and no proposal exists.
+
+#### Scenario: AC-17 Scan names
+
+- **WHEN** an agent submits a secret in an element name
+- **THEN** SECRET_DETECTED is returned and no proposal exists
