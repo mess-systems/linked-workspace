@@ -15,6 +15,7 @@
  * - AC-18 (RTE-7) at wiring level: manual edges are never rerouted; straight
  *   edges stay one segment; self-loops keep the legacy path.
  */
+import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createCanvas } from '@napi-rs/canvas';
 import {
@@ -45,6 +46,8 @@ import { worldToScreen, type Viewport } from './viewport.js';
 
 const CHANGE = 'lw-chg-032-canvas-edges-palette-presentation';
 
+// Use the same fonts as CLI export so the image is independent of host fonts.
+const fontsDir = fileURLToPath(new URL('../../../../apps/workspace/public/fonts/', import.meta.url));
 const vp: Viewport = { offsetX: 0, offsetY: 0, scale: 1 };
 
 const REGISTERED: string[] = [];
@@ -248,13 +251,13 @@ describe(`${CHANGE} P8.6 export matches canvas`, () => {
     // The P8.1 memo shares the computation, so the export reuses the exact
     // routes; a fresh edge-id variant proves an independent computation
     // agrees byte-for-byte.
-    const png = await renderArchJsonToPngBuffer(json);
+    const png = await renderArchJsonToPngBuffer(json, { fontsDir });
     expect(png.length).toBeGreaterThan(2000);
     expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     expect(calls.length).toBe(1); // memo hit: the export shared the canvas computation
 
     const variant = fourNodeProject(0, 0, routerId, 'ac17b');
-    const png2 = await renderArchJsonToPngBuffer(JSON.stringify(variant));
+    const png2 = await renderArchJsonToPngBuffer(JSON.stringify(variant), { fontsDir });
     expect(png2.length).toBeGreaterThan(2000);
     expect(calls.length).toBe(2); // fresh edge ids: independent computation
     const exportRoutes = new Map(outputs[1]!.map((r) => [r.id, r]));
@@ -365,7 +368,7 @@ describe(`${CHANGE} P8.6 profile-selected router (AC-52)`, () => {
       relations: [{ id: 'ac52-x1', type: 'SERVING', source: 'a', target: 'b', label: '' }],
       views: project.views.map((v) => ({ ...v, viewEdges: [{ relationId: 'ac52-x1' }] })),
     });
-    return renderArchJsonToPngBuffer(JSON.stringify(exportProject)).then((png) => {
+    return renderArchJsonToPngBuffer(JSON.stringify(exportProject), { fontsDir }).then((png) => {
       expect(png.length).toBeGreaterThan(2000);
       expect(calls.length).toBe(2);
       expect(calls[1]!.edges.map((e) => e.id)).toEqual(['ac52-x1']);
