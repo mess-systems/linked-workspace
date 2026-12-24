@@ -151,3 +151,20 @@ submit the same object with `module`, `bind` (element IDs) and `items`. Each ite
 `requirementId`, `title`, `level`, `status`, `link` and `mode`. Use `inherit`,
 `refine` with `by` (comma-separated IDs), or `waive` with `reason`, `owner` and
 `review`. The review panel shows additions and updates before a person accepts.
+
+### Graph and ingest
+
+`impact_analysis` returns the containing `views` and all `relations` between reached
+elements. Ctrl+F focuses a search result in the editor. Open its inspector to jump
+to other views or explore the neighbourhood by depth and relation type. Both graph
+displays are read-only.
+
+```sh
+mess-arch ingest --adapter compose --input compose.yaml --model demo --server "$WORKSPACE_URL"
+```
+
+The server option targets a running workspace via MCP. The model argument is its ID.
+The CLI proposes changes against the live revision. A reviewer accepts or rejects the
+pending import. Without the server option use `--out proposal.json` and optionally
+`--model model.archjson` for file-based drift detection. Operation names are scanned
+for secrets before storage.

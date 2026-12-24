@@ -339,7 +339,7 @@ export async function decideProposal(
   }
 
   // Re-validate the operations against the current model before applying (AC-14).
-  const outcome = validateOperations(project, undefined, operations);
+  const outcome = validateOperations(project, proposal.viewId, operations);
   if (!outcome.ok) {
     return {
       ok: false,
@@ -348,7 +348,7 @@ export async function decideProposal(
       message: `Proposal no longer validates: ${outcome.errors.map((e) => e.message).join('; ')}`,
     };
   }
-  const { preview } = await applyOperations(project, undefined, operations);
+  const { preview } = await applyOperations(project, proposal.viewId, operations);
   const written = await applyModelWrite(
     { archjsonDir: deps.archjsonDir, audit: deps.audit, getRoom: deps.getRoom },
     {

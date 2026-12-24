@@ -1186,6 +1186,10 @@ export function yWriteNode(ydoc: YDoc, node: RenderNode, viewId?: string): void 
 export function yDeleteNode(ydoc: YDoc, nodeId: string): void {
   ydoc.transact(() => {
     elementsMap(ydoc).delete(nodeId);
+    elementsMap(ydoc).forEach(inner => {
+      const members = inner.get('memberIds');
+      if (Array.isArray(members) && members.includes(nodeId)) inner.set('memberIds', members.filter(id => id !== nodeId));
+    });
     for (const vid of listViewIds(viewsRoot(ydoc))) {
       viewMapFor(ydoc, vid).delete(viewNodeKey(nodeId));
     }
@@ -1656,7 +1660,20 @@ export function promoteFrameCompositeToDomainBundle(ydoc: YDoc, viewId: string, 
   const vm = viewMapFor(ydoc, viewId);
   const list = readCompositesFromView(vm);
   const idx = list.findIndex((c) => c.id === compositeId);
-  if (idx < 0) throw new Error(`Composite not found: ${compositeId}`);
+  if (idx < 0) {
+    const project = archProjectFromYDoc(ydoc);
+    const group = project.elements.find(e => e.id === compositeId && e.type === 'GROUPING');
+    const node = project.views.find(v => v.id === viewId)?.viewNodes.find(n => n.elementId === compositeId);
+    if (!node || !group?.memberIds?.length) throw new Error(`Composite not found: ${compositeId}`);
+    ydoc.transact(() => {
+      for (const id of [...group.memberIds!, group.id]) vm.delete(viewNodeKey(id));
+      writeCompositesToView(vm, [...list, {
+        id: compositeId, domainLabel: group.name, layoutMode: 'bundle', memberElementIds: group.memberIds!,
+        x: node.x, y: node.y, width: node.width ?? 180, height: node.height ?? 80,
+      }]);
+    });
+    return;
+  }
   const cs = list[idx]!;
   if ((cs.layoutMode ?? 'bundle') !== 'frame') {
     throw new Error('Only frame groupings can be collapsed into a domain bundle');

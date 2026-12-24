@@ -276,3 +276,37 @@ it('stages a CLI requirement import through the live MCP endpoint', async () => 
     expect(pending.status).toBe('pending');
   } finally { await s.close(); }
 });
+
+it('[lw-chg-035-archimate4-grouping-requirements/AC-17] canvas_act scans names before creating any proposal', async () => {
+  const s = await makeServer();
+  try {
+    const { listProposals } = await import('./proposals.js');
+    const add = (name: string) => s.client.callTool({ name: 'canvas_act', arguments: {
+      modelId: 'm', baseRevision: revisionOfProject(seedProject()), reason: 'Add a service',
+      source: { kind: 'agent' }, operations: [{ op: 'add_element', name, type: 'SERVICE' }],
+    } });
+    const fake = ['ghp', 'a'.repeat(36)].join('_');
+    const result = await add('Example ' + fake);
+    expect(result.structuredContent).toMatchObject({ code: 'SECRET_DETECTED' });
+    expect(JSON.stringify(result)).not.toContain(fake);
+    expect(await listProposals(s.archjsonDir, 'm')).toHaveLength(0);
+    expect((await add('Public application gateway')).isError).toBeFalsy();
+  } finally { await s.close(); }
+});
+
+it('[lw-chg-035-archimate4-grouping-requirements/AC-18] ingest submits a pending proposal and leaves the model alone', async () => {
+  const s = await makeServer();
+  try {
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const { listProposals } = await import('./proposals.js');
+    const path = join(s.archjsonDir, 'm.archjson');
+    const original = await readFile(path, 'utf8');
+    await promisify(execFile)('bun', ['packages/arch-cli/src/cli.ts', 'ingest', '--adapter', 'compose',
+      '--input', 'tools/fixtures/compose/sample-compose.yml', '--server', s.url, '--model', 'm']);
+    const [pending] = await listProposals(s.archjsonDir, 'm');
+    expect(pending.status).toBe('pending');
+    expect(pending.document?.elements.length).toBeGreaterThan(seedProject().elements.length);
+    expect(await readFile(path, 'utf8')).toBe(original);
+  } finally { await s.close(); }
+});

@@ -34,7 +34,7 @@ const CLI_COMMANDS: Record<string, CommandTarget> = {
   },
   ingest: {
     script: 'packages/arch-cli/src/commands/ingest.ts',
-    usage: 'ingest -- --adapter <compose|k8s|lineage> --input <path> [--model <id>] --out <proposal.json>',
+    usage: 'ingest -- --adapter <compose|k8s|lineage> --input <path> [--model <file>] --out <proposal.json> | --model <id> --server <url>',
   },
   'agent:diagram': {
     script: 'packages/arch-cli/src/commands/agent-diagram.ts',

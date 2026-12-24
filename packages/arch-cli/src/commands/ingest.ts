@@ -3,17 +3,18 @@
  * lw-chg-034 Pillar 3 (AC-9): mess-arch ingest CLI entrypoint.
  *
  * Usage: mess-arch ingest -- --adapter <compose|k8s|lineage> --input <path>
- *   [--model <id>] --out <proposal.json>
+ *   [--model <file>] --out <proposal.json> | --model <id> --server <url>
  *
  * Reads an infrastructure/lineage artifact via the named IngestAdapter,
  * computes a delta against the target model (if provided), and writes a
  * Proposal JSON payload. Read-only with respect to the canonical model.
  */
 import { readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { loadArchProject } from '@linked-workspace/arch-core';
 import { getAdapter, listAdapters } from '../ingest/registry.js';
-import { computeDelta } from '../ingest/runner.js';
+import { submit } from './submit.js';
+import { computeDelta, mergeIngest } from '../ingest/runner.js';
 
 function parseArgs(argv: string[]): Record<string, string> {
   const args: Record<string, string> = {};
@@ -40,8 +41,8 @@ async function main(): Promise<void> {
   const out = args.out;
   const modelPath = args.model;
 
-  if (!adapterName || !input || !out) {
-    console.error('Usage: mess-arch ingest -- --adapter <compose|k8s|lineage> --input <path> [--model <id>] --out <proposal.json>');
+  if (!adapterName || !input || (!out && !args.server) || (args.server && !modelPath)) {
+    console.error('Usage: mess-arch ingest -- --adapter <compose|k8s|lineage> --input <path> [--model <file>] --out <proposal.json> | --model <id> --server <url>');
     console.error(`Available adapters: ${listAdapters().join(', ')}`);
     process.exit(1);
   }
@@ -54,6 +55,17 @@ async function main(): Promise<void> {
 
   const result = await adapter.read(resolve(input));
 
+  if (args.server) {
+    // Remote proposals must never carry the local absolute path.
+    for (const el of result.elements) {
+      for (const ref of el.externalRefs) {
+        if (ref.url.startsWith('file:')) ref.url = 'file:' + encodeURIComponent(basename(input));
+      }
+      for (const entry of el.evidence) entry.artifact = basename(entry.artifact);
+    }
+    await submit(args.server, modelPath, 'Ingest ' + adapterName, project => mergeIngest(project, result));
+    return;
+  }
   let existing = null;
   if (modelPath) {
     try {

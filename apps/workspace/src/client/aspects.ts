@@ -14,6 +14,6 @@ export const ASPECT_LABELS: Record<ArchAspect, string> = {
 };
 
 /** Canonical element types grouped by aspect in the add-node dropdown. */
-export const ARCHIMATE_NEW_TYPES: ArchElementType[] = Object.keys(ARCH_ELEMENT_SEMANTICS) as ArchElementType[];
+export const ARCHIMATE_NEW_TYPES: ArchElementType[] = Object.keys(ARCH_ELEMENT_SEMANTICS).filter(type => type !== 'DOMAIN_AGGREGATE');
 
 export const ASPECT_ORDER: ArchAspect[] = ['business', 'application', 'technology', 'motivation', 'common', 'strategy', 'implementation', 'composite'];

@@ -115,6 +115,7 @@ export type Proposal = {
   id: string;
   modelId: string;
   baseRevision?: string;
+  viewId?: string;
   kind?: ProposalKind;
   operations: ProposalOperation[];
   /** Full .archjson document for `model_create` / `import` proposals. */

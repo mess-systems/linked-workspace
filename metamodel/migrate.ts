@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { readFile, writeFile } from 'node:fs/promises';
-import { parseArchProjectValue, type ArchElement, type ArchProject } from '@linked-workspace/arch-core';
+import { parseArchProjectValue, type ArchElement, type ArchProject } from '../packages/arch-core/src/index.js';
 
 // Offline conversion only. The application never imports the old vocabulary.
 function convert(element: Partial<ArchElement>) {

@@ -18,6 +18,7 @@ import {
 import { ARCHIMATE_NEW_TYPES, ASPECT_LABELS, ASPECT_ORDER } from '../aspects.js';
 import { parseSyntheticCompositeDiagramId } from '@linked-workspace/arch-render';
 import type { CollabContext } from '../context.js';
+import { graphControls } from './graph-navigation.js';
 import { mixedField } from './multi-edit.js';
 
 function edgesOnly(collab: CollabContext): boolean {
@@ -219,7 +220,7 @@ export function renderInspectorPanel(collab: CollabContext): void {
   const selected = selectedElements.length === 1 ? selectedElements[0] : undefined;
   const requirements = project && selected ? effectiveRequirements(project, selected.id) : [];
   const key = [
-    JSON.stringify(requirements),
+    ui.specRevision, JSON.stringify(requirements),
     nodes.map((n) => n.id).sort().join(','),
     edges.map((e) => e.id).sort().join(','),
     types ?? 'mix',
@@ -232,6 +233,8 @@ export function renderInspectorPanel(collab: CollabContext): void {
   ].join('|');
   if (key === lastKey) return;
   lastKey = key;
+  fields.querySelector('[data-testid="graph-controls"]')?.remove();
+  if (project && selected) fields.prepend(graphControls(collab, selected.id, project));
   fields.querySelector('[data-testid="effective-requirements"]')?.remove();
   if (requirements.length) {
     const panel = document.createElement('section');

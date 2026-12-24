@@ -26,6 +26,7 @@ import { installDock } from './dock.js';
 import { installInspectorPanel, renderInspectorPanel } from './ui/inspector-panel.js';
 import { installSettings } from './settings.js';
 import { installCommandPalette } from './ui/command-palette.js';
+import { findElement } from './ui/graph-navigation.js';
 import { matchShortcut } from './ui/shortcuts.js';
 import { applyPatchToSelection, type SelectionPatchTarget } from './ui/multi-edit.js';
 import { runCommand } from './ui/commands.js';
@@ -231,7 +232,7 @@ function frameRectForGroupFromRenderView(
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const sem of memberElementIds) {
-    const n = spec.nodes.find((x) => x.archElementId === sem && x.type !== 'GROUPING');
+    const n = spec.nodes.find((x) => x.archElementId === sem);
     if (!n) continue;
     const w = n.width ?? NODE_WIDTH;
     const h = n.height ?? NODE_HEIGHT;
@@ -305,7 +306,7 @@ function collectGroupSelectionMembers(
   const memberIds: string[] = [];
   for (const id of selectedIds) {
     const n = spec.nodes.find((x) => x.id === id);
-    if (!n || n.type === 'GROUPING') continue;
+    if (!n || parseSyntheticCompositeDiagramId(n.id)) continue;
     const sem = n.archElementId;
     if (sem && !insideSelectedFrames.has(sem)) memberIds.push(sem);
   }
@@ -4071,6 +4072,7 @@ export function mountCollabFromDocument(): void {
       return;
     }
     switch (action) {
+      case 'find-element': e.preventDefault(); findElement(collab); return;
       case 'command-palette': e.preventDefault(); palette.toggle(); return;
       case 'undo': e.preventDefault(); runUndo(); return;
       case 'redo': e.preventDefault(); runRedo(); return;
@@ -4219,7 +4221,13 @@ export function mountCollabFromDocument(): void {
       ? { timeLayerScopeId: ui.activeTimeLayerId, frameRect }
       : { frameRect };
     try {
-      createFrameCompositeFromSelection(ydoc, ui.activeViewId, memberIds, {
+      if (!onSlice && !memberCompositeIds.length) {
+        const id = 'group-' + crypto.randomUUID();
+        ydoc.transact(() => {
+          yWriteElement(ydoc, { id, type: 'GROUPING', name: tr('default.newGroup'), memberIds });
+          yWriteViewNode(ydoc, { elementId: id, ...frameRect }, ui.activeViewId);
+        });
+      } else createFrameCompositeFromSelection(ydoc, ui.activeViewId, memberIds, {
         label: tr('default.newGroup'),
         padding: pad,
         ...(memberCompositeIds.length > 0 ? { memberCompositeIds } : {}),
@@ -4239,9 +4247,10 @@ export function mountCollabFromDocument(): void {
     for (const id of [...ui.selected]) {
       const n = ui.spec.nodes.find((x) => x.id === id);
       const syn = n ? parseSyntheticCompositeDiagramId(n.id) : null;
-      if (syn?.mode !== 'frame') continue;
+      if (syn?.mode !== 'frame' && n?.type !== 'GROUPING') continue;
       try {
-        deleteViewCompositeSymbol(ydoc, ui.activeViewId, syn.compositeId);
+        if (syn) deleteViewCompositeSymbol(ydoc, ui.activeViewId, syn.compositeId);
+        else yDeleteNode(ydoc, n!.archElementId ?? id);
         ui.selected.delete(id);
         changed = true;
       } catch (err) {
@@ -4263,7 +4272,7 @@ export function mountCollabFromDocument(): void {
     const id = [...ui.selected][0]!;
     const n = ui.spec.nodes.find((x) => x.id === id);
     const g = n?.type === 'GROUPING' ? parseSyntheticCompositeDiagramId(n.id) : null;
-    if (g?.mode !== 'frame') {
+    if (g?.mode !== 'frame' && !n?.archElementId) {
       toastApi.info(tr('toast.info.selectGroupingFrame'));
       return;
     }
@@ -4275,7 +4284,7 @@ export function mountCollabFromDocument(): void {
     }).then((ok) => {
       if (!ok) return;
       try {
-        promoteFrameCompositeToDomainBundle(ydoc, ui.activeViewId, g.compositeId);
+        promoteFrameCompositeToDomainBundle(ydoc, ui.activeViewId, g?.compositeId ?? n!.archElementId!);
         ui.selected.clear();
         ui.dirty = true;
       } catch (err) {

@@ -1336,3 +1336,24 @@ body.demo-mode #page-pane { bottom: var(--demo-footer-height); }
 .library-pack-name { font: var(--type-small); color: var(--text-primary); }
 .library-pack-meta { font: var(--type-small); color: var(--text-secondary); }
 .library-pack-source { font: var(--type-small); color: var(--text-link); overflow-wrap: anywhere; }
+
+.graph-dialog {
+  width: min(880px, 90vw);
+  max-height: 85vh;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  padding: 16px;
+  font: var(--type-body);
+}
+.graph-dialog strong { display: block; margin: 8px 0 16px; }
+.graph-dialog label { display: inline-flex; align-items: center; gap: 6px; margin: 6px; }
+.graph-dialog input[type="number"] { width: 5em; }
+.graph-dialog input[type="search"] { width: 100%; margin-bottom: 8px; }
+.graph-dialog div > .btn { display: block; width: 100%; text-align: start; }
+.graph-dialog > .btn { float: right; }
+.graph-output { overflow: auto; max-height: 55vh; }
+[data-testid="graph-controls"] { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 8px; }
+[data-testid="graph-controls"] strong { width: 100%; }
+[data-testid="graph-controls"] .btn { white-space: normal; overflow-wrap: anywhere; }

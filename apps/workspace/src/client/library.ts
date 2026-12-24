@@ -72,6 +72,7 @@ export function installLibrary(collab: CollabContext): void {
     cloudLabel.textContent = tr('library.cloudGroup');
     list.appendChild(cloudLabel);
     for (const preset of CLOUD_PRESETS) {
+      if (!Object.hasOwn(ARCH_ELEMENT_SEMANTICS, preset.type)) continue;
       const item = document.createElement('button');
       item.className = 'lib-item';
       item.dataset.presetId = preset.id;

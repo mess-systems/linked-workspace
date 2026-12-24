@@ -95,7 +95,9 @@ function scanValue(value: unknown, path: string, findings: SecretFinding[]): voi
     if (
       value.length >= HIGH_ENTROPY_MIN_LENGTH &&
       !isLikelyNonSecret(value) &&
-      shannonEntropy(value) > HIGH_ENTROPY_THRESHOLD
+      (['name', 'title', 'reason'].includes(path.split('.').at(-1) ?? '')
+        ? value.split(/\s+/).some(part => part.length >= HIGH_ENTROPY_MIN_LENGTH && shannonEntropy(part) > HIGH_ENTROPY_THRESHOLD)
+        : shannonEntropy(value) > HIGH_ENTROPY_THRESHOLD)
     ) {
       findings.push({ path, category: 'high-entropy', message: 'High-entropy string detected (possible token)' });
     }
@@ -108,7 +110,7 @@ function scanValue(value: unknown, path: string, findings: SecretFinding[]): voi
   if (value !== null && typeof value === 'object') {
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
       // Skip well-known non-secret fields.
-      if (['id', 'type', 'name', 'x', 'y', 'width', 'height', 'revision', 'modelId', 'viewId'].includes(key)) {
+      if (['id', 'type', 'x', 'y', 'width', 'height', 'revision', 'modelId', 'viewId'].includes(key)) {
         // Still scan nested objects but skip the scalar value itself.
         if (typeof val === 'object' && val !== null) {
           scanValue(val, `${path}.${key}`, findings);

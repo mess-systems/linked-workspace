@@ -29,7 +29,7 @@ import { createMcpHandler, Server, type McpHttpHandler } from '@modelcontextprot
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { AuthProvider, PolicyEngine, Principal } from '@linked-workspace/arch-access';
 import { renderArchJsonToPngBuffer } from '@linked-workspace/arch-render/headless';
-import { bindRequirements, requirementModuleSchema, effectiveRequirements, ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, BUILT_IN_PROFILES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
+import { impactGraph, whereUsed, bindRequirements, requirementModuleSchema, effectiveRequirements, ARCH_ELEMENT_SEMANTICS, ARCH_RELATION_TYPES, BUILT_IN_PROFILES, CATALOG_TYPES, findView, propertyAllowedValues, stringifyArchProject, type ArchProject, type LoadedIconPack } from '@linked-workspace/arch-core';
 import { CATALOG_DOC } from './policy-resource.js';
 import { z } from 'zod/v4';
 import type { Doc as YDoc } from 'yjs';
@@ -1015,6 +1015,7 @@ async function handleAct(deps: CanvasMcpDeps, session: Session, rawArgs: unknown
   const proposal = await createProposal(deps.archjsonDir, {
     modelId: args.modelId,
     baseRevision: args.baseRevision,
+    viewId: args.viewId,
     operations: args.operations as ProposalOperation[],
     // Store the resolved preview so resolveProposalProject never re-applies
     // operations (which would duplicate elements after the base model changes).
@@ -1554,7 +1555,7 @@ export async function resolveProposalProject(
       diff: computeStructuredDiff(base, proposal.resolvedProject),
     };
   }
-  const { preview } = await applyOperations(base, undefined, proposal.operations as ProposalOperation[]);
+  const { preview } = await applyOperations(base, proposal.viewId, proposal.operations as ProposalOperation[]);
   return {
     project: preview,
     viewIds: preview.views.map((v) => v.id),
@@ -1788,56 +1789,20 @@ async function handleImpactAnalysis(deps: CanvasMcpDeps, rawArgs: unknown): Prom
     return toolErrorShape({ code: 'NOT_FOUND', message: `Element not found: ${elementId}`, hint: 'List elements with canvas_snapshot and retry with a known id.' });
   }
 
-  // BFS over the relation graph.
-  const visited = new Set<string>([elementId]);
-  const impacted: { id: string; name: string; type: string; hop: number; direction: string; owner?: string; trustBoundary?: string }[] = [];
-  const crossedBoundaries: { from: string; to: string; viaRelation: string }[] = [];
+  const { steps, visited, relations } = impactGraph(project, elementId, maxDepth, direction);
+  const elMap = new Map(project.elements.map(e => [e.id, e]));
   const owners = new Set<string>();
   if (el.owner) owners.add(el.owner);
-
-  const elMap = new Map(project.elements.map((e) => [e.id, e]));
-  let frontier = [elementId];
-  for (let depth = 1; depth <= maxDepth; depth++) {
-    const next: string[] = [];
-    for (const currentId of frontier) {
-      const current = elMap.get(currentId);
-      if (!current) continue;
-      for (const rel of project.relations) {
-        let neighborId: string | null = null;
-        let dir: string = '';
-        if ((direction === 'downstream' || direction === 'both') && rel.source === currentId) {
-          neighborId = rel.target;
-          dir = 'downstream';
-        } else if ((direction === 'upstream' || direction === 'both') && rel.target === currentId) {
-          neighborId = rel.source;
-          dir = 'upstream';
-        }
-        if (!neighborId || visited.has(neighborId)) continue;
-        visited.add(neighborId);
-        const neighbor = elMap.get(neighborId);
-        if (!neighbor) continue;
-        impacted.push({
-          id: neighbor.id,
-          name: neighbor.name,
-          type: neighbor.type,
-          hop: depth,
-          direction: dir,
-          ...((neighbor as unknown as { owner?: string }).owner ? { owner: (neighbor as unknown as { owner: string }).owner } : {}),
-          ...((neighbor as unknown as { trustBoundary?: string }).trustBoundary ? { trustBoundary: (neighbor as unknown as { trustBoundary: string }).trustBoundary } : {}),
-        });
-        if (neighbor.owner) owners.add(neighbor.owner);
-        // Detect trust boundary crossings.
-        const curTb = (current as unknown as { trustBoundary?: string }).trustBoundary;
-        const nTb = (neighbor as unknown as { trustBoundary?: string }).trustBoundary;
-        if (curTb && nTb && curTb !== nTb) {
-          crossedBoundaries.push({ from: curTb, to: nTb, viaRelation: rel.id });
-        }
-        next.push(neighborId);
-      }
-    }
-    frontier = next;
-    if (frontier.length === 0) break;
-  }
+  const impacted = steps.map(({ id, hop, direction }) => {
+    const { name, type, owner, trustBoundary } = elMap.get(id)!;
+    if (owner) owners.add(owner);
+    return { id, name, type, hop, direction, owner, trustBoundary };
+  });
+  const crossedBoundaries = relations.flatMap(r => {
+    const from = elMap.get(r.source)?.trustBoundary;
+    const to = elMap.get(r.target)?.trustBoundary;
+    return from && to && from !== to ? [{ from, to, viaRelation: r.id }] : [];
+  });
 
   // Linked docs (Pillar 2 integration).
   let linkedDocs: unknown[] = [];
@@ -1845,7 +1810,7 @@ async function handleImpactAnalysis(deps: CanvasMcpDeps, rawArgs: unknown): Prom
     const docsRoot = join(deps.archjsonDir, '..', '..', 'docs');
     const index = await buildDocsIndex(docsRoot);
     const allDocs = new Map<string, unknown>();
-    for (const id of visited) {
+    for (const id of visited.keys()) {
       for (const doc of index.byNode.get(id) ?? []) {
         allDocs.set(doc.path, { path: doc.path, kind: doc.kind, title: doc.title, status: doc.status });
       }
@@ -1861,6 +1826,8 @@ async function handleImpactAnalysis(deps: CanvasMcpDeps, rawArgs: unknown): Prom
     direction,
     maxDepth,
     effectiveRequirements: effectiveRequirements(project, elementId),
+    views: whereUsed(project, elementId).map(({ id, name }) => ({ id, name })),
+    relations,
     impactedCount: impacted.length,
     impacted,
     crossedTrustBoundaries: crossedBoundaries,
