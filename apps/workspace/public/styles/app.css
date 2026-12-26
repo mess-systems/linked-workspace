@@ -1293,7 +1293,7 @@ select:focus, input:focus, textarea:focus {
   }
 }
 
-/* ---- lw-chg-019: demo mode (public demo footer, Connect agent panel) ---- */
+/* ---- lw-chg-019: demo mode (demo footer, Connect agent panel) ---- */
 :root { --demo-footer-height: 28px; }
 
 /* #topbar is in the selector: #topbar .btn:has(> .lw-icon) has higher

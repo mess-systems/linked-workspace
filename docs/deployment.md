@@ -94,9 +94,9 @@ revision is part of both the policy input and the adapter cache key, so a change
 never answered from a stale cache entry. Policy tests run in the pinned OPA image with
 `bun run test:policies` (see [openpolicyagent.org](https://openpolicyagent.org/)).
 
-## Public demo (Cloudflare)
+## Demo (Cloudflare)
 
-A public demo of the workspace runs at https://demo.mess.systems on Cloudflare: one Worker
+A demo of the workspace runs inside the private network at `demo.gov.ext.svc.mess.systems`, reachable after connecting through `vpn.mess.systems`, on Cloudflare: one Worker
 plus one container per visitor session. The deployment scripts, the runbook (start limits,
 container lifecycle, rollback, first deploy) and the measured container numbers live in
 [docs/demo-operations.md](demo-operations.md) and [docs/demo-measurements.md](demo-measurements.md);

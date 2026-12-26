@@ -5,6 +5,7 @@ Date: 2026-10-27
 Updated: 2026-11-27, first version without a public instance, addresses per naming-standard v2.7
 Updated: 2026-12-27, staff sign-in and certificates aligned with the naming standard after [PR #9](https://github.com/mess-systems/naming-standard/pull/9)
 Updated: 2026-12-27, staff tiles portal moved inside the private network, per the naming standard
+Updated: 2026-12-27, demo moved inside the private network
 
 ## Context
 
@@ -34,7 +35,7 @@ Publishing:
 - Each public host gets its own TLS certificate and key, issued by the proxy (ACME) or by a separate process with a DNS check. A wildcard certificate is never shared across `x.mess.systems` and products ([TLS](https://github.com/mess-systems/naming-standard/blob/main/01-naming-conventions.md#7-tls)).
 - A `*.x.mess.systems` record is created in the DNS zone, pointing at the proxy address. TLS for products is terminated by the proxy, not by the DNS provider.
 - Each product is a separate proxy HTTP service, with the target being the internal address where the instance runs.
-- Access is restricted at the proxy: authentication through OIDC with a group restriction, or access only from the internal network by group. For a public demo, authentication is turned off and operational paths are closed.
+- Access is restricted at the proxy: authentication through OIDC with a group restriction, or access only from the internal network by group. For the demo, authentication is turned off and operational paths are closed.
 - Staff connect through `vpn.mess.systems`, the only public exception ([public exceptions](https://github.com/mess-systems/naming-standard/blob/main/catalog/dns-exceptions.yaml)), and then open the employee tiles portal at `intranet.collab.corp.svc.mess.systems`, which is reachable only inside the private network. The canonical internal names of the sign-in service and the mesh coordinator, `sso.iam.shared.svc.mess.systems` and `mesh.net.shared.svc.mess.systems`, stay private. The main path to a staff tool is a tile on `intranet.collab.corp.svc.mess.systems`; inside the private network staff can also use short links `go.svc.mess.systems/<word>` (HTTPS only), whose canonical service is `go.collab.corp.svc.mess.systems`. Bare `go/` is only a deferred pilot ([staff links](https://github.com/mess-systems/naming-standard/blob/main/04-identity-conventions.md#43-mesh-dns)).
 - Staff requests go to `help@mess.systems` and one portal, `service-desk.esm.corp.svc.mess.systems`, in the domain `esm`. There is no `it@` address and no separate staff-help address. Confidential reports use a closed channel outside the shared inbox and portal. A staff tool is never published under a short public name such as `service-desk.mess.systems` ([mail and support](https://github.com/mess-systems/naming-standard/blob/main/08-operations-objects.md#61-mail-and-support)).
 
@@ -43,7 +44,7 @@ Instances of the mess.systems contour:
 | Instance | Address | Data | Access |
 |---|---|---|---|
 | Platform showcase | `x.mess.systems` | product list | public |
-| linked-workspace, public demo (planned) | `demo.mess.systems` (ADR-020, hosted on Cloudflare, not through this proxy) | temporary sessions with the sample model | public, bot check, no sign-in |
+| linked-workspace, demo (planned) | `demo.gov.ext.svc.mess.systems` (ADR-020) | temporary sessions with the sample model | internal only, after connecting through `vpn.mess.systems`, bot check, no sign-in |
 | linked-workspace, working | `app.linked-workspace.x.mess.systems` | company models and wiki | access by group through the proxy, or staff SSO through the internal tiles portal `intranet.collab.corp.svc.mess.systems` by group |
 
 ## Consequences
@@ -53,7 +54,7 @@ Instances of the mess.systems contour:
 - Contour isolation is provided by deployment; built-in multi-tenancy is not needed for the first phases.
 - The instance machine does not need a public IP address or inbound ports. Inbound ports are open only on the proxy.
 - The proxy address is visible in DNS. This is accepted: it already accepts inbound connections.
-- A public demo without authentication is a deliberate choice: the demo holds only demo data and is read-only in the application itself.
+- A demo without authentication is a deliberate choice: the demo holds only demo data and is read-only in the application itself. Since 2026-12-27 it is reachable only inside the private network.
 - If SSO through an external OIDC provider is chosen for the working instance, the proxy callback must be registered with the provider.
 - Product updates are performed in each contour separately. The product version and the `.archjson` schema revision must be visible.
 - Instance configuration must not contain default values that point at anyone's infrastructure.
@@ -68,10 +69,10 @@ Instances of the mess.systems contour:
 
 ## Update 2026-11-27
 
-The first public version is the repository and the code, with no publishing through a reverse proxy. The public demo is the exception that does not need the proxy: ADR-020 plans to host it on Cloudflare at `demo.mess.systems`. The decision on contours and the publishing method from this ADR is kept for a working instance. Until then there is no need to deploy a proxy or to create product addresses.
+The first public version is the repository and the code, with no publishing through a reverse proxy. The demo is not public: ADR-020 plans it as internal only, at `demo.gov.ext.svc.mess.systems`, reachable after connecting through `vpn.mess.systems`. The decision on contours and the publishing method from this ADR is kept for a working instance. Until then there is no need to deploy a proxy or to create product addresses.
 
 Example addresses are aligned to naming-standard v2.7:
 
-- public demo: `demo.mess.systems` (ADR-020), which replaces the earlier `linked-workspace.x.mess.systems` reservation;
+- demo: `demo.gov.ext.svc.mess.systems` (ADR-020), internal only, which replaces the earlier `linked-workspace.x.mess.systems` reservation;
 - working instance of the mess.systems contour: `app.linked-workspace.x.mess.systems`, access by the access group set in the naming-standard;
 - the name `linked-workspace-internal.x.mess.systems` is not used.

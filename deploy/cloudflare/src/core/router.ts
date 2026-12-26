@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Platform-neutral request router of the public demo Worker.
+ * Platform-neutral request router of the demo Worker.
  *
  * - GET / without a valid session cookie returns the start page (Turnstile + Start demo).
  * - POST /start carries the Turnstile token; checks run in this order and never skip:
@@ -39,7 +39,7 @@ export interface DemoConfig {
   turnstileSiteKey: string;
   /** Hostname checked against the Siteverify response. */
   demoHost: string;
-  /** Public base of MCP addresses, e.g. https://demo.mess.systems */
+  /** Base of MCP addresses of the internal demo, e.g. the host demo.gov.ext.svc.mess.systems over HTTPS */
   mcpBaseUrl: string;
   sourceRef: string;
 }

@@ -99,9 +99,9 @@ describe('lw-chg-019-public-demo-cloudflare', () => {
     }
   });
 
-  it('[lw-chg-019-public-demo-cloudflare/AC-17] the README names the demo at https://demo.mess.systems with temporary data, agent off and no sign-in, keeps the self-run warning and drops the "no hosted service" lines', () => {
+  it('[lw-chg-019-public-demo-cloudflare/AC-17] the README names the internal demo at demo.gov.ext.svc.mess.systems with temporary data, agent off and no sign-in, keeps the self-run warning and drops the "no hosted service" lines', () => {
     const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8');
-    expect(readme).toContain('https://demo.mess.systems');
+    expect(readme).toContain('demo.gov.ext.svc.mess.systems');
     expect(readme).toMatch(/no sign-in/i);
     expect(readme).toMatch(/temporary/i);
     expect(readme).toMatch(/agent is off/i);
@@ -111,9 +111,9 @@ describe('lw-chg-019-public-demo-cloudflare', () => {
     expect(readme).toContain('Do not publish an instance to the internet');
     const security = readFileSync(join(repoRoot, 'SECURITY.md'), 'utf8');
     expect(security).toContain('Do not publish an instance to the internet');
-    expect(security).toContain('https://demo.mess.systems');
+    expect(security).toContain('demo.gov.ext.svc.mess.systems');
     const roadmap = readFileSync(join(repoRoot, 'ROADMAP.md'), 'utf8');
-    expect(roadmap).toContain('https://demo.mess.systems');
+    expect(roadmap).toContain('demo.gov.ext.svc.mess.systems');
     expect(roadmap).not.toMatch(/no public hosted instance/i);
     expect(roadmap).not.toContain('There is no public hosted instance');
   });

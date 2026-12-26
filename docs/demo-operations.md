@@ -1,7 +1,9 @@
-# Operating the public demo (runbook)
+# Operating the demo (runbook)
 
-The public demo of linked-workspace runs as one Cloudflare Worker with Durable Objects
-and one container per visitor session at `https://demo.mess.systems`
+The demo of linked-workspace runs as one Cloudflare Worker with Durable Objects
+and one container per visitor session at `demo.gov.ext.svc.mess.systems`. It is internal only: it is reachable
+after connecting through `vpn.mess.systems` and has no name in public DNS (decision of
+2026-12-27)
 ([ADR-020](adr/ADR-020-public-demo-on-cloudflare.md)). This runbook is the maintainer's
 part: everything here is done by hand in the Cloudflare dashboard or with Wrangler. No
 account identifier, no e-mail address and no token belongs in this document or in the
@@ -27,7 +29,7 @@ resort, not the only brake.
    `wrangler secret put TURNSTILE_SECRET` / `wrangler secret put SESSION_KEY`. A missing
    secret refuses every start with the "not configured" page; the check is never
    skipped. Never put a secret in the repository, the image, a log or a commit.
-3. **Turnstile widget.** Turnstile, Add widget for the hostname `demo.mess.systems`,
+3. **Turnstile widget.** Turnstile, Add widget for the hostname `demo.gov.ext.svc.mess.systems`,
    mode Managed. Put the site key into the deployed Worker variables
    (`TURNSTILE_SITE_KEY`; the committed value is a placeholder) and the secret key as
    `TURNSTILE_SECRET` in step 2.
@@ -40,17 +42,15 @@ resort, not the only brake.
    holds pending alarms while open WebSocket messages continue, which could keep a
    session alive past the end its alarm is supposed to enforce.
 
-## Smoke test, then the Custom Domain
+## Smoke test
 
 1. Run `bash deploy/cloudflare/smoke.sh https://<worker>.workers.dev`. With
    `CLOUDFLARE_DUMMY=1` it also does a full start with Cloudflare's dummy Turnstile test
    keys (Open Question 9 of the change) and checks a made-up MCP address is refused.
-2. After a green smoke test and the maintainer's explicit OK, add the Custom Domain:
-   Workers & Pages, the Worker, Settings, Domains & Routes, Add, Custom Domain,
-   `demo.mess.systems`. Cloudflare creates the proxied DNS record and the certificate
-   itself. To remove the demo, remove the Custom Domain under Domains & Routes, check
-   the zone's DNS records afterwards, and remove the certificate it created under
-   SSL/TLS, Edge Certificates.
+2. Do not add a public Custom Domain: the demo must stay out of public DNS and be
+   reachable only from the private network, at `demo.gov.ext.svc.mess.systems`. How the Cloudflare deployment
+   is published to the private network only is not decided yet; it needs the
+   maintainer's decision before any deploy beyond `workers.dev`.
 
 ## While it runs
 
@@ -68,7 +68,7 @@ resort, not the only brake.
 
 1. Set the Worker variable `DEMO_PAUSED` to `1`: new sessions are refused with the
    paused page, running ones end at their normal limits.
-2. Hard stop: remove the Custom Domain, or delete the Container application (deleting an
+2. Hard stop: delete the Container application (deleting an
    application also deletes its instances).
 
 ## What the demo is and is not

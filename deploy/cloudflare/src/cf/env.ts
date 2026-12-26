@@ -36,8 +36,8 @@ export function configFromEnv(env: Env): DemoConfig {
     turnstileSecret: env.TURNSTILE_SECRET ?? '',
     sessionKey: env.SESSION_KEY ?? '',
     turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? '',
-    demoHost: env.DEMO_HOST ?? 'demo.mess.systems',
-    mcpBaseUrl: env.MCP_BASE_URL ?? `https://${env.DEMO_HOST ?? 'demo.mess.systems'}`,
+    demoHost: env.DEMO_HOST ?? 'demo.gov.ext.svc.mess.systems',
+    mcpBaseUrl: env.MCP_BASE_URL ?? `https://${env.DEMO_HOST ?? 'demo.gov.ext.svc.mess.systems'}`,
     sourceRef: env.SOURCE_REF ?? 'dev',
   };
 }

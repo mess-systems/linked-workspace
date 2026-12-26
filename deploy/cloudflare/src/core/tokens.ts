@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Session identity for the public demo (platform neutral).
+ * Session identity for the demo (platform neutral).
  *
  * - Session id: 128 random bits, base64url.
  * - Browser cookie `__Host-lw-demo=<id>.<expires>.<mac>` where mac is

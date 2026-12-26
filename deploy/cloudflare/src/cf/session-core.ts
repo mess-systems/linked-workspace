@@ -75,7 +75,7 @@ export class SessionCore {
       stored ?? {
         mcpUrl: '',
         sourceRef: this.env.SOURCE_REF ?? 'dev',
-        demoHost: this.env.DEMO_HOST ?? 'demo.mess.systems',
+        demoHost: this.env.DEMO_HOST ?? 'demo.gov.ext.svc.mess.systems',
         deadline: 0,
       }
     );
