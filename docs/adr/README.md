@@ -27,7 +27,7 @@ New ADRs use the [MADR 4.0](https://github.com/adr/madr) template: copy [`templa
 | [ADR-017](ADR-017-agent-context-in-repository.md) | Agent context lives in the repository | Proposed | |
 | [ADR-018](ADR-018-acceptance-and-release-notes.md) | Acceptance scenarios, review stand and release notes | Proposed | |
 | [ADR-019](ADR-019-mcp-canvas-server-and-mcp-app.md) | MCP canvas server and MCP App | Accepted | |
-| [ADR-020](ADR-020-public-demo-on-cloudflare.md) | Public demo on Cloudflare Containers at demo.mess.systems | Proposed | |
+| [ADR-020](ADR-020-public-demo-on-cloudflare.md) | Demo on Cloudflare Containers, internal only, at demo.gov.ext.svc.mess.systems | Proposed | |
 | [ADR-021](ADR-021-adopt-app-factory-template.md) | Adopt the app-factory template and keep the project-specific parts | Proposed | |
 | [ADR-022](ADR-022-presentation-layer-separation.md) | Presentation layer separation | Proposed | |
 | [ADR-023](ADR-023-architecture-knowledge-and-standards.md) | Architecture knowledge layer and standards-aligned ingestion | Proposed | |

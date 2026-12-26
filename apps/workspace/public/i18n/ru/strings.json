@@ -585,7 +585,7 @@
   "demo.connectAgent": "Подключить агента",
   "demo.connectAgentTitle": "Подключите своего агента через MCP-адрес сессии",
   "demo.sessionBadge": "Демо-сессия",
-  "demo.footer.tag": "Публичное демо",
+  "demo.footer.tag": "Демо",
   "demo.footer.data": "данные временны и видны только вам",
   "demo.footer.licence": "AGPL-3.0-only",
   "demo.footer.source": "Исходный код",

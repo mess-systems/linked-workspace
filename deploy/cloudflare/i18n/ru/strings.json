@@ -1,6 +1,6 @@
 {
   "demo.topbar.product": "LINKED-WORKSPACE",
-  "demo.topbar.badge": "Публичное демо",
+  "demo.topbar.badge": "Демо",
   "demo.topbar.source": "Исходный код",
   "demo.start.title": "Попробуйте linked-workspace в браузере",
   "demo.start.body": "Начните временную сессию полного редактора. Всё, что вы нарисуете, принадлежит только вам и удаляется, когда сессия заканчивается.",
@@ -32,7 +32,7 @@
   "demo.status.notConfigured.body": "На этом сервере демо не хватает обязательных настроек, поэтому сессии пока не запускаются.",
   "demo.status.notConfigured.hint": "Оператору: задайте секрет проверки и секрет подписи",
   "demo.status.notConfigured.action": "Смотреть исходный код",
-  "demo.footer.tag": "ПУБЛИЧНОЕ ДЕМО",
+  "demo.footer.tag": "ДЕМО",
   "demo.footer.data": "данные временны и видны только вам",
   "demo.footer.licence": "AGPL-3.0-only",
   "demo.footer.source": "Исходный код"

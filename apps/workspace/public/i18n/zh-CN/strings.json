@@ -585,7 +585,7 @@
   "demo.connectAgent": "连接代理",
   "demo.connectAgentTitle": "通过会话的 MCP 地址连接您自己的代理",
   "demo.sessionBadge": "演示会话",
-  "demo.footer.tag": "公开演示",
+  "demo.footer.tag": "演示",
   "demo.footer.data": "数据为临时数据，仅对您可见",
   "demo.footer.licence": "AGPL-3.0-only",
   "demo.footer.source": "源代码",

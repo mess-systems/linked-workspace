@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Smoke test for the deployed demo Worker. Maintainer-run after a deploy, before the
-# Custom Domain is added. Never run by agents against a Cloudflare address; locally it
+# Smoke test for the deployed demo Worker. Maintainer-run after a deploy, before it is published internally.
+# Never run by agents against a Cloudflare address; locally it
 # is exercised against the dev server (bun deploy/cloudflare/src/dev-server.ts).
 #
 # Usage:

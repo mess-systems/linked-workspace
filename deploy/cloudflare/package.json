@@ -2,7 +2,7 @@
   "name": "@linked-workspace/cloudflare-demo",
   "private": true,
   "type": "module",
-  "description": "Public demo of linked-workspace on Cloudflare: Worker, Admission and Session Durable Objects, one container per session.",
+  "description": "Demo of linked-workspace on Cloudflare: Worker, Admission and Session Durable Objects, one container per session.",
   "scripts": {
     "dev": "wrangler dev",
     "dev:local": "bun src/dev-server.ts",

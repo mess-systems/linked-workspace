@@ -1,5 +1,7 @@
 # Spec Delta
 
+> **Update 2026-12-27.** The maintainer decided that the demo is not public. It lives only inside the private network, at `demo.gov.ext.svc.mess.systems`, and is reachable after connecting through `vpn.mess.systems`. It has no name in public DNS. How the Cloudflare deployment is kept reachable only from the private network is not decided yet.
+
 ## Purpose
 
 Acceptance scenarios of `lw-chg-019-public-demo-cloudflare` for `public-demo`. Source: the maintainer's decisions of 2026-12-06 and variant C of the Cloudflare evaluation; related requirements LW-NFR-SEC-006, LW-NFR-SEC-007, LW-NFR-OPS-004, LW-NFR-OPS-005. Ids are stable; tests carry `[lw-chg-019-public-demo-cloudflare/AC-n]` in the title. Every scenario is covered by an e2e or an integration test, never by a placeholder.
@@ -8,7 +10,7 @@ Acceptance scenarios of `lw-chg-019-public-demo-cloudflare` for `public-demo`. S
 
 ### Requirement: Start a private session
 
-The public demo SHALL give each visitor a private, writable copy of the sample workspace (an example AWS serverless web application) after a successful human check.
+The demo SHALL give each visitor a private, writable copy of the sample workspace (an example AWS serverless web application) after a successful human check.
 
 #### Scenario: AC-1 Start a session
 
@@ -36,7 +38,7 @@ The public demo SHALL give each visitor a private, writable copy of the sample w
 
 ### Requirement: Bounded use of the demo
 
-The public demo SHALL bound its running sessions, their length, the start rate per address and the container time per month.
+The demo SHALL bound its running sessions, their length, the start rate per address and the container time per month.
 
 #### Scenario: AC-5 A full demo says so
 
@@ -82,7 +84,7 @@ The public demo SHALL bound its running sessions, their length, the start rate p
 
 ### Requirement: Contained sessions, agent off, MCP per session
 
-The public demo SHALL keep session containers off the internet, keep the built-in agent off and offer each visitor an MCP address of their own session only.
+The demo SHALL keep session containers off the internet, keep the built-in agent off and offer each visitor an MCP address of their own session only.
 
 #### Scenario: AC-12 Session containers have no outbound internet
 
@@ -105,7 +107,7 @@ The public demo SHALL keep session containers off the internet, keep the built-i
 
 ### Requirement: Licence offer and truthful documentation
 
-The public demo SHALL show the AGPL-3.0-only source offer for the running version, and the documentation SHALL describe the demo without the old "no hosted service" claims.
+The demo SHALL show the AGPL-3.0-only source offer for the running version, and the documentation SHALL describe the demo without the old "no hosted service" claims.
 
 #### Scenario: AC-15 Footer with the source offer
 
@@ -121,7 +123,7 @@ The public demo SHALL show the AGPL-3.0-only source offer for the running versio
 #### Scenario: AC-17 The README describes the demo
 
 - **WHEN** a reader opens the README
-- **THEN** it names the public demo at `https://demo.mess.systems`, says that data is temporary, that the agent is off and that no sign-in is needed
+- **THEN** it names the demo at `demo.gov.ext.svc.mess.systems`, says that data is temporary, that the agent is off and that no sign-in is needed
 - **AND** it no longer says that no hosted service exists, and it still warns against publishing a self-run instance without authentication
 
 #### Scenario: AC-18 One example address, no internal gateway in the repository

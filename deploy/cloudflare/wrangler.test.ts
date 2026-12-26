@@ -62,6 +62,6 @@ describe('lw-chg-019 wrangler.jsonc', () => {
     expect(vars['SESSION_MAX_MINUTES']).toBe('20');
     expect(vars['STARTS_PER_ADDRESS_PER_DAY']).toBe('10');
     expect(vars['MONTHLY_CONTAINER_MINUTES']).toBe('6000');
-    expect(vars['DEMO_HOST']).toBe('demo.mess.systems');
+    expect(vars['DEMO_HOST']).toBe('demo.gov.ext.svc.mess.systems');
   });
 });

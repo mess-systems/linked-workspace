@@ -19,7 +19,7 @@ COPY . .
 RUN bun run build
 
 # Seed default workspace data into the image (overridden by volume in compose),
-# plus the sample workspace of the public demo (the Worker sets DATA_DIR=/data/demo-workspace).
+# plus the sample workspace of the demo (the Worker sets DATA_DIR=/data/demo-workspace).
 RUN mkdir -p /data/workspace /data/demo-workspace /data/yjs && \
     if [ -d tools/fixtures/workspace ]; then cp -a tools/fixtures/workspace/. /data/workspace/; fi && \
     if [ -d tools/fixtures/demo-workspace ]; then cp -a tools/fixtures/demo-workspace/. /data/demo-workspace/; fi && \

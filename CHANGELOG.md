@@ -24,7 +24,7 @@ First tagged release. Milestone v0.2.0: 26 merged pull requests.
   200-operation cap with a size limit.
 - Agent documentation (`docs/agents.md`), llm-off hint, CI conformance fixture
   and `--json` CLI output.
-- Public demo on Cloudflare (Worker + one throwaway container per session,
+- Demo on Cloudflare (Worker + one throwaway container per session,
   Turnstile, cost caps in code); deployment is a maintainer runbook step.
 
 ### Fixes
@@ -36,12 +36,12 @@ First tagged release. Milestone v0.2.0: 26 merged pull requests.
 
 ### Documentation
 
-- ADR-019 MCP canvas server, ADR-020 public demo on Cloudflare Containers,
+- ADR-019 MCP canvas server, ADR-020 demo on Cloudflare Containers,
   demo operations runbook, agent recipes and conformance notes.
 
 ### Known limitations
 
-- The public demo at `demo.mess.systems` is not deployed yet; deploy, smoke and
+- The demo at `demo.gov.ext.svc.mess.systems`, internal only and reachable after connecting through `vpn.mess.systems`, is not deployed yet; deploy, smoke and
   the first Billable Usage measurement are maintainer steps (issue #44).
 - Vendor cloud icon packs remain a separate proposal (issue #38).
 - `lw-chg-020` canvas type icons is proposed, not approved (issue #71).

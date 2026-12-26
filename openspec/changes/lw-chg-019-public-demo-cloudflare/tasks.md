@@ -1,5 +1,7 @@
 # Tasks
 
+> **Update 2026-12-27.** The maintainer decided that the demo is not public. It lives only inside the private network, at `demo.gov.ext.svc.mess.systems`, and is reachable after connecting through `vpn.mess.systems`. It has no name in public DNS. How the Cloudflare deployment is kept reachable only from the private network is not decided yet.
+
 Depends on: none. Start only when these are on `origin/main`.
 
 Order: 0, then 1 and 2 in parallel, then 3, 4, 5, 6, 7. Each group may be its own pull request. Every pull request lists the scenarios it covers, with steps, expected result and test title. Nothing in this change touches the Cloudflare account or DNS; groups 1 and 5 contain steps that only the maintainer runs, and the agent stops before them.
@@ -10,7 +12,7 @@ Order: 0, then 1 and 2 in parallel, then 3, 4, 5, 6, 7. Each group may be its ow
 
 ## 1. Measure before choosing (#44)
 
-- [x] 1.1 Re-read the Containers pages linked in `design.md` and record every difference. With Docker locally: image size, memory and CPU of one idle editor and of one editor with a layout run, start time of the server. Run a one-session test on the maintainer's Cloudflare account **only after the maintainer's explicit OK**: cold start, real memory use, whether `basic` is enough. Decide the instance type and the monthly budget default. Output: `docs/demo-measurements.md` (no account id, no host names other than `demo.mess.systems` and `workers.dev` patterns). Verified by: the document and the values it sets in `wrangler.jsonc` (supports AC-5, AC-9).
+- [x] 1.1 Re-read the Containers pages linked in `design.md` and record every difference. With Docker locally: image size, memory and CPU of one idle editor and of one editor with a layout run, start time of the server. Run a one-session test on the maintainer's Cloudflare account **only after the maintainer's explicit OK**: cold start, real memory use, whether `basic` is enough. Decide the instance type and the monthly budget default. Output: `docs/demo-measurements.md` (no account id, no host names other than `demo.gov.ext.svc.mess.systems` and `workers.dev` patterns). Verified by: the document and the values it sets in `wrangler.jsonc` (supports AC-5, AC-9).
 
 ## 2. Server demo mode (#44)
 
@@ -37,12 +39,12 @@ Order: 0, then 1 and 2 in parallel, then 3, 4, 5, 6, 7. Each group may be its ow
 
 - [x] 5.1 `deploy/cloudflare/deploy.sh`: sets `SOURCE_REF` from `git rev-parse HEAD`; stops before any build when the tree is dirty or the commit is not an ancestor of `origin/main`. Verified by AC-16 (test with temporary git repositories).
 - [x] 5.2 `deploy/cloudflare/smoke.sh`: against a given base URL, checks the start page, a refused start without a token, the footer link, the agent routes, and (with Cloudflare's dummy test keys, if the maintainer agrees, Open Question 9) a full start and a made-up MCP address. Not a scenario test; its result is a manual line in the pull request.
-- [x] 5.3 `docs/demo-operations.md`: the maintainer's steps from `design.md` (alerts, spending limit for Workers, Durable Objects alert only, Turnstile widget, secrets, Custom Domain, manual stop, first cost check). No account id, no e-mail address, no token. Verified by the forbidden-pattern check and review.
+- [x] 5.3 `docs/demo-operations.md`: the maintainer's steps from `design.md` (alerts, spending limit for Workers, Durable Objects alert only, Turnstile widget, secrets, internal publication, manual stop, first cost check). No account id, no e-mail address, no token. Verified by the forbidden-pattern check and review.
 - [ ] 5.4 After the first approved test deploy: look at Billable Usage and record whether Containers cost appears there, in `docs/demo-measurements.md`.
 
 ## 6. Documentation (#44)
 
-- [x] 6.1 ADR-020 (MADR 4.0): public demo on Cloudflare Containers, demo address `demo.mess.systems` instead of the `linked-workspace.x.mess.systems` of ADR-002, AGPL source offer in demo mode, cost ceiling by code. Add it to the ADR index. Done in the approval pull request (`docs/adr/ADR-020-public-demo-on-cloudflare.md`).
+- [x] 6.1 ADR-020 (MADR 4.0): demo on Cloudflare Containers, demo address `demo.gov.ext.svc.mess.systems` instead of the `linked-workspace.x.mess.systems` of ADR-002, AGPL source offer in demo mode, cost ceiling by code. Add it to the ADR index. Done in the approval pull request (`docs/adr/ADR-020-public-demo-on-cloudflare.md`).
 - [x] 6.2 README: name the demo and its limits, replace "no mess.systems-hosted service", "Not a hosted service" and "There is no public hosted instance" with the truth, keep the warning for self-run instances. The example address and the `x.mess.systems` demo reservation are already replaced (approval pull request). `SECURITY.md` and `ROADMAP.md`: the same correction. `docs/deployment.md`: a short section "Public demo" pointing to the runbook. Verified by AC-17 and AC-18 (vitest reads the files).
 - [x] 6.3 A vitest test for AC-18 that reads every tracked file (`git ls-files`) and fails when one contains the former internal gateway example address, which the test builds from parts so the test file stays clean, or when an agent address example differs from `https://llm.example.com/v1`. The fixture in `scripts/check-forbidden.test.ts` already uses the new address. Verified by AC-18.
 

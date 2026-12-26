@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Guard-rail defaults of the public demo (spec AC-5 to AC-10). Cloudflare has no
+ * Guard-rail defaults of the demo (spec AC-5 to AC-10). Cloudflare has no
  * hard spending cap for Containers compute, so the ceiling lives here and in the
  * Admission object. If the spec and design.md disagree with these numbers, the
  * spec wins.

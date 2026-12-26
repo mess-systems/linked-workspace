@@ -1,6 +1,6 @@
 {
   "demo.topbar.product": "LINKED-WORKSPACE",
-  "demo.topbar.badge": "Public demo",
+  "demo.topbar.badge": "Demo",
   "demo.topbar.source": "Source code",
   "demo.start.title": "Try linked-workspace in your browser",
   "demo.start.body": "Start a temporary session of the full editor. Everything you draw is yours alone and is removed when the session ends.",
@@ -32,7 +32,7 @@
   "demo.status.notConfigured.body": "This demo server is missing required settings, so it cannot start sessions yet.",
   "demo.status.notConfigured.hint": "Operator: set the check secret and the signing secret",
   "demo.status.notConfigured.action": "View source code",
-  "demo.footer.tag": "PUBLIC DEMO",
+  "demo.footer.tag": "DEMO",
   "demo.footer.data": "data is temporary, shown only to you",
   "demo.footer.licence": "AGPL-3.0-only",
   "demo.footer.source": "Source code"

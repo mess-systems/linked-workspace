@@ -1,8 +1,10 @@
 # Design
 
+> **Update 2026-12-27.** The maintainer decided that the demo is not public. It lives only inside the private network, at `demo.gov.ext.svc.mess.systems`, and is reachable after connecting through `vpn.mess.systems`. It has no name in public DNS. How the Cloudflare deployment is kept reachable only from the private network is not decided yet.
+
 ## Context
 
-The maintainer wants a public demo of linked-workspace at `https://demo.mess.systems`. Decisions of 2026-12-06: Workers Paid is active, the subdomain is `demo.mess.systems`, and the spend above the subscription is capped at 5 US dollars a month. The base is variant C of the Cloudflare evaluation: the whole Bun server from the existing `Dockerfile` in a Cloudflare container, one container per visitor session, with `/mcp` proxied to the container of the same session. The server is one process with file-based data (`DATA_DIR`), a Yjs WebSocket and an MCP endpoint at `/mcp` (README, `docs/deployment.md`).
+The maintainer wants a demo of linked-workspace at `demo.gov.ext.svc.mess.systems`. Decisions of 2026-12-06: Workers Paid is active, the demo address was chosen then, and the spend above the subscription is capped at 5 US dollars a month. The base is variant C of the Cloudflare evaluation: the whole Bun server from the existing `Dockerfile` in a Cloudflare container, one container per visitor session, with `/mcp` proxied to the container of the same session. The server is one process with file-based data (`DATA_DIR`), a Yjs WebSocket and an MCP endpoint at `/mcp` (README, `docs/deployment.md`).
 
 Facts used below were read on 2026-12-06 from developers.cloudflare.com. They are linked where they matter. Cloudflare marks the Durable Object scheduling policy of Containers as public beta and the older `default` policy as deprecated, so names and limits can change; task 1.1 re-checks them.
 
@@ -29,7 +31,7 @@ Facts used below were read on 2026-12-06 from developers.cloudflare.com. They ar
 
 ```mermaid
 flowchart LR
-  V["Visitor browser"] -->|"GET /, POST /start"| W["Worker (demo.mess.systems)"]
+  V["Visitor browser"] -->|"GET /, POST /start"| W["Worker (demo.gov.ext.svc.mess.systems)"]
   A["Visitor's own MCP client"] -->|"/mcp/SESSION.MAC"| W
   W -->|"siteverify"| T["Turnstile"]
   W -->|"acquire / release"| L["Admission Durable Object (one, global)"]
@@ -46,7 +48,7 @@ flowchart LR
 
 - Session id: 128 random bits, base64url.
 - Cookie `__Host-lw-demo=<id>.<expires>.<mac>`, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain`; `mac` is HMAC-SHA-256 over `cookie:<id>.<expires>` with the Worker secret `SESSION_KEY`.
-- MCP address: `https://demo.mess.systems/mcp/<id>.<mac>` with a different HMAC label (`mcp:<id>`), so a leaked MCP address does not give browser access and the other way round. The Worker computes it at session start and hands it to the container in the environment variable `DEMO_MCP_URL`; the editor shows it in a "Connect your agent" panel with a copy button. The address is a bearer secret: it is never logged and dies with the session.
+- MCP address: `demo.gov.ext.svc.mess.systems/mcp/<id>.<mac>` with a different HMAC label (`mcp:<id>`), so a leaked MCP address does not give browser access and the other way round. The Worker computes it at session start and hands it to the container in the environment variable `DEMO_MCP_URL`; the editor shows it in a "Connect your agent" panel with a copy button. The address is a bearer secret: it is never logged and dies with the session.
 - The Worker removes `Cookie` and `Authorization` before it forwards a request into the container, and removes the `CF-*` and `X-Forwarded-*` headers.
 - The container runs with `AUTH_MODE=no-auth` and `POLICY_MODE=allow-all`. That is acceptable only because every visitor has an isolated instance. MCP callers without a principal are `agent` principals and can only propose (README, "Connect an agent"), so the visitor still accepts every agent change in the review panel.
 
@@ -125,7 +127,7 @@ The relation types are the intended ones; if the validator of the catalog reject
 - Integration tests run the real router and the real ledger (SQLite through `bun:sqlite`) in front of the real workspace server, started as a local Bun process per session by a `ProcessBackend` that implements the same interface as the container adapter. The Turnstile verifier is a local HTTP server that implements the documented Siteverify request and response (`secret`, `response`, `remoteip`; `success`, `error-codes`, `hostname`). Time is injected, so idle, maximum length and month rollover run in seconds.
 - UI scenarios are Playwright e2e against `DEMO_MODE=1` (`bun run test:e2e`).
 - Documentation scenarios are vitest tests that read the tracked files.
-- What only the real platform can prove (a real container start, no outbound internet, the Custom Domain) is not claimed by an AC test of the platform; the adapter is tested against a recording `ctx.container`, and `deploy/cloudflare/smoke.sh` runs against the deployed demo after the maintainer's approval. Its result goes into the pull request as a manual line, never as a ticked scenario.
+- What only the real platform can prove (a real container start, no outbound internet, the internal publication) is not claimed by an AC test of the platform; the adapter is tested against a recording `ctx.container`, and `deploy/cloudflare/smoke.sh` runs against the deployed demo after the maintainer's approval. Its result goes into the pull request as a manual line, never as a ticked scenario.
 
 ## Spend controls (what Cloudflare offers, read on 2026-12-06)
 
@@ -150,27 +152,15 @@ All of this is the maintainer's work. No agent changes the account. The runbook 
 1. **Budget alerts.** Billing, Billable Usage, Create budget alert: one at 2 USD and one at 4 USD, to the maintainer's address ([Budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/)). Informational only.
 2. **Spending limit for Workers.** Billing, Spend Management, Workers row, Edit the spending limit: for example 3 USD with a notification email ([guide](https://developers.cloudflare.com/billing/manage/spend-management/)). It stops a request flood against the Worker. It does not stop container cost. Note that the spending limit page says a limit created in the dashboard has no notification email until one is added to the policy.
 3. **Durable Objects: email alert only, no limit.** Reason (our reading of the page, not a Cloudflare statement): a limit rejects `setAlarm()` and holds pending alarms while open WebSocket messages continue, which could keep a session alive past the end that the alarm is supposed to enforce.
-4. **Turnstile widget.** Turnstile, Add widget for hostname `demo.mess.systems`, mode Managed; the site key goes into `wrangler.jsonc` as a public value, the secret key is stored as a Worker secret ([Turnstile](https://developers.cloudflare.com/turnstile/get-started/), [server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)).
+4. **Turnstile widget.** Turnstile, Add widget for hostname `demo.gov.ext.svc.mess.systems`, mode Managed; the site key goes into `wrangler.jsonc` as a public value, the secret key is stored as a Worker secret ([Turnstile](https://developers.cloudflare.com/turnstile/get-started/), [server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)).
 5. **Worker secrets.** `TURNSTILE_SECRET` and `SESSION_KEY` (32 random bytes), set in the dashboard or with `wrangler secret put` ([secrets](https://developers.cloudflare.com/workers/configuration/secrets/)). Never in the repository, the image or a log.
-6. **Custom Domain** (next section), after the maintainer's explicit OK.
-7. **Manual stop.** Set `DEMO_PAUSED` to `1` (new sessions are refused, existing ones end by their timers). Hard stop: detach the Custom Domain, or delete the Container application; deleting an application also deletes its instances ([scheduling policies](https://developers.cloudflare.com/containers/configuration/scheduling-policy/)).
+6. **Internal publication** (next section): no public Custom Domain; how the demo is published to the private network only is not decided yet.
+7. **Manual stop.** Set `DEMO_PAUSED` to `1` (new sessions are refused, existing ones end by their timers). Hard stop: delete the Container application; deleting an application also deletes its instances ([scheduling policies](https://developers.cloudflare.com/containers/configuration/scheduling-policy/)).
 8. **After the first test run:** Workers & Pages, Containers dashboard for status, metrics and logs; Billable Usage for the first real cost.
 
-## DNS record for `demo.mess.systems`
+## Internal name of the demo
 
-Checked by a public DNS query on 2026-12-06: `demo.mess.systems` does not exist (NXDOMAIN), so there is no CNAME in the way. The zone `mess.systems` is on Cloudflare name servers.
-
-**Chosen: Custom Domain on the Worker.** In `wrangler.jsonc`:
-
-```jsonc
-"routes": [{ "pattern": "demo.mess.systems", "custom_domain": true }]
-```
-
-or in the dashboard: Workers & Pages, the Worker, Settings, Domains & Routes, Add, Custom Domain, `demo.mess.systems` ([Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)). Cloudflare then creates the DNS record itself (proxied, pointing at the Worker, no origin address to manage) and issues the certificate. All paths of the hostname go to the Worker, which is what we want. The main site and mail records are not touched. To remove the demo, remove the Custom Domain under Domains & Routes and check the zone's DNS records afterwards. When the Custom Domain is deleted, the certificate it created is not deleted automatically and has to be removed under SSL/TLS, Edge Certificates.
-
-**Not chosen: a route plus a placeholder record.** It would need a proxied `AAAA demo 100::` record that the maintainer creates by hand, and it matches only the patterns written in the route. The docs recommend Custom Domains when the Worker is the origin.
-
-**When the record is created.** The committed `wrangler.jsonc` deliberately has no `routes` entry, so a deploy never creates DNS by itself. The first test deploy runs on a `workers.dev` address with `DEMO_PAUSED` on. The maintainer adds the Custom Domain (dashboard, or the `routes` lines above) only after reading the smoke test result and giving an explicit OK. The agents do not create the record. If the maintainer wants the naming standard to decide first, see Open Question 4.
+Decision of 2026-12-27: the demo is internal only, at `demo.gov.ext.svc.mess.systems`, reachable after connecting through `vpn.mess.systems`. It has no name in public DNS, so no public Custom Domain and no public DNS record are created for it. How the Cloudflare deployment is published to the private network only is not decided yet; it needs the maintainer's decision before any deploy beyond `workers.dev`.
 
 ## Risks / Trade-offs
 
@@ -212,7 +202,7 @@ Notes for the implementation: the editor frames are copies of `42:4`, so the Rus
 1. **No requirement covers a hosted demo.** The requirement set lists "a public service that mess.systems hosts for other people's models" as out of scope, and nothing says how a demo instance is run. Proposal: a new operations requirement in `mess-systems/requirements` (a demo instance isolates visitors, has no outbound network, shows the AGPL source offer) and a security requirement for the start check and the cost ceiling. Ids are the maintainer's to reserve. This change lists no new id until then.
 2. **Frames.** Closed on 2026-12-06: drawn as LW-UI-025 to LW-UI-034 (see "Figma").
 3. **Other places with the old internal gateway address.** Closed on 2026-12-06: the maintainer said to replace it everywhere. Done in the approval pull request for this decision; AC-18 now covers the whole repository.
-4. **Naming standard.** Closed on 2026-12-06: `demo.mess.systems` is for linked-workspace only for now. ADR-020 records it and replaces the `linked-workspace.x.mess.systems` reservation in README, ADR-002 and ADR-004.
+4. **Naming standard.** Closed on 2026-12-06: `demo.gov.ext.svc.mess.systems` is for linked-workspace only for now. ADR-020 records it and replaces the `linked-workspace.x.mess.systems` reservation in README, ADR-002 and ADR-004.
 5. **Tooling.** Closed on 2026-12-06: Wrangler with `wrangler.jsonc`.
 6. **Instance type and disk.** `basic` or `standard-1`, and does the image fit the instance disk ("image size: same as instance disk space")? Decided by task 1.1.
 7. **Budget calendar.** The ledger counts a UTC calendar month. Cloudflare counts a billing period that starts when the subscription began. Align the ledger to the subscription day, or leave it as is?

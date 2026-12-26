@@ -1,6 +1,6 @@
 # Welcome
 
-This is the public demo of linked-workspace: a private, temporary session of the full editor with an example architecture model.
+This is the demo of linked-workspace: a private, temporary session of the full editor with an example architecture model.
 
 - Edit this page and save it
 - Link to another page: [[Overview]]

@@ -4,7 +4,7 @@
   "main": "src/cf/worker.ts",
   "compatibility_date": "2026-12-06",
   // First deploys go to a workers.dev address only. The maintainer adds the
-  // Custom Domain (demo.mess.systems) by hand after the smoke test, so this
+  // public Custom Domain by hand, so this
   // committed file deliberately has no "routes" entry and no custom domain.
   "workers_dev": true,
   // Sample logs low so log ingestion stays inside the included usage.
@@ -45,8 +45,7 @@
     "STARTS_PER_ADDRESS_PER_DAY": "10",
     "MONTHLY_CONTAINER_MINUTES": "6000",
     "DEMO_PAUSED": "0",
-    "DEMO_HOST": "demo.mess.systems",
-    "MCP_BASE_URL": "https://demo.mess.systems",
+    "DEMO_HOST": "demo.gov.ext.svc.mess.systems",
     // Placeholder only: the real site key goes into the deployed Worker vars by
     // the maintainer. No secret and no account id in this file.
     "TURNSTILE_SITE_KEY": "PLACEHOLDER-SITE-KEY",

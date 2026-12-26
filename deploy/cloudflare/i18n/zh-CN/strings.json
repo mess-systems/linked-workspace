@@ -1,6 +1,6 @@
 {
   "demo.topbar.product": "LINKED-WORKSPACE",
-  "demo.topbar.badge": "公开演示",
+  "demo.topbar.badge": "演示",
   "demo.topbar.source": "源代码",
   "demo.start.title": "在浏览器中试用 linked-workspace",
   "demo.start.body": "开始一个完整编辑器的临时会话。您绘制的所有内容都只属于您，并在会话结束时被移除。",
@@ -32,7 +32,7 @@
   "demo.status.notConfigured.body": "此演示服务器缺少必需的设置，因此目前无法启动会话。",
   "demo.status.notConfigured.hint": "运维人员：请设置验证密钥和签名密钥",
   "demo.status.notConfigured.action": "查看源代码",
-  "demo.footer.tag": "公开演示",
+  "demo.footer.tag": "演示",
   "demo.footer.data": "数据为临时数据，仅对您可见",
   "demo.footer.licence": "AGPL-3.0-only",
   "demo.footer.source": "源代码"
