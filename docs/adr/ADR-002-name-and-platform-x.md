@@ -3,6 +3,7 @@
 Status: Accepted
 Date: 2026-10-27
 Updated: 2026-11-27, name fork and the choice of linked-workspace
+Updated: 2026-12-27, platform surfaces, sign-in and product names aligned with the naming standard after [PR #9](https://github.com/mess-systems/naming-standard/pull/9)
 
 ## Context
 
@@ -20,7 +21,10 @@ The company plans to ship more than one product. If every product gets its own d
 - arch is the first product of platform X.
 - The agent part of the product keeps the `arch-agent` package. Package names keep the `arch-` prefix.
 - The CRUD variant of product X is cancelled. Requirements that belong to the platform are kept: a public product API, webhooks, administration, and people and agents working in the same product.
-- The names `www`, `api`, `docs`, `status` and `auth` at the `x.mess.systems` level are reserved for the platform and are not given to products.
+- At the `x.mess.systems` level, `www`, `api`, `docs` and `status` are platform surfaces: `www` serves the showcase, `api` serves its catalog, and `docs` and `status` are shared hubs. `auth` and `account` are reserved at this level and are not published production hosts. None of these names is given to a product.
+- Customer sign-in is one host for all products: `auth.mess.systems` is the OIDC issuer and the WebAuthn RP ID. There is no second customer sign-in on `x.mess.systems`. The closed pilot runs on the same `auth.mess.systems`, with access by invitation or an allow list and no separate stand. Separate domains for testing and for untrusted content are deferred and not decided ([sign-in and tenants](https://github.com/mess-systems/naming-standard/blob/main/07-deployment-and-tenants.md#31-sign-in-and-tenants)).
+- Each product owns its API, for example `https://api.model-access.x.mess.systems/v1` for the product `model-access`. `api.x.mess.systems` serves only the showcase catalog. The account and billing pages of a product live inside its app, for `model-access` at `app.model-access.x.mess.systems/account` and `app.model-access.x.mess.systems/billing`; payment happens on the provider's page ([API gateways](https://github.com/mess-systems/naming-standard/blob/main/08-operations-objects.md#5-api-gateways)).
+- Customer mail and support follow [mail and support](https://github.com/mess-systems/naming-standard/blob/main/08-operations-objects.md#61-mail-and-support): receipts come from `billing@mail.mess.systems` with replies to `billing@mess.systems`, news from `news@updates.mess.systems`, and customers write to `support@mess.systems`, which routes to a queue per product. A product gets its own support address only with a separate seller or contract channel, or on sale.
 - How products are published on the platform is described in ADR-004.
 
 ## Consequences
